@@ -150,22 +150,6 @@ router.post("/book", authenticateToken, (req, res) => {
         .json({ success: false, error: "場地不存在或未啟用" });
     }
 
-    // Check for time conflicts
-    const conflict = db
-      .prepare(
-        `
-      SELECT id FROM venue_rentals 
-      WHERE venue_id = ? AND status IN ('confirmed','pending')
-      AND start_time < ? AND end_time > ?
-    `,
-      )
-      .get(venue_id, end_time, start_time);
-
-    if (conflict) {
-
-      return res.status(409).json({ success: false, error: "該時段已被預約" });
-    }
-
     const id = uuidv4();
     // 🔒 安全（2026-10-19）：租金一律由伺服器按場地設定計算，唔信客戶端 price_hkd
     // 每小時租金由商戶後台設定（partner_venues.rental_price_per_hour）
@@ -189,12 +173,30 @@ router.post("/book", authenticateToken, (req, res) => {
     const autoCfg = _getAuto(venue_id);
     const bookingStatus = _matchesAuto(autoCfg, start_time, end_time) ? "confirmed" : "pending";
 
-    db.prepare(
-      `
-      INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `,
-    ).run(id, venue_id, req.user.id, start_time, end_time, price, bookingStatus);
+    // 🔒 查撞期＋寫入要同一個 IMMEDIATE transaction，否則兩個教練同時預約會雙重佔用同一時段
+    const created = db.transaction(() => {
+      const conflict = db
+        .prepare(
+          `
+        SELECT id FROM venue_rentals
+        WHERE venue_id = ? AND status IN ('confirmed','pending')
+        AND start_time < ? AND end_time > ?
+      `,
+        )
+        .get(venue_id, end_time, start_time);
+      if (conflict) return { conflict: true };
+      db.prepare(
+        `
+        INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `,
+      ).run(id, venue_id, req.user.id, start_time, end_time, price, bookingStatus);
+      return { conflict: false };
+    }).immediate();
+
+    if (created.conflict) {
+      return res.status(409).json({ success: false, error: "該時段已被預約" });
+    }
 
     res.json({
       success: true,
@@ -425,8 +427,8 @@ router.post("/:id/confirm", authenticateToken, requireOwnInstitution, (req, res)
     if (!venue) return res.status(403).json({ success: false, error: "只有場地負責人可以使用" });
     const r = db.prepare("SELECT * FROM venue_rentals WHERE id = ? AND venue_id = ?").get(req.params.id, venue.id);
     if (!r) return res.status(404).json({ success: false, error: "租場紀錄不存在" });
-    if (r.status !== "pending") return res.status(400).json({ success: false, error: "只有待確認嘅租場可以確認" });
-    db.prepare("UPDATE venue_rentals SET status = 'confirmed' WHERE id = ?").run(req.params.id);
+    const upd = db.prepare("UPDATE venue_rentals SET status = 'confirmed' WHERE id = ? AND status = 'pending'").run(req.params.id);
+    if (!upd.changes) return res.status(409).json({ success: false, error: "此租場已處理，請重新整理" });
     const coach = db.prepare("SELECT name, email FROM users WHERE id = ?").get(r.coach_id);
     if (coach && coach.email) {
       require("../services/notification").emailNotification(coach.email, "【ZenPass】租場已確認 ✅",
@@ -448,7 +450,8 @@ router.post("/:id/reject", authenticateToken, requireOwnInstitution, (req, res) 
     const r = db.prepare("SELECT * FROM venue_rentals WHERE id = ? AND venue_id = ?").get(req.params.id, venue.id);
     if (!r) return res.status(404).json({ success: false, error: "租場紀錄不存在" });
     if (r.status !== "pending") return res.status(400).json({ success: false, error: "已確認嘅租場不可更改（如需取消，請用場地方取消）" });
-    db.prepare("UPDATE venue_rentals SET status = 'cancelled' WHERE id = ?").run(req.params.id);
+    const upd = db.prepare("UPDATE venue_rentals SET status = 'cancelled' WHERE id = ? AND status = 'pending'").run(req.params.id);
+    if (!upd.changes) return res.status(409).json({ success: false, error: "此租場已處理，請重新整理" });
     const coach = db.prepare("SELECT email FROM users WHERE id = ?").get(r.coach_id);
     if (coach && coach.email) {
       require("../services/notification").emailNotification(coach.email, "【ZenPass】租場未獲接受",
@@ -473,21 +476,39 @@ router.post("/:id/pay", authenticateToken, (req, res) => {
     if (r.status === "cancelled") return res.status(400).json({ success: false, error: "租場已取消" });
     if (r.payment_status === "paid") return res.json({ success: true, already_paid: true, message: "此租場已付款" });
 
-    const walletService = require("../services/wallet-service");
-    const w = walletService.debitWallet({
-      userId: r.coach_id,
-      amount: Number(r.price_hkd) || 0,
-      type: "rental_payment",
-      description: `租場費用 ${r.start_time} - ${r.end_time}`,
-      reference: r.id,
-      sourceType: "venue_rental",
-      sourceId: r.id,
-    });
-    if (!w || !w.success) {
-      return res.status(400).json({ success: false, error: (w && w.error) || "付款失敗", need_topup: true });
+    // 🔒 先原子搶「未付款」狀態，再扣錢包；同一單連按兩次只會扣一次
+    let payResult = null;
+    try {
+      payResult = db.transaction(() => {
+        const claim = db.prepare(
+          `UPDATE venue_rentals SET payment_status='paid', paid_at=datetime('now'), payment_method='wallet'
+           WHERE id=? AND status != 'cancelled' AND COALESCE(payment_status,'unpaid') NOT IN ('paid','refunded')`,
+        ).run(r.id);
+        if (!claim.changes) return { already: true };
+
+        const walletService = require("../services/wallet-service");
+        const w = walletService.debitWallet({
+          userId: r.coach_id,
+          amount: Number(r.price_hkd) || 0,
+          type: "rental_payment",
+          description: `租場費用 ${r.start_time} - ${r.end_time}`,
+          reference: r.id,
+          sourceType: "venue_rental",
+          sourceId: r.id,
+        });
+        if (!w || !w.success) {
+          // 餘額不足 → 拋錯回滾，唔可以留住已付款狀態
+          throw Object.assign(new Error((w && w.error) || "付款失敗"), { needTopup: true });
+        }
+        return { ok: true };
+      })();
+    } catch (e) {
+      return res.status(400).json({ success: false, error: e.message, need_topup: !!e.needTopup });
+    }
+    if (payResult && payResult.already) {
+      return res.json({ success: true, already_paid: true, message: "此租場已付款" });
     }
 
-    db.prepare("UPDATE venue_rentals SET payment_status='paid', paid_at=datetime('now'), payment_method=COALESCE(payment_method,'wallet') WHERE id=?").run(r.id);
     res.json({ success: true, payment_status: "paid", amount: Number(r.price_hkd) || 0, message: "已付款，款項由平台代收，完成後月結過數給場地" });
   } catch (err) {
     console.error("venue-rentals/pay error:", err.message);
@@ -501,8 +522,13 @@ router.post("/:id/mark-paid", authenticateToken, requireAdmin, (req, res) => {
     const db = getDb();
     const r = db.prepare("SELECT * FROM venue_rentals WHERE id = ?").get(req.params.id);
     if (!r) return res.status(404).json({ success: false, error: "租場紀錄不存在" });
+    if (r.status === "cancelled") return res.status(400).json({ success: false, error: "租場已取消，不可標記收款" });
+    if (r.payment_status === "paid") return res.json({ success: true, already_paid: true, payment_status: "paid" });
     const method = (req.body && req.body.method) || "fps";
-    db.prepare("UPDATE venue_rentals SET payment_status='paid', paid_at=datetime('now'), payment_method=? WHERE id=?").run(method, r.id);
+    const upd = db.prepare(
+      "UPDATE venue_rentals SET payment_status='paid', paid_at=datetime('now'), payment_method=? WHERE id=? AND COALESCE(payment_status,'unpaid') != 'paid'",
+    ).run(method, r.id);
+    if (!upd.changes) return res.json({ success: true, already_paid: true, payment_status: "paid" });
     res.json({ success: true, payment_status: "paid", method });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -560,6 +586,10 @@ router.post("/:id/venue-cancel", authenticateToken, requireOwnInstitution, (req,
     if (!r) return res.status(404).json({ success: false, error: "租場紀錄不存在" });
     if (r.status !== "confirmed") return res.status(400).json({ success: false, error: "只適用於已確認嘅租場" });
 
+    // 🔒 先原子轉 cancelled，兩個請求／雙擊只會退一次錢
+    const claim = db.prepare("UPDATE venue_rentals SET status='cancelled' WHERE id=? AND status='confirmed'").run(r.id);
+    if (!claim.changes) return res.status(409).json({ success: false, error: "此租場已處理，請重新整理" });
+
     const fee = Math.round((Number(r.price_hkd) || 0) * 2 * 100) / 100; // 200%
     db.prepare("CREATE TABLE IF NOT EXISTS venue_penalties (id TEXT PRIMARY KEY, rental_id TEXT, venue_id TEXT, coach_id TEXT, type TEXT, amount_hkd REAL, status TEXT, note TEXT, created_at TEXT DEFAULT (datetime('now')))").run();
 
@@ -587,7 +617,6 @@ router.post("/:id/venue-cancel", authenticateToken, requireOwnInstitution, (req,
       }
     }
 
-    db.prepare("UPDATE venue_rentals SET status = 'cancelled' WHERE id = ?").run(req.params.id);
     db.prepare(
       "INSERT INTO venue_penalties (id, rental_id, venue_id, coach_id, type, amount_hkd, status, note) VALUES (?,?,?,?,?,?,?,?)",
     ).run(uuidv4(), r.id, venue.id, r.coach_id, "venue_failure_200pct", fee, "pending_charge", (req.body && req.body.note) || "場地方未能提供場地，收取租金 200% 手續費");
