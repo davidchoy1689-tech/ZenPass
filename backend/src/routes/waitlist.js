@@ -322,23 +322,17 @@ router.post("/notify-next", authenticateToken, requireAdmin, (req, res) => {
 /**
  * 當 booking 取消 / 跌出名額時調用 — 自動通知下一位候補
  */
-function autoNotifyOnCancel(schedule_id) {
+function autoNotifyOnCancel(schedule_id, seats = 1) {
   try {
     const db = getDb();
-    const next = db
+    const limit = Math.max(1, Math.min(20, Number(seats) || 1));
+    // 同行票一次放多個位：要通知足夠數量嘅候補（以前固定只通知 1 個，剩餘位白空）
+    const rows = db
       .prepare(
-        "SELECT w.*, u.name as user_name FROM waitlist w JOIN users u ON w.user_id = u.id WHERE w.schedule_id = ? AND w.status = 'waiting' ORDER BY w.created_at ASC LIMIT 1",
+        "SELECT w.*, u.name as user_name FROM waitlist w JOIN users u ON w.user_id = u.id WHERE w.schedule_id = ? AND w.status = 'waiting' ORDER BY w.created_at ASC LIMIT ?",
       )
-      .get(schedule_id);
-
-    if (!next) {
-
-      return;
-    }
-
-    db.prepare(
-      "UPDATE waitlist SET status = 'notified', notified_at = datetime('now') WHERE id = ?",
-    ).run(next.id);
+      .all(schedule_id, limit);
+    if (!rows.length) return 0;
 
     // Get class info for notification
     let classTitle = "";
@@ -352,32 +346,29 @@ function autoNotifyOnCancel(schedule_id) {
 
       if (schedInfo) {
         classTitle = schedInfo.title || "";
-        const dt = new Date(schedInfo.start_time);
-        classDate = dt.toISOString().split("T")[0];
-        classTime = dt.toTimeString().split(" ")[0].substring(0, 5);
+        // 用香港時間顯示（DB 存 UTC）
+        const hk = new Date(new Date(schedInfo.start_time).getTime() + 8 * 3600 * 1000).toISOString();
+        classDate = hk.slice(0, 10);
+        classTime = hk.slice(11, 16);
       }
     } catch (e) {}
 
-    // Send waitlist.promoted notification to the user
-    try {
-      sendNotification("waitlist.promoted", {
-        recipient: next.user_id,
-        data: {
-          class_title: classTitle,
-          date: classDate,
-          time: classTime,
-        }
-      });
-    } catch (e) {}
-
-    console.log(
-      "🔔 Waitlist notified:",
-      next.user_name,
-      "for schedule",
-      schedule_id,
-    );
+    for (const next of rows) {
+      db.prepare(
+        "UPDATE waitlist SET status = 'notified', notified_at = datetime('now') WHERE id = ?",
+      ).run(next.id);
+      try {
+        sendNotification("waitlist.promoted", {
+          recipient: next.user_id,
+          data: { class_title: classTitle, date: classDate, time: classTime },
+        });
+      } catch (e) {}
+      console.log("🔔 Waitlist notified:", next.user_name, "for schedule", schedule_id);
+    }
+    return rows.length;
   } catch (err) {
     console.error("autoNotifyOnCancel error:", err.message);
+    return 0;
   }
 }
 

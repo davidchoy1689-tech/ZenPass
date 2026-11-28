@@ -1836,7 +1836,7 @@ function _processLateCancel(db, booking, hoursUntilClass, reason, req) {
   // Notify waitlist
   try {
     const { autoNotifyOnCancel } = require("../routes/waitlist");
-    autoNotifyOnCancel(booking.schedule_id);
+    autoNotifyOnCancel(booking.schedule_id, Math.max(1, Number(booking.group_size) || 1));
   } catch (e) {}
 
   // Penalty log
@@ -1974,7 +1974,7 @@ function _processPassCancel(db, booking, reason, req) {
     } catch (e) {}
     try {
       const { autoNotifyOnCancel } = require("../routes/waitlist");
-      autoNotifyOnCancel(booking.schedule_id);
+      autoNotifyOnCancel(booking.schedule_id, Math.max(1, Number(booking.group_size) || 1));
     } catch (e) {}
     try {
       const { sendNotification } = require("./notification");

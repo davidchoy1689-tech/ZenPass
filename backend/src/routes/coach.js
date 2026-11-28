@@ -1228,11 +1228,6 @@ router.post("/schedules/:sid/cancel", authenticateToken, (req, res) => {
         });
       }
     } catch (e) {}
-    try {
-      const { autoNotifyOnCancel } = require("./waitlist");
-      autoNotifyOnCancel(s.id);
-    } catch (e) {}
-
     res.json({
       success: true,
       message: bookings.length ? `已取消班次，${affected.length} 位學員受影響，${refunded} 堂已退回` : "已取消該時段",

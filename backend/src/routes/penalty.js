@@ -368,7 +368,7 @@ router.post("/late-cancel/:bookingId", authenticateToken, (req, res) => {
     // 3. 檢查候補名單
     try {
       const { autoNotifyOnCancel } = require("./waitlist");
-      autoNotifyOnCancel(booking.schedule_id);
+      autoNotifyOnCancel(booking.schedule_id, Math.max(1, Number(booking.group_size) || 1));
     } catch (e) {}
 
     // 4. Audit

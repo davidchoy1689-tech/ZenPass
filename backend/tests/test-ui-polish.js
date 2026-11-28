@@ -273,6 +273,11 @@ console.log("\n🧪 17. 續付舊單／成功頁金額（2026-11-28 修正）");
   ok("通行證退款文案正確", /堂數已退回你嘅通行證/.test(mine));
   const coachEarn = fs.readFileSync(path.join(__dirname, "..", "src", "routes", "coach-earnings.js"), "utf8");
   ok("教練收入日期／月份用香港時區", /Date\.now\(\) \+ 8 \* 3600 \* 1000/.test(coachEarn) && /getTime\(\) \+ 8 \* 3600 \* 1000\)\.toISOString\(\)\.slice\(0, 10\)/.test(coachEarn));
+  const waitlistRoute = fs.readFileSync(path.join(__dirname, "..", "src", "routes", "waitlist.js"), "utf8");
+  const coachRoute = fs.readFileSync(path.join(__dirname, "..", "src", "routes", "coach.js"), "utf8");
+  ok("同行票放位會通知足夠候補（唔止 1 個）", /function autoNotifyOnCancel\(schedule_id, seats = 1\)/.test(waitlistRoute) && /\.all\(schedule_id, limit\)/.test(waitlistRoute) && /for \(const next of rows\)/.test(waitlistRoute));
+  ok("取消 booking 會按 group_size 通知候補", /autoNotifyOnCancel\(booking\.schedule_id, Math\.max\(1, Number\(booking\.group_size\) \|\| 1\)\)/.test(bkSvc));
+  ok("整班取消唔會錯通知候補（班已取消）", !/autoNotifyOnCancel\(s\.id\)/.test(coachRoute));
 }
 
 console.log("\n🧪 18. 鎖位倒數跟後台設定（2026-11-28 修正）");
