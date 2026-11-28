@@ -200,7 +200,7 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
     const dbPre = getDb();
     const rows = ids.map((id) =>
       dbPre
-        .prepare("SELECT id, amount, status, user_id FROM bookings WHERE id = ? AND user_id = ?")
+        .prepare("SELECT id, amount, status, user_id, fps_reference, payme_reference, payment_reported_at FROM bookings WHERE id = ? AND user_id = ?")
         .get(id, req.user.id),
     );
     if (rows.some((r) => !r)) {
@@ -208,6 +208,14 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
     }
     if (rows.some((r) => r.status !== "pending_payment")) {
       return res.status(400).json({ success: false, error: "預約不是待付款狀態" });
+    }
+    // 已提交 FPS／PayMe 嘅單唔可以再開信用卡付款（否則客人會用兩種方式各付一次）
+    if (rows.some((r) => r.fps_reference || r.payme_reference || r.payment_reported_at)) {
+      return res.status(409).json({
+        success: false,
+        code: "PAYMENT_REVIEW_PENDING",
+        error: "你已提交付款資料，正等待核實，請勿重複付款。",
+      });
     }
 
     const amount = Math.round(rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) * 100) / 100;
@@ -247,7 +255,7 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
             currency: "hkd",
             product_data: {
               name: description || "ZenPass 課程預約",
-              description: `HK$${amount} — 已包含 Stripe 手續費 HK$${feeInfo.fee}`,
+              description: `HK$${amount}（課程預約費用；信用卡手續費由平台承擔）`,
             },
             unit_amount: Math.round(amount * 100), // HKD 轉 cent
           },
@@ -325,21 +333,71 @@ async function completeStripePayment(req, res, bookingIds, paymentIntentId, paid
     db.pragma("foreign_keys = ON");
     const done = [];
 
+    // 💰 同 webhook 一樣：實收金額必須等於 booking 總額
+    const preRows = bookingIds.map((id) =>
+      db.prepare("SELECT id, amount, status, payment_status, user_id FROM bookings WHERE id = ? AND user_id = ?").get(id, req.user.id),
+    );
+    const expectedCents = preRows.reduce((s, r) => s + Math.round((Number(r && r.amount) || 0) * 100), 0);
+    if (Math.abs(Math.round(Number(paidAmount || 0) * 100) - expectedCents) > 1) {
+      console.error("[STRIPE CONFIRM] AMOUNT MISMATCH paid", paidAmount, "expected", expectedCents / 100, "bookings", bookingIds.join(","));
+      // 錢已收但金額唔符：自動退返，唔好確認／入賬
+      try {
+        const stripe = getStripe();
+        if (stripe && paymentIntentId) {
+          await stripe.refunds.create(
+            { payment_intent: paymentIntentId, amount: Math.round(Number(paidAmount || 0) * 100) },
+            { idempotencyKey: "zp-mismatch-" + paymentIntentId },
+          );
+        }
+      } catch (e) { console.error("[STRIPE CONFIRM] mismatch refund failed:", e.message); }
+      return res.status(409).json({ success: false, code: "AMOUNT_MISMATCH", error: "付款金額與預約不符，已安排退款，請重新預約。" });
+    }
+
     for (const id of bookingIds) {
       const booking = db
         .prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ?")
         .get(id, req.user.id);
       if (!booking) continue;
 
+      if (booking.status === "cancelled" && booking.payment_status !== "refunded") {
+        try {
+          db.prepare("UPDATE bookings SET payment_status='paid', stripe_payment_intent_id=? WHERE id=?").run(paymentIntentId, id);
+          require("../services/refund").processRefund({
+            bookingId: id,
+            amount: Number(booking.amount) || 0,
+            reason: "課堂已取消（付款後）— 自動退回原卡",
+            initiatedBy: "system",
+            approvedBy: "system",
+            method: "stripe",
+          });
+        } catch (e) { console.error("[STRIPE CONFIRM] cancelled refund failed:", e.message); }
+        continue;
+      }
+      if (booking.status === "cancelled") continue;
+
       if (booking.status === "confirmed" && booking.stripe_payment_intent_id === paymentIntentId) {
         done.push(id);
         continue;
       }
 
-      db.prepare(
+      const upd = db.prepare(
         `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', stripe_payment_intent_id = ?
          WHERE id = ? AND user_id = ? AND status = 'pending_payment'`,
       ).run(paymentIntentId, id, req.user.id);
+
+      // 已經用另一個 payment intent 付過 → 呢筆係重複付款，退返，唔入賬
+      if (!upd.changes) {
+        try {
+          const stripe = getStripe();
+          if (stripe && paymentIntentId) {
+            await stripe.refunds.create(
+              { payment_intent: paymentIntentId, amount: Math.round((Number(booking.amount) || 0) * 100) },
+              { idempotencyKey: "zp-dup-" + paymentIntentId + "-" + id },
+            );
+          }
+        } catch (e) { console.error("[STRIPE CONFIRM] duplicate refund failed:", e.message); }
+        continue;
+      }
 
       if (booking.schedule_id) {
         try {
@@ -370,6 +428,13 @@ async function completeStripePayment(req, res, bookingIds, paymentIntentId, paid
       done.push(id);
     }
 
+    if (!done.length) {
+      return res.status(409).json({
+        success: false,
+        code: "NOTHING_TO_CONFIRM",
+        error: "此預約已處理或已取消；如有重複付款，系統已安排退回原卡。",
+      });
+    }
     res.json({
       message: "💳 信用卡付款成功！",
       booking_ids: done,
