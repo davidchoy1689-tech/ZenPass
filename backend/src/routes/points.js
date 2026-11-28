@@ -322,6 +322,16 @@ router.post("/redeem", authenticateToken, (req, res) => {
       return res.status(400).json({ success: false, error: "獎勵已兌換完畢" });
     }
 
+    // 🔒 先原子扣庫存：兩個人同時搶最後一件，只有一個成功
+    if (reward.stock !== -1) {
+      const claim = db
+        .prepare("UPDATE points_rewards SET stock = stock - 1 WHERE id = ? AND stock > 0")
+        .run(reward_id);
+      if (!claim.changes) {
+        return res.status(400).json({ success: false, error: "獎勵已兌換完畢" });
+      }
+    }
+
     // 檢查用戶積分
     const user = db
       .prepare("SELECT points FROM users WHERE id = ?")
@@ -347,7 +357,11 @@ router.post("/redeem", authenticateToken, (req, res) => {
     );
 
     if (!result) {
-      return res.status(500).json({ success: false, error: "兌換失敗" });
+      // 扣分失敗（並發／餘額不足）→ 回滾已扣庫存
+      if (reward.stock !== -1) {
+        db.prepare("UPDATE points_rewards SET stock = stock + 1 WHERE id = ?").run(reward_id);
+      }
+      return res.status(400).json({ success: false, error: "積分不足" });
     }
 
     // 建立兌換記錄
@@ -407,13 +421,6 @@ router.post("/redeem", authenticateToken, (req, res) => {
       }
     } catch (e) {
       console.error("兌換發放失敗:", e.message);
-    }
-
-    // 扣庫存
-    if (reward.stock !== -1) {
-      db
-        .prepare("UPDATE points_rewards SET stock = stock - 1 WHERE id = ?")
-        .run(reward_id);
     }
 
     // ⛓️ Blockchain audit trail

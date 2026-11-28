@@ -69,39 +69,53 @@ function calcTier(points) {
 function addPointsTx(userId, type, points, source, description, referenceId) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
-  const user = db.prepare("SELECT points FROM users WHERE id = ?").get(userId);
-  if (!user) return null;
+  // 🔒 必須原子加減：兩個並發兌換同時讀到同一餘額，以前會各自用絕對值寫入
+  // → 用戶只扣一次分但換到兩份禮物（積分雙花）。
+  return db.transaction(() => {
+    let upd;
+    if (type === "earn") {
+      upd = db
+        .prepare("UPDATE users SET points = COALESCE(points,0) + ?, updated_at = datetime('now') WHERE id = ?")
+        .run(points, userId);
+    } else {
+      upd = db
+        .prepare(
+          "UPDATE users SET points = points - ?, updated_at = datetime('now') WHERE id = ? AND COALESCE(points,0) >= ?",
+        )
+        .run(points, userId, points);
+    }
+    if (!upd.changes) return null; // 用戶不存在或積分不足
 
-  const currentPoints = user.points || 0;
-  const delta = type === "earn" ? points : -points;
-  const newBalance = Math.max(0, currentPoints + delta);
-  const tier = calcTier(newBalance);
+    const after = db.prepare("SELECT points FROM users WHERE id = ?").get(userId);
+    const newBalance = Number(after && after.points) || 0;
+    const tier = calcTier(newBalance);
 
-  const txId = uuidv4();
-  db.prepare(
-    `
-    INSERT INTO points_transactions (id, user_id, type, points, balance_after, source, reference_id, description)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `,
-  ).run(
-    txId,
-    userId,
-    type,
-    points,
-    newBalance,
-    source,
-    referenceId || null,
-    description || null,
-  );
+    const txId = uuidv4();
+    db.prepare(
+      `
+      INSERT INTO points_transactions (id, user_id, type, points, balance_after, source, reference_id, description)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    ).run(
+      txId,
+      userId,
+      type,
+      points,
+      newBalance,
+      source,
+      referenceId || null,
+      description || null,
+    );
 
-  db.prepare(
-    `
-    UPDATE users SET points = ?, points_tier = ?, points_tier_label = ?, updated_at = datetime('now')
-    WHERE id = ?
-  `,
-  ).run(newBalance, tier.current.id, tier.current.label, userId);
+    db.prepare(
+      `
+      UPDATE users SET points_tier = ?, points_tier_label = ?, updated_at = datetime('now')
+      WHERE id = ?
+    `,
+    ).run(tier.current.id, tier.current.label, userId);
 
-  return { txId, points: newBalance, tier: tier.current, awarded: type === "earn" ? points : -points };
+    return { txId, points: newBalance, tier: tier.current, awarded: type === "earn" ? points : -points };
+  })();
 }
 
 /**
