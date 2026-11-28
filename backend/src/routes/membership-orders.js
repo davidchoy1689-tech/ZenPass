@@ -239,6 +239,18 @@ router.post("/admin/:id/confirm", authenticateToken, requireAdmin, (req, res) =>
 
   try {
     const tx = db.transaction(() => {
+      // 🔒 先原子搶單：兩個管理員／雙擊同時確認，只有一個會成功
+      const claim = db.prepare(
+        `UPDATE membership_orders SET status='confirmed', admin_id=?, confirmed_at=datetime('now'), note=?
+         WHERE id=? AND status='pending'`,
+      ).run(
+        req.user.id,
+        [req.body && req.body.note, period.stacked ? `續期接續（舊會籍到期 ${String(period.previous_end).slice(0, 10)}）` : null]
+          .filter(Boolean).join(" | ") || null,
+        order.id,
+      );
+      if (!claim.changes) throw Object.assign(new Error("ALREADY_PROCESSED"), { code: "ALREADY_PROCESSED" });
+
       db.prepare(
         `INSERT INTO memberships (id, user_id, type, price_hkd, credits_granted, start_date, end_date)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -266,17 +278,15 @@ router.post("/admin/:id/confirm", authenticateToken, requireAdmin, (req, res) =>
         `會籍 ${order.plan_key}（${order.duration_days}日，${order.reference}）`,
       );
 
-      db.prepare(
-        `UPDATE membership_orders SET status='confirmed', admin_id=?, confirmed_at=datetime('now'), note=?
-         WHERE id=? AND status='pending'`,
-      ).run(
-        req.user.id,
-        [req.body && req.body.note, period.stacked ? `續期接續（舊會籍到期 ${String(period.previous_end).slice(0, 10)}）` : null]
-          .filter(Boolean).join(" | ") || null,
-        order.id,
-      );
     });
-    tx();
+    try {
+      tx();
+    } catch (e) {
+      if (e.code === "ALREADY_PROCESSED") {
+        return res.status(409).json({ success: false, error: "此單已由其他人確認" });
+      }
+      throw e;
+    }
 
     try {
       require("../services/membership-catalog").grantEntitlements(order.user_id, order.plan_key, endStr);

@@ -242,6 +242,14 @@ router.post("/fps-order", authenticateToken, requirePhoneGate, requireIdempotenc
     const reference = String(b.reference || "").trim();
     if (reference.length < 3) return res.status(400).json({ success: false, error: "請填寫 FPS 參考編號" });
 
+    // 🚫 同一人同一參考編號唔可以重複落單（否則管理員有機會同一個入數確認兩次）
+    const dup = db
+      .prepare("SELECT id FROM pass_purchase_orders WHERE user_id=? AND reference=? AND status='pending'")
+      .get(req.user.id, reference);
+    if (dup) {
+      return res.status(409).json({ success: false, code: "DUPLICATE_ORDER", error: "此參考編號已有待確認訂單，請等候核實，毋須重複提交。", order_id: dup.id });
+    }
+
     const familyGroupId = b.family_group_id || null;
     if (familyGroupId) {
       const g = db.prepare("SELECT * FROM family_groups WHERE id=?").get(familyGroupId);
@@ -307,17 +315,32 @@ router.post(
       const paymentRef = String((req.body || {}).payment_ref || order.reference || "").trim();
       if (paymentRef.length < 3) return res.status(400).json({ success: false, error: "缺少入數參考" });
 
-      const r = passes.fulfillPassPurchase(db, {
-        userId: order.user_id,
-        planId: plan.id,
-        familyGroupId: order.family_group_id,
-        paymentIntentId: "fps_" + order.id,
-        sessionId: order.id,
-      });
-      if (!r.ok) return res.status(400).json({ success: false, error: r.error });
-      db.prepare(
-        "UPDATE pass_purchase_orders SET status='confirmed', confirmed_by=?, confirmed_at=datetime('now'), payment_ref=? WHERE id=? AND status='pending'",
-      ).run(req.user.id, paymentRef, order.id);
+      // 先原子搶單（防止兩個管理員／雙擊同時確認同一張單），失敗即回滾
+      let r;
+      try {
+        r = db.transaction(() => {
+          const claim = db.prepare(
+            "UPDATE pass_purchase_orders SET status='confirmed', confirmed_by=?, confirmed_at=datetime('now'), payment_ref=? WHERE id=? AND status='pending'",
+          ).run(req.user.id, paymentRef, order.id);
+          if (!claim.changes) throw Object.assign(new Error("ALREADY_PROCESSED"), { code: "ALREADY_PROCESSED" });
+          // 實付金額以落單時鎖定嘅 amount_cents 為準（plan 加價／減價都唔會影響已入數嘅單）
+          const out = passes.fulfillPassPurchase(db, {
+            userId: order.user_id,
+            planId: plan.id,
+            familyGroupId: order.family_group_id,
+            paymentIntentId: "fps_" + order.id,
+            sessionId: order.id,
+            pricePaid: Number(order.amount_cents) / 100,
+          });
+          if (!out.ok) throw Object.assign(new Error(out.error), { code: out.error });
+          return out;
+        })();
+      } catch (e) {
+        if (e.code === "ALREADY_PROCESSED") {
+          return res.status(409).json({ success: false, error: "此單已由其他人確認" });
+        }
+        return res.status(400).json({ success: false, error: e.message });
+      }
       try {
         audit({
           actionType: "pass.fps_order_confirmed",

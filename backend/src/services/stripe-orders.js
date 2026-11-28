@@ -60,6 +60,15 @@ function grantCreditsPack(session) {
   const total = pack.credits + pack.bonus;
   const orderId = uuidv4();
 
+  // 🔒 同一個 Stripe session 只可以有一筆點數入賬（webhook + 回跳同時到都唔會重複）
+  try {
+    db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS ux_credit_topup_stripe_ref ON credit_topup_orders(reference) WHERE method='stripe'",
+    );
+  } catch (e) {
+    console.error("[STRIPE] unique index skipped:", e.message);
+  }
+
   const tx = db.transaction(() => {
     db.prepare(
       `INSERT INTO credit_topup_orders
@@ -82,7 +91,14 @@ function grantCreditsPack(session) {
        VALUES (?, ?, 'credits_topup', ?, 'stripe', ?)`,
     ).run(uuidv4(), userId, pack.amount_hkd, `${pack.name}：${total} Credits（${sessionId}）`);
   });
-  tx();
+  try {
+    tx();
+  } catch (e) {
+    if (String(e.code || "").startsWith("SQLITE_CONSTRAINT") || /UNIQUE constraint failed/i.test(e.message || "")) {
+      return { ok: true, already: true };
+    }
+    throw e;
+  }
 
   try {
     writeBlock({ entityType: "credit_topup", entityId: orderId, data: { user_id: userId, pack: pack.id, amount: pack.amount_hkd, credits: total, stripe_session: sessionId } });
@@ -123,6 +139,13 @@ function grantMembership(session) {
   const membershipId = uuidv4();
 
   const tx = db.transaction(() => {
+    // 🔒 原子搶單：webhook 同回跳同時到，只有一個會入賬（另一個 changes=0 → already）
+    const claim = db.prepare(
+      `UPDATE membership_orders SET status='confirmed', admin_id=?, confirmed_at=datetime('now'), note=?
+       WHERE id=? AND status='pending'`,
+    ).run(userId, "Stripe 自動確認", order.id);
+    if (!claim.changes) throw Object.assign(new Error("ALREADY_PROCESSED"), { code: "ALREADY_PROCESSED" });
+
     db.prepare(
       `INSERT INTO memberships (id, user_id, type, price_hkd, credits_granted, start_date, end_date)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -146,12 +169,13 @@ function grantMembership(session) {
        VALUES (?, ?, 'membership', ?, 'stripe', ?)`,
     ).run(uuidv4(), order.user_id, order.price_hkd, `會籍 ${order.plan_key}（${sessionId}）`);
 
-    db.prepare(
-      `UPDATE membership_orders SET status='confirmed', admin_id=?, confirmed_at=datetime('now'), note=?
-       WHERE id=? AND status='pending'`,
-    ).run(userId, "Stripe 自動確認", order.id);
   });
-  tx();
+  try {
+    tx();
+  } catch (e) {
+    if (e.code === "ALREADY_PROCESSED") return { ok: true, already: true };
+    throw e;
+  }
 
   return { ok: true, membership_id: membershipId };
 }

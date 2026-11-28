@@ -364,6 +364,9 @@ function fulfillPassPurchase(db, opts) {
   const phone = normalizePhone(user.phone);
   if (!/^[4-9]\d{7}$/.test(phone)) return { ok: false, error: "USER_PHONE_INVALID" };
 
+  // 實付金額：FPS 單以落單時鎖定嘅金額為準；Stripe 由 plan 價（已核對 session.amount_total）
+  const paidHkd = Number(opts.pricePaid) > 0 ? Number(opts.pricePaid) : plan.price_cents / 100;
+
   let familyGroupId = opts.familyGroupId || null;
   if (familyGroupId) {
     const g = db.prepare("SELECT * FROM family_groups WHERE id = ?").get(familyGroupId);
@@ -390,7 +393,7 @@ function fulfillPassPurchase(db, opts) {
     user.name || "學員",
     plan.units,
     plan.units,
-    plan.price_cents / 100,
+    paidHkd,
     expiresAt,
     `online:${plan.id}`,
     userId,

@@ -29,6 +29,7 @@ ok(mo.includes('"/admin/pending"'), "管理員待確認");
 ok(mo.includes('"/admin/:id/confirm"'), "管理員確認");
 ok(mo.includes('"/admin/:id/reject"'), "管理員拒絕");
 const confirmPart = mo.slice(mo.indexOf('"/admin/:id/confirm"'));
+ok(confirmPart.indexOf("ALREADY_PROCESSED") > 0 && confirmPart.indexOf("ALREADY_PROCESSED") < confirmPart.indexOf("INSERT INTO memberships"), "確認會籍先原子搶單（防雙擊／兩個管理員重複開通）");
 ok(confirmPart.indexOf("INSERT INTO memberships") > 0, "會籍只喺確認時建立");
 ok(confirmPart.includes("grantEntitlements"), "確認時授予 entitlements");
 ok(confirmPart.includes("writeBlock"), "確認時寫 blockchain audit");
@@ -39,6 +40,9 @@ const init = fs.readFileSync(path.join(root, "src/config/init-db.js"), "utf8");
 ok(init.includes("membership_orders"), "init-db 建 membership_orders 表");
 const index = fs.readFileSync(path.join(root, "src/index.js"), "utf8");
 ok(index.includes('app.use("/api/membership-orders"'), "route 已 mount");
+const so = fs.readFileSync(path.join(root, "src/services/stripe-orders.js"), "utf8");
+ok(/ALREADY_PROCESSED/.test(so) && so.indexOf("ALREADY_PROCESSED") < so.indexOf("INSERT INTO memberships"), "Stripe webhook／回跳並發只會入賬一次");
+ok(/ux_credit_topup_stripe_ref/.test(so), "Stripe 點數包以 session 唯一索引防重複入賬");
 
 console.log("── 前端 ──");
 const page = fs.readFileSync(path.join(web, "membership.html"), "utf8");

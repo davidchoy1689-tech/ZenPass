@@ -219,6 +219,15 @@ function runMigrations() {
       ON pending_ops(user_id, scope, payload_hash) WHERE status='pending';
     CREATE INDEX IF NOT EXISTS idx_pending_ops_expiry ON pending_ops(expires_at);
   `);
+
+  // 同一個 Stripe session 只可以入賬一次（webhook 同前端回跳並發）
+  try {
+    db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS ux_credit_topup_stripe_ref ON credit_topup_orders(reference) WHERE method='stripe'",
+    );
+  } catch (e) {
+    console.error("[MIGRATE] ux_credit_topup_stripe_ref skipped:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

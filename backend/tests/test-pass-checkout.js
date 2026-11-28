@@ -77,6 +77,8 @@ const fps = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4
 ok(fps.ok && fps.pass.family_group_id === "fg1", "FPS 確認後用同一函數發家庭 Pass");
 const fps2 = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4", familyGroupId: "fg1", paymentIntentId: "fps_order_1" });
 ok(fps2.ok && fps2.duplicated, "FPS 重複確認不會重複發卡");
+const fpsPrice = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4", paymentIntentId: "fps_order_price", pricePaid: 500 });
+ok(fpsPrice.ok && Number(db.prepare("SELECT price_paid FROM user_passes WHERE id=?").get(fpsPrice.pass.id).price_paid) === 500, "FPS 單以落單時金額入賬（plan 改價不影響）");
 
 console.log("🧪 6. API / Webhook / 前端接線");
 const fs = require("fs");
@@ -85,6 +87,7 @@ ok(/create-checkout/.test(route) && /complete-checkout/.test(route), "Pass 購�
 ok(/session\.payment_status !== "paid"/.test(route), "回跳會驗證 Stripe 已付款");
 ok(/session\.amount_total\) !== plan\.price_cents/.test(route), "會驗證實付金額");
 ok(/fps-order/.test(route) && /admin\/orders\/:id\/confirm/.test(route), "FPS 落單／後台確認 API 已存在");
+ok(/DUPLICATE_ORDER/.test(route) && /ALREADY_PROCESSED/.test(route), "FPS 單防重複提交＋原子確認");
 ok(/checkout\/create-intent/.test(route) && /checkout\/complete/.test(route), "規格 PaymentIntent 端點已存在");
 ok(/automatic_payment_methods/.test(route), "PaymentIntent 啟用 Apple Pay／自動支付方式");
 const pay = fs.readFileSync(path.join(__dirname, "../src/routes/payments.js"), "utf8");
