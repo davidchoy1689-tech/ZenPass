@@ -282,7 +282,7 @@ function releaseExpiredHolds(db, scheduleId) {
        )`,
     )
     .all(scheduleId);
-  if (!expiredRows.length) return { changes: 0 };
+  if (!expiredRows.length) return { changes: 0, seats: 0 };
   const seats = expiredRows.reduce((s, r) => s + Math.max(1, Number(r.group_size) || 1), 0);
   const ids = expiredRows.map((r) => r.id);
   const placeholders = ids.map(() => "?").join(",");
@@ -298,7 +298,7 @@ function releaseExpiredHolds(db, scheduleId) {
       "UPDATE class_schedules SET enrolled_count = MAX(0, enrolled_count - ?) WHERE id = ?",
     ).run(seats, scheduleId);
   }
-  return expiredHolds;
+  return { changes: expiredHolds.changes, seats };
 }
 
 function incrementEnrolledCount(db, scheduleId, seats = 1) {

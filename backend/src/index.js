@@ -555,10 +555,12 @@ function cleanupExpiredBookings() {
     .map((r) => r.schedule_id)
     .filter(Boolean);
   let released = 0;
+  const freed = [];
   for (const sid of schedules) {
     try {
       const r = releaseExpiredHolds(db, sid);
       released += r.changes || 0;
+      if (r.seats > 0) freed.push({ sid, seats: r.seats });
     } catch (e) {
       console.error("🧹 releaseExpiredHolds failed:", sid, e.message);
     }
@@ -566,6 +568,13 @@ function cleanupExpiredBookings() {
 
   if (released > 0) {
     console.log("🧹 清理了 " + released + " 個過期未付款預約");
+    // 座位已釋放：通知候補（以前過期釋放完全唔通知，候補永遠唔知有位）
+    try {
+      const { autoNotifyOnCancel } = require("./routes/waitlist");
+      for (const f of freed) autoNotifyOnCancel(f.sid, f.seats);
+    } catch (e) {
+      console.error("🧹 waitlist notify failed:", e.message);
+    }
   }
   // ⚠️ 已提交 FPS／PayMe 證明嘅單一律唔自動取消：客人可能已入數，
   // 要等 Admin 核實（後台「待核收款」有提醒）。
