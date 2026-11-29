@@ -1138,9 +1138,11 @@ function createBooking(req, options = {}) {
   let corporateDeduction = null;
   let usedCredits = null;
   let groupInviteCode = null;
-  const clsPricing = db
-    .prepare("SELECT price_hkd, credits_cost FROM classes WHERE id = ?")
-    .get(class_id);
+  // 💰 人手調價優先（後台可隨時改；冇調價就用原價）
+  const _eff = require("./effective-price").getEffective(db, class_id);
+  const clsPricing = _eff
+    ? { price_hkd: _eff.price_hkd, credits_cost: _eff.credits_cost }
+    : db.prepare("SELECT price_hkd, credits_cost FROM classes WHERE id = ?").get(class_id);
 
   // 🔒 2026-10-19：只有真正免費（HK$0 + 0 credits）嘅活動可以用 free 預約
   if (payment_type === "free") {

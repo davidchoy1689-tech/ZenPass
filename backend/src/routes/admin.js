@@ -1866,6 +1866,72 @@ router.get("/wallets", authenticateToken, requirePermission("finance.view"), (re
   }
 });
 
+// ===== 人手調價（2026-11-30）：GET 清單 / POST 設定 / DELETE 清除 =====
+router.get("/pricing/manual", authenticateToken, requirePermission("finance.pricing.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const ep = require("../services/effective-price");
+    ep.ensureColumns(db);
+    const rows = db.prepare(
+      `SELECT c.id, c.title, c.credits_cost, c.price_hkd, c.manual_credits_cost, c.manual_price_hkd,
+              c.manual_price_note, c.manual_price_at, c.status,
+              (SELECT MIN(s.start_time) FROM class_schedules s WHERE s.class_id=c.id AND datetime(s.start_time)>datetime('now')) AS next_session
+         FROM classes c WHERE COALESCE(c.status,'active') <> 'deleted'
+         ORDER BY (c.manual_credits_cost IS NULL), c.title LIMIT 200`).all();
+    res.json({
+      success: true,
+      items: rows.map((r) => ({
+        id: r.id, title: r.title, credits: Number(r.credits_cost) || 0, price_hkd: Number(r.price_hkd) || 0,
+        manual_credits: r.manual_credits_cost != null ? Number(r.manual_credits_cost) : null,
+        manual_price_hkd: r.manual_price_hkd != null ? Number(r.manual_price_hkd) : null,
+        manual_note: r.manual_price_note || null, manual_at: r.manual_price_at || null,
+        next_session: r.next_session || null,
+      })),
+    });
+  } catch (e) {
+    console.error("[PRICING MANUAL] list:", e.message);
+    res.status(500).json({ success: false, error: "讀取失敗" });
+  }
+});
+
+router.post("/pricing/manual", authenticateToken, requirePermission("finance.pricing.write"), (req, res) => {
+  try {
+    const db = getDb();
+    const ep = require("../services/effective-price");
+    const { class_id, credits, price, note } = req.body || {};
+    if (!class_id) return res.status(400).json({ success: false, error: "缺少 class_id" });
+    const out = ep.setManual(db, class_id, { credits, price, note, by: req.user.id });
+    try {
+      const { writeBlock } = require("../services/blockchain-audit");
+      writeBlock({ entityType: "class_manual_price", entityId: class_id, data: { credits: out.credits_cost, price_hkd: out.price_hkd, by: req.user.id, note: note || null } });
+    } catch (e) {}
+    try {
+      db.prepare(`INSERT INTO audit_log (id, action_type, entity_type, entity_id, user_id, new_values, description, created_at)
+                  VALUES (?, 'pricing.manual_set', 'class', ?, ?, ?, ?, datetime('now'))`)
+        .run(require("crypto").randomUUID(), class_id, req.user.id, JSON.stringify({ credits: out.credits_cost, price_hkd: out.price_hkd, note: note || null }), "人手調價");
+    } catch (e) {}
+    res.json({ success: true, item: out });
+  } catch (e) {
+    console.error("[PRICING MANUAL] set:", e.message);
+    res.status(400).json({ success: false, error: e.message || "設定失敗" });
+  }
+});
+
+router.delete("/pricing/manual/:id", authenticateToken, requirePermission("finance.pricing.write"), (req, res) => {
+  try {
+    const db = getDb();
+    const out = require("../services/effective-price").clearManual(db, req.params.id);
+    try {
+      db.prepare(`INSERT INTO audit_log (id, action_type, entity_type, entity_id, user_id, new_values, description, created_at)
+                  VALUES (?, 'pricing.manual_clear', 'class', ?, ?, '{}', '清除人手調價', datetime('now'))`)
+        .run(require("crypto").randomUUID(), req.params.id, req.user.id);
+    } catch (e) {}
+    res.json({ success: true, item: out });
+  } catch (e) {
+    res.status(400).json({ success: false, error: e.message || "清除失敗" });
+  }
+});
+
 // ===== GET /api/admin/pricing/preview — 動態定價試算（唯讀；未啟用）=====
 router.get("/pricing/preview", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {

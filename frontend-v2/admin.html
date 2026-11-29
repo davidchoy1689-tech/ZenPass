@@ -1850,7 +1850,32 @@
       const groups = (r.data && r.data.categories) || {};
       const cats = Object.keys(groups);
       if (!cats.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無定價資料。</div></div>`; return; }
-      panel().innerHTML = dynHtml + cats.map((cat) => {
+      // ✍️ 人手調價（可隨時改，唔受動態定價影響）
+      let manualHtml = "";
+      try {
+        const mr = await api.get("/admin/pricing/manual");
+        const items = (mr && mr.data && mr.data.items) || [];
+        if (items.length) {
+          manualHtml = `<div class="card" style="margin-bottom:12px"><div class="body">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <b>✍️ 人手調價</b>
+              <span class="kv" style="font-size:12px">直接覆寫 Credits（人手價優先於動態定價）；留空＝用原價</span>
+            </div>
+            <div style="margin-top:10px;max-height:340px;overflow:auto">
+              ${items.map((it) => `<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+                <span style="flex:1 1 160px;min-width:140px">${esc2(it.title)}${it.manual_credits != null ? ' <span class="pill ok">人手 ' + it.manual_credits + ' cr</span>' : ''}</span>
+                <span class="kv" style="flex:0 0 auto;font-size:11.5px">原價 ${it.credits} cr / HK$${it.price_hkd}</span>
+                <input data-mc="${esc2(it.id)}" type="number" min="1" max="100" step="1" value="${it.manual_credits != null ? it.manual_credits : ""}" placeholder="cr" style="width:74px;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:12px" />
+                <input data-mn="${esc2(it.id)}" value="${esc2(it.manual_note || "")}" placeholder="原因（選填）" style="flex:1 1 120px;min-width:100px;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:12px" />
+                <button class="btn btn-primary" data-msave="${esc2(it.id)}" style="padding:6px 10px;font-size:12px">套用</button>
+                <button class="btn btn-ghost" data-mclear="${esc2(it.id)}" style="padding:6px 10px;font-size:12px">清除</button>
+              </div>`).join("")}
+            </div>
+          </div></div>`;
+        }
+      } catch (e) {}
+
+      panel().innerHTML = manualHtml + dynHtml + cats.map((cat) => {
         const items = groups[cat] || [];
         return `<div class="card" style="margin-bottom:12px"><div class="body">
           <b style="text-transform:capitalize">${esc2(cat)}</b>
@@ -1861,6 +1886,24 @@
           </div>`).join("")}
         </div></div>`;
       }).join("") + (can("finance.pricing.write") ? `<button class="btn btn-primary btn-block" id="savePricing" type="button">💾 儲存定價</button>` : `<div class="kv center" style="margin-top:8px">🔒 你冇修改定價權限（唯讀）</div>`);
+      panel().querySelectorAll("[data-msave]").forEach((b) => (b.onclick = async () => {
+        const id = b.dataset.msave;
+        const cr = panel().querySelector('[data-mc="' + CSS.escape(id) + '"]');
+        const nt = panel().querySelector('[data-mn="' + CSS.escape(id) + '"]');
+        if (!cr || !cr.value) { alert("請輸入 Credits"); return; }
+        b.disabled = true;
+        const rr = await api.post("/admin/pricing/manual", { class_id: id, credits: Number(cr.value), note: (nt && nt.value) || "" });
+        b.disabled = false;
+        if (rr.ok && rr.data && rr.data.success !== false) { alert("✅ 已套用 " + cr.value + " cr"); load(); }
+        else alert((rr.data && rr.data.error) || "設定失敗");
+      }));
+      panel().querySelectorAll("[data-mclear]").forEach((b) => (b.onclick = async () => {
+        if (!confirm("確定清除人手調價，回復原價？")) return;
+        const rr = await api.del("/admin/pricing/manual/" + encodeURIComponent(b.dataset.mclear));
+        if (rr.ok && rr.data && rr.data.success !== false) { alert("✅ 已清除"); load(); }
+        else alert((rr.data && rr.data.error) || "清除失敗");
+      }));
+
       if (!can("finance.pricing.write")) {
         panel().querySelectorAll("[data-pk]").forEach((el) => { el.disabled = true; el.style.background = "#f1f5f9"; });
         return;
