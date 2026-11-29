@@ -132,5 +132,12 @@ ok(/num\(s\.price_hkd\) == null \? "—"/.test(sched), "冇價錢時收益顯示
 ok(/ev\.title \|\| "課堂"/.test(cal), "日曆 chip 冇標題時顯示「課堂」");
 ok(/hmOf\(ev\) \|\| "時間待定"/.test(cal), "當日面板冇時間顯示「時間待定」");
 
+console.log("\n🧪 14. 執教堂數 — 冇數據顯示 0");
+ok(/\$\{Number\(d\.total_sessions\) \|\| 0\}/.test(earn), "執教課堂數冇資料顯示 0（唔係 undefined）");
+ok(/\$\{Number\(d\.total_hours\) \|\| 0\} 小時/.test(earn), "執教小時冇資料顯示 0");
+ok(/\$\{Number\(d\.total_attended_students\) \|\| 0\}/.test(earn), "服務學員人次冇資料顯示 0");
+ok(/total_sessions: N\(src\.total_sessions\)/.test(earn) && /const N = \(v\) =>/.test(earn), "收入月結載入時正規化所有數字（預設 0）");
+ok(/class="cs-s">' \+ cnt \+ " 堂</.test(cal), "日曆收入摘要顯示堂數（0 堂都會顯示）");
+
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
 process.exit(bad === 0 ? 0 : 1);

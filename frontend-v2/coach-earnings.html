@@ -175,7 +175,31 @@
     const m = $("month").value || hktMonth();
     const r = await api.get("/coach/earnings/summary?month=" + encodeURIComponent(m));
     if (!r.ok) { $("rows").innerHTML = `<div class="e-empty">${esc((r.data && r.data.error) || "讀取失敗")}</div>`; return; }
-    DATA = r.data;
+    // 🧽 正規化：冇數字就當 0（避免 undefined / 空白）
+    const N = (v) => { const n = Number(v); return isNaN(n) ? 0 : n; };
+    const src = r.data || {};
+    DATA = Object.assign({}, src, {
+      total_sessions: N(src.total_sessions),
+      total_hours: N(src.total_hours),
+      total_attended_students: N(src.total_attended_students),
+      total_earned: N(src.total_earned),
+      net_payout: N(src.net_payout),
+      cash_collected: N(src.cash_collected),
+      pending_payout: N(src.pending_payout),
+      paid_payout: N(src.paid_payout),
+      affiliate_passive: N(src.affiliate_passive),
+      cash_count: N(src.cash_count),
+      fps_count: N(src.fps_count),
+      own_student_count: N(src.own_student_count),
+      affiliate_students_count: N(src.affiliate_students_count),
+      sessions_breakdown: (src.sessions_breakdown || []).map((x) => Object.assign({}, x, {
+        attended_count: N(x.attended_count),
+        own_student_count: N(x.own_student_count),
+        platform_student_count: N(x.platform_student_count),
+        session_payout: N(x.session_payout),
+      })),
+      affiliate_recent: src.affiliate_recent || [],
+    });
     render();
     const p = await api.get("/coach/earnings/payouts");
     PAYOUTS = p.ok && p.data && Array.isArray(p.data.data) ? p.data.data : [];
@@ -326,8 +350,8 @@
       <div class="kpi hero"><div class="k">本月總預計發放</div><div class="v">${hkd(d.total_earned)}</div><div class="s">80% 底薪 + 20% 自有補足 · 以出席人次計</div></div>
       <div class="kpi"><div class="k">💡 預計 FPS 自動入數</div><div class="v" style="color:#0F766E">${hkd(d.net_payout)}</div><div class="s">現場現金已由教練直接收取，平台唔再出糧 · 現金 ${Number(d.cash_count) || 0} 筆 / FPS ${Number(d.fps_count) || 0} 筆</div></div>
       <div class="kpi"><div class="k">💵 現場實收（教練已袋）</div><div class="v" style="color:#B45309">${hkd(d.cash_collected)}</div><div class="s">現金由教練直接收取（只作紀錄，不計平台出糧）</div></div>
-      <div class="kpi"><div class="k">⏱️ 執教課堂數</div><div class="v">${d.total_sessions}</div><div class="s">${(d.total_hours || 0)} 小時 · 有出席紀錄嘅班次</div></div>
-      <div class="kpi"><div class="k">👥 服務學員人次</div><div class="v">${d.total_attended_students}</div><div class="s">其中 👑 自有 ${Number(d.own_student_count) || 0} 人次</div></div>
+      <div class="kpi"><div class="k">⏱️ 執教課堂數</div><div class="v">${Number(d.total_sessions) || 0}</div><div class="s">${Number(d.total_hours) || 0} 小時 · 有出席紀錄嘅班次</div></div>
+      <div class="kpi"><div class="k">👥 服務學員人次</div><div class="v">${Number(d.total_attended_students) || 0}</div><div class="s">其中 👑 自有 ${Number(d.own_student_count) || 0} 人次</div></div>
       <div class="kpi"><div class="k">🟢 下次發放日</div><div class="v" style="font-size:15px;line-height:1.35;word-break:break-word">${esc(d.next_payout_label || "—")}</div><div class="s">待出帳 ${hkd(d.pending_payout)} · 已出帳 ${hkd(d.paid_payout)}</div></div>
       <div class="kpi hero gold"><div class="k"><span class="sub-tag">終身鎖定</span>💎 跨界被動分佣 (5%)</div><div class="v">${hkd(d.affiliate_passive)}</div><div class="s">來自 ${Number(d.affiliate_students_count) || 0} 位已鎖定學員跨班消費 · 平台提撥零扣減</div></div>
     `;
@@ -337,7 +361,7 @@
     $("rows").innerHTML = rows.map((r) => `
       <div class="e-row">
         <div class="top"><div><div class="t">${esc(r.course_title)}</div>
-        <div class="m">${esc(r.date)} · ${esc(r.venue || "")} · 實到 ${r.attended_count} 人（👑 自有 ${r.own_student_count || 0} · 100% ｜ 平台 ${r.platform_student_count || 0}）</div></div>
+        <div class="m">${esc(r.date)} · ${esc(r.venue || "")} · 實到 ${Number(r.attended_count) || 0} 人（👑 自有 ${r.own_student_count || 0} · 100% ｜ 平台 ${r.platform_student_count || 0}）</div></div>
         <div class="amt">${hkd(r.session_payout)}<div style="font-size:10px;color:#94A3B8;font-weight:700">本堂實收</div></div></div>
         <span class="pill ${r.status === "paid" ? "paid" : "pending"}">${r.status === "paid" ? "已核實 · 已出帳" : "待出帳"}</span>
         ${r.own_student_count ? `<span class="own-tag">👑 自有學生 ${r.own_student_count} 人 · 100% · 省下平台費 ${hkd(r.saved_platform_fee)}</span>` : ""}
