@@ -1044,7 +1044,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
       .prepare(
         `
       SELECT 
-        cs.id as schedule_id, cs.class_id, cs.start_time, cs.studio_id,
+        cs.id as schedule_id, cs.class_id, cs.start_time, cs.end_time, cs.studio_id,
         c.title as class_title, c.price_hkd, c.coach_id,
         COALESCE(cs.coach_override_id, c.coach_id) as actual_coach_id,
         u.commission_rate
@@ -1101,6 +1101,11 @@ function syncCoachEarningsForSchedule(scheduleId) {
       totalCents += seat;
       coachNetCents += Math.floor(seat * rate);
     }
+    // ⏱️ 2026-11-29：「上完堂才入帳」——未完堂只記 pending，不入錢包
+    const _endMs = new Date(String(info.end_time || "").replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(info.end_time || "")) ? "" : "Z")).getTime();
+    const endPassed = !isNaN(_endMs) ? _endMs <= Date.now() : false;
+    const earnStatus = enrolled > 0 ? (endPassed ? "approved" : "pending") : "cancelled";
+
     const settle = {
       unitCents,
       totalCents,
@@ -1128,14 +1133,14 @@ function syncCoachEarningsForSchedule(scheduleId) {
         UPDATE coach_earnings SET 
           enrolled_count = ?, gross_amount = ?, net_amount = ?, commission_rate = ?,
           unit_price_cents = ?, gross_amount_cents = ?, net_amount_cents = ?,
-          status = CASE WHEN ? > 0 THEN 'approved' ELSE 'cancelled' END,
+          status = ?,
           updated_at = datetime('now')
         WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') IN ('primary','class_teaching')
       `,
       ).run(
         enrolled, gross, net, baseRate,
         settle.unitCents, settle.totalCents, settle.coachNetCents,
-        enrolled, scheduleId, info.actual_coach_id,
+        earnStatus, scheduleId, info.actual_coach_id,
       );
       earningId = existing.id;
     } else if (enrolled > 0) {
@@ -1151,7 +1156,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
           (id, coach_id, schedule_id, class_id, class_title, date, enrolled_count,
            unit_price, gross_amount, commission_rate, net_amount, status, earning_type,
            unit_price_cents, gross_amount_cents, net_amount_cents)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', 'primary', ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'primary', ?, ?, ?)
       `,
       ).run(
         earningId,
@@ -1165,6 +1170,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
         gross,
         baseRate,
         net,
+        earnStatus,
         settle.unitCents,
         settle.totalCents,
         settle.coachNetCents,
@@ -1211,7 +1217,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
       console.error("⚠️ Blockchain write failed (earnings sync):", bcErr.message);
     }
 
-    if (enrolled > 0 && earningId) {
+    if (enrolled > 0 && earningId && endPassed) {
       try {
         const walletService = require("../services/wallet-service");
         const classTime = (info.start_time || "").split("T");

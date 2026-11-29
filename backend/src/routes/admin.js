@@ -372,6 +372,11 @@ router.post(
           WHERE id = ?`,
       ).run(b.id);
 
+      // 💸 退款後向教練回沖（已入帳才會有動作；冪等）
+      try {
+        require("../services/coach-clawback").clawbackForBooking(db, b.id, "refund", req.user.id);
+      } catch (e) { console.error("[CLAWBACK] refund:", e.message); }
+
       try {
         const { sendNotification } = require("../services/notification");
         sendNotification("booking.refunded", {

@@ -2104,6 +2104,11 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
     }
   }
 
+  // 💸 已入帳後取消：向教練回沖（唔會負數，欠款自動記錄）
+  try {
+    require("./coach-clawback").clawbackForBooking(db, booking.id, "cancel", req.user && req.user.id);
+  } catch (e) { console.error("[CLAWBACK] cancel:", e.message); }
+
   // Refund money if paid（按政策扣減）
   // ⚠️ Credits／Pass 已經喺上面用 Credits／堂數退回，唔可以再開現金退款，
   //    否則客人會同時收返 Credits 同 FPS 現金（雙重退款）。

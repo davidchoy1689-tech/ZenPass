@@ -97,13 +97,17 @@ function dataSyncChecks(db) {
     { bookings: bk, transactions: tx, diff: Math.round((bk - tx) * 100) / 100 });
 
   // 2) 錢包 class_income vs 已核准教練收入
+  // 淨入帳 = class_income + 回沖 adjustment（同一 coach_earning_id）
   const wallet = scalar(
     db,
-    `SELECT COALESCE(SUM(amount),0) v FROM wallet_transactions WHERE type='class_income'`,
+    `SELECT COALESCE(SUM(w.amount),0) v FROM wallet_transactions w
+      WHERE w.type IN ('class_income','adjustment') AND w.coach_earning_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM coach_earnings ce WHERE ce.id = w.coach_earning_id AND ce.voided_at IS NOT NULL)`,
   );
   const earnings = scalar(
     db,
-    `SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status IN ('approved','paid')`,
+    `SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings
+      WHERE status IN ('approved','paid') AND voided_at IS NULL`,
   );
   add("wallet_earnings", "教練錢包 vs 已核准收入", Math.abs(wallet - earnings) > 0.01,
     { wallet: Math.round(wallet * 100) / 100, approved_earnings: Math.round(earnings * 100) / 100, diff: Math.round((wallet - earnings) * 100) / 100 });
@@ -112,8 +116,9 @@ function dataSyncChecks(db) {
   const credited_cancelled = scalar(
     db,
     `SELECT COUNT(*) v FROM coach_earnings ce
-      WHERE ce.status='cancelled'
-        AND EXISTS (SELECT 1 FROM wallet_transactions w WHERE w.coach_earning_id = ce.id AND w.type='class_income')`,
+      WHERE ce.status='cancelled' AND ce.voided_at IS NULL
+        AND EXISTS (SELECT 1 FROM wallet_transactions w WHERE w.coach_earning_id = ce.id AND w.type='class_income')
+        AND NOT EXISTS (SELECT 1 FROM coach_clawbacks cc WHERE cc.coach_earning_id = ce.id)`,
   );
   add("refund_clawback", "已入帳但收入已取消（需回沖）", credited_cancelled > 0, { count: credited_cancelled });
 

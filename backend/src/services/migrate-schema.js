@@ -229,6 +229,10 @@ function runMigrations() {
     console.error("[MIGRATE] ux_credit_topup_stripe_ref skipped:", e.message);
   }
 
+  // 2026-11-29：舊測試收入作廢標記（唔刪紀錄，只排除出報表）
+  addColumnIfMissing(db, "coach_earnings", "voided_at", "TEXT");
+  addColumnIfMissing(db, "coach_earnings", "void_reason", "TEXT");
+
   // 2026-11-29：Credits 取消時被沒收嘅堂數（cancellation_fee 只計現金）
   addColumnIfMissing(db, "bookings", "credits_forfeited", "REAL DEFAULT 0");
 
