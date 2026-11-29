@@ -721,6 +721,28 @@ router.post("/commission", authenticateToken, requirePermission("finance.pricing
   }
 });
 
+// ===== GET /api/admin/classes/pending-open — 待開放預約課程 =====
+router.get("/classes/pending-open", authenticateToken, requirePermission("ops.class.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const rows = db.prepare(
+      `SELECT c.id, COALESCE(NULLIF(c.title,''),'課程') AS title, c.price_hkd, c.credits_cost,
+              c.venue_name, c.district, c.created_at,
+              COALESCE(NULLIF(u.name,''), u.email, '') AS coach_name,
+              (SELECT MIN(cs.start_time) FROM class_schedules cs
+                WHERE cs.class_id = c.id AND datetime(cs.start_time) > datetime('now') AND cs.status='available') AS next_session,
+              (SELECT COUNT(*) FROM class_schedules cs
+                WHERE cs.class_id = c.id AND datetime(cs.start_time) > datetime('now') AND cs.status='available') AS upcoming
+         FROM classes c LEFT JOIN users u ON u.id = c.coach_id
+        WHERE COALESCE(c.booking_open,0) = 0 AND COALESCE(c.status,'active') <> 'deleted'
+        ORDER BY c.created_at DESC LIMIT 50`).all();
+    res.json({ success: true, count: rows.length, classes: rows });
+  } catch (err) {
+    console.error("[PENDING OPEN] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取失敗" });
+  }
+});
+
 // ===== POST /api/admin/classes/:id/open — 開通／暫停教練自建班別（booking_open）=====
 router.post("/classes/:id/open", authenticateToken, requirePermission("ops.class.write"), (req, res) => {
   try {

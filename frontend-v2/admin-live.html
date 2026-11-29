@@ -217,6 +217,10 @@
     .di .amt{flex:none;font-size:12px;font-weight:900;color:#8EEBC6;font-variant-numeric:tabular-nums}
     .di .go{flex:none;color:var(--dim2);font-size:14px}
 
+    .obtn{border:1px solid rgba(52,211,153,.45);background:rgba(52,211,153,.14);color:#A7F3D0;
+      border-radius:999px;font:inherit;font-size:11.5px;font-weight:900;padding:6px 12px;cursor:pointer;white-space:nowrap}
+    .obtn:hover{background:rgba(52,211,153,.24)}
+    .obtn:disabled{opacity:.5;cursor:default}
     .empty{color:var(--dim2);font-size:12px;padding:18px 0;text-align:center}
     .foot{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
     .foot a{color:var(--dim);font-size:11.5px;font-weight:800;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 13px;transition:.16s}
@@ -298,6 +302,12 @@
       <div class="sub">班堂實付 ＋ 其他收入 − 退款</div>
       <div id="mix"></div>
     </div>
+  </div>
+
+  <div class="card" id="cardOpen" style="margin-bottom:12px">
+    <h2>⏳ 待開放預約</h2>
+    <div class="sub" id="openSub">新開班預設唔收單 · 撳一下就開放</div>
+    <div id="openList"><div class="empty">載入中…</div></div>
   </div>
 
   <div class="grid g2">
@@ -747,6 +757,54 @@
       </div>`).join("");
   }
 
+  async function loadPendingOpen() {
+    const box = $("openList");
+    const r = await api.get("/admin/classes/pending-open").catch(() => null);
+    const d = r && r.data;
+    if (!r || !r.ok || !d || !d.success) {
+      box.innerHTML = '<div class="empty">讀取失敗（需要課程查看權限）</div>';
+      setPrev("cardOpen", "讀取失敗");
+      return;
+    }
+    const rows = d.classes || [];
+    if (!rows.length) {
+      box.innerHTML = '<div class="empty">✅ 全部課程已開放預約</div>';
+      setPrev("cardOpen", "✅ 全部已開放（0 個待開放）");
+      return;
+    }
+    setPrev("cardOpen", rows.length + " 個課程未開放 · 客人見到「暫未開放預約」");
+    const canWrite = true;
+    box.innerHTML =
+      `<div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+        <button class="obtn" id="openAllBtn">🔓 全部開放（${rows.length}）</button>
+      </div>` +
+      rows.slice(0, 8).map((c) => `
+      <div class="rank" style="border-bottom:1px solid rgba(148,180,214,.09)">
+        <span class="nm">${esc(c.title)}<span style="color:var(--dim2);font-weight:700;font-size:10.5px"> · ${esc(c.coach_name || "—")}${c.next_session ? " · 下一堂 " + esc(String(c.next_session).slice(5, 16)) : " · 未排班"}</span></span>
+        <span class="amt" style="flex:0 0 auto;margin-right:8px">${money2(c.price_hkd)}</span>
+        <button class="obtn" data-open-id="${esc(c.id)}">開放</button>
+      </div>`).join("") +
+      (rows.length > 8 ? `<div class="empty">仲有 ${rows.length - 8} 個…（去營運中心睇全部）</div>` : "");
+
+    box.querySelectorAll("[data-open-id]").forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        const rr = await api.post(`/admin/classes/${encodeURIComponent(b.dataset.openId)}/open`, { open: true });
+        if (rr.ok && rr.data && rr.data.success !== false) { loadPendingOpen(); }
+        else { b.disabled = false; alert((rr.data && rr.data.error) || "開放失敗"); }
+      };
+    });
+    const all = $("openAllBtn");
+    if (all) all.onclick = async () => {
+      if (!confirm(`確定開放全部 ${rows.length} 個課程？客人即刻可以報名。`)) return;
+      all.disabled = true; all.textContent = "處理中…";
+      for (const c of rows) {
+        await api.post(`/admin/classes/${encodeURIComponent(c.id)}/open`, { open: true }).catch(() => null);
+      }
+      loadPendingOpen();
+    };
+  }
+
   function renderOps(d) {
     const k = d.kpi || {}, o = d.ops || {};
     const items = [
@@ -838,7 +896,7 @@
         chev.textContent = c.classList.contains("open") ? "收起 ‹" : "點擊打開 ›";
       };
       // 📈 趨勢圖 / 🔥 熱力圖 預設展開（David：一眼睇到）
-      if (c.id === "cardTrend" || c.id === "cardHeat") {
+      if (c.id === "cardTrend" || c.id === "cardHeat" || c.id === "cardOpen") {
         c.classList.add("open");
         chev.textContent = "收起 ‹";
       }
@@ -1012,6 +1070,7 @@
 
   (async () => {
     await load();
+    loadPendingOpen();
     if (AUTO) TIMER = setInterval(load, 10000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   })();

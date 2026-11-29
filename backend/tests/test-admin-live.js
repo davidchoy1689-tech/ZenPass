@@ -153,6 +153,13 @@ ok(/class="up-row" href="admin-schedules.html"/.test(fe), "即將開班可撳入
 ok(/class="ev \$\{isNew \? "new" : ""\}" href="admin.html#bookings"/.test(fe), "最新動態可撳入預約");
 ok(/if \(!series \|\| !series\.length\)/.test(fe), "空數據走勢圖唔會畫錯 path");
 
+console.log("\n🧪 2o. 待開放預約一撳開放");
+ok(/router\.get\("\/classes\/pending-open", authenticateToken, requirePermission\("ops\.class\.view"\)/.test(be), "GET /admin/classes/pending-open");
+ok(/router\.post\("\/classes\/:id\/open"/.test(be), "沿用 POST /admin/classes/:id/open");
+ok(/id="cardOpen"/.test(fe) && /loadPendingOpen/.test(fe), "前端有待開放卡");
+ok(/data-open-id=/.test(fe) && /全部開放/.test(fe), "有逐個開放＋全部開放按鈕");
+ok(/c\.id === "cardOpen"/.test(fe), "待開放卡預設展開");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
