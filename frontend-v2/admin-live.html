@@ -242,6 +242,21 @@
 
   <div class="flow" id="flow"></div>
 
+  <!-- 📈 趨勢圖 + 🔥 熱力圖：預設展開 -->
+  <div class="grid g2">
+    <div class="card" id="cardTrend">
+      <h2>14 日走勢</h2>
+      <div class="sub">收入（HK$）／預約（單）· 香港時區</div>
+      <svg class="chart" id="chart" viewBox="0 0 600 200" preserveAspectRatio="none" aria-label="14 日收入及預約走勢"></svg>
+      <div class="legend"><span><i style="background:#34D399"></i>收入</span><span><i style="background:#60A5FA"></i>預約</span></div>
+    </div>
+    <div class="card" id="cardHeat">
+      <h2>開班熱力（28 日）</h2>
+      <div class="sub">邊個日子 × 時段最多人上堂</div>
+      <div id="heat"><div class="empty">載入中…</div></div>
+    </div>
+  </div>
+
   <div class="grid g3">
     <div class="card" id="cardPay">
       <h2>收款流 · 本月</h2>
@@ -261,24 +276,10 @@
   </div>
 
   <div class="grid g2">
-    <div class="card" id="cardTrend">
-      <h2>14 日走勢</h2>
-      <div class="sub">收入（HK$）／預約（單）· 香港時區</div>
-      <svg class="chart" id="chart" viewBox="0 0 600 200" preserveAspectRatio="none" aria-label="14 日收入及預約走勢"></svg>
-      <div class="legend"><span><i style="background:#34D399"></i>收入</span><span><i style="background:#60A5FA"></i>預約</span></div>
-    </div>
     <div class="card" id="cardOps">
       <h2>待處理</h2>
       <div class="sub">撳入去即刻處理</div>
       <div class="ops" id="ops"></div>
-    </div>
-  </div>
-
-  <div class="grid g2">
-    <div class="card" id="cardHeat">
-      <h2>開班熱力（28 日）</h2>
-      <div class="sub">邊個日子 × 時段最多人上堂</div>
-      <div id="heat"><div class="empty">載入中…</div></div>
     </div>
     <div class="card" id="cardRank">
       <h2>教練排行 · 本月</h2>
@@ -760,6 +761,11 @@
         c.classList.toggle("open");
         chev.textContent = c.classList.contains("open") ? "收起 ‹" : "點擊打開 ›";
       };
+      // 📈 趨勢圖 / 🔥 熱力圖 預設展開（David：一眼睇到）
+      if (c.id === "cardTrend" || c.id === "cardHeat") {
+        c.classList.add("open");
+        chev.textContent = "收起 ‹";
+      }
     });
   }
 

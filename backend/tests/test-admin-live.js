@@ -107,6 +107,13 @@ ok(/setPrev\("cardSync"/.test(fe) && /setPrev\("cardMix"/.test(fe) && /setPrev\(
 ok(/id="cardPay"/.test(fe) && /id="cardSync"/.test(fe), "卡片有穩定 id");
 ok(/renderPreviews\(o && o\.data, d\)/.test(fe), "每次載入都更新摘要");
 
+console.log("\n🧪 2i. 一頁有數據＋熱力圖＋趨勢圖");
+ok(/id="cardTrend"/.test(fe) && /id="cardHeat"/.test(fe), "趨勢圖／熱力圖卡存在");
+ok(/c\.id === "cardTrend" \|\| c\.id === "cardHeat"[\s\S]{0,120}classList\.add\("open"\)/.test(fe), "兩張圖預設展開");
+ok(fe.indexOf('id="cardTrend"') < fe.indexOf('id="cardPay"'), "趨勢／熱力排喺收款流之前（首屏優先）");
+ok(/id="chart"/.test(fe) && /<svg/.test(fe), "SVG 趨勢圖");
+ok(/id="heat"/.test(fe) && /"hc "|hc \$\{|class="heat"/.test(fe), "熱力格");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
