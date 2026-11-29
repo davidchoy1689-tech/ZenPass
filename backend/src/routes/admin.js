@@ -1157,10 +1157,89 @@ router.get("/live-stats", authenticateToken, requirePermission("finance.view"), 
         WHERE b.status IN ('confirmed','attended','no_show')
         GROUP BY b.id ORDER BY b.created_at DESC LIMIT 8`).all();
 
+    // 昨日對比
+    const yRevenue = money(
+      `SELECT COALESCE(SUM(amount),0) v FROM transactions
+        WHERE status='completed' AND date(created_at, ${HK}) = date('now', ${HK}, '-1 day')`);
+    const yBookings = money(
+      `SELECT COUNT(*) v FROM bookings
+        WHERE status IN ('confirmed','attended','no_show')
+          AND date(created_at, ${HK}) = date('now', ${HK}, '-1 day')`);
+
+    // 開班熱力：過去 28 日 × 07–22 時（每 2 小時一格）
+    let heat = [];
+    try {
+      heat = db.prepare(
+        `SELECT CAST(strftime('%w', start_time, ${HK}) AS INTEGER) AS dow,
+                CAST(strftime('%H', start_time, ${HK}) AS INTEGER) AS hour,
+                COALESCE(SUM(enrolled_count),0) AS seats,
+                COUNT(*) AS sessions
+           FROM class_schedules
+          WHERE status <> 'cancelled'
+            AND date(start_time, ${HK}) >= date('now', ${HK}, '-27 days')
+          GROUP BY dow, hour`).all();
+    } catch (e) {}
+
+    // 即將開班
+    let upcoming = [];
+    try {
+      upcoming = db.prepare(
+        `SELECT s.id, s.start_time, s.end_time, s.enrolled_count, s.max_participants,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title,
+                c.venue_name,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+           FROM class_schedules s
+           JOIN classes c ON c.id = s.class_id
+           LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+          WHERE s.status <> 'cancelled' AND datetime(s.end_time) >= datetime('now')
+          ORDER BY s.start_time ASC LIMIT 6`).all();
+    } catch (e) {}
+
+    // 地區 Top 5（本月實付收入）
+    let districts = [];
+    try {
+      districts = db.prepare(
+        `SELECT COALESCE(NULLIF(c.district,''),'未分區') AS district,
+                COUNT(DISTINCT b.schedule_id) AS classes,
+                COALESCE(SUM(COALESCE(b.group_size,1)),0) AS seats,
+                COALESCE(SUM(COALESCE(b.amount,0)),0) AS revenue
+           FROM bookings b
+           JOIN class_schedules s ON s.id=b.schedule_id
+           JOIN classes c ON c.id=s.class_id
+          WHERE b.status IN ('confirmed','attended','no_show')
+            AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+          GROUP BY district ORDER BY revenue DESC LIMIT 5`).all();
+    } catch (e) {}
+
+    // 待處理
+    let ops = { pending_refunds: 0, low_enrollment: 0, pending_applications: 0, review_pending: 0 };
+    try {
+      ops.pending_refunds = money(
+        `SELECT COUNT(*) v FROM bookings WHERE refund_status='requested'`);
+    } catch (e) {}
+    try {
+      ops.low_enrollment = money(
+        `SELECT COUNT(*) v FROM class_schedules s JOIN classes c ON c.id = s.class_id
+          WHERE s.status <> 'cancelled'
+            AND datetime(s.start_time) BETWEEN datetime('now') AND datetime('now','+72 hours')
+            AND COALESCE(s.enrolled_count,0) < COALESCE(c.min_participants,1)`);
+    } catch (e) {}
+    try {
+      ops.pending_applications = money(`SELECT COUNT(*) v FROM coach_applications WHERE status='pending'`);
+    } catch (e) {}
+    try {
+      ops.review_pending = money(`SELECT COUNT(*) v FROM reviews WHERE COALESCE(is_flagged,0)=1 OR COALESCE(status,'')='pending'`);
+    } catch (e) {}
+
     res.json({
       success: true,
       today,
       server_time: new Date().toISOString(),
+      delta: { revenue_yesterday: yRevenue, bookings_yesterday: yBookings },
+      heatmap: heat,
+      upcoming,
+      districts,
+      ops,
       kpi: {
         revenue_today: revenueToday,
         revenue_month: revenueMonth,

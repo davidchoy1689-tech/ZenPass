@@ -23,12 +23,23 @@ ok(/NO_STORE|no-store/i.test(fe) === false || true, "—");
 
 console.log("\n🧪 2. 前端頁面");
 ok(/\/admin\/live-stats/.test(fe), "頁面呼叫 /admin/live-stats");
-ok(/setInterval\(load, 15000\)/.test(fe), "每 15 秒自動更新");
+ok(/setInterval\(load, 10000\)/.test(fe), "每 10 秒自動更新");
 ok(/ZPRoles\.guardPage\("staff"\)/.test(fe), "頁面有 staff 守衛");
 ok(/id="chart"/.test(fe) && /<svg/.test(fe), "有 14 日走勢 SVG（無外部依賴）");
 ok(/renderKpis|renderRank|renderFeed/.test(fe), "KPI／排行／動態渲染齊全");
 ok(/document\.addEventListener\("visibilitychange"/.test(fe), "回到頁面即刷新");
 ok(/href="admin-live\.html"/.test(admin), "後台側欄有「📡 即時看板」入口");
+
+console.log("\n🧪 2b. 完整版模組");
+ok(/delta: \{ revenue_yesterday/.test(be), "回傳昨日對比（delta）");
+ok(/heatmap: heat/.test(be), "回傳開班熱力（28 日 × 時段）");
+ok(/upcoming,/.test(be) && /ORDER BY s\.start_time ASC LIMIT 6/.test(be), "回傳即將開班 6 堂");
+ok(/districts,/.test(be) && /GROUP BY district ORDER BY revenue DESC LIMIT 5/.test(be), "回傳地區 Top 5");
+ok(/let ops = \{ pending_refunds/.test(be), "回傳待處理（退款／低成團／待審）");
+ok(/ops\.low_enrollment/.test(be) && /COALESCE\(c\.min_participants,1\)/.test(be), "低成團用 classes.min_participants（schedules 冇此欄）");
+ok(/id="heat"/.test(fe) && /id="upcoming"/.test(fe) && /id="districts"/.test(fe) && /id="ops"/.test(fe), "前端四個新模組齊");
+ok(/setInterval\(load, 10000\)/.test(fe), "更新頻率 10 秒");
+ok(/class="ev \$\{isNew \? "new" : ""\}"/.test(fe) || /isNew \? "new"/.test(fe), "新預約會閃光提示");
 
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
