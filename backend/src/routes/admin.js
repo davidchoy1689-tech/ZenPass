@@ -1866,6 +1866,30 @@ router.get("/wallets", authenticateToken, requirePermission("finance.view"), (re
   }
 });
 
+// ===== 定價訓練資料（ML ready）=====
+router.get("/pricing/training-data", authenticateToken, requirePermission("finance.pricing.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const pe = require("../services/pricing-events");
+    const st = pe.stats(db);
+    if ((req.query.format || "") === "csv") {
+      const rows = pe.exportRows(db);
+      const cols = ["schedule_id","class_id","snap_date","start_time","base_credits","shown_credits","source","fill_rate","seats_left","capacity","days_to_class","attendance_30d","popularity","venue_rating","day_type","hour_hk","outcome_fill_rate","outcome_revenue"];
+      const csv = "\uFEFF" + cols.join(",") + "\n" + rows.map((r) => cols.map((c) => {
+        const v = r[c];
+        return v == null ? "" : '"' + String(v).replace(/"/g, '""') + '"';
+      }).join(",")).join("\n");
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="zenpass-pricing-training.csv"');
+      return res.send(csv);
+    }
+    res.json({ success: true, stats: st });
+  } catch (e) {
+    console.error("[PRICING TRAINING]", e.message);
+    res.status(500).json({ success: false, error: "讀取失敗" });
+  }
+});
+
 // ===== 人手調價（2026-11-30）：GET 清單 / POST 設定 / DELETE 清除 =====
 router.get("/pricing/manual", authenticateToken, requirePermission("finance.pricing.view"), (req, res) => {
   try {

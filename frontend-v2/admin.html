@@ -1875,7 +1875,21 @@
         }
       } catch (e) {}
 
-      panel().innerHTML = manualHtml + dynHtml + cats.map((cat) => {
+      // 🤖 ML 訓練資料狀態
+      let mlHtml = "";
+      try {
+        const tr = await api.get("/admin/pricing/training-data");
+        const st = (tr && tr.data && tr.data.stats) || {};
+        mlHtml = `<div class="card" style="margin-bottom:12px"><div class="body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <b>🤖 ML 定價訓練資料</b>
+          <span class="pill ${st.ready_for_ml ? "ok" : "warn"}">${st.ready_for_ml ? "可以訓練" : "收集緊"}</span>
+          <span class="kv" style="font-size:12px">已快照 ${st.snapshots || 0} 筆 · 有結果 ${st.finalized || 0} 筆${st.ready_for_ml ? "" : "（建議 ≥300 筆先訓練）"}</span>
+          <span style="flex:1"></span>
+          <button class="btn btn-secondary" id="dlTrain" style="padding:6px 12px;font-size:12px">⬇️ 下載 CSV</button>
+        </div></div>`;
+      } catch (e) {}
+
+      panel().innerHTML = mlHtml + manualHtml + dynHtml + cats.map((cat) => {
         const items = groups[cat] || [];
         return `<div class="card" style="margin-bottom:12px"><div class="body">
           <b style="text-transform:capitalize">${esc2(cat)}</b>
@@ -1886,6 +1900,23 @@
           </div>`).join("")}
         </div></div>`;
       }).join("") + (can("finance.pricing.write") ? `<button class="btn btn-primary btn-block" id="savePricing" type="button">💾 儲存定價</button>` : `<div class="kv center" style="margin-top:8px">🔒 你冇修改定價權限（唯讀）</div>`);
+      const _dl = $("dlTrain");
+      if (_dl) _dl.onclick = async () => {
+        _dl.disabled = true; _dl.textContent = "下載中…";
+        try {
+          const token = localStorage.getItem("zenpass_token") || "";
+          const res = await fetch("/api/admin/pricing/training-data?format=csv", { headers: token ? { Authorization: "Bearer " + token } : {} });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const blob = await res.blob();
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "zenpass-pricing-training-" + new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) + ".csv";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        } catch (e) { alert("下載失敗：" + e.message); }
+        _dl.disabled = false; _dl.textContent = "⬇️ 下載 CSV";
+      };
+
       panel().querySelectorAll("[data-msave]").forEach((b) => (b.onclick = async () => {
         const id = b.dataset.msave;
         const cr = panel().querySelector('[data-mc="' + CSS.escape(id) + '"]');
