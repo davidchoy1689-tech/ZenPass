@@ -99,7 +99,23 @@ console.log("\n🧪 11. 私人時段（🔒）");
 ok(/if \(ev\.locked\) return "c-lock"/.test(cal), "私人時段用 c-lock 樣式");
 ok(/\.tg-ev\.c-lock/.test(css), "時間格有 ✓ c-lock CSS");
 ok(/session\.locked\) return;/.test(cal), "私人時段唔可以拖放改期");
-ok(/compact \|\| ev\.locked \? ""/.test(cal), "私人時段唔顯示人數");
+ok(/ev\.locked \? "" : '<span class="te-meta">/.test(cal), "私人時段唔顯示人數");
+
+console.log("\n🧪 12. 一頁工作／一頁收入（mode）");
+ok(/function moneyOf/.test(cal) && /function hkdShort/.test(cal), "有收入換算＋短格式金額");
+ok(/state\.mode === "income"/.test(cal), "月檢視有收入模式");
+ok(/setMode:\s*function/.test(cal) && /getMode:\s*function/.test(cal), "對外有 setMode/getMode");
+ok(/root\.setAttribute\("data-mode"/.test(cal), "root 有 data-mode（work/income）");
+ok(/cal-amt/.test(cal) && /cal-amt/.test(css), "月格顯示每日收入金額");
+ok(/cal-sum/.test(cal) && /cal-sum\[hidden\]\{display:none\}/.test(css), "收入摘要列（hidden 可真正隱藏）");
+ok(/te-money/.test(cal) && /\.te-money/.test(css), "時間格課堂顯示金額");
+ok(/資金|學員實付 × 80%|學員實付 × 80%/.test(cal), "摘要標明估算基準（學員實付 × 80%）");
+ok(/moneyOf\(ev\)/.test(cal) && /ev\.locked \|\| ev\.status === "cancelled"/.test(cal), "私人時段／已取消唔計收入");
+ok(/data-mode="work"/.test(dash) && /data-mode="income"/.test(dash), "儀錶板有 工作／收入 切換");
+ok(/amount: Math\.round\(Number\(x\.booked \|\| 0\) \* Number\(x\.price_hkd \|\| 0\) \* 0\.8\)/.test(dash), "儀錶板計每堂預估收入");
+ok(/data-mode="work"/.test(sched) && /data-mode="income"/.test(sched), "我的更表有 工作／收入 切換");
+ok(/MODE_QP\.get\("mode"\)/.test(sched), "我的更表支援 ?mode=income");
+ok(/CD_QP\.get\("mode"\)/.test(dash), "儀錶板支援 ?mode=income");
 
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
 process.exit(bad === 0 ? 0 : 1);

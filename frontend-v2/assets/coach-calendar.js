@@ -110,6 +110,19 @@
   function startOfWeek(iso) { return addDays(iso, -dayOfWeek(iso)); }
   function isSameMonth(iso, y, m) { var p = parseISO(iso); return p.y === y && p.m === m; }
 
+  /** 該堂預估教練收入（HK$）；cancelled／私人時段唔計 */
+  function moneyOf(ev) {
+    if (!ev || ev.locked || ev.status === "cancelled") return 0;
+    if (ev.amount != null && isFinite(Number(ev.amount))) return Math.round(Number(ev.amount));
+    var b = Number(ev.booked || 0), p = Number(ev.price_hkd || 0);
+    return Math.round(b * p * 0.8);
+  }
+  function hkdShort(n) {
+    n = Math.round(Number(n) || 0);
+    if (n >= 10000) return "$" + (n / 10000).toFixed(n % 10000 === 0 ? 0 : 1) + "萬";
+    return "$" + n.toLocaleString("en-HK");
+  }
+
   function isFull(ev) {
     var b = Number(ev.booked || 0), c = Number(ev.capacity || ev.max_participants || 0);
     return c > 0 && b >= c;
@@ -139,6 +152,7 @@
       month: options.month != null ? Number(options.month) : now.getMonth(),
       cursor: startISO,
       selected: startISO,
+      mode: options.mode === "income" ? "income" : "work",
       events: options.events || [],
     };
     var cbs = {
@@ -151,6 +165,7 @@
     };
 
     root.classList.add("cal-app");
+    root.setAttribute("data-mode", state.mode);
     root.innerHTML =
       '<div class="cal-top">' +
         '<div class="cal-seg" role="tablist">' +
@@ -165,6 +180,7 @@
         '<div class="cal-title" data-el="title">—</div>' +
         '<button class="cal-nav" data-act="next" type="button" aria-label="下一頁">›</button>' +
       "</div>" +
+      '<div class="cal-sum" data-el="sum" hidden></div>' +
       '<div class="cal-body" data-el="body"></div>';
 
     var q = function (name) { return root.querySelector('[data-el="' + name + '"]'); };
@@ -200,6 +216,19 @@
         if (list.length) cls.push("has");
         if (dow === 0) cls.push("sun");
         if (dow === 6) cls.push("sat");
+
+        var dayMoney = 0;
+        list.forEach(function (ev) { dayMoney += moneyOf(ev); });
+
+        if (state.mode === "income") {
+          if (dayMoney > 0) cls.push("has-income");
+          html += '<div class="' + cls.join(" ") + '" data-iso="' + iso + '" data-out="' + (out ? "1" : "0") + '">' +
+            '<div class="cal-daynum">' + dd + "</div>" +
+            (dayMoney > 0 ? '<div class="cal-amt">' + hkdShort(dayMoney) + "</div>" : "") +
+            (list.length ? '<div class="cal-cnt">' + list.length + " 堂</div>" : "") +
+            "</div>";
+          continue;
+        }
 
         var dots = list.slice(0, 3).map(function (ev) {
           return '<i class="cal-dot ' + evClass(ev) + '"></i>';
@@ -240,6 +269,7 @@
               '<div class="t">' + esc(ev.title || "課堂") + (cancelled ? "（已取消）" : "") + "</div>" +
               '<div class="m">🕒 ' + esc(hmOf(ev)) + (hmEnd(ev) ? "–" + esc(hmEnd(ev)) : "") +
                 " · 👥 " + b + "/" + (c || "—") +
+                (moneyOf(ev) ? ' · <b style="color:#047857">' + hkdShort(moneyOf(ev)) + "</b>" : "") +
                 (ev.venue_name ? "<br>📍 " + esc(ev.venue_name) : "") + "</div>" +
               (cbs.onReschedule ? '<div class="grab-hint">⠿ 拖去其他日子改期</div>' : "") +
             "</div>" +
@@ -337,7 +367,12 @@
             ' data-open-session="' + esc(ev.id || "") + '" type="button">' +
             '<span class="te-time">' + esc(hmOf(ev)) + "</span>" +
             '<span class="te-title">' + esc(ev.title || "課堂") + "</span>" +
-            (compact || ev.locked ? "" : '<span class="te-meta">👥 ' + b + "/" + (c || "—") + (ev.venue_name ? " · 📍" + esc(ev.venue_name) : "") + "</span>") +
+            (compact ? "" :
+              (state.mode === "income"
+                ? (moneyOf(ev) ? '<span class="te-money">' + hkdShort(moneyOf(ev)) + "</span>" : "")
+                : (ev.locked ? "" : '<span class="te-meta">👥 ' + b + "/" + (c || "—") + (ev.venue_name ? " · 📍" + esc(ev.venue_name) : "") + "</span>")
+              )
+            ) +
           "</button>";
         }).join("");
 
@@ -379,6 +414,36 @@
       return (d.m + 1) + " 月 " + d.d + " 日（" + DOW[dayOfWeek(state.cursor)] + "）";
     }
 
+    /** 收入模式：顯示期內預估收入總額 */
+    function updateSummary() {
+      var el = q("sum");
+      if (!el) return;
+      if (state.mode !== "income") { el.hidden = true; el.innerHTML = ""; return; }
+      var days = [], label = "";
+      if (state.view === "month") {
+        var n = new Date(state.year, state.month + 1, 0).getDate();
+        for (var i = 1; i <= n; i++) days.push(toISO(state.year, state.month, i));
+        label = "本月";
+      } else if (state.view === "week") {
+        var mon = startOfWeek(state.cursor);
+        for (var k = 0; k < 7; k++) days.push(addDays(mon, k));
+        label = "本週";
+      } else {
+        days = [state.cursor];
+        label = "當日";
+      }
+      var total = 0, cnt = 0;
+      days.forEach(function (d) {
+        eventsOn(d).forEach(function (ev) {
+          var m = moneyOf(ev);
+          if (m > 0) { total += m; cnt++; }
+        });
+      });
+      el.hidden = false;
+      el.innerHTML = '<span class="cs-l">' + label + '預估收入</span><b>' + hkdShort(total) + "</b>" +
+        '<span class="cs-s">' + cnt + " 堂 · 學員實付 × 80%</span>";
+    }
+
     function render() {
       q("title").textContent = titleText();
       Array.prototype.forEach.call(root.querySelectorAll(".cal-seg button"), function (b) {
@@ -411,6 +476,7 @@
         }
         sc.addEventListener("scroll", function () { state._lastScroll = sc.scrollTop; }, { passive: true });
       }
+      updateSummary();
       if (state.view === "month" && cbs.onReschedule) bindDragHandles(bodyEl);
     }
 
@@ -633,6 +699,12 @@
       attachDragSource: attachDragSource,
       setView: function (v) { if (["month", "week", "day"].indexOf(v) >= 0) { state.view = v; state._lastScroll = 0; render(); } },
       getView: function () { return state.view; },
+      setMode: function (m) {
+        state.mode = m === "income" ? "income" : "work";
+        root.setAttribute("data-mode", state.mode);
+        render();
+      },
+      getMode: function () { return state.mode; },
       getSelected: function () { return state.selected; },
       refresh: render,
       root: root,
