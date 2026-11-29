@@ -101,6 +101,15 @@
     .op.hot{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.10)}
     .op.hot .n{color:var(--amber)}
     .empty{color:var(--dim);font-size:12px;padding:16px 0;text-align:center}
+    /* system overview */
+    .ov{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+    @media(min-width:700px){.ov{grid-template-columns:repeat(4,1fr)}}
+    .ovi{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:var(--panel2)}
+    .ovi .l{font-size:10.5px;color:var(--dim);font-weight:800}
+    .ovi .n{font-size:21px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+    .ovi .s{font-size:10px;color:var(--dim);font-weight:700;margin-top:3px}
+    .ovi.g .n{color:var(--g)} .ovi.b .n{color:var(--blue)} .ovi.a .n{color:var(--amber)}
+    .dlist{max-height:260px;overflow:auto}
     /* drill */
     .kpi.clickable,.hc.clickable,.rank.clickable{cursor:pointer}
     .kpi.clickable:active,.rank.clickable:active{transform:scale(.995)}
@@ -141,6 +150,12 @@
   </div>
 
   <div class="kpis" id="kpis"></div>
+
+  <div class="card" style="margin-bottom:12px">
+    <h2>系統總覽</h2>
+    <div class="sub">學生（公域／私域）、教練、場地、課程、分區 — 全部即時由數據庫計</div>
+    <div class="ov" id="ov"><div class="empty">載入中…</div></div>
+  </div>
 
   <div class="grid g2">
     <div class="card">
@@ -189,10 +204,18 @@
 
   <div class="grid g2">
     <div class="card">
+      <h2>分區分佈</h2>
+      <div class="sub">課程數 · 本月座位 · 本月收入</div>
+      <div class="dlist" id="dlist"><div class="empty">載入中…</div></div>
+    </div>
+    <div class="card">
       <h2>數據同步</h2>
       <div class="sub">所有頁面用同一組數字 · 有差異會紅色顯示</div>
       <div id="sync"><div class="empty">載入中…</div></div>
     </div>
+  </div>
+
+  <div class="grid g2">
     <div class="card">
       <h2>今日收入結構</h2>
       <div class="sub">班堂實付 ＋ 其他收入 − 退款</div>
@@ -443,6 +466,39 @@
     }).join("");
   }
 
+  function renderOverview(o) {
+    if (!o || !o.success) { $("ov").innerHTML = '<div class="empty">讀取失敗</div>'; return; }
+    const st = o.students || {}, co = o.coaches || {}, ve = o.venues || {}, cl = o.classes || {}, bk = o.bookings || {};
+    const tiles = [
+      { l: "👥 學生總數", n: st.total, s: "公域 " + num(st.public) + " · 私域 " + num(st.private), cls: "g", drill: { kind: "students" } },
+      { l: "🧑‍🏫 教練", n: co.total, s: "本月有開班 " + num(co.active_month), cls: "b", drill: { kind: "coaches" } },
+      { l: "🏟️ 場地", n: ve.total, s: "已驗 PLI " + num(ve.pli_verified) + " · " + num(ve.districts) + " 區", cls: "", drill: { kind: "venues" } },
+      { l: "📚 課程", n: cl.total, s: "上架 " + num(cl.active) + " · 即將開班 " + num(cl.upcoming_sessions), cls: "a", drill: { kind: "classes" } },
+      { l: "📅 累計預約", n: bk.total, s: "座位 " + num(bk.seats), cls: "", drill: { kind: "bookings_all" } },
+      { l: "💰 累計收入", n: o.revenue_all, money: true, s: "班堂＋其他−退款", cls: "g", drill: { kind: "revenue_all" } },
+      { l: "🆕 今日新客", n: (LAST && LAST.kpi ? LAST.kpi.new_users_today : 0), s: "今日註冊", cls: "" },
+      { l: "🟢 進行中", n: (LAST && LAST.kpi ? LAST.kpi.live_now : 0), s: "此刻上緊堂", cls: "" },
+    ];
+    $("ov").innerHTML = tiles.map((t) => `
+      <div class="ovi ${t.cls}"${t.drill ? ` style="cursor:pointer" data-ov='${JSON.stringify(t.drill)}'` : ""}>
+        <div class="l">${t.l}</div>
+        <div class="n">${t.money ? "HK$" + Number(t.n || 0).toLocaleString("en-HK", { maximumFractionDigits: 0 }) : num(t.n)}</div>
+        <div class="s">${t.s}</div>
+      </div>`).join("");
+
+    const list = o.districts || [];
+    if (!list.length) { $("dlist").innerHTML = '<div class="empty">暫無分區資料</div>'; return; }
+    const max = Math.max(1, ...list.map((x) => Number(x.classes) || 0));
+    $("dlist").innerHTML = list.map((x) => `
+      <div class="rank">
+        <span class="nm">${esc(x.district)}</span>
+        <span class="bar"><i style="width:${Math.max(3, Math.round(((Number(x.classes) || 0) / max) * 100))}%"></i></span>
+        <span class="amt" style="flex:0 0 48px">${num(x.classes)} 課</span>
+        <span class="amt" style="flex:0 0 56px">${num(x.seats_month)} 位</span>
+        <span class="amt" style="flex:0 0 66px">${hkd(x.revenue_month)}</span>
+      </div>`).join("");
+  }
+
   function renderOps(d) {
     const k = d.kpi || {}, o = d.ops || {};
     const items = [
@@ -492,6 +548,8 @@
   }
 
   document.addEventListener("click", (e) => {
+    const ov = e.target.closest("[data-ov]");
+    if (ov) { try { drill(JSON.parse(ov.dataset.ov)); } catch (err) {} return; }
     const kpi = e.target.closest("[data-drill]");
     if (kpi) { drill({ kind: kpi.dataset.drill }); return; }
     const heat = e.target.closest("[data-heat]");
@@ -503,7 +561,10 @@
   });
 
   async function load() {
-    const r = await api.get("/admin/live-stats").catch(() => null);
+    const [r, o] = await Promise.all([
+      api.get("/admin/live-stats").catch(() => null),
+      api.get("/admin/system-overview").catch(() => null),
+    ]);
     const d = r && r.data;
     if (!r || !r.ok || !d || !d.success) {
       if (!LAST) $("sub").textContent = "讀取失敗 — 請確認登入或權限（finance.view）";
@@ -521,6 +582,7 @@
     renderOps(d);
     renderMix(d);
     renderSync(d.sync || []);
+    renderOverview(o && o.data);
   }
 
   $("refreshBtn").onclick = () => load();

@@ -1327,6 +1327,61 @@ router.get("/live-drill", authenticateToken, requirePermission("finance.view"), 
            FROM users WHERE date(created_at, ${HK}) = ?
           ORDER BY created_at DESC LIMIT ${limit}`).all(today),
         (r) => ({ id: r.id, title: r.who, sub: [r.email, r.phone].filter(Boolean).join(" · "), time: r.created_at, href: "admin.html#users" }));
+    } else if (kind === "students") {
+      title = "學生名單";
+      const hasAff = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_coach_affiliations'").get();
+      items = map(db.prepare(
+        `SELECT u.id, COALESCE(NULLIF(u.name,''), u.email, '學生') AS who, u.phone, u.email, u.created_at,
+                ${hasAff ? "(SELECT 1 FROM student_coach_affiliations f WHERE f.student_user_id=u.id AND f.status='active')" : "NULL"} AS is_private
+           FROM users u WHERE u.role='user'
+          ORDER BY u.created_at DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.who, sub: (r.is_private ? "私域" : "公域") + " · " + [r.phone, r.email].filter(Boolean).join(" · "), time: r.created_at, href: "admin.html#users" }));
+    } else if (kind === "coaches") {
+      title = "教練名單";
+      items = map(db.prepare(
+        `SELECT u.id, COALESCE(NULLIF(u.name,''), u.email, '教練') AS who, u.email, u.phone,
+                (SELECT COUNT(DISTINCT COALESCE(s.coach_override_id, c.coach_id))
+                   FROM bookings b JOIN class_schedules s ON s.id=b.schedule_id JOIN classes c ON c.id=s.class_id
+                  WHERE b.status IN ('confirmed','attended','no_show')
+                    AND COALESCE(s.coach_override_id,c.coach_id)=u.id
+                    AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})) AS active
+           FROM users u WHERE u.role='coach' OR COALESCE(u.is_coach,0)=1
+          ORDER BY active DESC, u.created_at DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.who, sub: [r.email, r.phone].filter(Boolean).join(" · "), badge: Number(r.active) ? "本月有班" : "本月未開班", href: "admin-coaches.html" }));
+    } else if (kind === "venues") {
+      title = "場地名單";
+      items = map(db.prepare(
+        `SELECT id, COALESCE(NULLIF(name,''),'場地') AS nm, district, address, status
+           FROM partner_venues ORDER BY created_at DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.nm, sub: [r.district || "未分區", r.address].filter(Boolean).join(" · "), badge: r.status || "", href: "admin-venues.html" }));
+    } else if (kind === "classes") {
+      title = "課程名單";
+      items = map(db.prepare(
+        `SELECT c.id, COALESCE(NULLIF(c.title,''),'課程') AS title, c.district, c.status, c.price_hkd,
+                (SELECT COUNT(*) FROM class_schedules s WHERE s.class_id=c.id AND s.status<>'cancelled' AND datetime(s.end_time)>=datetime('now')) AS upcoming
+           FROM classes c WHERE COALESCE(c.status,'active')<>'deleted'
+          ORDER BY upcoming DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.title, sub: (r.district || "未分區") + " · 即將 " + (Number(r.upcoming) || 0) + " 堂", amount: Number(r.price_hkd) || 0, href: "admin.html#classes" }));
+    } else if (kind === "bookings_all") {
+      title = "預約紀錄（最近）";
+      items = map(db.prepare(
+        `SELECT b.id, b.status, b.amount, b.created_at, COALESCE(SUM(COALESCE(b.group_size,1)),1) AS seats,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title,
+                COALESCE(NULLIF(u.name,''), u.email, '學員') AS who
+           FROM bookings b
+           LEFT JOIN class_schedules s ON s.id=b.schedule_id
+           LEFT JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id=b.user_id
+          WHERE b.status IN ('confirmed','attended','no_show')
+          GROUP BY b.id ORDER BY b.created_at DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.who, sub: r.title + " · " + (Number(r.seats) || 1) + " 位 · " + r.status, amount: Number(r.amount) || 0, time: r.created_at, href: "admin.html#bookings" }));
+    } else if (kind === "revenue_all") {
+      title = "收入紀錄（最近）";
+      items = map(db.prepare(
+        `SELECT t.id, t.amount, t.type, t.created_at, COALESCE(NULLIF(u.name,''), u.email, '用戶') AS who
+           FROM transactions t LEFT JOIN users u ON u.id=t.user_id
+          WHERE t.status='completed' ORDER BY t.created_at DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.who, sub: r.type || "", amount: Number(r.amount) || 0, time: r.created_at, href: "admin-revenue.html" }));
     } else if (kind === "coach") {
       const coachId = String(req.query.id || "");
       title = "教練本月明細";
@@ -1395,6 +1450,85 @@ router.get("/data-sync", authenticateToken, requirePermission("finance.view"), (
   } catch (err) {
     console.error("[DATA SYNC] error:", err.message);
     res.status(500).json({ success: false, error: "讀取同步狀態失敗" });
+  }
+});
+
+// ===== GET /api/admin/system-overview — 整個系統數據總覽（唯讀）=====
+router.get("/system-overview", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const HK = "'+8 hours'";
+    const n = (sql, ...args) => {
+      try { const r = db.prepare(sql).get(...args); return Number(r && r.v) || 0; } catch (e) { return 0; }
+    };
+    const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
+
+    const studentsTotal = n("SELECT COUNT(*) v FROM users WHERE role='user'");
+    const guests = n("SELECT COUNT(*) v FROM users WHERE COALESCE(lead_source,'') IN ('guest_checkout','waitlist_guest')");
+    const studentsPrivate = has("student_coach_affiliations")
+      ? n("SELECT COUNT(DISTINCT student_user_id) v FROM student_coach_affiliations WHERE status='active'")
+      : 0;
+    const studentsPublic = Math.max(0, studentsTotal - studentsPrivate);
+
+    const coachesTotal = n("SELECT COUNT(*) v FROM users WHERE role='coach' OR COALESCE(is_coach,0)=1");
+    const coachesActiveMonth = n(
+      `SELECT COUNT(DISTINCT COALESCE(s.coach_override_id, c.coach_id)) v
+         FROM bookings b JOIN class_schedules s ON s.id=b.schedule_id JOIN classes c ON c.id=s.class_id
+        WHERE b.status IN ('confirmed','attended','no_show')
+          AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})`);
+
+    const venuesTotal = has("partner_venues") ? n("SELECT COUNT(*) v FROM partner_venues") : 0;
+    const venuesWithPli = has("partner_venues")
+      ? n("SELECT COUNT(*) v FROM partner_venues WHERE COALESCE(pli_status,'')='verified'")
+      : 0;
+    const venuesDistricts = has("partner_venues")
+      ? n("SELECT COUNT(DISTINCT COALESCE(NULLIF(district,''),'未分區')) v FROM partner_venues")
+      : 0;
+
+    const classesTotal = n("SELECT COUNT(*) v FROM classes WHERE COALESCE(status,'active')<>'deleted'");
+    const classesActive = n("SELECT COUNT(*) v FROM classes WHERE COALESCE(status,'active') IN ('active','published','approved')");
+    const schedulesUpcoming = n(
+      "SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(end_time) >= datetime('now')");
+
+    const bookingsAll = n("SELECT COUNT(*) v FROM bookings WHERE status IN ('confirmed','attended','no_show')");
+    const seatsAll = n("SELECT COALESCE(SUM(COALESCE(group_size,1)),0) v FROM bookings WHERE status IN ('confirmed','attended','no_show')");
+
+    let revenueAll = 0;
+    try { revenueAll = require("../services/revenue-metrics").revenueFor(db, "1=1").total; } catch (e) {}
+
+    // 分區分佈（課程數、本月收入、本月預約座位）
+    let districts = [];
+    try {
+      districts = db.prepare(
+        `SELECT COALESCE(NULLIF(c.district,''),'未分區') AS district,
+                COUNT(DISTINCT c.id) AS classes,
+                COUNT(DISTINCT CASE WHEN s.status<>'cancelled' AND datetime(s.end_time)>=datetime('now') THEN s.id END) AS upcoming,
+                COALESCE(SUM(CASE WHEN b.status IN ('confirmed','attended','no_show')
+                          AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+                          THEN COALESCE(b.group_size,1) ELSE 0 END),0) AS seats_month,
+                COALESCE(SUM(CASE WHEN b.status IN ('confirmed','attended','no_show')
+                          AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+                          THEN COALESCE(b.amount,0) ELSE 0 END),0) AS revenue_month
+           FROM classes c
+           LEFT JOIN class_schedules s ON s.class_id = c.id
+           LEFT JOIN bookings b ON b.schedule_id = s.id
+          WHERE COALESCE(c.status,'active') <> 'deleted'
+          GROUP BY district ORDER BY classes DESC`).all();
+    } catch (e) {}
+
+    res.json({
+      success: true,
+      students: { total: studentsTotal, public: studentsPublic, private: studentsPrivate, guests },
+      coaches: { total: coachesTotal, active_month: coachesActiveMonth },
+      venues: { total: venuesTotal, pli_verified: venuesWithPli, districts: venuesDistricts },
+      classes: { total: classesTotal, active: classesActive, upcoming_sessions: schedulesUpcoming },
+      bookings: { total: bookingsAll, seats: seatsAll },
+      revenue_all: revenueAll,
+      districts,
+    });
+  } catch (err) {
+    console.error("[SYSTEM OVERVIEW] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取系統總覽失敗" });
   }
 });
 

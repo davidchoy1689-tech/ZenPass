@@ -63,6 +63,19 @@ ok(/type='single_booking'/.test(rm) && /walkin_cash/.test(rm), "班堂收入排�
 ok(/id="sync"/.test(fe) && /renderSync/.test(fe), "前端有數據同步卡");
 ok(/id="mix"/.test(fe) && /revenue_parts/.test(fe), "前端收入結構用 revenue_parts");
 
+console.log("\n🧪 2e. 系統總覽（學生公域/私域、教練、場地、分區）");
+ok(/router\.get\("\/system-overview", authenticateToken, requirePermission\("finance\.view"\)/.test(be), "GET /admin/system-overview 需登入＋finance.view");
+ok(/studentsPrivate = has\("student_coach_affiliations"\)/.test(be), "私域用 student_coach_affiliations（active）");
+ok(/studentsPublic = Math\.max\(0, studentsTotal - studentsPrivate\)/.test(be), "公域 = 學生總數 − 私域");
+ok(/coachesActiveMonth/.test(be) && /venuesWithPli/.test(be) && /venuesDistricts/.test(be), "教練本月活躍／場地 PLI／場地區數");
+ok(/upcoming_sessions/.test(be) && /revenue_all/.test(be), "即將開班＋累計收入");
+ok(/GROUP BY district ORDER BY classes DESC/.test(be), "分區分佈（課程數／座位／收入）");
+ok(/kind === "students"/.test(be) && /kind === "coaches"/.test(be) && /kind === "venues"/.test(be), "下鑽：學生／教練／場地");
+ok(/kind === "classes"/.test(be) && /kind === "bookings_all"/.test(be) && /kind === "revenue_all"/.test(be), "下鑽：課程／預約／收入");
+ok(/id="ov"/.test(fe) && /renderOverview/.test(fe), "前端有系統總覽卡");
+ok(/id="dlist"/.test(fe), "前端有分區分佈清單");
+ok(/system-overview/.test(fe), "前端呼叫 /admin/system-overview");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
