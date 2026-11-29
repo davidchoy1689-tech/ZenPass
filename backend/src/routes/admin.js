@@ -721,6 +721,43 @@ router.post("/commission", authenticateToken, requirePermission("finance.pricing
   }
 });
 
+// ===== GET /api/admin/search — 後台全域搜尋（課程／用戶／教練／預約）=====
+router.get("/search", authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const db = getDb();
+    const q = String(req.query.q || "").trim();
+    if (q.length < 1) return res.json({ success: true, items: [] });
+    const like = "%" + q.replace(/[%_]/g, "") + "%";
+    const lim = 6;
+    const out = [];
+
+    try {
+      db.prepare(`SELECT id, title, district, price_hkd, booking_open FROM classes
+                   WHERE title LIKE ? OR COALESCE(district,'') LIKE ? ORDER BY created_at DESC LIMIT ?`)
+        .all(like, like, lim)
+        .forEach((r) => out.push({ type: "course", title: r.title, sub: (r.district || "—") + " · HK$" + (r.price_hkd || 0) + (r.booking_open ? "" : " · 未開放"), tab: "classes", id: r.id }));
+    } catch (e) {}
+    try {
+      db.prepare(`SELECT id, COALESCE(NULLIF(name,''), email) AS nm, email, phone, role, credits, wallet_balance FROM users
+                   WHERE COALESCE(name,'') LIKE ? OR COALESCE(email,'') LIKE ? OR COALESCE(phone,'') LIKE ? LIMIT ?`)
+        .all(like, like, like, lim)
+        .forEach((r) => out.push({ type: "user", title: r.nm || r.email || r.id, sub: (r.role || "") + (r.phone ? " · " + r.phone : "") + (r.role === "coach" ? " · 錢包 HK$" + (r.wallet_balance || 0) : " · " + (r.credits || 0) + " cr"), tab: r.role === "coach" ? "coach" : "users", id: r.id }));
+    } catch (e) {}
+    try {
+      db.prepare(`SELECT b.id, b.booking_reference, b.status, b.amount, COALESCE(c.title,'') AS title
+                    FROM bookings b LEFT JOIN classes c ON c.id=b.class_id
+                   WHERE COALESCE(b.booking_reference,'') LIKE ? LIMIT ?`)
+        .all(like, lim)
+        .forEach((r) => out.push({ type: "booking", title: r.booking_reference, sub: (r.title || "") + " · " + r.status + " · HK$" + (r.amount || 0), tab: "bookings", id: r.id }));
+    } catch (e) {}
+
+    res.json({ success: true, query: q, items: out });
+  } catch (err) {
+    console.error("[SEARCH] error:", err.message);
+    res.status(500).json({ success: false, error: "搜尋失敗" });
+  }
+});
+
 // ===== GET /api/admin/classes/pending-open — 待開放預約課程 =====
 router.get("/classes/pending-open", authenticateToken, requirePermission("ops.class.view"), (req, res) => {
   try {

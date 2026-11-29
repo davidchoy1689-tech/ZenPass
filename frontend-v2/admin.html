@@ -50,6 +50,7 @@
           <h1 class="adm-page-title" id="pageTitle">管理後台</h1>
           <p class="adm-page-sub" id="pageSub">營運總覽</p>
         </div>
+        <button class="adm-theme-btn" id="themeBtn" type="button" title="切換深色／淺色" style="border-radius:999px;padding:7px 11px;font-weight:900;cursor:pointer;font:inherit">🌙</button>
         <div id="admAlerts" style="display:flex;gap:6px;align-items:center;margin-right:8px"></div>
         <div class="adm-avatar" id="admAvatar" aria-hidden="true">A</div>
         <span class="adm-role-chip" id="admRole">admin</span>
@@ -60,8 +61,30 @@
       <div class="spacer"></div>
     </main>
   </div>
+
+  <!-- 🔎 全域搜尋（⌘K / Ctrl+K）-->
+  <div id="cmdMask" style="position:fixed;inset:0;background:rgba(2,6,23,.55);backdrop-filter:blur(3px);display:none;z-index:120"></div>
+  <div id="cmdBox" style="position:fixed;left:50%;top:12vh;transform:translateX(-50%);width:min(640px,92vw);background:var(--adm-surface);border:1px solid var(--adm-line);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:none;z-index:121;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--adm-line)">
+      <span style="font-size:15px">🔎</span>
+      <input id="cmdInput" placeholder="搵課程／用戶／教練／預約編號…" style="flex:1;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:var(--adm-ink)" />
+      <kbd style="font-size:10px;border:1px solid var(--adm-line);border-radius:6px;padding:2px 6px;color:var(--adm-muted)">ESC</kbd>
+    </div>
+    <div id="cmdList" style="max-height:52vh;overflow:auto;padding:6px"></div>
+  </div>
+  </div>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("zp_admin_theme");
+        if (t === "dark" || (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.body.classList.add("dark");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
   <script>
     const $ = (x) => document.getElementById(x);
@@ -2062,6 +2085,67 @@
       load();
       loadAlerts();
       setInterval(loadAlerts, 60000);
+
+      // 🔎 全域搜尋
+      (function () {
+        const mask = $("cmdMask"), box = $("cmdBox"), inp = $("cmdInput"), list = $("cmdList");
+        if (!mask || !box) return;
+        let items = [], idx = 0, timer = null, open = false;
+        const typeLabel = { course: "課程", user: "用戶", booking: "預約" };
+        function close() { open = false; mask.style.display = "none"; box.style.display = "none"; }
+        function show() { open = true; mask.style.display = "block"; box.style.display = "block"; inp.value = ""; items = []; render(); setTimeout(() => inp.focus(), 30); }
+        function render() {
+          if (!items.length) { list.innerHTML = '<div class="body muted" style="padding:14px;font-size:12.5px">輸入關鍵字開始搜尋…</div>'; return; }
+          list.innerHTML = items.map((x, i) => `
+            <div data-i="${i}" style="display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer;${i === idx ? "background:var(--adm-brand-soft)" : ""}">
+              <span style="font-size:11px;font-weight:900;color:var(--adm-muted);min-width:34px">${typeLabel[x.type] || x.type}</span>
+              <span style="flex:1;min-width:0"><b style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc2(x.title)}</b>
+              <span style="font-size:11px;color:var(--adm-muted)">${esc2(x.sub || "")}</span></span><span style="color:var(--adm-muted)">↵</span>
+            </div>`).join("");
+          list.querySelectorAll("[data-i]").forEach((el) => {
+            el.onclick = () => pick(Number(el.dataset.i));
+          });
+        }
+        function pick(i) {
+          const x = items[i]; if (!x) return;
+          close();
+          if (window.__admGo) window.__admGo(x.tab);
+        }
+        async function search() {
+          const q = inp.value.trim();
+          if (!q) { items = []; render(); return; }
+          const r = await api.get("/admin/search?q=" + encodeURIComponent(q)).catch(() => null);
+          items = (r && r.ok && r.data && r.data.items) || [];
+          idx = 0; render();
+        }
+        inp.oninput = () => { clearTimeout(timer); timer = setTimeout(search, 220); };
+        inp.onkeydown = (e) => {
+          if (e.key === "ArrowDown") { idx = Math.min(items.length - 1, idx + 1); render(); e.preventDefault(); }
+          else if (e.key === "ArrowUp") { idx = Math.max(0, idx - 1); render(); e.preventDefault(); }
+          else if (e.key === "Enter") { pick(idx); }
+          else if (e.key === "Escape") { close(); }
+        };
+        mask.onclick = close;
+        document.addEventListener("keydown", (e) => {
+          if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "k") { e.preventDefault(); open ? close() : show(); }
+          else if (e.key === "Escape" && open) close();
+        });
+      })();
+
+      // 🌙 主題切換
+      (function () {
+        const btn = document.getElementById("themeBtn");
+        const sync = () => {
+          const dark = document.body.classList.contains("dark");
+          if (btn) btn.textContent = dark ? "☀️" : "🌙";
+        };
+        sync();
+        if (btn) btn.onclick = () => {
+          const dark = document.body.classList.toggle("dark");
+          try { localStorage.setItem("zp_admin_theme", dark ? "dark" : "light"); } catch (e) {}
+          sync();
+        };
+      })();
     })();
   </script>
   <script src="assets/senior-mode.js?v=4" defer></script>

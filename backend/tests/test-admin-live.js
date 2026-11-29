@@ -166,6 +166,16 @@ ok(/requirePermission\("ops\.class\.view"\)/.test(be), "查看待開放需 ops.c
 ok(/let CAN_OPEN = false/.test(fe) && /permissions\.includes\("ops\.class\.write"\)/.test(fe), "前端按權限隱藏按鈕");
 ok(/冇「開放預約」權限/.test(fe), "無權限顯示提示");
 
+console.log("\n🧪 2q. 版面完美化（深色／搜尋／自訂／匯出／手機）");
+ok(/router\.get\("\/search", authenticateToken, requireAdmin/.test(be), "GET /admin/search（課程／用戶／預約）");
+ok(/id="themeBtn"/.test(adminHtml) && /zp_admin_theme/.test(adminHtml), "後台深色模式 toggle＋記住偏好");
+ok(/\.adm-pro\.dark/.test(fs.readFileSync(path.join(__dirname, "../../frontend-v2/assets/admin-pro.css"), "utf8")), "深色色票 CSS");
+ok(/id="cmdBox"/.test(adminHtml) && /metaKey \|\| e\.ctrlKey/.test(adminHtml), "⌘K 全域搜尋");
+ok(/id="customBtn"/.test(fe) && /zp_dash_hidden/.test(fe), "儀表板模組自訂（隱藏＋記住）");
+ok(/id="csvBtn"/.test(fe) && /exportCsv/.test(fe), "CSV 匯出");
+ok(/id="printBtn"/.test(fe) && /window\.print/.test(fe), "列印／PDF");
+ok(/@media \(max-width: 720px\)/.test(fs.readFileSync(path.join(__dirname, "../../frontend-v2/assets/admin-pro.css"), "utf8")), "手機版面優化");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

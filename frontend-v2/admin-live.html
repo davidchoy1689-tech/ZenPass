@@ -231,6 +231,15 @@
     body.embed .wrap{padding:0 6px}
     body.embed .top,body.embed .foot{display:none}
     body.embed .kpis{margin-top:0}
+    @media print{
+      body{background:#fff !important;color:#000 !important}
+      .top,.flow,.foot,.chev,.btn{display:none !important}
+      .card{break-inside:avoid;border-color:#ddd !important;background:#fff !important;box-shadow:none !important}
+      .card[data-collapse] .cbody{display:block !important}
+      .kpi{background:#fff !important;border-color:#ddd !important}
+      .kpi .v,.kpi .k,.kpi .s,.card h2,.card .sub{color:#111 !important}
+      .tg-ev,.hc{filter:grayscale(1)}
+    }
     @media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
   </style>
 </head>
@@ -243,6 +252,9 @@
     <h1>即時營運看板 <small id="sub">載入中…</small></h1>
     <div class="clock"><span class="dot"></span><span id="clock">--:--:--</span></div>
     <button class="btn on" id="autoBtn" title="每 10 秒自動更新">⏱ 自動</button>
+    <button class="btn" id="customBtn">⚙️ 自訂</button>
+    <button class="btn" id="csvBtn">⬇️ CSV</button>
+    <button class="btn" id="printBtn">🖨 列印</button>
     <button class="btn" id="expandBtn">展開全部</button>
     <button class="btn" id="refreshBtn">↻ 更新</button>
     <a class="btn" href="admin.html">← 後台</a>
@@ -364,6 +376,10 @@
   </div>
 </div>
 
+<div class="sheet" id="customSheet" style="max-width:520px">
+  <div class="hd"><b>自訂儀表板</b><button class="x" id="customClose" aria-label="關閉">✕</button></div>
+  <div class="bd" id="customBody"></div>
+</div>
 <div class="mask" id="drillMask"></div>
 <div class="sheet" id="drill">
   <div class="hd"><b id="drillTitle">明細</b><button class="x" id="drillClose" aria-label="關閉">✕</button></div>
@@ -839,7 +855,7 @@
   /* ---------- 下鑽明細 ---------- */
   function openSheet() { $("drillMask").classList.add("on"); $("drill").classList.add("on"); }
   function closeSheet() { $("drillMask").classList.remove("on"); $("drill").classList.remove("on"); }
-  $("drillMask").onclick = closeSheet;
+  $("drillMask").onclick = () => { closeSheet(); if ($("customSheet").classList.contains("on")) closeCustom(); };
   $("drillClose").onclick = closeSheet;
 
   function money2(n) { return "HK$" + Number(n || 0).toLocaleString("en-HK", { maximumFractionDigits: 2 }); }
@@ -888,6 +904,66 @@
     const dist = e.target.closest("[data-district]");
     if (dist) { drill({ kind: "district", name: dist.dataset.district }); return; }
   });
+
+  /* ---------- 自訂（隱藏模組）＋匯出 ---------- */
+  const MODULE_IDS = ["cardTrend","cardHeat","cardPay","cardSess","cardComm","cardWallets","cardMix","cardOps","cardRank","cardUpcoming","cardDistricts","cardFeed","cardDlist","cardSync","cardOpen"];
+  const MODULE_NAMES = {
+    cardTrend: "14 日走勢", cardHeat: "開班熱力", cardPay: "收款流", cardSess: "班次狀態", cardComm: "佣金與出糧",
+    cardWallets: "角色錢包", cardMix: "今日收入結構", cardOps: "待處理", cardRank: "教練排行",
+    cardUpcoming: "即將開班", cardDistricts: "地區 Top 5", cardFeed: "最新動態", cardDlist: "分區分佈",
+    cardSync: "數據同步", cardOpen: "待開放預約",
+  };
+  function applyLayout() {
+    let hidden = [];
+    try { hidden = JSON.parse(localStorage.getItem("zp_dash_hidden") || "[]"); } catch (e) {}
+    MODULE_IDS.forEach((id) => {
+      const c = document.getElementById(id);
+      if (c) c.style.display = hidden.includes(id) ? "none" : "";
+    });
+  }
+  function openCustom() {
+    let hidden = [];
+    try { hidden = JSON.parse(localStorage.getItem("zp_dash_hidden") || "[]"); } catch (e) {}
+    $("customBody").innerHTML = MODULE_IDS.map((id) => `
+      <label class="rank" style="cursor:pointer;justify-content:flex-start;gap:10px">
+        <input type="checkbox" data-mod="${id}" ${hidden.includes(id) ? "" : "checked"} style="width:18px;height:18px" />
+        <span class="nm">${MODULE_NAMES[id] || id}</span>
+      </label>`).join("") +
+      '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="customReset" style="flex:1">全部顯示</button><button class="btn on" id="customSave" style="flex:1">儲存</button></div>';
+    $("customSheet").classList.add("on");
+    $("drillMask").classList.add("on");
+    $("customBody").querySelector("#customReset").onclick = () => {
+      localStorage.removeItem("zp_dash_hidden"); applyLayout(); openCustom();
+    };
+    $("customBody").querySelector("#customSave").onclick = () => {
+      const hide = Array.from($("customBody").querySelectorAll("[data-mod]")).filter((x) => !x.checked).map((x) => x.dataset.mod);
+      localStorage.setItem("zp_dash_hidden", JSON.stringify(hide));
+      applyLayout(); closeCustom();
+    };
+  }
+  function closeCustom() { $("customSheet").classList.remove("on"); $("drillMask").classList.remove("on"); }
+
+  function exportCsv() {
+    const rows = [];
+    const push = (k, v) => rows.push([k, v]);
+    const k = (LAST && LAST.kpi) || {};
+    push("今日收入", k.revenue_today || 0);
+    push("本月收入", k.revenue_month || 0);
+    push("今日預約", k.bookings_today || 0);
+    push("今日座位", k.seats_today || 0);
+    push("滿座率", (k.fill_rate || 0) + "%");
+    push("今日堂數", k.sessions_today || 0);
+    push("今日新客", k.new_users_today || 0);
+    ((LAST && LAST.top_coaches) || []).forEach((c, i) => push("教練排行 " + (i + 1), c.name + " " + c.revenue));
+    ((LAST && LAST.series) || []).forEach((x) => push("走勢 " + x.date, x.revenue + " / " + x.bookings));
+    const csv = "\uFEFF" + rows.map((r) => r.map((x) => '"' + String(x).replace(/"/g, '""') + '"').join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const hk = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    a.download = "zenpass-dashboard-" + hk + ".csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
 
   /* ---------- 一頁睇清：可摺疊卡 ---------- */
   function setupCollapse() {
@@ -1070,6 +1146,11 @@
   }
 
   setupCollapse();
+  applyLayout();
+  $("customBtn").onclick = openCustom;
+  $("customClose").onclick = closeCustom;
+  $("printBtn").onclick = () => window.print();
+  $("csvBtn").onclick = exportCsv;
   let _rz = null;
   window.addEventListener("resize", () => { clearTimeout(_rz); _rz = setTimeout(fitNumbers, 120); });
   $("expandBtn").onclick = () => {
