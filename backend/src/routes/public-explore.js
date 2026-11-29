@@ -134,6 +134,52 @@ function listExplore(db, opts) {
     };
 }
 
+// ===== GET /api/public/reviews — 學員評價（真實留言，冇就回空）=====
+router.get("/reviews", (req, res) => {
+  try {
+    const db = getDb();
+    const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 12);
+    const items = [];
+    // 1) verified_reviews（完堂後評價，最高可信度）
+    try {
+      db.prepare(
+        `SELECT v.rating_score AS rating, v.content AS comment, v.created_at,
+                COALESCE(NULLIF(u.name,''),'學員') AS name,
+                COALESCE(NULLIF(c.title,''),'課堂') AS course
+           FROM verified_reviews v
+           LEFT JOIN users u ON u.id = v.student_user_id
+           LEFT JOIN class_schedules s ON s.id = v.schedule_id
+           LEFT JOIN classes c ON c.id = s.class_id
+          WHERE COALESCE(v.content,'') <> '' AND v.rating_score >= 4
+          ORDER BY v.created_at DESC LIMIT ?`).all(limit)
+        .forEach((r) => items.push({ rating: r.rating, comment: r.comment, when: r.created_at, name: r.name, course: r.course }));
+    } catch (e) {}
+    // 2) feedback（網站留言）
+    try {
+      db.prepare(
+        `SELECT rating, comment, created_at, COALESCE(NULLIF(name,''),'訪客') AS name
+           FROM feedback
+          WHERE COALESCE(comment,'') <> '' AND rating >= 4
+            AND LOWER(COALESCE(comment,'')) NOT LIKE '%test%'
+            AND COALESCE(name,'') NOT IN ('Test','')
+          ORDER BY created_at DESC LIMIT ?`).all(limit)
+        .forEach((r) => items.push({ rating: r.rating, comment: r.comment, when: r.created_at, name: r.name, course: "" }));
+    } catch (e) {}
+
+    // 平台數據（作為空狀態時嘅社會證明）
+    const n = (sql) => { try { return Number(db.prepare(sql).get().v) || 0; } catch (e) { return 0; } };
+    const stats = {
+      completed_sessions: n("SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(end_time) < datetime('now')"),
+      coaches: n("SELECT COUNT(*) v FROM users WHERE role='coach'"),
+      districts: n("SELECT COUNT(DISTINCT district) v FROM classes WHERE COALESCE(district,'') <> ''"),
+    };
+    res.json({ success: true, reviews: items.slice(0, limit), stats });
+  } catch (e) {
+    console.error("[EXPLORE] reviews:", e.message);
+    res.status(500).json({ success: false, error: "讀取評價失敗" });
+  }
+});
+
 router.get("/classes", (req, res) => {
   try {
     const db = getDb();

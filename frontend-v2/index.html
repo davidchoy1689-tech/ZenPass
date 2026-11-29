@@ -759,6 +759,16 @@
     <div class="home-grid" id="homeAll"></div>
     <div id="homeAllEmpty" class="muted" hidden style="text-align:center;padding:16px;font-size:13px">暫無可報名課程</div>
 
+    <!-- 學員評價（2026-11-30）-->
+    <div class="section-title" style="margin-top:14px">學員評價 <span class="sport-count" style="font-size:12px;font-weight:500;color:var(--text-muted)" id="rvCount"></span></div>
+    <div class="rv-grid" id="rvGrid"></div>
+    <div class="rv-empty" id="rvEmpty" hidden>
+      <div class="rv-empty-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#10b981"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg></div>
+      <b>首批學員評價募集中</b>
+      <p id="rvStats">完成第一堂之後，你就可以喺「我的預約」留評價。</p>
+      <a class="btn btn-primary" href="explore.html">揀一堂開始 →</a>
+    </div>
+
     <div class="why">
       <div class="section-title"> 什麼是新興運動？</div>
       <div class="why-grid">
@@ -1280,6 +1290,38 @@
         if (typeof hydrateImages === "function") hydrateImages(grid);
       } catch (e) {
         if (empty) { empty.hidden = false; empty.textContent = "課程載入失敗，請稍後再試"; }
+      }
+    })();
+
+    /* 學員評價 */
+    (async function () {
+      var grid = document.getElementById("rvGrid");
+      var empty = document.getElementById("rvEmpty");
+      var cnt = document.getElementById("rvCount");
+      if (!grid) return;
+      try {
+        var r = await fetch("/api/public/explore/reviews?limit=6").then(function (x) { return x.json(); });
+        var arr = (r && r.reviews) || [];
+        var st = (r && r.stats) || {};
+        if (cnt) cnt.textContent = arr.length ? arr.length + " 則" : "";
+        if (!arr.length) {
+          grid.hidden = true;
+          empty.hidden = false;
+          var s2 = document.getElementById("rvStats");
+          if (s2) s2.textContent = "平台已累計 " + (st.completed_sessions || 0) + " 堂完成、" + (st.coaches || 0) + " 位教練、" + (st.districts || 0) + " 區授課。完成第一堂之後，你就可以留評價。";
+          return;
+        }
+        grid.innerHTML = arr.map(function (x) {
+          var stars = "★★★★★".slice(0, Math.max(1, Math.min(5, Number(x.rating) || 5)));
+          var initial = (String(x.name || "學").trim()[0] || "學");
+          return '<div class="rv-card">' +
+            '<div class="rv-stars">' + stars + '</div>' +
+            '<p class="rv-text">「' + esc(String(x.comment || "").slice(0, 140)) + '」</p>' +
+            '<div class="rv-who"><span class="rv-av">' + esc(initial) + '</span>' + esc(x.name || "學員") + (x.course ? ' · ' + esc(x.course) : '') + '</div>' +
+          '</div>';
+        }).join("");
+      } catch (e) {
+        grid.hidden = true; empty.hidden = false;
       }
     })();
 
