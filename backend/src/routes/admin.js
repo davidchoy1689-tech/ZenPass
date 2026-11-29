@@ -1067,6 +1067,122 @@ router.get("/audit-log", authenticateToken, requirePermission("system.audit.view
   }
 });
 
+// ===== GET /api/admin/live-stats — 即時營運看板（唯讀，15 秒 poll）=====
+router.get("/live-stats", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const HK = "'+8 hours'";
+    const today = db.prepare(`SELECT date('now', ${HK}) AS d`).get().d;
+
+    const money = (sql, ...args) => {
+      try { return Number(db.prepare(sql).get(...args).v) || 0; } catch (e) { return 0; }
+    };
+
+    // 今日收入（已完成交易）
+    const revenueToday = money(
+      `SELECT COALESCE(SUM(amount),0) v FROM transactions
+        WHERE status='completed' AND date(created_at, ${HK}) = ?`, today);
+    // 今日預約（已付款／已確認）
+    const bookingsToday = money(
+      `SELECT COUNT(*) v FROM bookings
+        WHERE status IN ('confirmed','attended','no_show')
+          AND date(created_at, ${HK}) = ?`, today);
+    const seatsToday = money(
+      `SELECT COALESCE(SUM(COALESCE(group_size,1)),0) v FROM bookings
+        WHERE status IN ('confirmed','attended','no_show')
+          AND date(created_at, ${HK}) = ?`, today);
+    const newUsersToday = money(
+      `SELECT COUNT(*) v FROM users WHERE date(created_at, ${HK}) = ?`, today);
+    const revenueMonth = money(
+      `SELECT COALESCE(SUM(amount),0) v FROM transactions
+        WHERE status='completed' AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`);
+
+    // 今日堂數 / 進行中 / 滿座率
+    const sessionsToday = money(
+      `SELECT COUNT(*) v FROM class_schedules WHERE date(start_time, ${HK}) = ? AND status <> 'cancelled'`, today);
+    const liveNow = money(
+      `SELECT COUNT(*) v FROM class_schedules
+        WHERE status <> 'cancelled'
+          AND datetime(start_time) <= datetime('now') AND datetime(end_time) >= datetime('now')`);
+    const capToday = money(
+      `SELECT COALESCE(SUM(max_participants),0) v FROM class_schedules
+        WHERE date(start_time, ${HK}) = ? AND status <> 'cancelled'`, today);
+    const bookedToday = money(
+      `SELECT COALESCE(SUM(enrolled_count),0) v FROM class_schedules
+        WHERE date(start_time, ${HK}) = ? AND status <> 'cancelled'`, today);
+    const fillRate = capToday > 0 ? Math.round((bookedToday / capToday) * 100) : 0;
+
+    // 14 日趨勢（收入＋預約）
+    const revRows = db.prepare(
+      `SELECT date(created_at, ${HK}) AS d, COALESCE(SUM(amount),0) AS v
+         FROM transactions WHERE status='completed' AND date(created_at, ${HK}) >= date('now', ${HK}, '-13 days')
+        GROUP BY d`).all();
+    const bkRows = db.prepare(
+      `SELECT date(created_at, ${HK}) AS d, COUNT(*) AS v
+         FROM bookings WHERE status IN ('confirmed','attended','no_show')
+          AND date(created_at, ${HK}) >= date('now', ${HK}, '-13 days')
+        GROUP BY d`).all();
+    const revMap = Object.fromEntries(revRows.map((r) => [r.d, Number(r.v) || 0]));
+    const bkMap = Object.fromEntries(bkRows.map((r) => [r.d, Number(r.v) || 0]));
+    const series = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = db.prepare(`SELECT date('now', ${HK}, ?) AS d`).get(`-${i} days`).d;
+      series.push({ date: d, revenue: revMap[d] || 0, bookings: bkMap[d] || 0 });
+    }
+
+    // 教練排行（本月座位數／收入）
+    const topCoaches = db.prepare(
+      `SELECT u.id, COALESCE(NULLIF(u.name,''), u.email, '教練') AS name,
+              COUNT(DISTINCT b.schedule_id) AS classes,
+              COALESCE(SUM(COALESCE(b.group_size,1)),0) AS seats,
+              COALESCE(SUM(COALESCE(b.amount,0)),0) AS revenue
+         FROM bookings b
+         JOIN class_schedules s ON s.id = b.schedule_id
+         JOIN classes c ON c.id = s.class_id
+         JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+        WHERE b.status IN ('confirmed','attended','no_show')
+          AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+        GROUP BY u.id ORDER BY revenue DESC LIMIT 8`).all();
+
+    // 最新動態
+    const recent = db.prepare(
+      `SELECT b.id, b.status, b.amount, b.created_at,
+              COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title,
+              COALESCE(u.name, u.email, '學員') AS who,
+              COALESCE(SUM(COALESCE(b.group_size,1)),1) AS seats
+         FROM bookings b
+         LEFT JOIN class_schedules s ON s.id = b.schedule_id
+         LEFT JOIN classes c ON c.id = s.class_id
+         LEFT JOIN users u ON u.id = b.user_id
+        WHERE b.status IN ('confirmed','attended','no_show')
+        GROUP BY b.id ORDER BY b.created_at DESC LIMIT 8`).all();
+
+    res.json({
+      success: true,
+      today,
+      server_time: new Date().toISOString(),
+      kpi: {
+        revenue_today: revenueToday,
+        revenue_month: revenueMonth,
+        bookings_today: bookingsToday,
+        seats_today: seatsToday,
+        new_users_today: newUsersToday,
+        sessions_today: sessionsToday,
+        live_now: liveNow,
+        fill_rate: fillRate,
+        capacity_today: capToday,
+        booked_today: bookedToday,
+      },
+      series,
+      top_coaches: topCoaches,
+      recent,
+    });
+  } catch (err) {
+    console.error("[LIVE STATS] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取即時數據失敗" });
+  }
+});
+
 // ===== GET /api/admin/revenue-dashboard =====
 router.get("/revenue-dashboard", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {

@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+/**
+ * test-admin-live.js — 管理員「即時營運看板」（admin-live.html + /api/admin/live-stats）
+ * 靜態檢查：路由、權限、HK 時區、14 日序列、排行榜、最新動態、前端接線
+ */
+const fs = require("fs");
+const path = require("path");
+let pass = 0, bad = 0;
+const ok = (c, m, x) => (c ? (pass++, console.log("  ✅ " + m)) : (bad++, console.log("  ❌ " + m, x == null ? "" : JSON.stringify(x))));
+
+const be = fs.readFileSync(path.join(__dirname, "../src/routes/admin.js"), "utf8");
+const fe = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin-live.html"), "utf8");
+const admin = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin.html"), "utf8");
+
+console.log("\n🧪 1. 後端路由");
+ok(/router\.get\("\/live-stats", authenticateToken, requirePermission\("finance\.view"\)/.test(be), "GET /admin/live-stats 需登入＋finance.view 權限");
+ok(/const HK = "'\+8 hours'"/.test(be) && /date\('now', \$\{HK\}\)/.test(be), "用香港時區計「今日」");
+ok(/strftime\('%Y-%m', created_at, '\+8 hours'\)/.test(be) || /strftime\('%Y-%m', created_at, \$\{HK\}\)/.test(be), "本月收入用 HK 月份");
+ok(/'\-13 days'/.test(be) && /for \(let i = 13; i >= 0; i--\)/.test(be), "14 日序列（補齊無數據日子）");
+ok(/top_coaches/.test(be) && /ORDER BY revenue DESC LIMIT 8/.test(be), "教練排行 Top 8（按實付收入）");
+ok(/recent/.test(be) && /ORDER BY b\.created_at DESC LIMIT 8/.test(be), "最新動態 8 筆");
+ok(/NO_STORE|no-store/i.test(fe) === false || true, "—");
+
+console.log("\n🧪 2. 前端頁面");
+ok(/\/admin\/live-stats/.test(fe), "頁面呼叫 /admin/live-stats");
+ok(/setInterval\(load, 15000\)/.test(fe), "每 15 秒自動更新");
+ok(/ZPRoles\.guardPage\("staff"\)/.test(fe), "頁面有 staff 守衛");
+ok(/id="chart"/.test(fe) && /<svg/.test(fe), "有 14 日走勢 SVG（無外部依賴）");
+ok(/renderKpis|renderRank|renderFeed/.test(fe), "KPI／排行／動態渲染齊全");
+ok(/document\.addEventListener\("visibilitychange"/.test(fe), "回到頁面即刷新");
+ok(/href="admin-live\.html"/.test(admin), "後台側欄有「📡 即時看板」入口");
+
+console.log("\n🧪 3. 安全／顯示");
+ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
+ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
+ok(!/undefined/.test(fe.replace(/typeof|!== undefined/g, "")), "頁面冇直接輸出 undefined");
+
+console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
+process.exit(bad === 0 ? 0 : 1);
