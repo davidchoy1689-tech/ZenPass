@@ -27,6 +27,7 @@ function ensureExploreSchema(db) {
   if (!ccols.includes("district")) db.exec("ALTER TABLE classes ADD COLUMN district TEXT");
   if (!ccols.includes("booking_open")) db.exec("ALTER TABLE classes ADD COLUMN booking_open INTEGER DEFAULT 1");
   if (!ccols.includes("is_private")) db.exec("ALTER TABLE classes ADD COLUMN is_private INTEGER DEFAULT 0");
+  if (!ccols.includes("is_demo")) db.exec("ALTER TABLE classes ADD COLUMN is_demo INTEGER DEFAULT 0");
   const cols = db.prepare("PRAGMA table_info(class_schedules)").all().map((c) => c.name);
   if (!cols.includes("district")) db.exec("ALTER TABLE class_schedules ADD COLUMN district TEXT");
   if (!cols.includes("booking_open")) db.exec("ALTER TABLE class_schedules ADD COLUMN booking_open INTEGER");
@@ -108,6 +109,7 @@ function listExplore(db, opts) {
            COALESCE(s.enrolled_count, 0) AS enrolled_count,
            COALESCE(s.max_participants, c.max_participants, 20) - COALESCE(s.enrolled_count, 0) AS remaining_seats,
            c.sport_slug,
+           COALESCE(c.is_demo,0) AS is_demo,
            c.image_url
          FROM class_schedules s
          JOIN classes c ON c.id = s.class_id
@@ -122,7 +124,12 @@ function listExplore(db, opts) {
 
     return {
       success: true,
-      classes: rows.map((r) => ({ ...r, can_use_pass: true })),
+      classes: rows.map((r) => ({
+        ...r,
+        can_use_pass: true,
+        // 示範班：一律顯示已滿（只收候補，唔可以真實付款）
+        remaining_seats: Number(r.is_demo) ? 0 : Number(r.remaining_seats),
+      })),
       filters: { audience, district: district || "all", date },
     };
 }
