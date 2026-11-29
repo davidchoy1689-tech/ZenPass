@@ -96,6 +96,15 @@ ok(/h2\.textContent\.trim\(\) === "系統總覽"/.test(fe), "系統總覽永遠�
 ok(/id="flow"/.test(fe) && /renderFlow/.test(fe), "有摘要條（收款／佣金／已開班／未開班／今日收入／待出糧）");
 ok(/點擊打開/.test(fe), "有『點擊打開』提示");
 
+console.log("\n🧪 2h. 收起時顯示基本數據");
+ok(/function renderPreviews/.test(fe), "有 renderPreviews()");
+ok(/setPrev\("cardPay"/.test(fe) && /setPrev\("cardSess"/.test(fe) && /setPrev\("cardComm"/.test(fe), "收款／班次／佣金有摘要");
+ok(/setPrev\("cardTrend"/.test(fe) && /setPrev\("cardHeat"/.test(fe) && /setPrev\("cardRank"/.test(fe), "走勢／熱力／排行有摘要");
+ok(/setPrev\("cardUpcoming"/.test(fe) && /setPrev\("cardDistricts"/.test(fe) && /setPrev\("cardFeed"/.test(fe), "即將開班／地區／動態有摘要");
+ok(/setPrev\("cardSync"/.test(fe) && /setPrev\("cardMix"/.test(fe) && /setPrev\("cardDlist"/.test(fe), "同步／收入結構／分區有摘要");
+ok(/id="cardPay"/.test(fe) && /id="cardSync"/.test(fe), "卡片有穩定 id");
+ok(/renderPreviews\(o && o\.data, d\)/.test(fe), "每次載入都更新摘要");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
