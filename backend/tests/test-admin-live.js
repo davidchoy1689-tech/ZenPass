@@ -72,7 +72,9 @@ ok(/upcoming_sessions/.test(be) && /revenue_all/.test(be), "即將開班＋累�
 ok(/GROUP BY district ORDER BY classes DESC/.test(be), "分區分佈（課程數／座位／收入）");
 ok(/kind === "students"/.test(be) && /kind === "coaches"/.test(be) && /kind === "venues"/.test(be), "下鑽：學生／教練／場地");
 ok(/kind === "classes"/.test(be) && /kind === "bookings_all"/.test(be) && /kind === "revenue_all"/.test(be), "下鑽：課程／預約／收入");
-ok(/id="ov"/.test(fe) && /renderOverview/.test(fe), "前端有系統總覽卡");
+ok(/function renderTiles/.test(fe) && /data-tile=/.test(fe), "前端有大數字按鈕格（renderTiles）");
+ok(/id="kpis"/.test(fe), "KPI 格用 #kpis 容器");
+ok(!/id="ov"/.test(fe), "系統總覽已併入大數字格（唔再另開卡）");
 ok(/id="dlist"/.test(fe), "前端有分區分佈清單");
 ok(/system-overview/.test(fe), "前端呼叫 /admin/system-overview");
 

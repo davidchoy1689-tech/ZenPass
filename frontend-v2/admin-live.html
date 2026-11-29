@@ -55,9 +55,14 @@
     .btn.warn{border-color:rgba(245,196,81,.4);background:rgba(245,196,81,.12);color:#FDE68A}
 
     /* ── KPI ─────────────────────────────────── */
-    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:11px;margin-bottom:12px}
-    @media(min-width:700px){.kpis{grid-template-columns:repeat(3,1fr)}}
-    @media(min-width:1080px){.kpis{grid-template-columns:repeat(6,1fr)}}
+    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:11px;margin-bottom:14px}
+    @media(min-width:640px){.kpis{grid-template-columns:repeat(3,1fr)}}
+    @media(min-width:1000px){.kpis{grid-template-columns:repeat(4,1fr)}}
+    /* 大數字按鈕 */
+    .kpi{cursor:pointer;user-select:none}
+    .kpi .go{position:absolute;right:12px;top:12px;font-size:11px;font-weight:900;color:var(--dim2);opacity:.75}
+    .kpi:hover .go{color:#A7F3D0;opacity:1}
+    .kpi:active{transform:scale(.985)}
     .kpi{
       position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
       border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 13px;
@@ -69,7 +74,8 @@
       background:radial-gradient(circle,rgba(52,211,153,.20),transparent 70%);pointer-events:none;
     }
     .kpi .k{font-size:10.8px;color:var(--dim);font-weight:800;letter-spacing:.03em;display:flex;align-items:center;gap:5px}
-    .kpi .v{font-size:24px;font-weight:900;letter-spacing:-.035em;margin-top:7px;line-height:1;font-variant-numeric:tabular-nums}
+    .kpi .v{font-size:30px;font-weight:900;letter-spacing:-.045em;margin-top:8px;line-height:1;font-variant-numeric:tabular-nums}
+    @media(min-width:640px){.kpi .v{font-size:33px}}
     .kpi .s{font-size:10.2px;color:var(--dim2);font-weight:700;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
     .kpi.hero{background:linear-gradient(155deg,rgba(16,185,129,.26),rgba(255,255,255,.03) 62%);border-color:rgba(52,211,153,.30)}
     .kpi.hero .v{color:#7CF0C4} .kpi.amber .v{color:var(--amber)} .kpi.blue .v{color:var(--blue)}
@@ -236,12 +242,6 @@
 
   <div class="flow" id="flow"></div>
 
-  <div class="card" style="margin-bottom:12px">
-    <h2>系統總覽</h2>
-    <div class="sub">學生（公域／私域）、教練、場地、課程、分區 — 全部即時由數據庫計</div>
-    <div class="ov" id="ov"><div class="empty">載入中…</div></div>
-  </div>
-
   <div class="grid g3">
     <div class="card" id="cardPay">
       <h2>收款流 · 本月</h2>
@@ -379,7 +379,43 @@
     return `<span class="delta ${good ? "up" : "down"}">${up ? "▲" : "▼"} ${pct == null ? Math.abs(d) : Math.abs(pct) + "%"}</span>`;
   }
 
-  function renderKpis(d) {
+  let OV = null;
+
+  function renderTiles(d) {
+    const o = OV || {};
+    const k = (d && d.kpi) || {}, dl = (d && d.delta) || {};
+    const st = o.students || {}, co = o.coaches || {}, ve = o.venues || {}, cl = o.classes || {}, bk = o.bookings || {};
+    const se = o.sessions || {}, cm = o.commission || {}, pm = o.payments || {};
+
+    const tiles = [
+      { i: "💰", l: "今日收入", v: k.revenue_today, money: true, sub: "本月 " + hkd(k.revenue_month), drill: { kind: "revenue" }, cls: "hero" },
+      { i: "📅", l: "今日預約", v: k.bookings_today, sub: num(k.seats_today) + " 個座位", drill: { kind: "bookings" } },
+      { i: "🎯", l: "今日滿座率", v: k.fill_rate, pct: true, sub: num(k.booked_today) + " / " + num(k.capacity_today), drill: { kind: "fill" }, cls: "amber" },
+      { i: "🧑‍🏫", l: "今日堂數", v: k.sessions_today, sub: "進行中 " + num(k.live_now), drill: { kind: "sessions" }, cls: "blue" },
+      { i: "👥", l: "學生", v: st.total, sub: "公域 " + num(st.public) + " · 私域 " + num(st.private), drill: { kind: "students" } },
+      { i: "🧑‍🎓", l: "教練", v: co.total, sub: "本月有開班 " + num(co.active_month), drill: { kind: "coaches" }, cls: "blue" },
+      { i: "🏟️", l: "場地", v: ve.total, sub: num(ve.pli_verified) + " 已驗 PLI · " + num(ve.districts) + " 區", drill: { kind: "venues" } },
+      { i: "📚", l: "課程", v: cl.total, sub: "上架 " + num(cl.active) + " · 即將 " + num(cl.upcoming_sessions), drill: { kind: "classes" }, cls: "amber" },
+      { i: "💳", l: "本月收款", v: pm.month_total, money: true, sub: num(pm.month_count) + " 筆", drill: { kind: "bookings" } },
+      { i: "💸", l: "平台佣金", v: cm.month_platform_fee, money: true, sub: "本月 · 待出糧 " + hkd(cm.pending_payout), drill: { kind: "revenue_all" } },
+      { i: "✅", l: "已開班", v: se.completed, sub: "本月 " + num(se.month_completed) + " 堂", drill: { kind: "sessions" }, cls: "hero" },
+      { i: "🕒", l: "未開班", v: se.upcoming, sub: "進行中 " + num(se.ongoing) + " · 取消 " + num(se.cancelled), drill: { kind: "sessions" }, cls: "amber" },
+      { i: "📊", l: "累計預約", v: bk.total, sub: "座位 " + num(bk.seats), drill: { kind: "bookings_all" } },
+      { i: "🏦", l: "累計收入", v: o.revenue_all, money: true, sub: "班堂＋其他−退款", drill: { kind: "revenue_all" }, cls: "hero" },
+      { i: "🆕", l: "今日新客", v: k.new_users_today, sub: "新註冊", drill: { kind: "new_users" } },
+      { i: "🟢", l: "進行中", v: k.live_now, sub: "此刻上緊堂", drill: { kind: "live" } },
+    ];
+
+    $("kpis").innerHTML = tiles.map((t) => `
+      <div class="kpi ${t.cls || ""}" data-tile='${JSON.stringify(t.drill)}' title="點擊查看詳情">
+        <div class="go">詳情 ›</div>
+        <div class="k">${t.i} ${t.l}</div>
+        <div class="v">${t.money ? "HK$" + Number(t.v || 0).toLocaleString("en-HK", { maximumFractionDigits: 0 }) : t.pct ? Math.round(Number(t.v) || 0) + "%" : num(t.v)}</div>
+        <div class="s">${t.sub}</div>
+      </div>`).join("");
+  }
+
+  function renderKpisLegacy(d) {
     const k = d.kpi || {}, dl = d.delta || {};
     const defs = [
       { k: "💰 今日收入", v: k.revenue_today, money: true, s: "本月 " + hkd(k.revenue_month), cls: "hero", delta: deltaChip(k.revenue_today, dl.revenue_yesterday), drill: "revenue" },
@@ -569,7 +605,7 @@
     }).join("");
   }
 
-  function renderOverview(o) {
+  function renderOverviewLegacy(o) {
     if (!o || !o.success) { $("ov").innerHTML = '<div class="empty">讀取失敗</div>'; return; }
     const st = o.students || {}, co = o.coaches || {}, ve = o.venues || {}, cl = o.classes || {}, bk = o.bookings || {};
     const tiles = [
@@ -687,6 +723,8 @@
   }
 
   document.addEventListener("click", (e) => {
+    const tile = e.target.closest("[data-tile]");
+    if (tile) { try { drill(JSON.parse(tile.dataset.tile)); } catch (err) {} return; }
     const ov = e.target.closest("[data-ov]");
     if (ov) { try { drill(JSON.parse(ov.dataset.ov)); } catch (err) {} return; }
     const kpi = e.target.closest("[data-drill]");
@@ -841,8 +879,9 @@
       return;
     }
     LAST = d;
+    OV = (o && o.data && o.data.success) ? o.data : OV;
     $("sub").textContent = "香港時間 · " + (d.today || "") + " · 每 10 秒自動更新";
-    renderKpis(d);
+    renderTiles(d);
     renderChart(d.series || []);
     renderHeat(d.heatmap || []);
     renderRank(d.top_coaches || []);
@@ -855,7 +894,6 @@
     if (o && o.data && o.data.success) { renderPayments(o.data); renderSessions(o.data); renderCommission(o.data); }
     renderFlow(o && o.data, d);
     renderPreviews(o && o.data, d);
-    renderOverview(o && o.data);
   }
 
   setupCollapse();
