@@ -41,6 +41,18 @@ ok(/id="heat"/.test(fe) && /id="upcoming"/.test(fe) && /id="districts"/.test(fe)
 ok(/setInterval\(load, 10000\)/.test(fe), "更新頻率 10 秒");
 ok(/class="ev \$\{isNew \? "new" : ""\}"/.test(fe) || /isNew \? "new"/.test(fe), "新預約會閃光提示");
 
+console.log("\n🧪 2c. 數字可撳開明細（下鑽）");
+ok(/router\.get\("\/live-drill", authenticateToken, requirePermission\("finance\.view"\)/.test(be), "GET /admin/live-drill 需登入＋finance.view");
+ok(/kind === "revenue"/.test(be) && /kind === "bookings"/.test(be), "收入／預約明細");
+ok(/kind === "sessions" \|\| kind === "fill"/.test(be), "堂數／滿座率明細");
+ok(/kind === "new_users"/.test(be) && /kind === "live"/.test(be), "新客／進行中明細");
+ok(/kind === "coach"/.test(be) && /kind === "district"/.test(be) && /kind === "heat"/.test(be), "教練／地區／熱力格明細");
+ok(/data-drill="\$\{x\.drill\}"/.test(fe), "KPI 卡可撳（data-drill）");
+ok(/data-heat="\$\{d\}" data-hour/.test(fe), "熱力格可撳");
+ok(/data-coach="\$\{esc\(x\.id\)\}"/.test(fe) && /data-district="\$\{esc\(x\.district\)\}"/.test(fe), "教練／地區行可撳");
+ok(/id="drill"/.test(fe) && /live-drill\?/.test(fe), "有下鑽 bottom sheet");
+ok(/href="\$\{esc\(x\.href \|\| "#"\)\}"/.test(fe), "明細每行可跳去對應頁面");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

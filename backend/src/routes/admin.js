@@ -1262,6 +1262,129 @@ router.get("/live-stats", authenticateToken, requirePermission("finance.view"), 
   }
 });
 
+// ===== GET /api/admin/live-drill — 即時看板數字下鑽（唯讀）=====
+router.get("/live-drill", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const HK = "'+8 hours'";
+    const kind = String(req.query.kind || "").trim();
+    const today = db.prepare(`SELECT date('now', ${HK}) AS d`).get().d;
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 60));
+    const map = (rows, fn) => (rows || []).map(fn);
+
+    let title = "明細";
+    let items = [];
+
+    if (kind === "revenue") {
+      title = "今日收入明細";
+      items = map(db.prepare(
+        `SELECT t.id, t.amount, t.type, t.description, t.created_at,
+                COALESCE(NULLIF(u.name,''), u.email, '用戶') AS who
+           FROM transactions t LEFT JOIN users u ON u.id = t.user_id
+          WHERE t.status='completed' AND date(t.created_at, ${HK}) = ?
+          ORDER BY t.created_at DESC LIMIT ${limit}`).all(today),
+        (r) => ({ id: r.id, title: r.who, sub: (r.type || "") + (r.description ? " · " + r.description : ""), amount: Number(r.amount) || 0, time: r.created_at, href: "admin-revenue.html" }));
+    } else if (kind === "bookings") {
+      title = "今日預約明細";
+      items = map(db.prepare(
+        `SELECT b.id, b.status, b.amount, b.created_at, COALESCE(SUM(COALESCE(b.group_size,1)),1) AS seats,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title,
+                COALESCE(NULLIF(u.name,''), u.email, '學員') AS who
+           FROM bookings b
+           LEFT JOIN class_schedules s ON s.id=b.schedule_id
+           LEFT JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id=b.user_id
+          WHERE b.status IN ('confirmed','attended','no_show') AND date(b.created_at, ${HK}) = ?
+          GROUP BY b.id ORDER BY b.created_at DESC LIMIT ${limit}`).all(today),
+        (r) => ({ id: r.id, title: r.who, sub: r.title + " · " + (Number(r.seats) || 1) + " 位 · " + r.status, amount: Number(r.amount) || 0, time: r.created_at, href: "admin.html#bookings" }));
+    } else if (kind === "sessions" || kind === "fill") {
+      title = "今日班次（滿座率）";
+      items = map(db.prepare(
+        `SELECT s.id, s.start_time, s.end_time, s.enrolled_count, s.max_participants,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title, c.venue_name,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+           FROM class_schedules s JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+          WHERE s.status <> 'cancelled' AND date(s.start_time, ${HK}) = ?
+          ORDER BY s.start_time ASC LIMIT ${limit}`).all(today),
+        (r) => ({ id: r.id, title: r.title, sub: (r.coach_name || "") + (r.venue_name ? " · " + r.venue_name : ""), badge: (Number(r.enrolled_count) || 0) + "/" + (Number(r.max_participants) || 0), time: r.start_time, href: "admin-schedules.html" }));
+    } else if (kind === "live") {
+      title = "進行中課堂";
+      items = map(db.prepare(
+        `SELECT s.id, s.start_time, s.end_time, s.enrolled_count, s.max_participants,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title, c.venue_name,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+           FROM class_schedules s JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+          WHERE s.status <> 'cancelled'
+            AND datetime(s.start_time) <= datetime('now') AND datetime(s.end_time) >= datetime('now')
+          ORDER BY s.start_time ASC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.title, sub: (r.coach_name || "") + (r.venue_name ? " · " + r.venue_name : ""), badge: (Number(r.enrolled_count) || 0) + "/" + (Number(r.max_participants) || 0), time: r.start_time, href: "admin-schedules.html" }));
+    } else if (kind === "new_users") {
+      title = "今日新註冊";
+      items = map(db.prepare(
+        `SELECT id, COALESCE(NULLIF(name,''), email, '用戶') AS who, email, phone, role, created_at
+           FROM users WHERE date(created_at, ${HK}) = ?
+          ORDER BY created_at DESC LIMIT ${limit}`).all(today),
+        (r) => ({ id: r.id, title: r.who, sub: [r.email, r.phone].filter(Boolean).join(" · "), time: r.created_at, href: "admin.html#users" }));
+    } else if (kind === "coach") {
+      const coachId = String(req.query.id || "");
+      title = "教練本月明細";
+      items = map(db.prepare(
+        `SELECT b.id, b.schedule_id, b.amount, b.created_at, COALESCE(SUM(COALESCE(b.group_size,1)),1) AS seats,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title
+           FROM bookings b
+           JOIN class_schedules s ON s.id=b.schedule_id
+           JOIN classes c ON c.id=s.class_id
+          WHERE b.status IN ('confirmed','attended','no_show')
+            AND COALESCE(s.coach_override_id, c.coach_id) = ?
+            AND strftime('%Y-%m', b.created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+          GROUP BY b.id ORDER BY b.created_at DESC LIMIT ${limit}`).all(coachId),
+        (r) => ({ id: r.id, title: r.title, sub: (Number(r.seats) || 1) + " 位", amount: Number(r.amount) || 0, time: r.created_at, href: "admin-coaches.html" }));
+    } else if (kind === "district") {
+      const d0 = String(req.query.name || "");
+      title = "地區班次 · " + d0;
+      items = map(db.prepare(
+        `SELECT s.id, s.start_time, s.enrolled_count, s.max_participants,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title, c.venue_name,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+           FROM class_schedules s JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+          WHERE s.status <> 'cancelled'
+            AND COALESCE(NULLIF(c.district,''),'未分區') = ?
+            AND strftime('%Y-%m', s.start_time, ${HK}) = strftime('%Y-%m','now',${HK})
+          ORDER BY s.start_time ASC LIMIT ${limit}`).all(d0),
+        (r) => ({ id: r.id, title: r.title, sub: (r.coach_name || "") + (r.venue_name ? " · " + r.venue_name : ""), badge: (Number(r.enrolled_count) || 0) + "/" + (Number(r.max_participants) || 0), time: r.start_time, href: "admin-schedules.html" }));
+    } else if (kind === "heat") {
+      const dow = Number(req.query.dow);
+      const hour = Number(req.query.hour);
+      title = "熱門時段班次";
+      if (Number.isFinite(dow) && Number.isFinite(hour)) {
+        items = map(db.prepare(
+          `SELECT s.id, s.start_time, s.enrolled_count, s.max_participants,
+                  COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title, c.venue_name,
+                  COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+             FROM class_schedules s JOIN classes c ON c.id=s.class_id
+             LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+            WHERE s.status <> 'cancelled'
+              AND CAST(strftime('%w', s.start_time, ${HK}) AS INTEGER) = ?
+              AND CAST(strftime('%H', s.start_time, ${HK}) AS INTEGER) >= ?
+              AND CAST(strftime('%H', s.start_time, ${HK}) AS INTEGER) < ?
+              AND date(s.start_time, ${HK}) >= date('now', ${HK}, '-27 days')
+            ORDER BY s.start_time DESC LIMIT ${limit}`).all(dow, hour, hour + 2),
+          (r) => ({ id: r.id, title: r.title, sub: (r.coach_name || "") + (r.venue_name ? " · " + r.venue_name : ""), badge: (Number(r.enrolled_count) || 0) + "/" + (Number(r.max_participants) || 0), time: r.start_time, href: "admin-schedules.html" }));
+      }
+    } else {
+      return res.status(400).json({ success: false, error: "未知的 kind" });
+    }
+
+    res.json({ success: true, kind, title, count: items.length, items });
+  } catch (err) {
+    console.error("[LIVE DRILL] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取下鑽資料失敗" });
+  }
+});
+
 // ===== GET /api/admin/revenue-dashboard =====
 router.get("/revenue-dashboard", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {
