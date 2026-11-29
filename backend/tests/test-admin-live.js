@@ -176,6 +176,11 @@ ok(/id="csvBtn"/.test(fe) && /exportCsv/.test(fe), "CSV 匯出");
 ok(/id="printBtn"/.test(fe) && /window\.print/.test(fe), "列印／PDF");
 ok(/@media \(max-width: 720px\)/.test(fs.readFileSync(path.join(__dirname, "../../frontend-v2/assets/admin-pro.css"), "utf8")), "手機版面優化");
 
+console.log("\n🧪 2r. 載入骨架＋表格易讀");
+ok(/sk-grid/.test(adminHtml) && /sk-card/.test(adminHtml), "載入骨架（shimmer）");
+ok(/thead th\{position:sticky/.test(adminHtml), "表頭固定");
+ok(/tbody tr:nth-child\(even\)/.test(adminHtml), "斑馬紋");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

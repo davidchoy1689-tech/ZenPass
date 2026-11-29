@@ -14,6 +14,19 @@
 <link rel="preload" href="assets/fonts/NotoSansTC-subset-v3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <style>
+    /* 載入骨架 */
+    .sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .sk-card{background:var(--adm-surface);border:1px solid var(--adm-line);border-radius:14px;padding:16px;min-height:86px;display:flex;flex-direction:column;gap:10px}
+    .sk-l{display:block;height:12px;border-radius:8px;background:linear-gradient(90deg,var(--adm-line) 25%,rgba(148,180,214,.28) 37%,var(--adm-line) 63%);
+      background-size:400% 100%;animation:sk 1.4s ease infinite}
+    .sk-l.s1{width:45%;height:18px}
+    .sk-l.s2{width:75%}
+    @keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+    /* 表格更易讀 */
+    .card table thead th{position:sticky;top:0;z-index:2;background:var(--adm-surface)}
+    .adm-pro.dark .card table thead th{background:#0A1120}
+    tbody tr:nth-child(even) td{background:rgba(148,180,214,.05)}
+    .adm-pro.dark tbody tr:nth-child(even) td{background:rgba(255,255,255,.025)}
     .adm-alert{display:inline-flex;align-items:center;gap:5px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;
       border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:900;cursor:pointer;text-decoration:none;white-space:nowrap}
     .adm-alert:hover{background:#FEF3C7}
@@ -236,7 +249,9 @@
       } catch (e) {}
     }
 
-    const loading = () => { panel().innerHTML = `<div class="card"><div class="body muted">載入中…</div></div>`; };
+    const loading = () => {
+      panel().innerHTML = `<div class="sk-grid">${Array.from({ length: 6 }).map(() => '<div class="sk-card"><span class="sk-l s1"></span><span class="sk-l s2"></span></div>').join("")}</div>`;
+    };
     const needAdmin = () => { panel().innerHTML = `<div class="card"><div class="body center">🔒 需要管理員權限。<br><br><a class="btn btn-primary" href="login.html?next=admin.html">管理員登入</a></div></div>`; };
     const row = (l, r) => `<div class="row"><span>${l}</span><span style="text-align:right">${r||""}</span></div>`;
 
