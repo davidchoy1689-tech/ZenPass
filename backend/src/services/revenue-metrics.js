@@ -76,11 +76,14 @@ function dataSyncChecks(db) {
   const add = (id, label, bad, detail) => checks.push({ id, label, ok: !bad, count: bad, detail });
 
   // 1) 班堂實付 vs transactions.single_booking（本月）
+  // 只比較「有對應 transaction」嘅渠道（Stripe／FPS／PayMe）；
+  // Credits／Pass／現場現金 本來就唔會開 single_booking 交易，唔應該當差異
   const bk = scalar(
     db,
     `SELECT COALESCE(SUM(amount),0) v FROM bookings
       WHERE status IN ('confirmed','attended','no_show')
         AND COALESCE(payment_status,'paid')='paid'
+        AND COALESCE(payment_method,'') IN ('stripe','fps','payme')
         AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`,
   );
   const tx = scalar(
@@ -90,15 +93,8 @@ function dataSyncChecks(db) {
         AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`,
   );
   // 現金班堂唔會有 transaction → 只計非現金
-  const cash = scalar(
-    db,
-    `SELECT COALESCE(SUM(amount),0) v FROM bookings
-      WHERE status IN ('confirmed','attended','no_show')
-        AND COALESCE(payment_method,'') IN ('walkin_cash')
-        AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`,
-  );
-  add("booking_tx", "班堂收入 vs 交易紀錄", Math.abs(bk - cash - tx) > 0.01,
-    { bookings: bk, cash, transactions: tx, diff: Math.round((bk - cash - tx) * 100) / 100 });
+  add("booking_tx", "班堂收入 vs 交易紀錄", Math.abs(bk - tx) > 0.01,
+    { bookings: bk, transactions: tx, diff: Math.round((bk - tx) * 100) / 100 });
 
   // 2) 錢包 class_income vs 已核准教練收入
   const wallet = scalar(
@@ -122,10 +118,11 @@ function dataSyncChecks(db) {
   add("refund_clawback", "已入帳但收入已取消（需回沖）", credited_cancelled > 0, { count: credited_cancelled });
 
   // 4) 座位數：enrolled_count vs SUM(group_size)
+  // 只檢查「未結束」班次：已完結班次嘅 no-show 會令 enrolled_count 與歷史座位自然唔同
   const seatMismatch = scalar(
     db,
     `SELECT COUNT(*) v FROM class_schedules s
-      WHERE s.status <> 'cancelled'
+      WHERE s.status <> 'cancelled' AND datetime(s.end_time) >= datetime('now')
         AND COALESCE(s.enrolled_count,0) <> COALESCE((SELECT SUM(COALESCE(b.group_size,1)) FROM bookings b
               WHERE b.schedule_id=s.id AND b.status IN ('confirmed','attended','no_show')),0)`,
   );

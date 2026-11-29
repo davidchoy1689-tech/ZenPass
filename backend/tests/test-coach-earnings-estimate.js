@@ -106,7 +106,7 @@ console.log("\n🧪 6b. 佣金率以 platform_settings 為準（唔用舊 users.
   ok(r.est_net === 85, "平台設 85% → 教練 $85（唔係 75）", r.est_net);
   db.prepare("DELETE FROM platform_settings").run();
   const r2 = estimateForSchedules(db, ["s1"], "coach1")["s1"];
-  ok(r2.est_net === 75, "無平台設定 → 回落 users.commission_rate 75%", r2.est_net);
+  ok(r2.est_net === 80, "無平台設定 → 回落政策預設 80%（唔再用 legacy 75%）", r2.est_net);
   db.close();
 }
 

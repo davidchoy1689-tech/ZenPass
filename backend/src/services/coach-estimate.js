@@ -45,16 +45,7 @@ function estimateForSchedules(db, scheduleIds, coachId) {
     const r = db.prepare("SELECT value FROM platform_settings WHERE key='coach_commission_rate'").get();
     const pr = r ? Number(r.value) : NaN;
     if (Number.isFinite(pr) && pr > 0 && pr <= 1) baseRate = pr;
-    else {
-      const u = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(coachId);
-      const ur = Number(u && u.commission_rate);
-      if (ur > 0 && ur <= 1) baseRate = ur;
-    }
-  } catch (e) {
-    const u = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(coachId);
-    const ur = Number(u && u.commission_rate);
-    if (ur > 0 && ur <= 1) baseRate = ur;
-  }
+  } catch (e) {}
 
   const placeholders = ids.map(() => "?").join(",");
   const rows = db

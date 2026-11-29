@@ -229,6 +229,18 @@ function runMigrations() {
     console.error("[MIGRATE] ux_credit_topup_stripe_ref skipped:", e.message);
   }
 
+  // 2026-11-29：Credits 取消時被沒收嘅堂數（cancellation_fee 只計現金）
+  addColumnIfMissing(db, "bookings", "credits_forfeited", "REAL DEFAULT 0");
+
+  // 2026-11-29：佣金率一定要有平台設定（新 DB 冇呢行會靜靜雞回落 75%）
+  try {
+    db.prepare(
+      "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('coach_commission_rate', '0.8')",
+    ).run();
+  } catch (e) {
+    console.error("[MIGRATE] coach_commission_rate seed skipped:", e.message);
+  }
+
   // 同一筆 coach_earning 只可以入賬一次（並發結算防雙倍出糧）
   try {
     db.exec(

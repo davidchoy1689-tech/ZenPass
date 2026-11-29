@@ -219,11 +219,6 @@ router.post("/earnings/calculate", authenticateToken, async (req, res) => {
       const r = db.prepare("SELECT value FROM platform_settings WHERE key='coach_commission_rate'").get();
       const v = r ? Number(r.value) : NaN;
       if (Number.isFinite(v) && v > 0 && v <= 1) commissionRate = v;
-      else {
-        const u = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(req.user.id);
-        const ur = Number(u && u.commission_rate);
-        if (ur > 0 && ur <= 1) commissionRate = ur;
-      }
     } catch (e) {}
 
     // Get all schedules with class info that haven't been calculated yet
@@ -1092,10 +1087,8 @@ function syncCoachEarningsForSchedule(scheduleId) {
       const _r = db.prepare("SELECT value FROM platform_settings WHERE key = 'coach_commission_rate'").get();
       const _pr = _r ? Number(_r.value) : NaN;
       if (Number.isFinite(_pr) && _pr > 0 && _pr <= 1) baseRate = _pr;
-      else if (Number(info.commission_rate) > 0 && Number(info.commission_rate) <= 1) baseRate = Number(info.commission_rate);
-    } catch (e) {
-      if (Number(info.commission_rate) > 0 && Number(info.commission_rate) <= 1) baseRate = Number(info.commission_rate);
-    }
+      // 冇平台設定時用政策預設 80%（唔再用 users.commission_rate 舊 default 0.75）
+    } catch (e) {}
     let enrolled = 0, totalCents = 0, coachNetCents = 0;
     for (const r of rows) {
       const seat = Number(r.amount) > 0 ? Math.round(Number(r.amount) * 100) : unitCents;

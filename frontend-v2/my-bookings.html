@@ -255,7 +255,10 @@
         </div>`;
       }
       if (b.payment_status === "partial_refund") {
-        const fee = Number(b.cancellation_fee || 0);
+        // Credits 取消：被沒收嘅堂數記錄在 credits_forfeited（cancellation_fee 只計現金）
+        const fee = b.refund_channel === "credit" && b.credits_forfeited != null
+          ? Number(b.credits_forfeited) * 10
+          : Number(b.cancellation_fee || 0);
         const back = Math.max(0, Math.round((Number(b.amount || 0) - fee) * 100) / 100);
         const isCreditCh = b.refund_channel === "credit";
         return `<div style="margin-top:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px">

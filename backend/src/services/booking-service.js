@@ -73,6 +73,7 @@ function ensureRefundColumns(db) {
       ["refunded_at", "TEXT"],
       ["refund_requested_at", "TEXT"],
       ["cancelled_at", "TEXT"],
+      ["credits_forfeited", "REAL DEFAULT 0"],
       ["cancelled_by_user_id", "TEXT"],
       ["attendance_status", "TEXT"],
       ["cancellation_fee", "REAL DEFAULT 0"],
@@ -2062,10 +2063,13 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
     if (feeRate > 0) {
       try {
         const full = classData ? classData.credits_cost : 0;
+        const forfeited = Math.round(full * feeRate * 10) / 10;
+        // 🧾 記錄被沒收嘅 Credits（booking.cancellation_fee 只計現金，Credits 另存）
+        db.prepare("UPDATE bookings SET credits_forfeited = ? WHERE id = ?").run(forfeited, booking.id);
         db.prepare(
           `INSERT INTO penalty_logs (id, booking_id, user_id, type, class_cost, penalty_credits, status, reason, created_at)
            VALUES (?, ?, ?, 'late_cancel', ?, ?, 'applied', ?, datetime('now'))`,
-        ).run(uuidv4(), booking.id, req.user.id, full, Math.round(full * feeRate * 10) / 10, `取消費用 ${feeRate * 100}%（政策扣費）`);
+        ).run(uuidv4(), booking.id, req.user.id, full, forfeited, `取消費用 ${feeRate * 100}%（政策扣費）`);
       } catch (e) {
         console.error("[PENALTY] cancel fee log error:", e.message);
       }
