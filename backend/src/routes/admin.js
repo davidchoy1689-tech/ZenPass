@@ -1657,7 +1657,7 @@ router.get("/system-overview", authenticateToken, requirePermission("finance.vie
            LEFT JOIN class_schedules s ON s.class_id = c.id
            LEFT JOIN bookings b ON b.schedule_id = s.id
           WHERE COALESCE(c.status,'active') <> 'deleted'
-          GROUP BY district ORDER BY classes DESC`).all();
+          GROUP BY 1 ORDER BY classes DESC`).all();
     } catch (e) {}
 
     // 💳 收款流（本月，按渠道）

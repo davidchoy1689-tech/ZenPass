@@ -532,7 +532,30 @@
       grid[key] = (grid[key] || 0) + Number(h.seats || 0);
       max = Math.max(max, grid[key]);
     });
-    if (!max) { box.innerHTML = '<div class="empty">過去 28 日未有開班數據</div>'; return; }
+    if (!max) {
+      // 冇座位數據（未有預約）→ 改用「班次數」顯示開班密度
+      const ses = {};
+      (heat || []).forEach((h) => {
+        const idx = Math.floor((Number(h.hour) - 7) / 2);
+        if (idx < 0 || idx > 7) return;
+        const key = Number(h.dow) + "|" + idx;
+        ses[key] = (ses[key] || 0) + (Number(h.sessions) || 0);
+      });
+      const maxS = Math.max(0, ...Object.values(ses));
+      if (!maxS) { box.innerHTML = '<div class="empty">過去 28 日未有開班數據</div>'; return; }
+      const dows2 = ["日","一","二","三","四","五","六"];
+      let h2 = '<div class="heat"><div class="hl"></div>' + slots.map((x) => `<div class="hl top">${String(x).padStart(2,"0")}</div>`).join("");
+      for (let d = 0; d < 7; d++) {
+        h2 += `<div class="hl">${dows2[d]}</div>`;
+        for (let i = 0; i < 8; i++) {
+          const v = ses[d + "|" + i] || 0;
+          const a = v ? (0.12 + 0.78 * (v / maxS)) : 0;
+          h2 += `<div class="hc" style="${v ? `background:rgba(16,185,129,${a.toFixed(2)})` : ""}" title="星期${dows2[d]} ${slots[i]}:00 · ${v} 班">${v ? `<span>${v}</span>` : ""}</div>`;
+        }
+      }
+      box.innerHTML = h2 + "</div>";
+      return;
+    }
     const dows = ["日", "一", "二", "三", "四", "五", "六"];
     let html = '<div class="heat"><div class="hl"></div>' + slots.map((s) => `<div class="hl top">${String(s).padStart(2, "0")}</div>`).join("");
     for (let d = 0; d < 7; d++) {
@@ -838,6 +861,22 @@
     };
   }
 
+  function renderDlist(list) {
+    const box = $("dlist");
+    if (!box) return;
+    const rows = list || [];
+    if (!rows.length) { box.innerHTML = '<div class="empty">暫無分區資料</div>'; return; }
+    const max = Math.max(1, ...rows.map((x) => Number(x.classes) || 0));
+    box.innerHTML = rows.map((x) => `
+      <div class="rank clickable" data-district="${esc(x.district)}" style="border-bottom:1px solid rgba(148,180,214,.09)">
+        <span class="nm">${esc(x.district)}</span>
+        <span class="bar"><i style="width:${Math.max(3, Math.round(((Number(x.classes) || 0) / max) * 100))}%"></i></span>
+        <span class="amt" style="flex:0 0 46px">${num(x.classes)} 課</span>
+        <span class="amt" style="flex:0 0 52px">${num(x.upcoming || 0)} 班</span>
+        <span class="amt" style="flex:0 0 64px">${hkd(x.revenue_month || 0)}</span>
+      </div>`).join("");
+  }
+
   function renderOps(d) {
     const k = d.kpi || {}, o = d.ops || {};
     const items = [
@@ -1130,6 +1169,7 @@
     renderFlow(o && o.data, d);
     renderPreviews(o && o.data, d);
     renderWallet(w && w.data);
+    if (o && o.data && o.data.success) renderDlist(o.data.districts);
     renderWallets(wa && wa.data);
     if (wa && wa.data && wa.data.success) {
       const a = wa.data;
