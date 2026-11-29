@@ -228,6 +228,15 @@ function runMigrations() {
   } catch (e) {
     console.error("[MIGRATE] ux_credit_topup_stripe_ref skipped:", e.message);
   }
+
+  // 同一筆 coach_earning 只可以入賬一次（並發結算防雙倍出糧）
+  try {
+    db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS ux_wallet_earning_once ON wallet_transactions(coach_earning_id) WHERE coach_earning_id IS NOT NULL AND coach_earning_id <> '' AND type='class_income'",
+    );
+  } catch (e) {
+    console.error("[MIGRATE] ux_wallet_earning_once skipped:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

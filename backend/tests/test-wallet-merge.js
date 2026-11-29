@@ -80,7 +80,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(/type: "refund"/.test(ceSrc), "拒絕提款會退回餘額");
   ok(/reservePayout\(coach\.coach_id/.test(adminSrc) && /reservePayout\(coach\.coach_id/.test(autoSrc), "批量出糧／自動結算都有預留");
   ok(!/pending_payout = 0/.test(adminSrc), "admin 出糧唔會再硬設 pending_payout = 0");
-  ok(/pending_payout = \? WHERE id = \?/.test(wsSrc), "wallet cred/debit 同步 pending_payout");
+  ok((wsSrc.match(/pending_payout = ROUND\(wallet_balance/g) || []).length >= 3, "wallet cred/debit 同步 pending_payout（原子加減）");
   ok(/migration\.wallet_merge_20261019/.test(fs.readFileSync(path.join(__dirname, "../src/config/init-db.js"), "utf8")), "有一次性合併遷移");
 
   console.log(fail === 0 ? "\n🎉 全部通過" : `\n❌ ${fail} 項失敗`);

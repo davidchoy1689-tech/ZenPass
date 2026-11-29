@@ -272,14 +272,14 @@ function monthSummary(db, coachId, month) {
     .prepare(
       `SELECT COALESCE(SUM(commission_amount_cents),0) cents, COUNT(DISTINCT student_user_id) students
          FROM coach_affiliate_payouts
-        WHERE beneficiary_coach_id = ? AND substr(created_at,1,7) = ? AND status IN ('cleared','paid')`,
+        WHERE beneficiary_coach_id = ? AND strftime('%Y-%m', datetime(created_at,'+8 hours')) = ? AND status IN ('cleared','paid')`,
     )
     .get(coachId, m);
   const own = db
     .prepare(
       `SELECT COALESCE(SUM(uplift_cents),0) cents, COUNT(DISTINCT student_user_id) students
          FROM coach_own_student_uplifts
-        WHERE coach_id = ? AND substr(created_at,1,7) = ?`,
+        WHERE coach_id = ? AND strftime('%Y-%m', datetime(created_at,'+8 hours')) = ?`,
     )
     .get(coachId, m);
   const recent = db
@@ -292,7 +292,7 @@ function monthSummary(db, coachId, month) {
          LEFT JOIN users u ON u.id = p.student_user_id
          LEFT JOIN classes c ON c.id = p.course_id
          LEFT JOIN users ac ON ac.id = p.actual_coach_id
-        WHERE p.beneficiary_coach_id = ? AND substr(p.created_at,1,7) = ?
+        WHERE p.beneficiary_coach_id = ? AND strftime('%Y-%m', datetime(p.created_at,'+8 hours')) = ?
         ORDER BY datetime(p.created_at) DESC LIMIT 50`,
     )
     .all(coachId, m);

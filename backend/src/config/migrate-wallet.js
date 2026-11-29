@@ -60,6 +60,15 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_wallet_earning ON wallet_transactions(coach_earning_id);
   `);
 
+  // 同一筆 coach_earning 只可以入賬一次（並發結算防雙倍出糧）
+  try {
+    db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS ux_wallet_earning_once ON wallet_transactions(coach_earning_id) WHERE coach_earning_id IS NOT NULL AND coach_earning_id <> '' AND type='class_income'",
+    );
+  } catch (e) {
+    console.error("[MIGRATE] ux_wallet_earning_once skipped:", e.message);
+  }
+
   const tableInfo = db.prepare("PRAGMA table_info(wallet_transactions)").all();
   console.log(
     `[MIGRATE] ✓ wallet_transactions table recreated with ${tableInfo.length} columns`,

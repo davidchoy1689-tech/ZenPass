@@ -42,56 +42,58 @@ function creditCoachEarning({
   db.pragma("foreign_keys = ON");
 
   try {
-    // Double-check: 同一筆 earning 未入過帳
-    const exists = db
-      .prepare(
-        "SELECT id FROM wallet_transactions WHERE coach_earning_id = ? AND type = 'class_income'",
-      )
-      .get(coachEarningId);
+    // 🔒 查重＋加錢＋寫流水必須喺同一個 transaction 內，並用原子加數；
+    // 否則並發結算（兩個 request／cron 重疊）會雙倍出糧或覆蓋餘額。
+    const credited = db.transaction(() => {
+      const exists = db
+        .prepare(
+          "SELECT id, balance_after FROM wallet_transactions WHERE coach_earning_id = ? AND type = 'class_income'",
+        )
+        .get(coachEarningId);
+      if (exists) return { duplicate: true, txId: exists.id, balanceAfter: exists.balance_after };
 
-    if (exists) {
-      console.log(
-        `[WALLET] Skipping duplicate credit for earning ${coachEarningId}`,
+      const upd = db
+        .prepare(
+          `UPDATE users SET wallet_balance = ROUND(wallet_balance + ?, 2),
+                            pending_payout = ROUND(wallet_balance + ?, 2),
+                            updated_at = datetime('now')
+            WHERE id = ?`,
+        )
+        .run(netAmount, netAmount, coachId);
+      if (!upd.changes) throw new Error("COACH_NOT_FOUND");
+
+      const balanceAfter = Number(
+        db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(coachId).wallet_balance,
+      ) || 0;
+      const balanceBefore = fromCents(toCents(balanceAfter) - toCents(netAmount));
+      const txId = uuidv4();
+
+      db.prepare(
+        `
+        INSERT INTO wallet_transactions
+          (id, user_id, type, amount, balance_before, balance_after,
+           source_type, source_id, coach_earning_id, description, status)
+        VALUES (?, ?, 'class_income', ?, ?, ?, ?, ?, ?, ?, 'completed')
+      `,
+      ).run(
+        txId,
+        coachId,
+        netAmount,
+        balanceBefore,
+        balanceAfter,
+        bookingId ? "booking" : "schedule",
+        bookingId || scheduleId,
+        coachEarningId,
+        description,
       );
-      return { success: true, transaction_id: exists.id, duplicate: true };
+      return { txId, balanceBefore, balanceAfter };
+    })();
+
+    if (credited.duplicate) {
+      console.log(`[WALLET] Skipping duplicate credit for earning ${coachEarningId}`);
+      return { success: true, transaction_id: credited.txId, duplicate: true };
     }
-
-    // Get current balance
-    const user = db
-      .prepare("SELECT wallet_balance FROM users WHERE id = ?")
-      .get(coachId);
-    const balanceBefore = user ? user.wallet_balance || 0 : 0;
-    // 用整數 cents 加總，避免浮點累積誤差
-    const balanceAfter = fromCents(toCents(balanceBefore) + toCents(netAmount));
-
-    const txId = uuidv4();
-
-    // Update user wallet balance
-    db.prepare("UPDATE users SET wallet_balance = ?, pending_payout = ? WHERE id = ?").run(
-      balanceAfter,
-      balanceAfter,
-      coachId,
-    );
-
-    // Insert wallet_transaction
-    db.prepare(
-      `
-      INSERT INTO wallet_transactions 
-        (id, user_id, type, amount, balance_before, balance_after, 
-         source_type, source_id, coach_earning_id, description, status)
-      VALUES (?, ?, 'class_income', ?, ?, ?, ?, ?, ?, ?, 'completed')
-    `,
-    ).run(
-      txId,
-      coachId,
-      netAmount,
-      balanceBefore,
-      balanceAfter,
-      bookingId ? "booking" : "schedule",
-      bookingId || scheduleId,
-      coachEarningId,
-      description,
-    );
+    const { txId, balanceBefore, balanceAfter } = credited;
 
     console.log(
       `[WALLET] Credited HK$${netAmount} to coach ${coachId} (tx: ${txId})`,
@@ -148,80 +150,80 @@ function debitWallet({
   db.pragma("foreign_keys = ON");
 
   try {
-    const user = db
-      .prepare("SELECT wallet_balance FROM users WHERE id = ?")
-      .get(userId);
-    if (!user) {
-
-      return { success: false, error: "用戶不存在" };
-    }
-
-    const balanceBefore = user.wallet_balance || 0;
     const totalDebit = fromCents(toCents(amount) + toCents(fee));
+    const totalCents = toCents(amount) + toCents(fee);
 
-    if (toCents(balanceBefore) < toCents(totalDebit)) {
+    // 🔒 條件式原子扣款：並發提款／付款唔可以同時通過餘額檢查
+    const out = db.transaction(() => {
+      const upd = db
+        .prepare(
+          `UPDATE users SET wallet_balance = ROUND(wallet_balance - ?, 2),
+                            pending_payout = ROUND(wallet_balance - ?, 2),
+                            updated_at = datetime('now')
+            WHERE id = ? AND ROUND(wallet_balance * 100) >= ?`,
+        )
+        .run(totalDebit, totalDebit, userId, totalCents);
+      if (!upd.changes) {
+        const u = db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId);
+        return u
+          ? { success: false, error: `餘額不足 (需要 $${totalDebit}，現有 $${u.wallet_balance || 0})` }
+          : { success: false, error: "用戶不存在" };
+      }
+      const balanceAfter = Number(
+        db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId).wallet_balance,
+      ) || 0;
+      const balanceBefore = fromCents(toCents(balanceAfter) + totalCents);
+      const txId = uuidv4();
+      db.prepare(
+        `
+        INSERT INTO wallet_transactions
+          (id, user_id, type, amount, balance_before, balance_after,
+           source_type, source_id, description, reference, fee, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')
+      `,
+      ).run(
+        txId,
+        userId,
+        type,
+        amount,
+        balanceBefore,
+        balanceAfter,
+        sourceType,
+        sourceId,
+        description,
+        reference,
+        fee,
+      );
+      return { success: true, tx_id: txId, balance_before: balanceBefore, balance_after: balanceAfter };
+    })();
 
+    if (out.success) {
+      // ⛓️ 區塊鏈：記錄錢包扣數
+      try {
+        writeBlock({
+          entityType: "wallet_transaction",
+          entityId: out.tx_id,
+          data: {
+            user_id: userId,
+            amount: -amount,
+            type,
+            balance_after: out.balance_after,
+            fee,
+            status: "completed",
+          },
+        });
+      } catch (bcErr) {
+        console.error("⚠️ Blockchain write failed (debit wallet):", bcErr.message);
+      }
       return {
-        success: false,
-        error: `餘額不足 (需要 $${totalDebit}，現有 $${balanceBefore})`,
+        success: true,
+        transaction_id: out.tx_id,
+        balance_before: out.balance_before,
+        balance_after: out.balance_after,
+        fee,
       };
     }
-
-    const balanceAfter = fromCents(toCents(balanceBefore) - toCents(totalDebit));
-    const txId = uuidv4();
-
-    db.prepare("UPDATE users SET wallet_balance = ?, pending_payout = ? WHERE id = ?").run(
-      balanceAfter,
-      balanceAfter,
-      userId,
-    );
-
-    db.prepare(
-      `
-      INSERT INTO wallet_transactions 
-        (id, user_id, type, amount, balance_before, balance_after,
-         source_type, source_id, description, reference, fee, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed')
-    `,
-    ).run(
-      txId,
-      userId,
-      type,
-      amount,
-      balanceBefore,
-      balanceAfter,
-      sourceType,
-      sourceId,
-      description,
-      reference,
-      fee,
-    );
-
-    // ⛓️ 區塊鏈：記錄錢包扣數
-    try {
-      writeBlock({
-        entityType: "wallet_transaction",
-        entityId: txId,
-        data: {
-          user_id: userId,
-          amount: -amount,
-          type,
-          balance_after: balanceAfter,
-          fee,
-          status: "completed",
-        },
-      });
-    } catch (bcErr) {
-      console.error("⚠️ Blockchain write failed (debit wallet):", bcErr.message);
-    }
-
-    return {
-      success: true,
-      transaction_id: txId,
-      balance_before: balanceBefore,
-      balance_after: balanceAfter,
-      fee,
-    };
+    return out;
   } catch (err) {
 
     console.error("[WALLET] debitWallet error:", err.message);
@@ -396,32 +398,6 @@ function getAllCoachWallets({ limit = 50, offset = 0 }) {
 }
 
 /**
- * 通用入賬（退款、補償等）
- */
-function creditWallet({ userId, amount, type, description, reference, sourceType = "", sourceId = "" }) {
-  const db = getDb();
-  db.pragma("foreign_keys = ON");
-  try {
-    const user = db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId);
-    if (!user) return { success: false, error: "用戶不存在" };
-    const before = user.wallet_balance || 0;
-    const after = fromCents(toCents(before) + toCents(amount));
-    const txId = uuidv4();
-    db.prepare("UPDATE users SET wallet_balance = ? WHERE id = ?").run(after, userId);
-    db.prepare(
-      `INSERT INTO wallet_transactions
-        (id, user_id, type, amount, balance_before, balance_after, source_type, source_id, description, reference, fee, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'completed')`,
-    ).run(txId, userId, type || "credit", amount, before, after, sourceType, sourceId, description || "", reference || null);
-    console.log(`[WALLET] Credited HK$${amount} to ${userId} (tx: ${txId})`);
-    return { success: true, tx_id: txId, balance_before: before, balance_after: after };
-  } catch (e) {
-    console.error("[WALLET] creditWallet error:", e.message);
-    return { success: false, error: e.message };
-  }
-}
-
-/**
  * 通用入帳（退款／提款被拒退回／admin 調整）
  */
 function creditWallet({
@@ -436,21 +412,30 @@ function creditWallet({
   const db = getDb();
   db.pragma("foreign_keys = ON");
   try {
-    const user = db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId);
-    if (!user) return { success: false, error: "用戶不存在" };
-    const before = user.wallet_balance || 0;
-    const after = fromCents(toCents(before) + toCents(amount));
-    const txId = uuidv4();
-    const tx = db.transaction(() => {
-      db.prepare("UPDATE users SET wallet_balance = ?, pending_payout = ? WHERE id = ?").run(after, after, userId);
+    // 🔒 原子加數＋寫流水同一 transaction，並發入賬唔會互相覆蓋
+    const out = db.transaction(() => {
+      const upd = db
+        .prepare(
+          `UPDATE users SET wallet_balance = ROUND(wallet_balance + ?, 2),
+                            pending_payout = ROUND(wallet_balance + ?, 2),
+                            updated_at = datetime('now')
+            WHERE id = ?`,
+        )
+        .run(amount, amount, userId);
+      if (!upd.changes) return { success: false, error: "用戶不存在" };
+      const after = Number(
+        db.prepare("SELECT wallet_balance FROM users WHERE id = ?").get(userId).wallet_balance,
+      ) || 0;
+      const before = fromCents(toCents(after) - toCents(amount));
+      const txId = uuidv4();
       db.prepare(
         `INSERT INTO wallet_transactions
           (id, user_id, type, amount, balance_before, balance_after, source_type, source_id, description, reference, fee, status)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'completed')`,
       ).run(txId, userId, type, amount, before, after, sourceType, sourceId, description, reference);
-    });
-    tx();
-    return { success: true, transaction_id: txId, balance_before: before, balance_after: after };
+      return { success: true, transaction_id: txId, balance_before: before, balance_after: after };
+    })();
+    return out;
   } catch (err) {
     console.error("[WALLET] creditWallet error:", err.message);
     return { success: false, error: err.message };
