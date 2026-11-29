@@ -276,6 +276,12 @@
     </div>
   </div>
 
+  <div class="card" id="cardWallets" style="margin-bottom:12px">
+    <h2>角色錢包（記帳）</h2>
+    <div class="sub">學生 Credits｜教練現金｜場地應收｜平台（完堂才確認收入）</div>
+    <div class="ov" id="wallets"><div class="empty">載入中…</div></div>
+  </div>
+
   <div class="grid g2">
     <div class="card" id="cardWallet">
       <h2>平台錢包</h2>
@@ -695,6 +701,23 @@
     ].join("");
   }
 
+  function renderWallets(w) {
+    const box = $("wallets");
+    if (!w || !w.success) { box.innerHTML = '<div class="empty">讀取失敗</div>'; return; }
+    const st = w.students || {}, co = w.coaches || {}, ve = w.venues || {}, pl = w.platform || {};
+    const tiles = [
+      { l: "👩‍🎓 學生 Credits", n: num(st.credits) + " cr", s: "≈ " + money2(st.value_hkd) + " · " + num(st.holders) + " 位", cls: "b" },
+      { l: "🧑‍🏫 教練錢包", n: money2(co.balance), s: "待出糧 " + money2(co.pending) + " · 已出 " + money2(co.paid), cls: "g" },
+      { l: "🏟️ 場地應收", n: money2(ve.payable), s: num(ve.count) + " 個場地 · 已結算 " + money2(ve.paid), cls: "a" },
+      { l: "🏦 平台錢包", n: money2(pl.available), s: "待確認 " + money2(pl.pending_recognition) + " · 佣金 " + money2(pl.commission), cls: "g" },
+    ];
+    box.innerHTML = tiles.map((t) => `
+      <div class="ovi ${t.cls}" data-wallet='${JSON.stringify(t)}' style="cursor:pointer">
+        <div class="l">${t.l}</div><div class="n">${t.n}</div><div class="s">${t.s}</div>
+      </div>`).join("") +
+      `<div style="grid-column:1/-1;font-size:10.5px;color:var(--dim2);font-weight:700;margin-top:2px">${esc(w.rule || "")}</div>`;
+  }
+
   function renderWallet(w) {
     const box = $("wallet");
     if (!w || !w.success) { box.innerHTML = '<div class="empty">讀取失敗</div>'; return; }
@@ -917,10 +940,11 @@
   }
 
   async function load() {
-    const [r, o, w] = await Promise.all([
+    const [r, o, w, wa] = await Promise.all([
       api.get("/admin/live-stats").catch(() => null),
       api.get("/admin/system-overview").catch(() => null),
       api.get("/admin/platform-wallet").catch(() => null),
+      api.get("/admin/wallets").catch(() => null),
     ]);
     const d = r && r.data;
     if (!r || !r.ok || !d || !d.success) {
@@ -944,6 +968,11 @@
     renderFlow(o && o.data, d);
     renderPreviews(o && o.data, d);
     renderWallet(w && w.data);
+    renderWallets(wa && wa.data);
+    if (wa && wa.data && wa.data.success) {
+      const a = wa.data;
+      setPrev("cardWallets", "學生 " + num(a.students.credits) + " cr · 教練 " + money2(a.coaches.balance) + " · 場地應收 " + money2(a.venues.payable) + " · 平台 " + money2(a.platform.available));
+    }
     // 平台錢包摘要（收起時見到）
     {
       const pw = (w && w.data && w.data.cash) || null;

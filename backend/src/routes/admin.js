@@ -1656,6 +1656,76 @@ router.get("/platform-wallet", authenticateToken, requirePermission("finance.vie
   }
 });
 
+// ===== GET /api/admin/wallets — 四個角色錢包（學生／教練／場地／平台）=====
+router.get("/wallets", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const HK = "'+8 hours'";
+    const v = (sql, ...a) => { try { const r = db.prepare(sql).get(...a); return Number(r && r.v) || 0; } catch (e) { return 0; } };
+    const r2 = (n) => Math.round(n * 100) / 100;
+
+    // 👩‍🎓 學生：Credits 錢包（1 credit = HK$10）
+    const studentCredits = v("SELECT COALESCE(SUM(credits),0) v FROM users WHERE role='user'");
+    const studentCount = v("SELECT COUNT(*) v FROM users WHERE role='user'");
+    const studentMonthIn = v(`SELECT COALESCE(SUM(credits),0) v FROM credit_transactions WHERE credits > 0 AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`);
+    const studentMonthOut = v(`SELECT COALESCE(SUM(-credits),0) v FROM credit_transactions WHERE credits < 0 AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`);
+
+    // 🧑‍🏫 教練：現金錢包
+    const coachBalance = v("SELECT COALESCE(SUM(wallet_balance),0) v FROM users WHERE role='coach' OR COALESCE(is_coach,0)=1");
+    const coachPending = v("SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status IN ('pending','approved') AND voided_at IS NULL");
+    const coachPaid = v("SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status='paid' AND voided_at IS NULL");
+    const coachOwed = v("SELECT COALESCE(SUM(amount_cents - recovered_cents),0)/100.0 v FROM coach_clawbacks WHERE status='owed'");
+
+    // 🏟️ 場地：應收（已出席班次）− 已結算
+    const venueEarned = v(`SELECT COALESCE(SUM(COALESCE(venue_earned_amount,0)),0) v FROM bookings
+      WHERE status IN ('confirmed','attended','no_show') AND COALESCE(venue_partner_id,'') <> ''`);
+    const venuePaid = v("SELECT COALESCE(SUM(COALESCE(net_hkd,0)),0) v FROM venue_settlements WHERE status IN ('paid','completed')");
+    const venueCount = v("SELECT COUNT(*) v FROM partner_venues");
+
+    // 🏦 平台：交易完成才確認
+    const classPaidTotal = v(`SELECT COALESCE(SUM(amount),0) v FROM bookings
+      WHERE status IN ('confirmed','attended','no_show') AND COALESCE(payment_status,'paid')='paid'
+        AND COALESCE(payment_type,'single') NOT IN ('credits','pass','free')
+        AND COALESCE(payment_method,'') IN ('stripe','fps','payme','cash','walkin_cash')`);
+    const classPendingRecog = v(`SELECT COALESCE(SUM(b.amount),0) v FROM bookings b
+      JOIN class_schedules s ON s.id=b.schedule_id
+      WHERE b.status IN ('confirmed','attended','no_show') AND COALESCE(b.payment_status,'paid')='paid'
+        AND COALESCE(b.payment_type,'single') NOT IN ('credits','pass','free')
+        AND COALESCE(b.payment_method,'') IN ('stripe','fps','payme','cash','walkin_cash')
+        AND datetime(s.end_time) > datetime('now')`);
+    const platformCommission = v("SELECT COALESCE(SUM(gross_amount - net_amount),0) v FROM coach_earnings WHERE status IN ('approved','paid') AND voided_at IS NULL");
+    const platformCancelFees = v("SELECT COALESCE(SUM(cancellation_fee),0) v FROM bookings WHERE status='cancelled'");
+    const platformPaidCoach = v("SELECT COALESCE(SUM(amount),0) v FROM coach_payouts WHERE status IN ('paid','completed')");
+    const platformRefunds = v("SELECT COALESCE(SUM(amount),0) v FROM transactions WHERE status='completed' AND type='refund'");
+    const platformTopups = v("SELECT COALESCE(SUM(amount),0) v FROM transactions WHERE status='completed' AND type IN ('credits_topup','membership','corporate')");
+    let platformPaidVenue = 0;
+    try { platformPaidVenue = v("SELECT COALESCE(SUM(COALESCE(net_hkd,0)),0) v FROM venue_settlements WHERE status IN ('paid','completed')"); } catch (e) {}
+    const platformCashIn = platformTopups + classPaidTotal - platformRefunds;
+
+    res.json({
+      success: true,
+      students: { holders: studentCount, credits: r2(studentCredits), value_hkd: r2(studentCredits * 10), month_in: r2(studentMonthIn), month_out: r2(studentMonthOut) },
+      coaches: { balance: r2(coachBalance), pending: r2(coachPending), paid: r2(coachPaid), owed: r2(coachOwed) },
+      venues: { count: venueCount, earned: r2(venueEarned), paid: r2(venuePaid), payable: r2(Math.max(0, venueEarned - venuePaid)) },
+      platform: {
+        confirmed: r2(classPaidTotal - classPendingRecog),
+        pending_recognition: r2(classPendingRecog),
+        commission: r2(platformCommission),
+        cancellation_fees: r2(platformCancelFees),
+        paid_coach: r2(platformPaidCoach),
+        refunds: r2(platformRefunds),
+        cash_in: r2(platformCashIn),
+        // 與 /admin/platform-wallet 同一口徑：實收現金 − 已付教練 − 已付場地
+        available: r2(platformCashIn - platformPaidCoach - platformPaidVenue),
+      },
+      rule: "平台收入於課堂完結後才確認（pending_recognition = 未完堂已收款）",
+    });
+  } catch (err) {
+    console.error("[WALLETS] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取錢包失敗" });
+  }
+});
+
 // ===== GET /api/admin/revenue-dashboard =====
 router.get("/revenue-dashboard", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {
