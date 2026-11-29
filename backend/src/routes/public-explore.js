@@ -62,7 +62,7 @@ function listExplore(db, opts) {
     const audience = String((opts && opts.audience) || "all");
     const district = normalizeDistrict(opts && opts.district);
     const date = String((opts && opts.date) || "all");
-    const limit = Math.min(Math.max(Number(opts && opts.limit) || 60, 1), 100);
+    const limit = Math.min(Math.max(Number(opts && opts.limit) || 60, 1), 300);
 
     const where = [
       "COALESCE(s.status,'scheduled') NOT IN ('cancelled','completed')",

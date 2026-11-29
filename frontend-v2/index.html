@@ -171,6 +171,21 @@
   .trust-ic svg{width:22px;height:22px}
   @media (min-width:768px){ .trust-cards{grid-template-columns:repeat(3,1fr);gap:14px} .trust-card{padding:24px} }
 
+  /* 全部課程格 */
+  .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media(min-width:760px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+  @media(min-width:1100px){.home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .home-grid .hot-card{min-width:0 !important;width:auto;flex:none}
+  @media(max-width:699px){
+    .home-grid .hot-cover{aspect-ratio:4/3}
+    .home-grid .hot-body{padding:9px 10px 11px}
+    .home-grid .hot-name{font-size:12.8px;line-height:1.35;margin:2px 0 3px}
+    .home-grid .hot-meta{font-size:10.8px;line-height:1.4}
+    .home-grid .hot-cat{font-size:10px;padding:2px 7px}
+    .home-grid .hot-price b{font-size:15px}
+    .home-grid .hot-foot{flex-direction:column;align-items:stretch;gap:6px}
+    .home-grid .hot-cta{width:100%;padding:8px 10px;font-size:12px}
+  }
   /* 🔥 本週即開班次：手機 2 欄、桌面 3 欄（2026-11-30） */
   #launchRail.hot-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible;padding:2px 0 10px}
   @media(min-width:760px){#launchRail.hot-rail{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
@@ -739,6 +754,11 @@
     <div class="section-title" id="launchTitle" hidden style="margin-top:6px"> 本週即開班次 <span class="sport-count" style="font-size:12px;font-weight:500;color:var(--text-muted)">真實場次 · 額滿即止</span></div>
     <div class="hot-rail" id="launchRail" hidden aria-busy="true"></div>
 
+    <!-- 全部課程（2026-11-30 David 要求）-->
+    <div class="section-title" id="allTitle" style="margin-top:10px">全部課程 <span class="sport-count" style="font-size:12px;font-weight:500;color:var(--text-muted)" id="allCount"></span></div>
+    <div class="home-grid" id="homeAll"></div>
+    <div id="homeAllEmpty" class="muted" hidden style="text-align:center;padding:16px;font-size:13px">暫無可報名課程</div>
+
     <div class="why">
       <div class="section-title"> 什麼是新興運動？</div>
       <div class="why-grid">
@@ -760,7 +780,7 @@
       <h2 id="famTitle">一張 Pass，全家共用</h2>
       <p class="lead">子女線上買單，父母落樓做運動 —— 免帶手機、免裝 App，報電話尾 4 位即可核銷。</p>
       <div class="fam-steps">
-        <div class="fam-step"><div class="ic">💳</div><b>1. 線上購卡</b><span>HK$520 包 4 堂</span></div>
+        <div class="fam-step"><div class="ic"></div><b>1. 線上購卡</b><span>HK$520 包 4 堂</span></div>
         <div class="fam-step"><div class="ic">👨‍👩‍👧</div><b>2. 綁定長者</b><span>輸入父母電話即通</span></div>
         <div class="fam-step"><div class="ic">👵</div><b>3. 報尾數上課</b><span>免裝 App 零難度</span></div>
       </div>
@@ -1190,7 +1210,80 @@
         if (diff === 1) return "明日開班";
         return diff + " 日後";
       }
-      /* Phase 5.3 定價錨定矩陣：標準單堂原價 HK$160；通票兌換 1 堂折合 HK$130 */
+      /* 全部課程：/api/public/explore/classes */
+    (async function () {
+      var grid = document.getElementById("homeAll");
+      var cnt = document.getElementById("allCount");
+      var empty = document.getElementById("homeAllEmpty");
+      if (!grid) return;
+      function pad2(n){return String(n).padStart(2,"0");}
+      function when(a, b) {
+        if (!a) return "";
+        var d = new Date(String(a).replace(" ", "T"));
+        if (isNaN(d)) return "";
+        var hk = new Date(d.getTime() + 8*3600e3);
+        var dow = "日一二三四五六"[hk.getUTCDay()];
+        var out = (hk.getUTCMonth()+1) + "月" + hk.getUTCDate() + "日（" + dow + "）" + pad2(hk.getUTCHours()) + ":" + pad2(hk.getUTCMinutes());
+        if (b) { var e = new Date(String(b).replace(" ", "T")); if (!isNaN(e)) { var he = new Date(e.getTime()+8*3600e3); out += "–" + pad2(he.getUTCHours()) + ":" + pad2(he.getUTCMinutes()); } }
+        return out;
+      }
+      function daysLeft(iso) {
+        var d = new Date(String(iso).replace(" ", "T"));
+        if (isNaN(d)) return "";
+        var a = new Date(Date.now() + 8*3600e3), b = new Date(d.getTime() + 8*3600e3);
+        var diff = Math.round((Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate()) - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate())) / 864e5);
+        if (diff <= 0) return "今日開班";
+        if (diff === 1) return "明日開班";
+        return diff + " 日後";
+      }
+      function seats(n, cap) {
+        n = Number(n) || 0; cap = Number(cap) || 0;
+        if (n <= 0) return { cls: "full", txt: "已滿" };
+        if (n <= 3) return { cls: "hot-urgent", txt: "僅餘 " + n + " 位" };
+        return { cls: "", txt: cap ? "剩 " + n + " / " + cap + " 位" : "剩 " + n + " 位" };
+      }
+      try {
+        var r = await fetch("/api/public/explore/classes?limit=300").then(function(x){return x.json();});
+        var raw = (r && r.classes) || [];
+        // 每個課程只出一個卡（取最近一班）
+        var seen = {}, arr = [];
+        raw.forEach(function (c) {
+          var k = c.class_id || c.schedule_id;
+          if (seen[k]) return;
+          seen[k] = 1; arr.push(c);
+        });
+        if (cnt) cnt.textContent = arr.length + " 個課程";
+        if (!arr.length) { if (empty) empty.hidden = false; return; }
+        grid.innerHTML = arr.map(function (c) {
+          var st = seats(c.remaining_seats, c.capacity);
+          var img = c.image_url ? String(c.image_url).replace(/\.jpe?g$/i, ".webp") : ("assets/img/photos/generic.jpg?v=1");
+          var href = "booking.html?class=" + encodeURIComponent(c.class_id || "");
+          return '<a class="hot-card" href="' + href + '">' +
+            '<div class="hot-cover">' +
+              '<img class="card-img skeleton" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
+              '<span class="cover-shade"></span>' +
+              (Number(c.is_demo) ? '<span class="glass-badge" style="left:8px;top:8px;background:rgba(67,56,202,.9)">示範班</span>' : '') +
+              '<span class="badge-countdown">' + esc(daysLeft(c.start_time)) + '</span>' +
+            '</div>' +
+            '<div class="hot-body">' +
+              '<span class="hot-cat">' + esc(c.target_audience_label || "課堂") + '</span>' +
+              '<p class="hot-name">' + esc(c.course_title || "") + '</p>' +
+              '<p class="hot-meta" style="font-weight:600;color:var(--text)">' + esc(when(c.start_time, c.end_time)) + '</p>' +
+              '<p class="hot-meta">' + esc(c.venue_name || c.district || "地點待定") + ' · ' + esc(c.coach_name || "教練待定") + '</p>' +
+              '<div class="hot-foot">' +
+                '<p class="hot-price"><b>HK$' + (Number(c.price_cents || 0) / 100) + '</b><span class="hot-trial">/ 位</span></p>' +
+                '<span class="btn btn-primary hot-cta">' + (Number(c.is_demo) || Number(c.remaining_seats) <= 0 ? "候補留名" : "立即預約") + '</span>' +
+              '</div>' +
+              '<p class="hot-meta ' + st.cls + '" style="margin-top:4px">' + esc(st.txt) + '</p>' +
+            '</div></a>';
+        }).join("");
+        if (typeof hydrateImages === "function") hydrateImages(grid);
+      } catch (e) {
+        if (empty) { empty.hidden = false; empty.textContent = "課程載入失敗，請稍後再試"; }
+      }
+    })();
+
+    /* Phase 5.3 定價錨定矩陣：標準單堂原價 HK$160；通票兌換 1 堂折合 HK$130 */
       var ANCHOR_PRICE_HKD = 160;
       function cover(c) {
         var g = c.photos_gallery;
@@ -1213,7 +1306,7 @@
               '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
               (Number(c.coach_starred) === 1 ? '<span class="badge-trial glass-badge">⭐ 星級教練</span>' : '') +
-              '<span class="badge-countdown">⏳ ' + esc(daysLeft(c.start_time)) + '</span>' +
+              '<span class="badge-countdown">' + esc(daysLeft(c.start_time)) + '</span>' +
               (Number(c.credits_cost) > 0 ? '<span class="fam-badge">👨‍👩‍👧 家庭卡通用</span>' : '') +
               (left !== null && left > 0 && left <= 3 ? '<span class="live-badge"><span class="dot"></span>剩 ' + left + ' 位</span>' : '') +
             '</div>' +
@@ -1490,7 +1583,7 @@
         districtsBox.classList.toggle('on', !!openRegion);
         if (!openRegion) return;
         DISTRICTS.filter(function (d) { return d.r === openRegion; }).forEach(function (d) {
-          districtsBox.appendChild(chip('📍 ' + d.l, F.zone === d.k, function () {
+          districtsBox.appendChild(chip('' + d.l, F.zone === d.k, function () {
             setState({ zone: F.zone === d.k ? '' : d.k, region: d.r });
             renderAll();
           }));
@@ -1530,8 +1623,8 @@
           el.addEventListener('click', clear);
           sdActive.appendChild(el);
         }
-        if (F.zone) add('📍 ' + labelOf(DISTRICTS, F.zone), function () { setState({ zone: '', region: '' }); openRegion = ''; renderAll(); });
-        else if (F.region) add('📍 ' + labelOf(REGIONS, F.region), function () { setState({ region: '' }); openRegion = ''; renderAll(); });
+        if (F.zone) add('' + labelOf(DISTRICTS, F.zone), function () { setState({ zone: '', region: '' }); openRegion = ''; renderAll(); });
+        else if (F.region) add('' + labelOf(REGIONS, F.region), function () { setState({ region: '' }); openRegion = ''; renderAll(); });
         if (F.date) add(labelOf(TIMES, F.date), function () { setState({ date: '' }); renderAll(); });
         if (F.cats.length) add(F.cats.join('／'), function () { setState({ cats: [] }); renderAll(); });
         sdReset.disabled = !any;
@@ -1803,8 +1896,8 @@
           el.addEventListener('click', clear);
           dpActive.appendChild(el);
         }
-        if (F.zone) addChip('📍 ' + labelOf(DISTRICTS, F.zone), function () { setState({ zone: '', region: '' }); openRegion = ''; renderAll(); });
-        else if (F.region) addChip('📍 ' + labelOf(REGIONS, F.region), function () { setState({ region: '' }); openRegion = ''; renderAll(); });
+        if (F.zone) addChip('' + labelOf(DISTRICTS, F.zone), function () { setState({ zone: '', region: '' }); openRegion = ''; renderAll(); });
+        else if (F.region) addChip('' + labelOf(REGIONS, F.region), function () { setState({ region: '' }); openRegion = ''; renderAll(); });
         if (F.date) addChip(labelOf(TIMES, F.date), function () { setState({ date: '' }); renderAll(); });
         F.cats.forEach(function (k) {
           addChip(k, function () { dispatch({ type: 'REMOVE_CHIP', chip: { type: 'activity', value: k } }); renderAll(); });
@@ -2081,7 +2174,7 @@
           + '<div class="hn-body">'
           +   '<div class="hn-k">'+(c.coach_name?esc(c.coach_name)+" 教練 · ":"")+esc(c.district||"全港")+'</div>'
           +   '<div class="hn-t">'+esc(c.course_title)+'</div>'
-          +   '<div class="hn-m">🗓 '+(f?f.d+" "+f.t:"時間待定")+'<br>📍 '+esc(c.venue_name||"地點待定")+' · 剩 '+Number(c.remaining_seats||0)+' 位</div>'
+          +   '<div class="hn-m">🗓 '+(f?f.d+" "+f.t:"時間待定")+'<br>'+esc(c.venue_name||"地點待定")+' · 剩 '+Number(c.remaining_seats||0)+' 位</div>'
           +   '<div class="hn-foot">'
           +     '<div class="hn-price">'+(price?("HK$"+price):"—")+' <small>/ 單堂</small></div>'
           +     '<a class="hn-go" href="booking.html?id='+encodeURIComponent(c.class_id||"")+'&sid='+encodeURIComponent(c.schedule_id||"")+'">立即報名 →</a>'
