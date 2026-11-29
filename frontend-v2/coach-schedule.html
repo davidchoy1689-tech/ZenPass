@@ -180,8 +180,10 @@
       status: x.status,
       sub_status: x.sub_status || null,
       locked: false,
-      // 💰 收入模式用：預估教練收入 = 已報名人數 × 單堂價 × 80%
-      amount: Math.round(Number(x.booked != null ? x.booked : x.enrolled_count || 0) * Number(x.price_hkd || 0) * 0.8),
+      // 💰 收入模式用：後端同一公式預估（逐席實付 × 佣金率；已扣 no-show／現場現金差異）
+      amount: (x.est_net != null)
+        ? Number(x.est_net)
+        : Math.round(Number(x.booked != null ? x.booked : x.enrolled_count || 0) * Number(x.price_hkd || 0) * 0.8),
     }));
     (LOCKS || []).forEach((l) => out.push({
       id: "lock-" + (l.id || l.start_time),
@@ -251,7 +253,9 @@
   function openSession(sid) {
     const s = SESS.find((x) => x.id === sid);
     if (!s) return;
-    const est = Math.round((num(s.price_hkd) || 0) * (num(s.booked) || 0) * 0.8 * 100) / 100;
+    const est = (num(s.est_net) != null)
+      ? num(s.est_net)
+      : Math.round((num(s.price_hkd) || 0) * (num(s.booked) || 0) * 0.8 * 100) / 100;
     $("sheetBody").innerHTML = `
       <h3>${esc(txt(s.title, "課堂"))}</h3>
       <div class="s-row"><span>時間</span><b>${span(s.start_time, s.end_time)}</b></div>

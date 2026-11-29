@@ -213,11 +213,18 @@ router.post("/earnings/calculate", authenticateToken, async (req, res) => {
     const db = getDb();
     db.pragma("foreign_keys = ON");
 
-    // Get coach commission rate
-    const user = db
-      .prepare("SELECT commission_rate FROM users WHERE id = ?")
-      .get(req.user.id);
-    const commissionRate = user ? user.commission_rate : 0.8;
+    // Get coach commission rate（單一來源：platform_settings；舊 users 欄位只作備援）
+    let commissionRate = 0.8;
+    try {
+      const r = db.prepare("SELECT value FROM platform_settings WHERE key='coach_commission_rate'").get();
+      const v = r ? Number(r.value) : NaN;
+      if (Number.isFinite(v) && v > 0 && v <= 1) commissionRate = v;
+      else {
+        const u = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(req.user.id);
+        const ur = Number(u && u.commission_rate);
+        if (ur > 0 && ur <= 1) commissionRate = ur;
+      }
+    } catch (e) {}
 
     // Get all schedules with class info that haven't been calculated yet
     const schedules = db
@@ -1077,7 +1084,18 @@ function syncCoachEarningsForSchedule(scheduleId) {
       .all(scheduleId);
 
     const unitCents = Math.round(Number(info.price_hkd || 0) * 100);
-    const baseRate = Number(info.commission_rate) > 0 ? Number(info.commission_rate) : 0.8;
+    // 💡 佣金率單一來源：platform_settings.coach_commission_rate（後台「系統參數」可改，預設 0.8）
+    //    users.commission_rate 係舊欄位（schema default 0.75），只作最後備援，
+    //    否則舊帳號會靜靜雞收 75% 而唔係政策嘅 80%（2026-11-29 修）
+    let baseRate = 0.8;
+    try {
+      const _r = db.prepare("SELECT value FROM platform_settings WHERE key = 'coach_commission_rate'").get();
+      const _pr = _r ? Number(_r.value) : NaN;
+      if (Number.isFinite(_pr) && _pr > 0 && _pr <= 1) baseRate = _pr;
+      else if (Number(info.commission_rate) > 0 && Number(info.commission_rate) <= 1) baseRate = Number(info.commission_rate);
+    } catch (e) {
+      if (Number(info.commission_rate) > 0 && Number(info.commission_rate) <= 1) baseRate = Number(info.commission_rate);
+    }
     let enrolled = 0, totalCents = 0, coachNetCents = 0;
     for (const r of rows) {
       const seat = Number(r.amount) > 0 ? Math.round(Number(r.amount) * 100) : unitCents;
@@ -1115,14 +1133,14 @@ function syncCoachEarningsForSchedule(scheduleId) {
       db.prepare(
         `
         UPDATE coach_earnings SET 
-          enrolled_count = ?, gross_amount = ?, net_amount = ?, 
+          enrolled_count = ?, gross_amount = ?, net_amount = ?, commission_rate = ?,
           unit_price_cents = ?, gross_amount_cents = ?, net_amount_cents = ?,
           status = CASE WHEN ? > 0 THEN 'approved' ELSE 'cancelled' END,
           updated_at = datetime('now')
         WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') = 'primary'
       `,
       ).run(
-        enrolled, gross, net,
+        enrolled, gross, net, baseRate,
         settle.unitCents, settle.totalCents, settle.coachNetCents,
         enrolled, scheduleId, info.actual_coach_id,
       );
@@ -1152,7 +1170,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
         enrolled,
         info.price_hkd,
         gross,
-        info.commission_rate,
+        baseRate,
         net,
         settle.unitCents,
         settle.totalCents,

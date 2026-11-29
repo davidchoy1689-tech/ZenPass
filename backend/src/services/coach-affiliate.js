@@ -164,9 +164,22 @@ function settleSchedule(scheduleId) {
     )
     .all(scheduleId);
 
-  const baseRateRow = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(sched.actual_coach_id);
-  const baseRate =
-    baseRateRow && Number(baseRateRow.commission_rate) > 0 ? Number(baseRateRow.commission_rate) : DEFAULT_BASE_RATE;
+  // 佣金率單一來源：platform_settings.coach_commission_rate（同結算同步；舊 users 欄位只作備援）
+  let baseRate = DEFAULT_BASE_RATE;
+  try {
+    const pr = db.prepare("SELECT value FROM platform_settings WHERE key='coach_commission_rate'").get();
+    const v = pr ? Number(pr.value) : NaN;
+    if (Number.isFinite(v) && v > 0 && v <= 1) baseRate = v;
+    else {
+      const row = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(sched.actual_coach_id);
+      const ur = Number(row && row.commission_rate);
+      if (ur > 0 && ur <= 1) baseRate = ur;
+    }
+  } catch (e) {
+    const row = db.prepare("SELECT commission_rate FROM users WHERE id = ?").get(sched.actual_coach_id);
+    const ur = Number(row && row.commission_rate);
+    if (ur > 0 && ur <= 1) baseRate = ur;
+  }
 
   const result = { ok: true, uplifts: 0, affiliates: 0, uplift_cents: 0, affiliate_cents: 0 };
 

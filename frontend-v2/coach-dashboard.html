@@ -496,8 +496,10 @@
         local_date: x.local_date || null,
         local_time: x.local_time || null,
         local_end_time: x.local_end_time || null,
-        // 💰 收入模式：預估教練收入 = 已報名 × 單堂價 × 80%
-        amount: Math.round(Number(x.booked || 0) * Number(x.price_hkd || 0) * 0.8),
+        // 💰 收入模式：用後端同一公式計嘅預估（逐席實付 × 佣金率，已計 no-show／現場現金）
+        amount: (x.est_net != null)
+          ? Number(x.est_net)
+          : Math.round(Number(x.booked || 0) * Number(x.price_hkd || 0) * 0.8),
       }));
       if (!_calWidget) {
         _calWidget = CoachCalendar.mount("#calRoot", {
@@ -578,7 +580,7 @@
         const tag = noClass ? "⚪ 已取消" : booked >= cap && cap ? "🔵 已滿額" : booked >= min ? "🟢 已開班" : `🟡 報名中（差 ${min - booked} 人）`;
         const price = Number(x.price_hkd) || 0;
         const rate = 0.8;
-        const net = Math.round(booked * price * 0.8);
+        const net = (x.est_net != null) ? Number(x.est_net) : Math.round(booked * price * 0.8);
         const venueRent = x.rental_price_per_hour ? Math.round((Number(x.duration) || 60) / 60 * Number(x.rental_price_per_hour)) : 0;
         return `<div class="ag" data-ag-session="${esc(x.id)}" title="按住課堂卡可拖去月曆其他日子改期（月檢視）">
           <div class="t">${esc(hhmm2(x.start_time))} – ${esc(hhmm2(x.end_time))} · ${esc(tag)}</div>
@@ -722,7 +724,7 @@
         const booked = Number(x.booked) || 0;
         const price = Number(x.price_hkd) || 0;
         const g = booked * price;
-        const n = Math.round(g * 0.8);
+        const n = (x.est_net != null) ? Number(x.est_net) : Math.round(g * 0.8);
         const v = x.rental_price_per_hour ? Math.round((Number(x.duration) || 60) / 60 * Number(x.rental_price_per_hour)) : 0;
         heads += booked; gross += g; net += n; venue += v;
         if (!x.settled_at) allSettled = false;

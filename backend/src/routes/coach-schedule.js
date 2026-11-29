@@ -45,23 +45,34 @@ router.get("/schedule", (req, res) => {
   try {
     const db = getDb();
     ensureTables(db);
+    const _cols = db.prepare("PRAGMA table_info(bookings)").all().map((c) => c.name);
+    const GS = _cols.includes("group_size") ? "COALESCE(b.group_size,1)" : "1";
     const from = String(req.query.from || "").slice(0, 10);
     const to = String(req.query.to || "").slice(0, 10);
     const rows = db
       .prepare(
         `SELECT s.id, s.start_time, s.end_time, s.status, s.enrolled_count, s.max_participants, s.coach_override_id,
                 c.id AS class_id, c.title, c.venue_name, c.venue_address, c.price_hkd,
-                (SELECT COUNT(*) FROM bookings b WHERE b.schedule_id=s.id AND b.status IN ('confirmed','attended')) AS booked,
+                (SELECT COALESCE(SUM(${GS}),0) FROM bookings b WHERE b.schedule_id=s.id AND b.status IN ('confirmed','attended','no_show')) AS booked,
                 (SELECT r.status FROM coach_substitution_requests r WHERE r.session_id=s.id ORDER BY r.created_at DESC LIMIT 1) AS sub_status
            FROM class_schedules s JOIN classes c ON c.id=s.class_id
           WHERE COALESCE(s.coach_override_id, c.coach_id)=? AND COALESCE(c.status,'active')<>'deleted'
           ORDER BY s.start_time`,
       )
       .all(req.user.id);
+    let _est = {};
+    try {
+      _est = require("../services/coach-estimate").estimateForSchedules(db, rows.map((r) => r.id), req.user.id);
+    } catch (e) {
+      console.error("[schedule] estimate failed:", e.message);
+    }
     let sessions = rows.map((r) => ({
       ...r,
       booked: Number(r.booked) || 0,
       start_ms: parse(r.start_time).getTime(),
+      est_net: (_est[String(r.id)] && _est[String(r.id)].est_net) || 0,
+      est_gross: (_est[String(r.id)] && _est[String(r.id)].est_gross) || 0,
+      paid_seats: (_est[String(r.id)] && _est[String(r.id)].seats) || 0,
     }));
     if (from) sessions = sessions.filter((s) => s.start_time.slice(0, 10) >= from);
     if (to) sessions = sessions.filter((s) => s.start_time.slice(0, 10) <= to);

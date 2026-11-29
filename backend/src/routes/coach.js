@@ -985,6 +985,8 @@ router.get("/sessions", authenticateToken, (req, res) => {
     const db = getDb();
     ensureSeriesCols(db);
     const HAS_PV = hasTable(db, "partner_venues") && hasCol(db, "partner_venues", "rental_price_per_hour");
+    // 🪑 座位數要用 SUM(group_size)：同行票 1 張 booking 佔多位（同後台一致）
+    const GS = hasCol(db, "bookings", "group_size") ? "COALESCE(b.group_size,1)" : "1";
     const filter = String(req.query.filter || "upcoming");
     const rows = db
       .prepare(
@@ -993,7 +995,7 @@ router.get("/sessions", authenticateToken, (req, res) => {
                 c.id as class_id, COALESCE(NULLIF(s.title,''), c.title) AS title, c.title AS class_title, c.venue_name, c.venue_address, c.district,
                 c.price_hkd, c.min_participants, c.duration, c.booking_open, c.category, c.sport_slug,
                 c.partner_venue_id, ${HAS_PV ? "pv.name" : "NULL"} as partner_venue_name, ${HAS_PV ? "pv.rental_price_per_hour" : "NULL"} as rental_price_per_hour, ${HAS_PV ? "pv.phone" : "NULL"} as venue_phone,
-                (SELECT COUNT(*) FROM bookings b WHERE b.schedule_id = s.id AND b.status IN ('confirmed','attended')) as booked
+                (SELECT COALESCE(SUM(${GS}),0) FROM bookings b WHERE b.schedule_id = s.id AND b.status IN ('confirmed','attended','no_show')) as booked
          FROM class_schedules s
          JOIN classes c ON c.id = s.class_id
          ${HAS_PV ? "LEFT JOIN partner_venues pv ON pv.id = c.partner_venue_id" : ""}
@@ -1003,6 +1005,13 @@ router.get("/sessions", authenticateToken, (req, res) => {
       )
       .all(req.user.id);
     const nowMs = Date.now();
+    // 💰 預估教練收入（同實際出糧同一公式：逐席實付 × rate，no-show 特別處理）
+    let _est = {};
+    try {
+      _est = require("../services/coach-estimate").estimateForSchedules(db, rows.map((r) => r.id), req.user.id);
+    } catch (e) {
+      console.error("[sessions] estimate failed:", e.message);
+    }
     const norm = rows.map((r) => {
       const d = parseDbTime(r.start_time);
       const t = d ? d.getTime() : 0;
@@ -1017,6 +1026,9 @@ router.get("/sessions", authenticateToken, (req, res) => {
         local_date: lp.date,
         local_time: lp.time,
         local_end_time: le.time,
+        est_net: (_est[String(r.id)] && _est[String(r.id)].est_net) || 0,
+        est_gross: (_est[String(r.id)] && _est[String(r.id)].est_gross) || 0,
+        paid_seats: (_est[String(r.id)] && _est[String(r.id)].seats) || 0,
       };
     });
     let out =
