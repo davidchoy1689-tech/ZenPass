@@ -233,6 +233,24 @@ function runMigrations() {
   addColumnIfMissing(db, "coach_earnings", "voided_at", "TEXT");
   addColumnIfMissing(db, "coach_earnings", "void_reason", "TEXT");
 
+  // 2026-11-29：attendances 表（舊 DB 冇會令教練收入月結 500）
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS attendances (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      booking_id TEXT NOT NULL,
+      student_name TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('present','absent_notified','absent_unexcused','late')),
+      checkin_time TEXT,
+      notes TEXT,
+      updated_by TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_attendances_booking ON attendances(booking_id);
+    CREATE INDEX IF NOT EXISTS idx_attendances_session ON attendances(session_id);
+  `);
+
   // 2026-11-29：Credits 取消時被沒收嘅堂數（cancellation_fee 只計現金）
   addColumnIfMissing(db, "bookings", "credits_forfeited", "REAL DEFAULT 0");
 

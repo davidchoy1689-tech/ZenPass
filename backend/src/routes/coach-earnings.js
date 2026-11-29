@@ -1447,12 +1447,20 @@ function buildMonthlyBreakdown(db, coachId, month) {
     hasWalkin && hasPayMethod
       ? "AND NOT (COALESCE(b.is_walkin,0)=1 AND COALESCE(b.payment_method,'')='walkin_cash')"
       : "";
+  // 🛡️ 舊 DB 可能冇 attendances 表 → 回落用 bookings.status
+  const HAS_ATT = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attendances'").get();
+  const ATT_JOIN = HAS_ATT ? "LEFT JOIN attendances a ON a.booking_id=b.id" : "";
+  const ATT_CNT = HAS_ATT
+    ? "(a.status IN ('present','absent_unexcused','late') OR (a.status IS NULL AND b.status IN ('attended','no_show')))"
+    : "b.status IN ('attended','no_show')";
+  const ATT_PAY = HAS_ATT
+    ? "(a.status IN ('present','late') OR (a.status IS NULL AND b.status='attended'))"
+    : "b.status = 'attended'";
   const countStmt = db.prepare(
-    `SELECT COUNT(*) c FROM bookings b LEFT JOIN attendances a ON a.booking_id=b.id
+    `SELECT COUNT(*) c FROM bookings b ${ATT_JOIN}
       WHERE b.schedule_id=? AND b.payment_status='paid'
         AND COALESCE(b.fraud_audit_status,'clean') NOT LIKE 'flagged%'
-        AND (a.status IN ('present','absent_unexcused','late')
-             OR (a.status IS NULL AND b.status IN ('attended','no_show')))
+        AND ${ATT_CNT}
         ${cashWalkinFilter}`,
   );
   const ceStmt = db.prepare("SELECT status, net_amount FROM coach_earnings WHERE schedule_id=?");
@@ -1465,11 +1473,11 @@ function buildMonthlyBreakdown(db, coachId, month) {
        FROM bookings b
        JOIN users u ON u.id = b.user_id
        LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status='active'
-       LEFT JOIN attendances a ON a.booking_id = b.id
+       ${ATT_JOIN}
       WHERE b.schedule_id = ? AND b.payment_status='paid'
         AND COALESCE(b.fraud_audit_status,'clean') NOT LIKE 'flagged%'
         AND b.status IN ('confirmed','attended')
-        AND (a.status IN ('present','late') OR (a.status IS NULL AND b.status='attended'))
+        AND ${ATT_PAY}
       ORDER BY datetime(b.created_at)`,
   );
   const paymentRows = [];
