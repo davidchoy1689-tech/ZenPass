@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <style>
     :root{
-      --bg:#050505; --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.065);
+      --bg:#050A14; --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.065);
       --line:rgba(148,180,214,.16); --line2:rgba(148,180,214,.28);
       --ink:#EAF2FB; --dim:#8CA3BC; --dim2:#6C819A;
       --g:#34D399; --g2:#10B981; --amber:#F5C451; --red:#FB7185; --blue:#5FA8FF; --purple:#A78BFA;
@@ -23,7 +23,12 @@
       margin:0;min-height:100vh;color:var(--ink);
       font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang HK","Noto Sans TC",sans-serif;
       font-feature-settings:"tnum" 1;
-      background:#050505;
+      background:
+        radial-gradient(1000px 620px at 6% -14%, rgba(16,185,129,.20), transparent 60%),
+        radial-gradient(900px 560px at 102% 2%, rgba(95,168,255,.15), transparent 62%),
+        radial-gradient(700px 500px at 50% 120%, rgba(167,139,250,.09), transparent 65%),
+        linear-gradient(180deg,#060C17 0%,#050A14 60%,#04070F 100%);
+      background-attachment:fixed;
       padding:0 0 48px;
       -webkit-font-smoothing:antialiased;
     }
@@ -70,7 +75,7 @@
       white-space:nowrap;overflow:hidden;max-width:100%}
     @media(min-width:640px){.kpi .v{font-size:33px}}
     .kpi .s{font-size:10.2px;color:var(--dim2);font-weight:700;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-    .kpi.hero{background:rgba(52,211,153,.07);border-color:rgba(52,211,153,.28)}
+    .kpi.hero{background:linear-gradient(155deg,rgba(16,185,129,.24),rgba(255,255,255,.03) 62%);border-color:rgba(52,211,153,.30)}
     .kpi.hero .v{color:#7CF0C4} .kpi.amber .v{color:var(--amber)} .kpi.blue .v{color:var(--blue)}
     .delta{font-size:9.6px;font-weight:900;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.07);letter-spacing:.01em}
     .delta.up{color:#6EE7B7;background:rgba(52,211,153,.15)}
