@@ -52,6 +52,7 @@
         <a href="admin-live.html">📡 即時看板</a>
         <a href="admin-ops.html">營運總控台 ›</a>
         <a href="admin-settings.html">⚙️ 系統參數</a>
+        <button id="sideMiniBtn" type="button" style="margin-top:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#ecfdf5;border-radius:10px;padding:7px 10px;font:inherit;font-size:12px;font-weight:800;cursor:pointer">⇤ 收合側欄</button>
       </div>
     </aside>
     <div class="adm-backdrop" id="sideBackdrop" hidden></div>
@@ -63,6 +64,8 @@
           <h1 class="adm-page-title" id="pageTitle">管理後台</h1>
           <p class="adm-page-sub" id="pageSub">營運總覽</p>
         </div>
+        <input id="pageFilter" placeholder="🔍 篩選本頁…" style="display:none;width:180px;padding:7px 10px;border-radius:999px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit;font-size:12px" />
+        <button class="adm-theme-btn" id="helpBtn" type="button" title="快捷鍵／使用說明" style="border-radius:999px;padding:7px 11px;font-weight:900;cursor:pointer;font:inherit">?</button>
         <button class="adm-theme-btn" id="themeBtn" type="button" title="切換深色／淺色" style="border-radius:999px;padding:7px 11px;font-weight:900;cursor:pointer;font:inherit">🌙</button>
         <div id="admAlerts" style="display:flex;gap:6px;align-items:center;margin-right:8px"></div>
         <div class="adm-avatar" id="admAvatar" aria-hidden="true">A</div>
@@ -118,6 +121,7 @@
     // [key, label, group, permission]
     const TABS = [
       ["dash", "儀表板", "overview", "finance.view"],
+      ["notify", "🔔 通知", "overview", "finance.view"],
       ["reports", "報表", "overview", "finance.view"],
       ["analytics", "分析", "overview", "finance.view"],
       ["pay", "付款核實", "ops", "finance.payment.confirm"],
@@ -190,7 +194,8 @@
         var btn = document.querySelector('#tabs button[data-t="' + tab + '"]');
         if (btn) { btn.click(); return true; }
         // 該 tab 可能被 group 隱藏 → 先切 group
-        var grp = (TABS.find(function (t) { return t[0] === tab; }) || [])[2];
+        var map = window.__admTabGroup || {};
+        var grp = map[tab];
         if (grp) {
           var g = document.querySelector('#groups button[data-g="' + grp + '"]');
           if (g) { g.click(); }
@@ -208,12 +213,18 @@
 
     function renderTabs() {
       const tabs = allowedTabs();
+      try { window.__admTabGroup = Object.fromEntries(tabs.map((t) => [t[0], t[2]])); } catch (e) {}
       if (!tabs.some((t) => t[0] === cur)) cur = (tabs[0] || ["dash"])[0];
       if (!GROUPS.some((g) => g[0] === curGroup)) curGroup = GROUPS[0][0];
       if (!tabs.some((t) => t[2] === curGroup)) curGroup = (tabs.find((t) => t[0] === cur) || tabs[0] || ["", "", "overview"])[2];
 
-      $("groups").innerHTML = GROUPS.map(([g, l]) => (tabs.some((t) => t[2] === g)
-        ? `<button data-g="${g}" class="${curGroup === g ? "on" : ""}">${l}</button>` : "")).join("");
+      $("groups").innerHTML = GROUPS.map(([g, l]) => {
+        const m = String(l).match(/^(\S+)\s*(.*)$/);
+        const ico = m ? m[1] : "", txt = m ? m[2] : l;
+        return tabs.some((t) => t[2] === g)
+          ? `<button data-g="${g}" class="${curGroup === g ? "on" : ""}" title="${esc2(txt)}"><span class="g-ico">${ico}</span><span class="g-txt">${esc2(txt)}</span></button>`
+          : "";
+      }).join("");
       document.querySelectorAll("#groups button").forEach((b) => b.onclick = () => { curGroup = b.dataset.g; renderTabs(); });
 
       const inGroup = tabs.filter((t) => t[2] === curGroup);
@@ -269,6 +280,7 @@
       try {
         try { localStorage.setItem("zp_admin_tab", cur); } catch (e) {}
       if (cur === "dash") return dash();
+      if (cur === "notify") return notifyCenter();
         if (cur === "pay") return payments();
         if (cur === "refund") return refundQueue();
         if (cur === "topup") return topupOrders();
@@ -307,6 +319,70 @@
         if (cur === "bankver") return bankVerifyTab();
         if (cur === "coachmsg") return coachMsgTab();
       } catch (e) { panel().innerHTML = `<div class="card"><div class="body muted">載入失敗：${esc2(e.message)}</div></div>`; }
+    }
+
+    async function notifyCenter() {
+      panel().innerHTML = `<div class="sk-grid">${Array.from({ length: 4 }).map(() => '<div class="sk-card"><span class="sk-l s1"></span><span class="sk-l s2"></span></div>').join("")}</div>`;
+      const [live, open, sync] = await Promise.all([
+        api.get("/admin/live-stats").catch(() => null),
+        api.get("/admin/classes/pending-open").catch(() => null),
+        api.get("/admin/data-sync").catch(() => null),
+      ]);
+      const ops = (live && live.data && live.data.ops) || {};
+      const kpi = (live && live.data && live.data.kpi) || {};
+      const openN = (open && open.data && open.data.count) || 0;
+      const bad = ((sync && sync.data && sync.data.checks) || []).filter((c) => !c.ok);
+      let read = {};
+      try { read = JSON.parse(localStorage.getItem("zp_notify_read") || "{}"); } catch (e) {}
+      const items = [
+        { key: "refund", n: ops.pending_refunds || 0, t: "待退款", d: "學員已申請，等確認轉賬", tab: "refund", ico: "💸" },
+        { key: "pay", n: kpi.pending_payments || 0, t: "待核實付款", d: "FPS／PayMe 待對數", tab: "pay", ico: "🧾" },
+        { key: "low", n: ops.low_enrollment || 0, t: "低成團（72 小時）", d: "報名人數未達最低，考慮取消或推廣", tab: "classes", ico: "⚠️" },
+        { key: "open", n: openN, t: "待開放預約", d: "課程未開放，客人見到「暫未開放」", tab: "classes", ico: "⏳" },
+        { key: "sync", n: bad.length, t: "數據對數異常", d: bad.map((b) => b.label).join("、") || "全部正常", tab: "reconcile", ico: "🧮" },
+      ].filter((x) => Number(x.n) > 0);
+
+      panel().innerHTML = `
+        <div class="card" style="margin-bottom:12px"><div class="body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <b style="font-size:14px">🔔 通知中心</b>
+          <span class="kv" style="font-size:12px">${items.length ? items.length + " 類待處理" : "全部清空 ✅"}</span>
+          <span style="flex:1"></span>
+          ${openN > 0 && can("ops.class.write") ? `<button class="btn btn-secondary" id="ntOpenAll">🔓 全部開放預約（${openN}）</button>` : ""}
+          <button class="btn btn-ghost" id="ntMarkAll">全部標記已讀</button>
+        </div></div>
+        ${items.length ? items.map((x) => `
+          <div class="card" style="margin-bottom:8px"><div class="body" style="display:flex;gap:12px;align-items:center">
+            <span style="font-size:20px">${x.ico}</span>
+            <span style="flex:1;min-width:0">
+              <b style="display:block;font-size:13.5px">${esc2(x.t)}${read[x.key] ? ' <span class="pill ok">已讀</span>' : ' <span class="pill warn">未讀</span>'}</b>
+              <span class="kv" style="font-size:12px">${esc2(x.d)}</span>
+            </span>
+            <span class="pill">${x.n}</span>
+            <button class="btn btn-secondary" data-nt-go="${x.tab}">去處理</button>
+            <button class="btn btn-ghost" data-nt-read="${x.key}">標記已讀</button>
+          </div></div>`).join("") : `<div class="card"><div class="body muted center">暫時冇待處理通知 ✅</div></div>`}`;
+
+      panel().querySelectorAll("[data-nt-go]").forEach((b) => (b.onclick = () => window.__admGo(b.dataset.ntGo)));
+      panel().querySelectorAll("[data-nt-read]").forEach((b) => (b.onclick = () => {
+        read[b.dataset.ntRead] = Date.now();
+        try { localStorage.setItem("zp_notify_read", JSON.stringify(read)); } catch (e) {}
+        notifyCenter();
+      }));
+      const all = $("ntMarkAll");
+      if (all) all.onclick = () => {
+        items.forEach((x) => (read[x.key] = Date.now()));
+        try { localStorage.setItem("zp_notify_read", JSON.stringify(read)); } catch (e) {}
+        notifyCenter();
+      };
+      const oa = $("ntOpenAll");
+      if (oa) oa.onclick = async () => {
+        if (!confirm(`確定開放全部 ${openN} 個課程？`)) return;
+        oa.disabled = true; oa.textContent = "處理中…";
+        for (const c of ((open.data && open.data.classes) || [])) {
+          await api.post(`/admin/classes/${encodeURIComponent(c.id)}/open`, { open: true }).catch(() => null);
+        }
+        notifyCenter();
+      };
     }
 
     async function dash() {
@@ -531,7 +607,54 @@
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data[key]) || [];
       if (!arr.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無${emptyLabel}。</div></div>`; return; }
-      panel().innerHTML = `<div class="card">${arr.map(rowFn).join("")}</div>`;
+      renderSmartList(arr, rowFn, emptyLabel);
+    }
+
+    /** 列表：搜尋＋排序＋每頁筆數（2026-11-30） */
+    function renderSmartList(arr, rowFn, label) {
+      const st = { q: "", sort: "default", size: 50, page: 1 };
+      const wrap = document.createElement("div");
+      panel().innerHTML = "";
+      panel().appendChild(wrap);
+      function textOf(html) { return String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); }
+      function draw() {
+        let rows = arr.map((x, i) => ({ i, html: rowFn(x), txt: textOf(rowFn(x)) }));
+        if (st.q) { const q = st.q.toLowerCase(); rows = rows.filter((r) => r.txt.toLowerCase().includes(q)); }
+        if (st.sort === "az") rows.sort((a, b) => a.txt.localeCompare(b.txt, "zh-Hant"));
+        if (st.sort === "za") rows.sort((a, b) => b.txt.localeCompare(a.txt, "zh-Hant"));
+        const total = rows.length;
+        const size = st.size === 0 ? total : st.size;
+        const pages = Math.max(1, Math.ceil(total / size));
+        st.page = Math.min(st.page, pages);
+        const slice = rows.slice((st.page - 1) * size, st.page * size);
+        wrap.innerHTML = `
+          <div class="card" style="margin-bottom:10px"><div class="body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="lgQ" placeholder="搜尋…" value="${esc2(st.q)}" style="flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit" />
+            <select id="lgSort" style="padding:8px 10px;border-radius:10px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit">
+              <option value="default"${st.sort === "default" ? " selected" : ""}>原本次序</option>
+              <option value="az"${st.sort === "az" ? " selected" : ""}>A→Z</option>
+              <option value="za"${st.sort === "za" ? " selected" : ""}>Z→A</option>
+            </select>
+            <select id="lgSize" style="padding:8px 10px;border-radius:10px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit">
+              ${[20, 50, 100, 0].map((n) => `<option value="${n}"${st.size === n ? " selected" : ""}>${n === 0 ? "全部" : n + " 筆／頁"}</option>`).join("")}
+            </select>
+            <span class="kv" style="font-size:12px">共 ${total} 筆</span>
+          </div></div>
+          <div class="card">${slice.map((x) => x.html).join("") || '<div class="body muted center">冇符合嘅結果</div>'}</div>
+          ${pages > 1 ? `<div style="display:flex;gap:8px;justify-content:center;margin-top:10px">
+            <button class="btn btn-ghost" id="lgPrev" ${st.page <= 1 ? "disabled" : ""}>‹ 上一頁</button>
+            <span class="kv" style="align-self:center;font-size:12px">${st.page} / ${pages}</span>
+            <button class="btn btn-ghost" id="lgNext" ${st.page >= pages ? "disabled" : ""}>下一頁 ›</button></div>` : ""}`;
+        const q = wrap.querySelector("#lgQ");
+        q.oninput = () => { st.q = q.value; st.page = 1; draw(); setTimeout(() => { const n = wrap.querySelector("#lgQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); };
+        wrap.querySelector("#lgSort").onchange = (e) => { st.sort = e.target.value; st.page = 1; draw(); };
+        wrap.querySelector("#lgSize").onchange = (e) => { st.size = Number(e.target.value); st.page = 1; draw(); };
+        const pv = wrap.querySelector("#lgPrev"), nx = wrap.querySelector("#lgNext");
+        if (pv) pv.onclick = () => { st.page -= 1; draw(); redrawAfter(); };
+        if (nx) nx.onclick = () => { st.page += 1; draw(); redrawAfter(); };
+        function redrawAfter() { /* 保持焦點 */ }
+      }
+      draw();
     }
     const clsRow = (c) => row(`${esc2(c.title)}<div class="kv">${esc2(c.category||"")} · ${c.duration||""}分 · ${c.max_participants||""}人</div>`, `${c.price_hkd?money(c.price_hkd):((c.credits_cost||0)+"cr")} <span class="pill ${c.status==='active'?'ok':'off'}">${esc2(st(c.status))}</span>`);
     const userRow = (u) => row(`${esc2(u.name||u.email)}<div class="kv">${esc2(u.email)}${u.role?" · "+esc2(u.role):""}${u.is_coach?" · 🧑‍🏫":""}</div>`, `${u.credits||0} cr <span class="pill">${esc2(u.membership_type||"none")}</span>`);
@@ -2145,6 +2268,66 @@
           if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "k") { e.preventDefault(); open ? close() : show(); }
           else if (e.key === "Escape" && open) close();
         });
+      })();
+
+      // 🔍 本頁快速篩選（適用所有分頁）
+      (function () {
+        const inp = document.getElementById("pageFilter");
+        if (!inp) return;
+        const orig = new WeakMap();
+        function apply() {
+          const q = inp.value.trim().toLowerCase();
+          const cards = panel().querySelectorAll(".card");
+          cards.forEach((card) => {
+            Array.prototype.forEach.call(card.children, (ch) => {
+              if (ch.classList.contains("body") && ch.querySelector("input,select")) return; // 工具列唔篩
+              const txt = (ch.textContent || "").toLowerCase();
+              if (!orig.has(ch)) orig.set(ch, ch.style.display || "");
+              ch.style.display = q && !txt.includes(q) ? "none" : (orig.get(ch) || "");
+            });
+          });
+        }
+        inp.oninput = apply;
+        inp.onkeydown = (e) => { if (e.key === "Escape") { inp.value = ""; apply(); } };
+        // 每次換 tab / 重新載入後顯示（有內容才顯示）
+        const show = () => {
+          const has = panel().querySelectorAll(".card").length > 0;
+          inp.style.display = has ? "block" : "none";
+          if (!has) inp.value = "";
+        };
+        setInterval(show, 800);
+      })();
+
+      // ⇤ 側欄收合
+      (function () {
+        const btn = document.getElementById("sideMiniBtn");
+        try { if (localStorage.getItem("zp_side_mini") === "1") document.body.classList.add("side-mini"); } catch (e) {}
+        if (btn) btn.onclick = () => {
+          const on = document.body.classList.toggle("side-mini");
+          try { localStorage.setItem("zp_side_mini", on ? "1" : "0"); } catch (e) {}
+          btn.textContent = on ? "⇥ 展開側欄" : "⇤ 收合側欄";
+        };
+        if (document.body.classList.contains("side-mini") && btn) btn.textContent = "⇥ 展開側欄";
+      })();
+
+      // ❓ 使用說明
+      (function () {
+        const btn = document.getElementById("helpBtn");
+        if (!btn) return;
+        btn.onclick = () => {
+          const o = openModal(`
+            <div style="font-size:15px;font-weight:900;margin-bottom:8px">快捷鍵／使用提示</div>
+            <div class="kv" style="font-size:13px;line-height:1.9">
+              <b>⌘K / Ctrl+K</b> — 全域搜尋（課程／用戶／預約）<br>
+              <b>ESC</b> — 關閉彈窗<br>
+              <b>🌙</b> — 切換深色／淺色（會記住）<br>
+              <b>🔔 通知</b> — 待退款／待核實／低成團／待開放／對數異常<br>
+              <b>儀表板「⚙️ 自訂」</b> — 隱藏唔想睇嘅模組<br>
+              <b>儀表板「⬇️ CSV / 🖨 列印」</b> — 匯出或列印 PDF<br>
+              <b>頂欄徽章</b> — 一撳跳去對應待處理頁
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn btn-primary" onclick="window.closeModal(this)">明白</button></div>`);
+        };
       })();
 
       // 🌙 主題切換

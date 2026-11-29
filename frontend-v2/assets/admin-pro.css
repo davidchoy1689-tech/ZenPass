@@ -210,3 +210,10 @@
   /* 內嵌儀表板高度 */
   #panel iframe { height: calc(100vh - 168px) !important; }
 }
+
+/* 側欄收合（icon only） */
+.adm-pro.side-mini .adm-sidebar{width:76px;flex:0 0 76px;padding:18px 8px}
+.adm-pro.side-mini .adm-brand-name,.adm-pro.side-mini .adm-brand-sub,.adm-pro.side-mini .g-txt,.adm-pro.side-mini .adm-side-foot a{display:none}
+.adm-pro.side-mini .adm-sidebar .adm-groups button{display:grid;place-items:center;font-size:16px;padding:12px 0}
+.adm-pro.side-mini .g-ico{font-size:17px}
+@media (max-width:720px){ .adm-pro.side-mini .adm-sidebar{width:var(--adm-side-w);flex:0 0 var(--adm-side-w)} .adm-pro.side-mini .g-txt{display:inline} }

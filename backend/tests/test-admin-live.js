@@ -181,6 +181,16 @@ ok(/sk-grid/.test(adminHtml) && /sk-card/.test(adminHtml), "載入骨架（shimm
 ok(/thead th\{position:sticky/.test(adminHtml), "表頭固定");
 ok(/tbody tr:nth-child\(even\)/.test(adminHtml), "斑馬紋");
 
+console.log("\n🧪 2s. 六項進階完善");
+const adv = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin.html"), "utf8");
+ok(/\["notify", "🔔 通知"/.test(adv) && /async function notifyCenter/.test(adv), "① 通知中心（含已讀）");
+ok(/function renderSmartList/.test(adv) && /lgQ/.test(adv), "② 列表搜尋／排序／每頁筆數");
+ok(/id="pageFilter"/.test(adv), "② 全頁快速篩選");
+ok(/window\.__admTabGroup/.test(adv), "③ 跨分組跳轉（麵包屑基礎）");
+ok(/ntOpenAll/.test(adv) && /全部開放預約/.test(adv), "④ 批量開放預約");
+ok(/side-mini/.test(adv) && /sideMiniBtn/.test(adv), "⑤ 側欄收合（icon only）");
+ok(/id="helpBtn"/.test(adv) && /快捷鍵／使用提示/.test(adv), "⑥ 首次使用引導");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
