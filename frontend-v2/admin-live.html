@@ -101,6 +101,17 @@
     .op.hot{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.10)}
     .op.hot .n{color:var(--amber)}
     .empty{color:var(--dim);font-size:12px;padding:16px 0;text-align:center}
+    /* collapsible cards */
+    .card[data-collapse] h2{cursor:pointer;display:flex;align-items:center;gap:6px}
+    .card[data-collapse] .chev{margin-left:auto;font-size:10.5px;color:var(--dim);font-weight:800;white-space:nowrap}
+    .card[data-collapse] .cbody{display:none}
+    .card[data-collapse].open .cbody{display:block}
+    .card[data-collapse].open .sub{margin-bottom:10px}
+    .flow{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+    .flow .f{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;color:var(--dim)}
+    .flow .f b{color:var(--ink);font-size:13px;margin-left:6px;font-variant-numeric:tabular-nums}
+    .flow .f.g b{color:var(--g)} .flow .f.a b{color:var(--amber)}
+
     /* system overview */
     .ov{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
     @media(min-width:700px){.ov{grid-template-columns:repeat(4,1fr)}}
@@ -145,11 +156,14 @@
     <h1>即時營運看板 <small id="sub">載入中…</small></h1>
     <div class="clock"><span class="dot"></span><span id="clock">--:--:--</span></div>
     <button class="btn on" id="autoBtn" title="每 10 秒自動更新">⏱ 自動</button>
+    <button class="btn" id="expandBtn">展開全部</button>
     <button class="btn" id="refreshBtn">↻ 更新</button>
     <a class="btn" href="admin.html">← 後台</a>
   </div>
 
   <div class="kpis" id="kpis"></div>
+
+  <div class="flow" id="flow"></div>
 
   <div class="card" style="margin-bottom:12px">
     <h2>系統總覽</h2>
@@ -614,6 +628,56 @@
     if (dist) { drill({ kind: "district", name: dist.dataset.district }); return; }
   });
 
+  /* ---------- 一頁睇清：可摺疊卡 ---------- */
+  function setupCollapse() {
+    Array.prototype.forEach.call(document.querySelectorAll(".card"), (c) => {
+      const h2 = c.querySelector("h2");
+      if (!h2) return;
+      if (h2.textContent.trim() === "系統總覽") return;
+      if (c.getAttribute("data-collapse")) return;
+      c.setAttribute("data-collapse", "1");
+      const sub = c.querySelector(".sub");
+      const body = document.createElement("div");
+      body.className = "cbody";
+      Array.prototype.slice.call(c.children).forEach((ch) => {
+        if (ch !== h2 && ch !== sub) body.appendChild(ch);
+      });
+      c.appendChild(body);
+      const chev = document.createElement("span");
+      chev.className = "chev";
+      chev.textContent = "點擊打開 ›";
+      h2.appendChild(chev);
+      h2.onclick = () => {
+        c.classList.toggle("open");
+        chev.textContent = c.classList.contains("open") ? "收起 ‹" : "點擊打開 ›";
+      };
+    });
+  }
+
+  function setAll(open) {
+    Array.prototype.forEach.call(document.querySelectorAll('.card[data-collapse]'), (c) => {
+      c.classList.toggle("open", open);
+      const chev = c.querySelector(".chev");
+      if (chev) chev.textContent = open ? "收起 ‹" : "點擊打開 ›";
+    });
+  }
+
+  function renderFlow(o, d) {
+    const p = (o && o.payments) || {};
+    const sess = (o && o.sessions) || {};
+    const com = (o && o.commission) || {};
+    const k = (d && d.kpi) || {};
+    const items = [
+      { l: "本月收款", v: money2(p.month_total), cls: "g" },
+      { l: "平台佣金", v: money2(com.month_platform_fee), cls: "g" },
+      { l: "已開班", v: num(sess.completed) + " 堂", cls: "" },
+      { l: "未開班", v: num(sess.upcoming) + " 堂", cls: "a" },
+      { l: "今日收入", v: money2(k.revenue_today), cls: "g" },
+      { l: "待出糧", v: money2(com.pending_payout), cls: "a" },
+    ];
+    $("flow").innerHTML = items.map((x) => `<span class="f ${x.cls}">${x.l}<b>${x.v}</b></span>`).join("");
+  }
+
   async function load() {
     const [r, o] = await Promise.all([
       api.get("/admin/live-stats").catch(() => null),
@@ -637,9 +701,16 @@
     renderMix(d);
     renderSync(d.sync || []);
     if (o && o.data && o.data.success) { renderPayments(o.data); renderSessions(o.data); renderCommission(o.data); }
+    renderFlow(o && o.data, d);
     renderOverview(o && o.data);
   }
 
+  setupCollapse();
+  $("expandBtn").onclick = () => {
+    const anyClosed = !!document.querySelector('.card[data-collapse]:not(.open)');
+    setAll(anyClosed);
+    $("expandBtn").textContent = anyClosed ? "收起全部" : "展開全部";
+  };
   $("refreshBtn").onclick = () => load();
   $("autoBtn").onclick = () => {
     AUTO = !AUTO;

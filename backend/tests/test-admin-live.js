@@ -88,6 +88,14 @@ ok(/id="pay"/.test(fe) && /renderPayments/.test(fe), "前端收款流卡");
 ok(/id="sess"/.test(fe) && /renderSessions/.test(fe), "前端班次狀態卡");
 ok(/id="comm"/.test(fe) && /renderCommission/.test(fe), "前端佣金卡");
 
+console.log("\n🧪 2g. 一頁睇清（可摺疊 + 摘要條）");
+ok(/function setupCollapse/.test(fe), "卡可摺疊（setupCollapse）");
+ok(/data-collapse/.test(fe) && /classList\.toggle\("open"\)/.test(fe), "點擊標題開／關");
+ok(/id="expandBtn"/.test(fe) && /setAll\(/.test(fe), "全部展開／收起按鈕");
+ok(/h2\.textContent\.trim\(\) === "系統總覽"/.test(fe), "系統總覽永遠展開（一頁核心）");
+ok(/id="flow"/.test(fe) && /renderFlow/.test(fe), "有摘要條（收款／佣金／已開班／未開班／今日收入／待出糧）");
+ok(/點擊打開/.test(fe), "有『點擊打開』提示");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
