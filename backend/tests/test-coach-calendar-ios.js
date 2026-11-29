@@ -20,6 +20,7 @@ const dash = fs.readFileSync(path.join(root, "coach-dashboard.html"), "utf8");
 const backendCoach = fs.readFileSync(path.join(__dirname, "../src/routes/coach.js"), "utf8");
 const sched = fs.readFileSync(path.join(root, "coach-schedule.html"), "utf8");
 const hub = fs.readFileSync(path.join(root, "coach-hub.html"), "utf8");
+const earn = fs.readFileSync(path.join(root, "coach-earnings.html"), "utf8");
 
 console.log("\n🧪 1. 三種檢視（月／週／日）");
 ok(/data-cal-view="month"/.test(cal), "有「月」檢視按鈕");
@@ -94,6 +95,9 @@ ok(/href="coach-earnings\.html"><span class="ic">💰<\/span>帳目/.test(dash),
 ok(/href="coach-hub\.html"><span class="ic">👤<\/span>中心/.test(dash), "儀錶板底欄「中心」→ coach-hub");
 ok(/href="coach-schedule\.html"[^>]*>[\s\S]{0,120}我的更表/.test(hub), "教練中心「更多」有『我的更表』入口");
 ok(/CD_QP\.get\("view"\)/.test(dash) && /CD_QP\.get\("date"\)/.test(dash), "儀錶板支援 ?view/?date / #week 深層連結");
+ok(/class="bottomnav"[\s\S]{0,900}coach-schedule\.html[\s\S]{0,200}我的更表/.test(sched), "我的更表頁有底欄（含課堂管理／開班決定／帳目／中心）");
+ok(/class="active"[^>]*href="coach-schedule\.html"/.test(sched), "我的更表底欄正確高亮自己");
+ok(/href="coach-schedule\.html"/.test(earn) && /href="coach-dashboard\.html"/.test(earn), "收入月結頁可返回課堂管理＋我的更表（原本冇路走）");
 
 console.log("\n🧪 11. 私人時段（🔒）");
 ok(/if \(ev\.locked\) return "c-lock"/.test(cal), "私人時段用 c-lock 樣式");
