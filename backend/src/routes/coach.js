@@ -1007,6 +1007,8 @@ router.get("/sessions", authenticateToken, (req, res) => {
       const d = parseDbTime(r.start_time);
       const t = d ? d.getTime() : 0;
       const lp = d ? localPartsOf(d) : { date: null, time: null };
+      const de = parseDbTime(r.end_time);
+      const le = de ? localPartsOf(de) : { date: null, time: null };
       return {
         ...r,
         end_ms: t + (Number(r.duration) || 60) * 60000,
@@ -1014,6 +1016,7 @@ router.get("/sessions", authenticateToken, (req, res) => {
         booked: Number(r.booked) || 0,
         local_date: lp.date,
         local_time: lp.time,
+        local_end_time: le.time,
       };
     });
     let out =

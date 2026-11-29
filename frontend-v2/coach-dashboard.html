@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="assets/polish.css?v=1" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=5" />
   <link rel="stylesheet" href="assets/coach-dash.css?v=6" />
-  <link rel="stylesheet" href="assets/coach-calendar.css?v=1" />
+  <link rel="stylesheet" href="assets/coach-calendar.css?v=3" />
   <style>
     .hero{background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;border-radius:20px;padding:16px;display:flex;gap:12px;align-items:center;margin:6px 0 12px}
     .hero .av{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:20px;font-weight:800}
@@ -158,7 +158,7 @@
   <script src="assets/api.js?v=20"></script>
   <script src="assets/coach-dash-ui.js?v=1"></script>
   <script src="assets/hk-time.js?v=1"></script>
-  <script src="assets/coach-calendar.js?v=2"></script>
+  <script src="assets/coach-calendar.js?v=3"></script>
   <script src="assets/coach-recurrence.js?v=1"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>if(new URLSearchParams(location.search).get("demo")!=="1"){ZPRoles.guardPage("coach");}</script>
@@ -465,11 +465,13 @@
     }
 
     let _calWidget = null;
+    let _calSel = null;
     function renderCal() {
       if (!window.CoachCalendar) return;
       const list = CAL_SESSIONS.map((x) => ({
         id: x.id,
         starts_at: x.start_time,
+        ends_at: x.end_time,
         title: x.title,
         booked: x.booked,
         capacity: x.max_participants,
@@ -479,16 +481,23 @@
         status: x.status,
         local_date: x.local_date || null,
         local_time: x.local_time || null,
+        local_end_time: x.local_end_time || null,
       }));
       if (!_calWidget) {
         _calWidget = CoachCalendar.mount("#calRoot", {
           year: CAL.y,
           month: CAL.m,
           selected: SEL_DAY,
-          onSelectDate: (iso) => { SEL_DAY = iso; renderAgenda(); },
+          onSelectDate: (iso) => { SEL_DAY = iso; _calSel = iso; renderAgenda(); },
+          onViewChange: (v) => {
+            const showAgenda = v === "month";
+            const t = $("agendaTitle"), a = $("agenda");
+            if (t) t.hidden = !showAgenda;
+            if (a) a.hidden = !showAgenda;
+          },
           onAdd: (iso) => { if (typeof quickSheet === "function") quickSheet(iso); },
           onOpenSession: (ev) => {
-            if (typeof CoachCalendar !== "undefined" && ev) SEL_DAY = CoachCalendar.isoOf(ev);
+            if (typeof CoachCalendar !== "undefined" && ev) { SEL_DAY = CoachCalendar.isoOf(ev); _calSel = SEL_DAY; }
             renderAgenda();
             if (typeof roster === "function") roster(ev && ev.id);
           },
@@ -520,9 +529,13 @@
             }
           },
         });
+        _calSel = SEL_DAY;
       }
       _calWidget.setEvents(list);
-      _calWidget.select(SEL_DAY);
+      if (SEL_DAY !== _calSel) {
+        _calWidget.select(SEL_DAY);
+        _calSel = SEL_DAY;
+      }
     }
 
     function renderAgenda() {
@@ -549,7 +562,7 @@
         const rate = 0.8;
         const net = Math.round(booked * price * 0.8);
         const venueRent = x.rental_price_per_hour ? Math.round((Number(x.duration) || 60) / 60 * Number(x.rental_price_per_hour)) : 0;
-        return `<div class="ag">
+        return `<div class="ag" data-ag-session="${esc(x.id)}" title="按住課堂卡可拖去月曆其他日子改期（月檢視）">
           <div class="t">${esc(hhmm2(x.start_time))} – ${esc(hhmm2(x.end_time))} · ${esc(tag)}</div>
           <div class="m" style="font-size:13.5px;color:var(--text);font-weight:700;margin-top:4px">${esc(x.title)}</div>
           <div class="m">📍 ${esc(x.venue_name || "場地待定")}${x.district ? " · " + esc(x.district) : ""}</div>
@@ -589,6 +602,12 @@
         const txt = `【ZenPass 禪流】${x.title}\n${when} · ${x.venue_name || ""}\n仲差 ${left} 人成團，有興趣一齊玩？\n報名：https://zenpass.hk/detail.html?id=${x.class_id || ""}`;
         window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
       }));
+      if (_calWidget && _calWidget.attachDragSource) {
+        box.querySelectorAll("[data-ag-session]").forEach((el) => {
+          const x = CAL_SESSIONS.find((z) => z.id === el.dataset.agSession);
+          if (x) _calWidget.attachDragSource(el, x);
+        });
+      }
       box.querySelectorAll("[data-ag-settle]").forEach((b) => (b.onclick = async () => {
         const sid = b.dataset.agSettle;
         if (typeof DEMO !== "undefined" && DEMO) return demoSettle(sid);
@@ -809,25 +828,6 @@ ${stamp}
       $("listView").hidden = isCal;
       if (isCal) { renderCal(); renderAgenda(); }
     };
-
-    /* 📱 左右滑動切換日期（月曆檢視） */
-    (function swipe() {
-      const el = $("calView"); if (!el) return;
-      let x0 = null, y0 = null;
-      el.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
-      el.addEventListener("touchend", (e) => {
-        if (x0 == null) return;
-        const t = e.changedTouches[0];
-        const dx = t.clientX - x0, dy = t.clientY - y0;
-        x0 = null;
-        if (Math.abs(dx) < 50 || Math.abs(dy) > 60) return;
-        const d = new Date(SEL_DAY + "T00:00:00");
-        d.setDate(d.getDate() + (dx < 0 ? 1 : -1));
-        SEL_DAY = d.toISOString().slice(0, 10);
-        CAL.y = d.getFullYear(); CAL.m = d.getMonth();
-        renderCal(); renderAgenda();
-      }, { passive: true });
-    })();
 
     const _calPrev = $("calPrev"), _calNext = $("calNext");
     if (_calPrev) _calPrev.onclick = () => { CAL.m--; if (CAL.m < 0) { CAL.m = 11; CAL.y--; } renderCal(); };
