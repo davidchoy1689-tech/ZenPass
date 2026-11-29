@@ -114,6 +114,12 @@ ok(fe.indexOf('id="cardTrend"') < fe.indexOf('id="cardPay"'), "趨勢／熱力�
 ok(/id="chart"/.test(fe) && /<svg/.test(fe), "SVG 趨勢圖");
 ok(/id="heat"/.test(fe) && /"hc "|hc \$\{|class="heat"/.test(fe), "熱力格");
 
+console.log("\n🧪 2j. 大數字唔會出界");
+ok(/function fitNumbers/.test(fe), "有 fitNumbers() 自動縮字");
+ok(/while \(v\.scrollWidth > v\.clientWidth \+ 1 && size > min\)/.test(fe), "scrollWidth 超出即縮小");
+ok(/\.kpi \.v\{[^}]*white-space:nowrap/.test(fe), "數字 nowrap");
+ok(/addEventListener\("resize"[\s\S]{0,120}fitNumbers/.test(fe), "轉螢幕尺寸會重算");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

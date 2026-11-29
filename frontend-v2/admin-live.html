@@ -74,7 +74,8 @@
       background:radial-gradient(circle,rgba(52,211,153,.20),transparent 70%);pointer-events:none;
     }
     .kpi .k{font-size:10.8px;color:var(--dim);font-weight:800;letter-spacing:.03em;display:flex;align-items:center;gap:5px}
-    .kpi .v{font-size:30px;font-weight:900;letter-spacing:-.045em;margin-top:8px;line-height:1;font-variant-numeric:tabular-nums}
+    .kpi .v{font-size:30px;font-weight:900;letter-spacing:-.045em;margin-top:8px;line-height:1.05;font-variant-numeric:tabular-nums;
+      white-space:nowrap;overflow:hidden;max-width:100%}
     @media(min-width:640px){.kpi .v{font-size:33px}}
     .kpi .s{font-size:10.2px;color:var(--dim2);font-weight:700;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
     .kpi.hero{background:linear-gradient(155deg,rgba(16,185,129,.26),rgba(255,255,255,.03) 62%);border-color:rgba(52,211,153,.30)}
@@ -414,6 +415,20 @@
         <div class="v">${t.money ? "HK$" + Number(t.v || 0).toLocaleString("en-HK", { maximumFractionDigits: 0 }) : t.pct ? Math.round(Number(t.v) || 0) + "%" : num(t.v)}</div>
         <div class="s">${t.sub}</div>
       </div>`).join("");
+    fitNumbers();
+  }
+
+  /** 大數字自動縮到唔出界（香港手機 360px 都啱） */
+  function fitNumbers() {
+    Array.prototype.forEach.call(document.querySelectorAll("#kpis .kpi .v"), (v) => {
+      v.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(v).fontSize) || 30;
+      const min = 16;
+      while (v.scrollWidth > v.clientWidth + 1 && size > min) {
+        size -= 1;
+        v.style.fontSize = size + "px";
+      }
+    });
   }
 
   function renderKpisLegacy(d) {
@@ -903,6 +918,8 @@
   }
 
   setupCollapse();
+  let _rz = null;
+  window.addEventListener("resize", () => { clearTimeout(_rz); _rz = setTimeout(fitNumbers, 120); });
   $("expandBtn").onclick = () => {
     const anyClosed = !!document.querySelector('.card[data-collapse]:not(.open)');
     setAll(anyClosed);
