@@ -69,7 +69,7 @@ ok(/studentsPrivate = has\("student_coach_affiliations"\)/.test(be), "私域用 
 ok(/studentsPublic = Math\.max\(0, studentsTotal - studentsPrivate\)/.test(be), "公域 = 學生總數 − 私域");
 ok(/coachesActiveMonth/.test(be) && /venuesWithPli/.test(be) && /venuesDistricts/.test(be), "教練本月活躍／場地 PLI／場地區數");
 ok(/upcoming_sessions/.test(be) && /revenue_all/.test(be), "即將開班＋累計收入");
-ok(/GROUP BY district ORDER BY classes DESC/.test(be), "分區分佈（課程數／座位／收入）");
+ok(/GROUP BY 1 ORDER BY classes DESC/.test(be), "分區分佈（課程數／座位／收入；GROUP BY 1 避免歧義)");
 ok(/kind === "students"/.test(be) && /kind === "coaches"/.test(be) && /kind === "venues"/.test(be), "下鑽：學生／教練／場地");
 ok(/kind === "classes"/.test(be) && /kind === "bookings_all"/.test(be) && /kind === "revenue_all"/.test(be), "下鑽：課程／預約／收入");
 ok(/function renderTiles/.test(fe) && /data-tile=/.test(fe), "前端有大數字按鈕格（renderTiles）");
