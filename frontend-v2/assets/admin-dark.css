@@ -1,0 +1,49 @@
+/* admin-dark.css — 全後台深色（2026-11-30）
+   透過 html.zp-dark 覆寫 v2.css 色票；只影響有載入本檔嘅頁面 */
+html.zp-dark {
+  --bg:#05070D;
+  --surface:#0C1320;
+  --surface-2:#111A2B;
+  --border:rgba(148,180,214,.18);
+  --text:#E8F0FA;
+  --text-muted:#8AA0B8;
+  --white:#0C1320;
+  --ink-900:#E8F0FA;
+  --ink-700:#C7D6E6;
+  --ink-500:#9FB3C8;
+  --ink-300:#33415A;
+  --ink-200:#22304A;
+  --ink-100:#16202F;
+  --ink-50:#0A1120;
+  --brand-50:#0B1A17;
+  --brand-100:#123128;
+  color-scheme: dark;
+}
+html.zp-dark body { background:#05070D; color:#E8F0FA; }
+html.zp-dark .card,html.zp-dark .panel,html.zp-dark .box,html.zp-dark .kpi {
+  background:#0C1320 !important; border-color:rgba(148,180,214,.18) !important; color:#E8F0FA;
+}
+html.zp-dark .row,html.zp-dark .list-row { border-color:rgba(148,180,214,.12) !important; }
+html.zp-dark table { color:#DCE8F5; }
+html.zp-dark th { background:#0A1120 !important; color:#9FB3C8 !important; }
+html.zp-dark td { border-color:rgba(148,180,214,.12) !important; }
+html.zp-dark input,html.zp-dark select,html.zp-dark textarea,html.zp-dark .fld {
+  background:#0A1120 !important; color:#E8F0FA !important; border-color:rgba(148,180,214,.2) !important;
+}
+html.zp-dark input::placeholder,html.zp-dark textarea::placeholder { color:#5F7387; }
+html.zp-dark .muted,html.zp-dark .sub,html.zp-dark .lbl,html.zp-dark .kv { color:#8AA0B8 !important; }
+html.zp-dark [style*="background:#fff"],html.zp-dark [style*="background: #fff"] { background:#0C1320 !important; color:#E8F0FA !important; }
+html.zp-dark [style*="background:#f8fafc"],html.zp-dark [style*="background:#f9fafb"],html.zp-dark [style*="background:#f1f5f9"] { background:#0A1120 !important; color:#E8F0FA !important; }
+html.zp-dark [style*="background:#ecfdf5"] { background:rgba(52,211,153,.14) !important; color:#A7F3D0 !important; }
+html.zp-dark [style*="background:#fff7ed"] { background:rgba(245,196,81,.14) !important; color:#FDE68A !important; }
+html.zp-dark [style*="background:#fef2f2"] { background:rgba(251,113,133,.14) !important; color:#FDA4AF !important; }
+html.zp-dark [style*="background:#fffbeb"],html.zp-dark [style*="background:#fef3c7"] { background:rgba(245,196,81,.12) !important; color:#FDE68A !important; }
+html.zp-dark [style*="color:#0f172a"],html.zp-dark [style*="color:#111827"] { color:#E8F0FA !important; }
+html.zp-dark [style*="color:#64748b"] { color:#9FB3C8 !important; }
+html.zp-dark .pill,html.zp-dark .badge { background:rgba(255,255,255,.08); color:#DCE8F5; }
+html.zp-dark .bottomnav,html.zp-dark .zd-bottom { background:#0A1120 !important; border-color:rgba(148,180,214,.18) !important; }
+html.zp-dark .zp-dark-toggle {
+  position:fixed;right:14px;bottom:16px;z-index:9998;border:1px solid rgba(148,180,214,.25);
+  background:#0C1320;color:#E8F0FA;border-radius:999px;padding:9px 13px;font:inherit;font-size:13px;
+  font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.35)
+}
