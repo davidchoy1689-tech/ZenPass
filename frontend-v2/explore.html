@@ -85,7 +85,8 @@
     }
 
     /* ---- 課程卡格 ---- */
-    .ex-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    /* 手機：每行兩個課程（2026-11-30 David 要求） */
+    .ex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     /* 平板：先放寬到 720，避免 768px 機仍然一條 480 直欄 */
     @media (min-width: 768px) and (max-width: 1023px) {
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; }
@@ -98,6 +99,22 @@
       body.zp-wide .ex-grid { grid-template-columns: repeat(3, 1fr); gap: 18px; }
     }
     @media (min-width: 700px) { .ex-grid { grid-template-columns: 1fr 1fr; gap: 16px; } }
+
+    /* 手機兩欄：卡內容縮細，避免擠爆 */
+    @media (max-width: 699px) {
+      .ex-grid { gap: 10px; }
+      .ex-cover { aspect-ratio: 4 / 3; }
+      .ex-cover .badge-seats { right: 7px; bottom: 7px; font-size: 10px; padding: 3px 7px; }
+      .ex-body { padding: 9px 10px 11px; gap: 4px; }
+      .ex-name { font-size: 12.8px; line-height: 1.35; }
+      .ex-meta { font-size: 10.8px; gap: 2px 6px; }
+      .ex-state { font-size: 11px; }
+      .ex-price b { font-size: 15px; }
+      .ex-price s { font-size: 10.5px; }
+      .ex-cta { font-size: 11px; padding: 7px 12px; }
+      .ex-foot { gap: 8px; padding-top: 2px; flex-direction: column; align-items: stretch; }
+      .ex-cta { width: 100%; padding: 8px 10px; }
+    }
 
     .ex-card {
       display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden;
