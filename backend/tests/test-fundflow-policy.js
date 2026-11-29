@@ -31,8 +31,9 @@ db.prepare("INSERT INTO users (id,email,name,phone,role,is_coach,commission_rate
 db.prepare("INSERT INTO users (id,email,name,phone,role,credits) VALUES ('u1','u1@t.hk','私域學生','91110001','user',0)").run();
 db.prepare("INSERT INTO users (id,email,name,phone,role,credits) VALUES ('u2','u2@t.hk','公域學生','91110002','user',0)").run();
 db.prepare("INSERT INTO classes (id,coach_id,title,category,duration,price_hkd,credits_cost,status,max_participants) VALUES ('cl','coach','伸展班','樂齡',60,140,14,'active',8)").run();
-db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('s1','cl',?,?,8,2,'available')").run(iso(96), iso(97.5));
-db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('s2','cl',?,?,8,2,'available')").run(iso(96), iso(97.5));
+// 2026-11-30：改「上完堂才入帳」後，測試班次要在過去才會入錢包
+db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('s1','cl',?,?,8,2,'available')").run(iso(-4), iso(-2.5));
+db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('s2','cl',?,?,8,2,'available')").run(iso(-4), iso(-2.5));
 
 const ins = db.prepare(`INSERT INTO bookings (id,booking_reference,user_id,schedule_id,class_id,status,payment_status,payment_type,payment_method,amount,is_walkin,created_at)
   VALUES (?,?,?,?,?,?,?,?,?,?,?,datetime('now'))`);
