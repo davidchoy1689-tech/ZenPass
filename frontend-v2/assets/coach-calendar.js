@@ -235,7 +235,8 @@
         }).join("");
 
         var chips = list.slice(0, 2).map(function (ev) {
-          return '<span class="cal-chip ' + evClass(ev) + '">' + esc(hmOf(ev) + " " + (ev.title || "")) + "</span>";
+          var _t = hmOf(ev);
+          return '<span class="cal-chip ' + evClass(ev) + '">' + esc((_t ? _t + " " : "") + (ev.title || "課堂")) + "</span>";
         }).join("");
 
         html += '<div class="' + cls.join(" ") + '" data-iso="' + iso + '" data-out="' + (out ? "1" : "0") + '">' +
@@ -267,7 +268,7 @@
           return '<div class="cal-session" data-session-id="' + esc(ev.id || "") + '">' +
             '<div class="cal-session-main">' +
               '<div class="t">' + esc(ev.title || "課堂") + (cancelled ? "（已取消）" : "") + "</div>" +
-              '<div class="m">🕒 ' + esc(hmOf(ev)) + (hmEnd(ev) ? "–" + esc(hmEnd(ev)) : "") +
+              '<div class="m">🕒 ' + esc(hmOf(ev) || "時間待定") + (hmEnd(ev) ? "–" + esc(hmEnd(ev)) : "") +
                 " · 👥 " + b + "/" + (c || "—") +
                 (moneyOf(ev) ? ' · <b style="color:#047857">' + hkdShort(moneyOf(ev)) + "</b>" : "") +
                 (ev.venue_name ? "<br>📍 " + esc(ev.venue_name) : "") + "</div>" +
@@ -365,7 +366,7 @@
           return '<button class="tg-ev ' + evClass(ev) + (compact ? " compact" : "") + '"' +
             ' style="top:' + top + "px;height:" + hgt + "px;left:calc(" + (colI * wPct) + "% + 2px);width:calc(" + wPct + "% - 4px)\"" +
             ' data-open-session="' + esc(ev.id || "") + '" type="button">' +
-            '<span class="te-time">' + esc(hmOf(ev)) + "</span>" +
+            (hmOf(ev) ? '<span class="te-time">' + esc(hmOf(ev)) + "</span>" : "") +
             '<span class="te-title">' + esc(ev.title || "課堂") + "</span>" +
             (compact ? "" :
               (state.mode === "income"

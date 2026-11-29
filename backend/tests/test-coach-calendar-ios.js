@@ -121,5 +121,16 @@ ok(/data-mode="work"/.test(sched) && /data-mode="income"/.test(sched), "我的�
 ok(/MODE_QP\.get\("mode"\)/.test(sched), "我的更表支援 ?mode=income");
 ok(/CD_QP\.get\("mode"\)/.test(dash), "儀錶板支援 ?mode=income");
 
+console.log("\n🧪 13. 殘缺資料唔會出 undefined／NaN");
+ok(/const num = \(v\) =>/.test(sched) && /const txt = \(v, d = "—"\)/.test(sched), "我的更表有 num/txt 安全顯示");
+ok(/const seats = \(b, c\) =>/.test(sched) && /const money = \(n\) =>/.test(sched), "有 seats（人數）／money（金額）格式化");
+ok(/const span = \(a, b\) =>/.test(sched), "有時間範圍格式化（缺時間顯示「時間待定」）");
+ok(!/\$\{s\.booked\}\/\$\{s\.max_participants\}/.test(sched), "唔再直接插值 s.booked/s.max_participants（會出 undefined）");
+ok(/seats\(s\.booked, s\.max_participants\)/.test(sched), "人數一律經 seats() 輸出");
+ok(/場地待定/.test(sched), "冇場地顯示「場地待定」");
+ok(/num\(s\.price_hkd\) == null \? "—"/.test(sched), "冇價錢時收益顯示「—」");
+ok(/ev\.title \|\| "課堂"/.test(cal), "日曆 chip 冇標題時顯示「課堂」");
+ok(/hmOf\(ev\) \|\| "時間待定"/.test(cal), "當日面板冇時間顯示「時間待定」");
+
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
 process.exit(bad === 0 ? 0 : 1);
