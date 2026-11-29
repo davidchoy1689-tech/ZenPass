@@ -76,6 +76,18 @@ ok(/id="ov"/.test(fe) && /renderOverview/.test(fe), "前端有系統總覽卡");
 ok(/id="dlist"/.test(fe), "前端有分區分佈清單");
 ok(/system-overview/.test(fe), "前端呼叫 /admin/system-overview");
 
+console.log("\n🧪 2f. 收款流／班次／佣金");
+ok(/let payments = \{ month_total/.test(be), "回傳收款流（本月）");
+ok(/payment_type.*credits/.test(be) || /r\.ptype === "credits"/.test(be), "Credits ／ Pass 按 payment_type 分類");
+ok(/walkin_cash/.test(be) && /現場現金/.test(be), "現場現金獨立渠道");
+ok(/let sessions = \{ completed/.test(be), "回傳班次狀態（已開／未開／進行中／取消）");
+ok(/month_completed/.test(be), "本月已開班堂數");
+ok(/let commission = \{ month_gross/.test(be), "回傳佣金／出糧");
+ok(/month_platform_fee = Math\.round\(\(commission\.month_gross - commission\.month_coach_net\)/.test(be), "平台佣金＝gross − net");
+ok(/id="pay"/.test(fe) && /renderPayments/.test(fe), "前端收款流卡");
+ok(/id="sess"/.test(fe) && /renderSessions/.test(fe), "前端班次狀態卡");
+ok(/id="comm"/.test(fe) && /renderCommission/.test(fe), "前端佣金卡");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

@@ -1516,8 +1516,68 @@ router.get("/system-overview", authenticateToken, requirePermission("finance.vie
           GROUP BY district ORDER BY classes DESC`).all();
     } catch (e) {}
 
+    // 💳 收款流（本月，按渠道）
+    let payments = { month_total: 0, month_count: 0, channels: [] };
+    try {
+      const rows = db.prepare(
+        `SELECT COALESCE(payment_type,'') AS ptype, COALESCE(payment_method,'') AS pm,
+                COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS amt
+           FROM bookings
+          WHERE status IN ('confirmed','attended','no_show')
+            AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})
+          GROUP BY ptype, pm`).all();
+      const bucket = {};
+      const labelOf = (r) => {
+        if (r.ptype === "credits") return "課堂點數 Credits";
+        if (r.ptype === "pass") return "通行卡 Pass";
+        if (r.pm === "stripe") return "信用卡 Stripe";
+        if (r.pm === "fps") return "FPS 轉帳";
+        if (r.pm === "payme") return "PayMe";
+        if (r.pm === "cash" || r.pm === "walkin_cash") return "現場現金";
+        return "其他／未標示";
+      };
+      for (const r of rows) {
+        const k = labelOf(r);
+        bucket[k] = bucket[k] || { label: k, count: 0, amount: 0 };
+        bucket[k].count += Number(r.cnt) || 0;
+        bucket[k].amount += Number(r.amt) || 0;
+      }
+      payments = {
+        month_total: Object.values(bucket).reduce((a, b) => a + b.amount, 0),
+        month_count: Object.values(bucket).reduce((a, b) => a + b.count, 0),
+        channels: Object.values(bucket).sort((a, b) => b.amount - a.amount),
+      };
+    } catch (e) {}
+
+    // 📚 班次狀態
+    let sessions = { completed: 0, upcoming: 0, ongoing: 0, cancelled: 0, month_completed: 0 };
+    try {
+      sessions.completed = n("SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(end_time) < datetime('now')");
+      sessions.upcoming = n("SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(start_time) > datetime('now')");
+      sessions.ongoing = n("SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(start_time) <= datetime('now') AND datetime(end_time) >= datetime('now')");
+      sessions.cancelled = n("SELECT COUNT(*) v FROM class_schedules WHERE status='cancelled'");
+      sessions.month_completed = n(`SELECT COUNT(*) v FROM class_schedules WHERE status<>'cancelled' AND datetime(end_time) < datetime('now') AND strftime('%Y-%m', start_time, ${HK}) = strftime('%Y-%m','now',${HK})`);
+    } catch (e) {}
+
+    // 💸 佣金／出糧
+    let commission = { month_gross: 0, month_coach_net: 0, month_platform_fee: 0, pending_payout: 0, paid_payout: 0 };
+    try {
+      const ce = db.prepare(
+        `SELECT COALESCE(SUM(gross_amount),0) gross, COALESCE(SUM(net_amount),0) net
+           FROM coach_earnings WHERE status IN ('approved','paid')
+             AND strftime('%Y-%m', COALESCE(date, created_at), ${HK}) = strftime('%Y-%m','now',${HK})`).get();
+      commission.month_gross = Math.round((Number(ce.gross) || 0) * 100) / 100;
+      commission.month_coach_net = Math.round((Number(ce.net) || 0) * 100) / 100;
+      commission.month_platform_fee = Math.round((commission.month_gross - commission.month_coach_net) * 100) / 100;
+      commission.pending_payout = n("SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status IN ('pending','approved')");
+      commission.paid_payout = n("SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status='paid'");
+    } catch (e) {}
+
     res.json({
       success: true,
+      payments,
+      sessions,
+      commission,
       students: { total: studentsTotal, public: studentsPublic, private: studentsPrivate, guests },
       coaches: { total: coachesTotal, active_month: coachesActiveMonth },
       venues: { total: venuesTotal, pli_verified: venuesWithPli, districts: venuesDistricts },

@@ -157,6 +157,24 @@
     <div class="ov" id="ov"><div class="empty">載入中…</div></div>
   </div>
 
+  <div class="grid g3">
+    <div class="card">
+      <h2>收款流 · 本月</h2>
+      <div class="sub" id="paySub">按渠道 · 筆數／金額</div>
+      <div id="pay"><div class="empty">載入中…</div></div>
+    </div>
+    <div class="card">
+      <h2>班次狀態</h2>
+      <div class="sub">已開班／未開班／已取消</div>
+      <div id="sess"><div class="empty">載入中…</div></div>
+    </div>
+    <div class="card">
+      <h2>佣金與出糧 · 本月</h2>
+      <div class="sub">平台佣金＝學員實付 − 教練收入</div>
+      <div id="comm"><div class="empty">載入中…</div></div>
+    </div>
+  </div>
+
   <div class="grid g2">
     <div class="card">
       <h2>14 日走勢</h2>
@@ -499,6 +517,42 @@
       </div>`).join("");
   }
 
+  function rowLine(label, value, color) {
+    return `<div class="rank" style="border-bottom:1px solid rgba(255,255,255,.06)">
+      <span class="nm" style="color:${color || "var(--dim)"};font-weight:700">${label}</span>
+      <span class="amt" style="flex:0 0 auto;color:var(--ink)">${value}</span>
+    </div>`;
+  }
+
+  function renderPayments(o) {
+    const p = o.payments || {};
+    if (!p.channels || !p.channels.length) { $("pay").innerHTML = '<div class="empty">本月暫無收款</div>'; return; }
+    $("paySub").textContent = "本月 " + p.month_count + " 筆 · 合計 " + money2(p.month_total);
+    $("pay").innerHTML = p.channels.map((c) => rowLine(esc(c.label), money2(c.amount) + " · " + c.count + " 筆")).join("");
+  }
+
+  function renderSessions(o) {
+    const s = o.sessions || {};
+    $("sess").innerHTML = [
+      rowLine("✅ 已開班（完成）", num(s.completed) + " 堂"),
+      rowLine("🕒 未開班（即將）", num(s.upcoming) + " 堂"),
+      rowLine("🟢 進行中", num(s.ongoing) + " 堂"),
+      rowLine("⚪ 已取消", num(s.cancelled) + " 堂"),
+      rowLine("📅 本月已開班", num(s.month_completed) + " 堂", "var(--ink)"),
+    ].join("");
+  }
+
+  function renderCommission(o) {
+    const c = o.commission || {};
+    $("comm").innerHTML = [
+      rowLine("本月班堂收入（學員實付）", money2(c.month_gross)),
+      rowLine("教練收入（平台支出）", money2(c.month_coach_net)),
+      rowLine("平台佣金（平台收入）", money2(c.month_platform_fee), "var(--ink)"),
+      rowLine("待出糧", money2(c.pending_payout)),
+      rowLine("已出糧", money2(c.paid_payout)),
+    ].join("");
+  }
+
   function renderOps(d) {
     const k = d.kpi || {}, o = d.ops || {};
     const items = [
@@ -582,6 +636,7 @@
     renderOps(d);
     renderMix(d);
     renderSync(d.sync || []);
+    if (o && o.data && o.data.success) { renderPayments(o.data); renderSessions(o.data); renderCommission(o.data); }
     renderOverview(o && o.data);
   }
 
