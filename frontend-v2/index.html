@@ -171,6 +171,28 @@
   .trust-ic svg{width:22px;height:22px}
   @media (min-width:768px){ .trust-cards{grid-template-columns:repeat(3,1fr);gap:14px} .trust-card{padding:24px} }
 
+  /* 🔥 本週即開班次：手機 2 欄、桌面 3 欄（2026-11-30） */
+  #launchRail.hot-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible;padding:2px 0 10px}
+  @media(min-width:760px){#launchRail.hot-rail{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+  #launchRail .hot-card{min-width:0 !important;width:auto;flex:none}
+  .hot-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+  .hot-foot .hot-price{margin:0}
+  .hot-foot .hot-cta{flex:0 0 auto;width:auto !important;padding:8px 12px;font-size:12px}
+  @media(max-width:699px){
+    #launchRail .hot-cover{aspect-ratio:4/3}
+    #launchRail .hot-body{padding:9px 10px 11px}
+    #launchRail .hot-name{font-size:12.8px;line-height:1.35;margin:2px 0 3px}
+    #launchRail .hot-meta{font-size:10.8px;line-height:1.4}
+    #launchRail .coach-line{font-size:10.8px}
+    #launchRail .hot-cat{font-size:10px;padding:2px 7px}
+    #launchRail .hot-price b{font-size:15px}
+    #launchRail .hot-trial{font-size:10px}
+    #launchRail .hot-foot{flex-direction:column;align-items:stretch;gap:6px}
+    #launchRail .hot-foot .hot-cta{width:100% !important}
+    #launchRail .hot-body{overflow:hidden}
+    #launchRail .badge-countdown{font-size:9.5px;padding:3px 7px}
+    #launchRail .fam-badge{font-size:9px;padding:2px 6px}
+  }
   .bento-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .bento-grid .hot-card{min-width:0 !important;width:auto;background:#F0FDF4;border:1px solid #DCFCE7;border-radius:16px;overflow:hidden;text-decoration:none;transition:transform .18s ease, box-shadow .18s ease}
   .bento-grid .hot-card:nth-child(2){background:#F0F9FF;border-color:#E0F2FE}
@@ -1191,10 +1213,8 @@
               '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
               (Number(c.coach_starred) === 1 ? '<span class="badge-trial glass-badge">⭐ 星級教練</span>' : '') +
-              (c.district ? '<span class="badge-district glass-badge">' + esc(c.district) + '</span>' : '') +
               '<span class="badge-countdown">⏳ ' + esc(daysLeft(c.start_time)) + '</span>' +
               (Number(c.credits_cost) > 0 ? '<span class="fam-badge">👨‍👩‍👧 家庭卡通用</span>' : '') +
-              (c.venue_name || c.district ? '<span class="card-loc">📍 ' + esc(c.district || "") + (c.venue_name ? ' · ' + esc(String(c.venue_name).slice(0, 12)) : '') + '</span>' : '') +
               (left !== null && left > 0 && left <= 3 ? '<span class="live-badge"><span class="dot"></span>剩 ' + left + ' 位</span>' : '') +
             '</div>' +
             '<div class="hot-body">' +
@@ -1204,9 +1224,10 @@
               '<p class="hot-meta" style="font-weight:600;color:var(--text)">' + esc(fmtWhen(c.start_time)) + '</p>' +
               '<p class="hot-meta">' + esc(c.venue_name || c.district || "") + ' · ' + (c.duration || 60) + ' 分鐘' +
                 (leftTxt ? ' <span class="' + leftCls + '">· ' + leftTxt + '</span>' : '') + '</p>' +
-              '<p class="anchor-line">🎟️ 單堂 ' + hkd(Number(c.price_hkd) || 0) + ' · 通票兌換 1 堂（折合 $120）</p>' +
-              '<p class="hot-price"><b>' + hkd(Number(c.price_hkd) || 0) + '</b><span class="hot-trial">/ 位</span></p>' +
-              '<span class="btn btn-primary btn-block hot-cta">' + (left !== null && left <= 0 ? "🔔 已滿・留名候補" : "立即留位") + '</span>' +
+              '<div class="hot-foot">' +
+                '<p class="hot-price"><b>' + hkd(Number(c.price_hkd) || 0) + '</b><span class="hot-trial">/ 位</span></p>' +
+                '<span class="btn btn-primary hot-cta">' + (left !== null && left <= 0 ? "🔔 候補" : "立即留位") + '</span>' +
+              '</div>' +
             '</div></a>';
         }).join("");
         rail.hidden = false;
@@ -1283,7 +1304,6 @@
               (rating > 0
                 ? '<span class="badge-star glass-badge-dark">⭐ ' + esc(String(Number(rating).toFixed(1))) + (reviews > 0 ? ' (' + (reviews > 99 ? '99+' : reviews) + ')' : '') + '</span>'
                 : '<span class="badge-star glass-badge-dark">🆕 新上架</span>') +
-              (c.district ? '<span class="badge-district glass-badge">' + esc(c.district) + '</span>' : '') +
             '</div>' +
             '<div class="hot-body">' +
               '<span class="hot-cat">' + esc(c.category || "") + (c.district ? " · " + esc(c.district) : "") + '</span>' +
