@@ -1597,6 +1597,65 @@ router.get("/system-overview", authenticateToken, requirePermission("finance.vie
   }
 });
 
+// ===== GET /api/admin/platform-wallet — 平台錢包（唯讀，由帳目推導）=====
+router.get("/platform-wallet", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const HK = "'+8 hours'";
+    const v = (sql, ...a) => { try { const r = db.prepare(sql).get(...a); return Number(r && r.v) || 0; } catch (e) { return 0; } };
+    const r2 = (n) => Math.round(n * 100) / 100;
+
+    // 1) 實收現金（已入袋）：增值＋會籍＋企業＋直接付款班堂
+    const topups = v(`SELECT COALESCE(SUM(amount),0) v FROM transactions WHERE status='completed' AND type IN ('credits_topup','membership','corporate')`);
+    const directClass = v(
+      `SELECT COALESCE(SUM(amount),0) v FROM bookings
+        WHERE status IN ('confirmed','attended','no_show') AND COALESCE(payment_status,'paid')='paid'
+          AND COALESCE(payment_type,'single') NOT IN ('credits','pass','free')
+          AND COALESCE(payment_method,'') IN ('stripe','fps','payme','cash','walkin_cash')`);
+    const refundsPaid = v(`SELECT COALESCE(SUM(amount),0) v FROM transactions WHERE status='completed' AND type='refund'`);
+    const cashIn = topups + directClass - refundsPaid;
+
+    // 2) 已付出去：教練出糧（coach_payouts 已付）＋ 場地結算（partner settlements 已付）
+    const coachPaid = v(`SELECT COALESCE(SUM(amount),0) v FROM coach_payouts WHERE status IN ('paid','completed')`);
+    let venuePaid = 0;
+    try { venuePaid = v(`SELECT COALESCE(SUM(total_amount),0) v FROM partner_settlements WHERE status IN ('paid','completed')`); } catch (e) {}
+
+    // 3) 應收／應付
+    const stripePending = v(`SELECT COALESCE(SUM(debit_cents),0) v FROM ledger WHERE account_code='1100'`);
+    const payableCoach = v(`SELECT COALESCE(SUM(net_amount),0) v FROM coach_earnings WHERE status IN ('pending','approved') AND voided_at IS NULL`);
+    const payableVenue = v(`SELECT COALESCE(SUM(credit_cents),0) v FROM ledger WHERE account_code='2002'`)
+      - v(`SELECT COALESCE(SUM(debit_cents),0) v FROM ledger WHERE account_code='2002'`);
+    const clawbackOwed = v(`SELECT COALESCE(SUM(amount_cents - recovered_cents),0)/100.0 v FROM coach_clawbacks WHERE status='owed'`);
+    const refundsPending = v(`SELECT COUNT(*) v FROM bookings WHERE refund_status='requested'`);
+
+    // 4) 平台已賺（佣金＋取消費）
+    const commission = v(
+      `SELECT COALESCE(SUM(gross_amount - net_amount),0) v FROM coach_earnings WHERE status IN ('approved','paid') AND voided_at IS NULL`);
+    const cancelFees = v(`SELECT COALESCE(SUM(cancellation_fee),0) v FROM bookings WHERE status='cancelled'`);
+    const creditsForfeitedValue = v(`SELECT COALESCE(SUM(COALESCE(credits_forfeited,0))*10,0) v FROM bookings`);
+
+    res.json({
+      success: true,
+      cash: {
+        in: r2(cashIn),
+        topups: r2(topups),
+        class_direct: r2(directClass),
+        refunds: r2(refundsPaid),
+        paid_coach: r2(coachPaid),
+        paid_venue: r2(venuePaid),
+        available: r2(cashIn - coachPaid - venuePaid),
+      },
+      receivable: { stripe_pending: r2(stripePending / 100) },
+      payable: { coach: r2(payableCoach), venue: r2(Math.max(0, payableVenue / 100)), clawback_owed: r2(clawbackOwed), refunds_pending: refundsPending },
+      earned: { commission: r2(commission), cancellation_fees: r2(cancelFees), credits_forfeited_value: r2(creditsForfeitedValue) },
+      ledger_accounts: (() => { try { return db.prepare("SELECT account_code, account_name, COALESCE(SUM(debit_cents),0) d, COALESCE(SUM(credit_cents),0) c FROM ledger GROUP BY account_code ORDER BY account_code").all(); } catch (e) { return []; } })(),
+    });
+  } catch (err) {
+    console.error("[PLATFORM WALLET] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取平台錢包失敗" });
+  }
+});
+
 // ===== GET /api/admin/revenue-dashboard =====
 router.get("/revenue-dashboard", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {

@@ -277,6 +277,19 @@
   </div>
 
   <div class="grid g2">
+    <div class="card" id="cardWallet">
+      <h2>平台錢包</h2>
+      <div class="sub">由帳目推導 · 唔可以手動改</div>
+      <div id="wallet"><div class="empty">載入中…</div></div>
+    </div>
+    <div class="card" id="cardMix">
+      <h2>今日收入結構</h2>
+      <div class="sub">班堂實付 ＋ 其他收入 − 退款</div>
+      <div id="mix"></div>
+    </div>
+  </div>
+
+  <div class="grid g2">
     <div class="card" id="cardOps">
       <h2>待處理</h2>
       <div class="sub">撳入去即刻處理</div>
@@ -317,14 +330,6 @@
       <h2>數據同步</h2>
       <div class="sub">所有頁面用同一組數字 · 有差異會紅色顯示</div>
       <div id="sync"><div class="empty">載入中…</div></div>
-    </div>
-  </div>
-
-  <div class="grid g2">
-    <div class="card" id="cardMix">
-      <h2>今日收入結構</h2>
-      <div class="sub">班堂實付 ＋ 其他收入 − 退款</div>
-      <div id="mix"></div>
     </div>
   </div>
 
@@ -690,6 +695,28 @@
     ].join("");
   }
 
+  function renderWallet(w) {
+    const box = $("wallet");
+    if (!w || !w.success) { box.innerHTML = '<div class="empty">讀取失敗</div>'; return; }
+    const c = w.cash || {}, rc = w.receivable || {}, pb = w.payable || {}, ea = w.earned || {};
+    const rows = [
+      ["💰 可動用現金", money2(c.available), "var(--g)"],
+      ["📥 已收（含增值／班堂）", money2(c.in), ""],
+      ["↩️ 已退款", money2(c.refunds), ""],
+      ["🏦 應收（Stripe 待結算）", money2(rc.stripe_pending), "var(--blue)"],
+      ["👨‍🏫 應付教練（待出糧）", money2(pb.coach), "var(--amber)"],
+      ["🏟️ 應付場地", money2(pb.venue), ""],
+      ["⚠️ 回沖欠款", money2(pb.clawback_owed), pb.clawback_owed ? "var(--red)" : ""],
+      ["📈 已賺佣金", money2(ea.commission), "var(--g)"],
+      ["🧾 取消費收入", money2(ea.cancellation_fees), ""],
+    ];
+    box.innerHTML = rows.map(([l, val, col]) => `
+      <div class="rank" style="border-bottom:1px solid rgba(148,180,214,.09)">
+        <span class="nm" style="color:var(--dim);font-weight:700">${l}</span>
+        <span class="amt" style="flex:0 0 auto;color:${col || "var(--ink)"}">${val}</span>
+      </div>`).join("");
+  }
+
   function renderOps(d) {
     const k = d.kpi || {}, o = d.ops || {};
     const items = [
@@ -890,9 +917,10 @@
   }
 
   async function load() {
-    const [r, o] = await Promise.all([
+    const [r, o, w] = await Promise.all([
       api.get("/admin/live-stats").catch(() => null),
       api.get("/admin/system-overview").catch(() => null),
+      api.get("/admin/platform-wallet").catch(() => null),
     ]);
     const d = r && r.data;
     if (!r || !r.ok || !d || !d.success) {
@@ -915,6 +943,15 @@
     if (o && o.data && o.data.success) { renderPayments(o.data); renderSessions(o.data); renderCommission(o.data); }
     renderFlow(o && o.data, d);
     renderPreviews(o && o.data, d);
+    renderWallet(w && w.data);
+    // 平台錢包摘要（收起時見到）
+    {
+      const pw = (w && w.data && w.data.cash) || null;
+      if (pw) {
+        const pay = (w.data.payable || {});
+        setPrev("cardWallet", "可動用 " + money2(pw.available) + " · 應收 " + money2((w.data.receivable || {}).stripe_pending) + " · 應付教練 " + money2(pay.coach));
+      }
+    }
   }
 
   setupCollapse();

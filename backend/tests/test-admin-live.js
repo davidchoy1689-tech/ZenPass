@@ -120,6 +120,15 @@ ok(/while \(v\.scrollWidth > v\.clientWidth \+ 1 && size > min\)/.test(fe), "scr
 ok(/\.kpi \.v\{[^}]*white-space:nowrap/.test(fe), "數字 nowrap");
 ok(/addEventListener\("resize"[\s\S]{0,120}fitNumbers/.test(fe), "轉螢幕尺寸會重算");
 
+console.log("\n🧪 2k. 平台錢包");
+ok(/router\.get\("\/platform-wallet", authenticateToken, requirePermission\("finance\.view"\)/.test(be), "GET /admin/platform-wallet 需登入＋finance.view");
+ok(/cash:\s*\{/.test(be) && /available: r2\(cashIn - coachPaid - venuePaid\)/.test(be), "可動用現金 = 實收 − 已付教練 − 已付場地");
+ok(/payable: \{ coach:/.test(be) && /clawback_owed/.test(be), "應付教練／場地／回沖欠款");
+ok(/earned: \{ commission/.test(be), "已賺佣金／取消費");
+ok(/COALESCE\(payment_type,'single'\) NOT IN \('credits','pass','free'\)/.test(be), "唔會把 Credits／Pass 當新現金（避免重複）");
+ok(/id="cardWallet"/.test(fe) && /renderWallet/.test(fe), "前端有平台錢包卡");
+ok(/platform-wallet/.test(fe), "前端呼叫 /admin/platform-wallet");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
