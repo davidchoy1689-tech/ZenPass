@@ -11,11 +11,12 @@ const ok = (c, m, x) => (c ? (pass++, console.log("  ✅ " + m)) : (bad++, conso
 const be = fs.readFileSync(path.join(__dirname, "../src/routes/admin.js"), "utf8");
 const fe = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin-live.html"), "utf8");
 const admin = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin.html"), "utf8");
+const rm = fs.readFileSync(path.join(__dirname, "../src/services/revenue-metrics.js"), "utf8");
 
 console.log("\n🧪 1. 後端路由");
 ok(/router\.get\("\/live-stats", authenticateToken, requirePermission\("finance\.view"\)/.test(be), "GET /admin/live-stats 需登入＋finance.view 權限");
 ok(/const HK = "'\+8 hours'"/.test(be) && /date\('now', \$\{HK\}\)/.test(be), "用香港時區計「今日」");
-ok(/strftime\('%Y-%m', created_at, '\+8 hours'\)/.test(be) || /strftime\('%Y-%m', created_at, \$\{HK\}\)/.test(be), "本月收入用 HK 月份");
+ok(/strftime\('%Y-%m', created_at, \$\{HK\}\)/.test(rm), "本月收入用 HK 月份（revenue-metrics）");
 ok(/'\-13 days'/.test(be) && /for \(let i = 13; i >= 0; i--\)/.test(be), "14 日序列（補齊無數據日子）");
 ok(/top_coaches/.test(be) && /ORDER BY revenue DESC LIMIT 8/.test(be), "教練排行 Top 8（按實付收入）");
 ok(/recent/.test(be) && /ORDER BY b\.created_at DESC LIMIT 8/.test(be), "最新動態 8 筆");
@@ -52,6 +53,15 @@ ok(/data-heat="\$\{d\}" data-hour/.test(fe), "熱力格可撳");
 ok(/data-coach="\$\{esc\(x\.id\)\}"/.test(fe) && /data-district="\$\{esc\(x\.district\)\}"/.test(fe), "教練／地區行可撳");
 ok(/id="drill"/.test(fe) && /live-drill\?/.test(fe), "有下鑽 bottom sheet");
 ok(/href="\$\{esc\(x\.href \|\| "#"\)\}"/.test(fe), "明細每行可跳去對應頁面");
+
+console.log("\n🧪 2d. 數據同步（單一來源）");
+ok(/services\/revenue-metrics/.test(be) && /revenue_parts/.test(be), "live-stats 用 revenue-metrics 並回傳結構");
+ok(/router\.get\("\/data-sync"/.test(be), "有 /admin/data-sync 檢查端點");
+ok(/function dataSyncChecks/.test(rm), "共用 dataSyncChecks()");
+ok(/booking_tx/.test(rm) && /wallet_earnings/.test(rm) && /refund_clawback/.test(rm) && /"seats"/.test(rm) && /orphan/.test(rm), "5 項同步檢查齊");
+ok(/type='single_booking'/.test(rm) && /walkin_cash/.test(rm), "班堂收入排除現金重複、唔再計 single_booking 鏡像");
+ok(/id="sync"/.test(fe) && /renderSync/.test(fe), "前端有數據同步卡");
+ok(/id="mix"/.test(fe) && /revenue_parts/.test(fe), "前端收入結構用 revenue_parts");
 
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");

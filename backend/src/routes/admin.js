@@ -1078,10 +1078,10 @@ router.get("/live-stats", authenticateToken, requirePermission("finance.view"), 
       try { return Number(db.prepare(sql).get(...args).v) || 0; } catch (e) { return 0; }
     };
 
-    // 今日收入（已完成交易）
-    const revenueToday = money(
-      `SELECT COALESCE(SUM(amount),0) v FROM transactions
-        WHERE status='completed' AND date(created_at, ${HK}) = ?`, today);
+    // 今日收入（單一來源：services/revenue-metrics — 班堂實付＋其他收入−退款）
+    const revToday = require("../services/revenue-metrics").today(db);
+    const revMonth = require("../services/revenue-metrics").month(db);
+    const revenueToday = revToday.total;
     // 今日預約（已付款／已確認）
     const bookingsToday = money(
       `SELECT COUNT(*) v FROM bookings
@@ -1093,9 +1093,7 @@ router.get("/live-stats", authenticateToken, requirePermission("finance.view"), 
           AND date(created_at, ${HK}) = ?`, today);
     const newUsersToday = money(
       `SELECT COUNT(*) v FROM users WHERE date(created_at, ${HK}) = ?`, today);
-    const revenueMonth = money(
-      `SELECT COALESCE(SUM(amount),0) v FROM transactions
-        WHERE status='completed' AND strftime('%Y-%m', created_at, ${HK}) = strftime('%Y-%m','now',${HK})`);
+    const revenueMonth = revMonth.total;
 
     // 今日堂數 / 進行中 / 滿座率
     const sessionsToday = money(
@@ -1252,6 +1250,8 @@ router.get("/live-stats", authenticateToken, requirePermission("finance.view"), 
         capacity_today: capToday,
         booked_today: bookedToday,
       },
+      revenue_parts: { today: revToday, month: revMonth },
+      sync: (() => { try { return require("../services/revenue-metrics").dataSyncChecks(db); } catch (e) { return []; } })(),
       series,
       top_coaches: topCoaches,
       recent,
@@ -1382,6 +1382,19 @@ router.get("/live-drill", authenticateToken, requirePermission("finance.view"), 
   } catch (err) {
     console.error("[LIVE DRILL] error:", err.message);
     res.status(500).json({ success: false, error: "讀取下鑽資料失敗" });
+  }
+});
+
+// ===== GET /api/admin/data-sync — 數據同步檢查（唯讀）=====
+router.get("/data-sync", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const checks = require("../services/revenue-metrics").dataSyncChecks(db);
+    const rev = { today: require("../services/revenue-metrics").today(db), month: require("../services/revenue-metrics").month(db) };
+    res.json({ success: true, revenue: rev, checks, all_ok: checks.every((c) => c.ok) });
+  } catch (err) {
+    console.error("[DATA SYNC] error:", err.message);
+    res.status(500).json({ success: false, error: "讀取同步狀態失敗" });
   }
 });
 

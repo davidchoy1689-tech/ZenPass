@@ -313,7 +313,10 @@ function getRevenueDashboard() {
     "SELECT COALESCE(SUM(amount), 0) as total FROM transactions WHERE type = 'single_booking' AND status = 'completed' AND description LIKE '%corporate%'"
   ).get().total;
 
-  const totalRevenue = membershipRevenue + topupRevenue + corporateRevenue + totalBookingRevenue;
+  // 🧮 單一來源：services/revenue-metrics（班堂實付 + 其他收入 − 退款）
+  //    以前用 transactions + booking_payments 相加，會漏現場現金、亦可能同單次預約重複。
+  const _rev = require("./revenue-metrics").revenueFor(db, "1=1");
+  const totalRevenue = _rev.total;
   const totalUsers = db.prepare("SELECT COUNT(*) as count FROM users").get().count;
   const avgRevenuePerUser = totalUsers > 0 ? Math.round((totalRevenue / totalUsers) * 100) / 100 : 0;
 
@@ -327,12 +330,14 @@ function getRevenueDashboard() {
      GROUP BY strftime('%Y-%m', created_at) ORDER BY month`
   ).all();
 
-  const totalForPct = totalRevenue || 1;
+  const rev = _rev;
+  const totalForPct = rev.total || 1;
   const revenueBreakdown = [
+    { source: "booking", label: "班堂預約", amount: rev.class_revenue, percentage: Math.round((rev.class_revenue / totalForPct) * 100 * 100) / 100 },
     { source: "membership", label: "會籍", amount: membershipRevenue, percentage: Math.round((membershipRevenue / totalForPct) * 100 * 100) / 100 },
     { source: "topup", label: "增值", amount: topupRevenue, percentage: Math.round((topupRevenue / totalForPct) * 100 * 100) / 100 },
     { source: "corporate", label: "企業", amount: corporateRevenue, percentage: Math.round((corporateRevenue / totalForPct) * 100 * 100) / 100 },
-    { source: "booking", label: "單次預約", amount: totalBookingRevenue, percentage: Math.round((totalBookingRevenue / totalForPct) * 100 * 100) / 100 },
+    { source: "refund", label: "退款", amount: -rev.refunds, percentage: Math.round((-rev.refunds / totalForPct) * 100 * 100) / 100 },
   ];
 
   const recentTransactions = db.prepare(
