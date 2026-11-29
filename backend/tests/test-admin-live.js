@@ -160,6 +160,12 @@ ok(/id="cardOpen"/.test(fe) && /loadPendingOpen/.test(fe), "前端有待開放�
 ok(/data-open-id=/.test(fe) && /全部開放/.test(fe), "有逐個開放＋全部開放按鈕");
 ok(/c\.id === "cardOpen"/.test(fe), "待開放卡預設展開");
 
+console.log("\n🧪 2p. 開放按鈕權限");
+ok(/ops\.class\.write/.test(be) && /requirePermission\("ops\.class\.write"\)/.test(be), "開放動作需 ops.class.write");
+ok(/requirePermission\("ops\.class\.view"\)/.test(be), "查看待開放需 ops.class.view");
+ok(/let CAN_OPEN = false/.test(fe) && /permissions\.includes\("ops\.class\.write"\)/.test(fe), "前端按權限隱藏按鈕");
+ok(/冇「開放預約」權限/.test(fe), "無權限顯示提示");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

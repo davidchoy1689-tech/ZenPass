@@ -757,6 +757,24 @@
       </div>`).join("");
   }
 
+  let CAN_OPEN = false; // 需 ops.class.write
+
+  async function loadPerms() {
+    try {
+      const me = await api.get("/users/me").catch(() => null);
+      const u = (me && me.data && (me.data.user || me.data)) || null;
+      if (me && me.data && Array.isArray(me.data.permissions)) {
+        CAN_OPEN = me.data.permissions.includes("ops.class.write");
+        return;
+      }
+      const pr = await api.get("/admin/permissions").catch(() => null);
+      const roles = pr && pr.data && pr.data.roles;
+      const role = u && u.role;
+      if (roles && Array.isArray(roles[role])) { CAN_OPEN = roles[role].includes("ops.class.write"); return; }
+      CAN_OPEN = ["super_admin", "platform_manager", "platform_staff", "admin", "partner_owner", "partner_admin"].includes(role);
+    } catch (e) { CAN_OPEN = false; }
+  }
+
   async function loadPendingOpen() {
     const box = $("openList");
     const r = await api.get("/admin/classes/pending-open").catch(() => null);
@@ -773,16 +791,15 @@
       return;
     }
     setPrev("cardOpen", rows.length + " 個課程未開放 · 客人見到「暫未開放預約」");
-    const canWrite = true;
     box.innerHTML =
-      `<div style="display:flex;justify-content:flex-end;margin-bottom:6px">
+      (CAN_OPEN ? `<div style="display:flex;justify-content:flex-end;margin-bottom:6px">
         <button class="obtn" id="openAllBtn">🔓 全部開放（${rows.length}）</button>
-      </div>` +
+      </div>` : `<div class="sub" style="margin:-4px 0 8px;color:#F5C451">🔒 你冇「開放預約」權限（需 ops.class.write），只可以查看</div>`) +
       rows.slice(0, 8).map((c) => `
       <div class="rank" style="border-bottom:1px solid rgba(148,180,214,.09)">
         <span class="nm">${esc(c.title)}<span style="color:var(--dim2);font-weight:700;font-size:10.5px"> · ${esc(c.coach_name || "—")}${c.next_session ? " · 下一堂 " + esc(String(c.next_session).slice(5, 16)) : " · 未排班"}</span></span>
         <span class="amt" style="flex:0 0 auto;margin-right:8px">${money2(c.price_hkd)}</span>
-        <button class="obtn" data-open-id="${esc(c.id)}">開放</button>
+        ${CAN_OPEN ? `<button class="obtn" data-open-id="${esc(c.id)}">開放</button>` : ""}
       </div>`).join("") +
       (rows.length > 8 ? `<div class="empty">仲有 ${rows.length - 8} 個…（去營運中心睇全部）</div>` : "");
 
@@ -1070,6 +1087,7 @@
 
   (async () => {
     await load();
+    await loadPerms();
     loadPendingOpen();
     if (AUTO) TIMER = setInterval(load, 10000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
