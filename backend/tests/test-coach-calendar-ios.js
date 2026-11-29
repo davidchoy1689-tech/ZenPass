@@ -18,6 +18,8 @@ const cal = fs.readFileSync(path.join(root, "assets/coach-calendar.js"), "utf8")
 const css = fs.readFileSync(path.join(root, "assets/coach-calendar.css"), "utf8");
 const dash = fs.readFileSync(path.join(root, "coach-dashboard.html"), "utf8");
 const backendCoach = fs.readFileSync(path.join(__dirname, "../src/routes/coach.js"), "utf8");
+const sched = fs.readFileSync(path.join(root, "coach-schedule.html"), "utf8");
+const hub = fs.readFileSync(path.join(root, "coach-hub.html"), "utf8");
 
 console.log("\n🧪 1. 三種檢視（月／週／日）");
 ok(/data-cal-view="month"/.test(cal), "有「月」檢視按鈕");
@@ -65,7 +67,7 @@ ok(/\.tg-line/.test(css) && /\.tg-hour/.test(css), "小時格線＋時間刻度"
 ok(/overscroll-behavior:contain/.test(css), "時間格內滾動唔會連鎖滾動整頁");
 
 console.log("\n🧪 7. 儀錶板接線");
-ok(/assets\/coach-calendar\.css\?v=3/.test(dash) && /assets\/coach-calendar\.js\?v=3/.test(dash), "資源版本已 bump 到 v=3（避免舊 cache）");
+ok(/assets\/coach-calendar\.css\?v=[3-9]/.test(dash) && /assets\/coach-calendar\.js\?v=[3-9]/.test(dash), "資源版本已 bump（v>=3，避免舊 cache）");
 ok(/ends_at:\s*x\.end_time/.test(dash), "有傳 ends_at 給日曆");
 ok(/local_end_time:\s*x\.local_end_time/.test(dash), "有傳 local_end_time 給日曆");
 ok(/onViewChange:\s*\(v\)/.test(dash), "儀錶板接咗 onViewChange（週／日收起 agenda）");
@@ -75,6 +77,29 @@ ok(/SEL_DAY !== _calSel/.test(dash), "只在外部改咗日子時才 select（�
 console.log("\n🧪 8. 後端");
 ok(/local_end_time:\s*le\.time/.test(backendCoach), "/coach/sessions 回傳 local_end_time");
 ok(/const de = parseDbTime\(r\.end_time\)/.test(backendCoach), "用 end_time 計業務時區結束時間");
+
+console.log("\n🧪 9. 「我的更表」入口（coach-schedule）已改用同一日曆");
+ok(/assets\/coach-calendar\.js\?v=[3-9]/.test(sched), "coach-schedule 引入 coach-calendar v3+");
+ok(/assets\/coach-calendar\.css\?v=[3-9]/.test(sched), "coach-schedule 引入 coach-calendar.css");
+ok(/CoachCalendar\.mount\("#calRoot"/.test(sched), "coach-schedule 用同一組件掛載 #calRoot");
+ok(!/function renderTable\(/.test(sched), "舊週表（timetable）已移除，避免兩套更表");
+ok(/locked:\s*true/.test(sched), "私人時段會以 locked 事件顯示");
+ok(/onViewChange:\(v\)=>|onViewChange:\s*\(v\)/.test(sched.replace(/\s+/g, "")), "coach-schedule 週／日檢視會收起當日詳情");
+ok(/qp\.get\("view"\)/.test(sched) && /qp\.get\("date"\)/.test(sched), "coach-schedule 支援 ?view/?date 深層連結");
+ok(/href="coach-dashboard\.html"/.test(sched), "更表頁有返回教練後台入口");
+
+console.log("\n🧪 10. 導航打通");
+ok(/href="coach-schedule\.html"><span class="ic">🗓️<\/span>我的更表/.test(dash), "儀錶板底欄有「🗓️ 我的更表」→ coach-schedule");
+ok(/href="coach-earnings\.html"><span class="ic">💰<\/span>帳目/.test(dash), "儀錶板底欄「帳目」→ coach-earnings（唔再指回自己）");
+ok(/href="coach-hub\.html"><span class="ic">👤<\/span>中心/.test(dash), "儀錶板底欄「中心」→ coach-hub");
+ok(/href="coach-schedule\.html"[^>]*>[\s\S]{0,120}我的更表/.test(hub), "教練中心「更多」有『我的更表』入口");
+ok(/CD_QP\.get\("view"\)/.test(dash) && /CD_QP\.get\("date"\)/.test(dash), "儀錶板支援 ?view/?date / #week 深層連結");
+
+console.log("\n🧪 11. 私人時段（🔒）");
+ok(/if \(ev\.locked\) return "c-lock"/.test(cal), "私人時段用 c-lock 樣式");
+ok(/\.tg-ev\.c-lock/.test(css), "時間格有 ✓ c-lock CSS");
+ok(/session\.locked\) return;/.test(cal), "私人時段唔可以拖放改期");
+ok(/compact \|\| ev\.locked \? ""/.test(cal), "私人時段唔顯示人數");
 
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
 process.exit(bad === 0 ? 0 : 1);

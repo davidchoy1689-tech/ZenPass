@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="assets/v2.css?v=38" />
   <link rel="stylesheet" href="assets/polish.css?v=1" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=5" />
+  <link rel="stylesheet" href="assets/coach-calendar.css?v=4" />
   <style>
     body{background:#F8FAFC;color:#0F172A}
     .s-wrap{max-width:820px;margin:0 auto;padding:14px 14px 100px}
@@ -48,6 +49,8 @@
     .s-row b{font-weight:800}
     .s-sheet .close{position:absolute;right:14px;top:14px;border:0;background:#F1F5F9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer}
     .s-empty{text-align:center;color:#64748B;font-size:13px;padding:22px}
+    .s-jump{font-size:12.5px;font-weight:800;color:#047857;text-decoration:none;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:999px;padding:7px 11px;white-space:nowrap}
+    .s-sect{font-size:13px;font-weight:900;color:#475569;margin:4px 2px 8px}
     .s-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F172A;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;transition:.2s;z-index:99;pointer-events:none}
     .s-toast.on{opacity:1}
     label{font-size:12px;font-weight:700;color:#475569;display:block;margin:8px 0 3px}
@@ -77,14 +80,10 @@
   <div class="s-wrap">
     <div class="s-top">
       <h1>我的更表</h1>
-      <div class="s-seg" id="seg">
-        <button data-v="day">日</button><button data-v="week" class="on">週</button><button data-v="table">📋 週表</button><button data-v="month">月</button>
-      </div>
+      <a class="s-jump" href="coach-dashboard.html">🎛️ 教練後台</a>
     </div>
-    <div class="s-nav">
-      <button id="prev">‹</button><div class="s-label" id="label"></div><button id="next">›</button>
-    </div>
-    <div id="cal"></div>
+    <div id="calRoot"></div>
+    <div class="s-sect" id="agendaTitle">當日詳情</div>
     <div id="agenda"><div class="s-empty">載入中…</div></div>
     <div class="s-actions">
       <button id="lockBtn">🔒 鎖定私人時段</button>
@@ -102,6 +101,7 @@
 
 <script src="assets/api.js?v=20"></script>
   <script src="assets/hk-time.js?v=1"></script>
+  <script src="assets/coach-calendar.js?v=4"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>ZPRoles.guardPage("coach");</script>
 <script>
@@ -112,7 +112,7 @@
   const parse = (s) => HkTime.parse(s || "");
   const hhmm = (s) => { const d = parse(s); return isNaN(d) ? "" : `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-  let VIEW = "week", CURSOR = new Date(), SEL = ymd(new Date());
+  let CURSOR = new Date(), SEL = ymd(new Date());
   let SESS = [], LOCKS = [];
   let toastTimer;
   const toast = (t) => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2000); };
@@ -124,100 +124,77 @@
     if (!r.ok) { $("agenda").innerHTML = `<div class="s-empty">${esc((r.data && r.data.error) || "讀取失敗")}</div>`; return; }
     SESS = r.data.sessions || [];
     LOCKS = r.data.locks || [];
-    render();
+    renderCal();
+    renderAgenda();
   }
 
-  function render() {
-    const cal = $("cal"); cal.innerHTML = "";
-    if (VIEW === "month") { renderMonth(); renderAgenda(); }
-    else if (VIEW === "table") { renderTable(); }
-    else if (VIEW === "week") { renderWeekNav(); renderAgenda(); }
-    else { renderDayNav(); renderAgenda(); }
+  const DOW = ["日","一","二","三","四","五","六"];
+  let VIEW = "week";
+  let _cal = null;
+
+  /** 把課堂＋私人時段轉成日曆事件 */
+  function toEvents() {
+    const out = SESS.map((x) => ({
+      id: x.id,
+      starts_at: x.start_time,
+      ends_at: x.end_time,
+      title: x.title,
+      booked: x.booked != null ? x.booked : x.enrolled_count,
+      capacity: x.max_participants,
+      min_participants: x.min_participants,
+      venue_name: x.venue_name,
+      status: x.status,
+      sub_status: x.sub_status || null,
+      locked: false,
+    }));
+    (LOCKS || []).forEach((l) => out.push({
+      id: "lock-" + (l.id || l.start_time),
+      starts_at: l.start_time,
+      ends_at: l.end_time,
+      title: "🔒 私人時段" + (l.reason ? " · " + l.reason : ""),
+      locked: true,
+      status: "locked",
+    }));
+    return out;
   }
 
-  function renderMonth() {
-    const y = CURSOR.getFullYear(), m = CURSOR.getMonth();
-    $("label").textContent = `${y} 年 ${m + 1} 月`;
-    const first = new Date(y, m, 1), startIdx = (first.getDay() + 6) % 7; // Mon first
-    const days = new Date(y, m + 1, 0).getDate();
-    let html = ["一","二","三","四","五","六","日"].map((d) => `<div class="s-dow">${d}</div>`).join("");
-    for (let i = 0; i < startIdx; i++) html += '<div></div>';
-    const today = ymd(new Date());
-    for (let d = 1; d <= days; d++) {
-      const k = `${y}-${pad(m + 1)}-${pad(d)}`;
-      const has = SESS.some((s) => s.start_time.slice(0, 10) === k) || LOCKS.some((l) => String(l.start_time).slice(0, 10) === k);
-      html += `<div class="s-day ${k === today ? "today" : ""} ${k === SEL ? "sel" : ""}" data-d="${k}">${d}${has ? '<span class="dot"></span>' : ""}</div>`;
-    }
-    $("cal").innerHTML = `<div class="s-grid">${html}</div>`;
-    cal.querySelectorAll("[data-d]").forEach((el) => el.onclick = () => { SEL = el.dataset.d; render(); });
+  function toggleAgenda(show) {
+    const t = $("agendaTitle"), a = $("agenda");
+    if (t) t.hidden = !show;
+    if (a) a.hidden = !show;
   }
 
-  function renderWeekNav() {
-    const d = new Date(CURSOR);
-    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
-    $("label").textContent = `${mon.getMonth() + 1}/${mon.getDate()} – ${sun.getMonth() + 1}/${sun.getDate()}`;
-    const today = ymd(new Date());
-    let html = ["一","二","三","四","五","六","日"].map((x) => `<div class="s-dow">${x}</div>`).join("");
-    for (let i = 0; i < 7; i++) {
-      const x = new Date(mon); x.setDate(mon.getDate() + i);
-      const k = ymd(x);
-      const n = SESS.filter((s) => s.start_time.slice(0, 10) === k).length;
-      html += `<div class="s-day ${k === today ? "today" : ""} ${k === SEL ? "sel" : ""}" data-d="${k}">${x.getDate()}${n ? '<span class="dot"></span>' : ""}</div>`;
-    }
-    $("cal").innerHTML = `<div class="s-grid">${html}</div>`;
-    cal.querySelectorAll("[data-d]").forEach((el) => el.onclick = () => { SEL = el.dataset.d; render(); });
-  }
-
-  function renderDayNav() {
-    const d = new Date(SEL + "T12:00:00");
-    $("label").textContent = d.toLocaleDateString("zh-HK", { month: "long", day: "numeric", weekday: "short" });
-    $("cal").innerHTML = "";
-  }
-
-  function renderTable() {
-    const d = new Date(CURSOR);
-    const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    const days = [];
-    for (let i = 0; i < 7; i++) { const x = new Date(mon); x.setDate(mon.getDate() + i); days.push(x); }
-    $("label").textContent = `${mon.getMonth() + 1}/${mon.getDate()} – ${days[6].getMonth() + 1}/${days[6].getDate()}`;
-    $("agenda").innerHTML = "";
-    const HOURS = [];
-    for (let h = 7; h <= 22; h++) HOURS.push(h);
-    const today = ymd(new Date());
-    const dows = ["一","二","三","四","五","六","日"];
-
-    let html = '<div class="tt-wrap"><div class="tt"><div class="tt-h">時間</div>';
-    days.forEach((x, i) => {
-      const k = ymd(x);
-      html += `<div class="tt-h ${k === today ? "today" : ""}">週${dows[i]}<br><span style="font-weight:600;color:#94a3b8">${x.getMonth() + 1}/${x.getDate()}</span></div>`;
-    });
-    for (const h of HOURS) {
-      html += `<div class="tt-t">${String(h).padStart(2, "0")}:00</div>`;
-      days.forEach((x) => {
-        const k = ymd(x);
-        const items = SESS.filter((s) => s.start_time.slice(0, 10) === k && parse(s.start_time).getHours() === h);
-        const locks = LOCKS.filter((l) => String(l.start_time).slice(0, 10) === k && parse(l.start_time).getHours() === h);
-        const chips = items.map((s) => {
-          const full = Number(s.enrolled_count || s.booked || 0) >= Number(s.max_participants || 0);
-          const cls = s.status === "cancelled" ? "cancel" : full ? "full" : "";
-          return `<button class="tt-chip ${cls}" data-sid="${esc(s.id)}"><b>${hhmm(s.start_time)}</b> ${esc(s.title)}<br>${Number(s.booked || s.enrolled_count || 0)}/${Number(s.max_participants || 0)} · ${esc((s.venue_name || "").slice(0, 8))}</button>`;
-        }).join("");
-        const lockChips = locks.map((l) => `<span class="tt-chip lock">🔒 ${hhmm(l.start_time)}–${hhmm(l.end_time)}</span>`).join("");
-        html += `<div class="tt-c ${k === today ? "today" : ""}" data-add="${k}" data-h="${h}">${chips}${lockChips}</div>`;
+  function renderCal() {
+    if (!window.CoachCalendar) return;
+    const list = toEvents();
+    if (!_cal) {
+      _cal = CoachCalendar.mount("#calRoot", {
+        view: VIEW,
+        selected: SEL,
+        events: list,
+        onSelectDate: (iso) => { SEL = iso; renderAgenda(); },
+        onViewChange: (v) => toggleAgenda(v === "month"),
+        onAdd: (iso) => openQuick(iso),
+        onOpenSession: (ev) => {
+          if (!ev) return;
+          if (ev.locked) { toast("🔒 " + String(ev.title || "私人時段").replace(/^🔒\s*/, "")); return; }
+          SEL = CoachCalendar.isoOf(ev) || SEL;
+          renderAgenda();
+          openSession(ev.id);
+        },
       });
+    } else {
+      _cal.setEvents(list);
     }
-    html += "</div></div>";
-    $("agenda").innerHTML = html;
-
-    $("agenda").querySelectorAll("[data-sid]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openSession(b.dataset.sid); }));
-    $("agenda").querySelectorAll("[data-add]").forEach((c) => (c.onclick = () => openQuick(c.dataset.add, String(c.dataset.h).padStart(2, "0") + ":00")));
   }
 
   function renderAgenda() {
-    const list = SESS.filter((s) => s.start_time.slice(0, 10) === SEL).sort((a, b) => a.start_time.localeCompare(b.start_time));
+    const list = SESS.filter((s) => String(s.start_time).slice(0, 10) === SEL).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
     const locks = LOCKS.filter((l) => String(l.start_time).slice(0, 10) === SEL);
-    if (!list.length && !locks.length) { $("agenda").innerHTML = '<div class="s-empty">今日冇課堂</div>'; return; }
+    const d = new Date(SEL + "T12:00:00");
+    const title = $("agendaTitle");
+    if (title) title.textContent = `當日詳情 · ${d.getMonth() + 1} 月 ${d.getDate()} 日（${DOW[d.getDay()]}）`;
+    if (!list.length && !locks.length) { $("agenda").innerHTML = '<div class="s-empty">呢日冇課堂<br><span style="font-size:12px">撳右上「＋」或下面「開新班」</span></div>'; return; }
     $("agenda").innerHTML =
       list.map((s) => {
         const full = Number(s.enrolled_count || s.booked || 0) >= Number(s.max_participants || 0);
@@ -468,13 +445,6 @@
     };
   }
 
-  $("seg").querySelectorAll("button").forEach((b) => b.onclick = () => {
-    VIEW = b.dataset.v;
-    $("seg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-    render();
-  });
-  $("prev").onclick = () => { const d = new Date(CURSOR); if (VIEW === "month") d.setMonth(d.getMonth() - 1); else if (VIEW === "week" || VIEW === "table") d.setDate(d.getDate() - 7); else { const x = new Date(SEL + "T12:00:00"); x.setDate(x.getDate() - 1); SEL = ymd(x); CURSOR = x; } render(); };
-  $("next").onclick = () => { const d = new Date(CURSOR); if (VIEW === "month") d.setMonth(d.getMonth() + 1); else if (VIEW === "week" || VIEW === "table") d.setDate(d.getDate() + 7); else { const x = new Date(SEL + "T12:00:00"); x.setDate(x.getDate() + 1); SEL = ymd(x); CURSOR = x; } render(); };
   $("lockBtn").onclick = openLock;
   $("privateBtn").onclick = openPrivate;
   $("addBtn").onclick = openQuick;
@@ -483,7 +453,12 @@
   (async () => {
     const me = await api.me();
     if (!me.ok) { location.href = "login.html?next=" + encodeURIComponent(location.pathname + location.search); return; }
-    SEL = ymd(new Date()); CURSOR = new Date();
+    // 深層連結：?view=week|day|month & ?date=YYYY-MM-DD（或 #week / #day / #month）
+    const qp = new URLSearchParams(location.search);
+    const v = (qp.get("view") || (location.hash || "").replace("#", "")).toLowerCase();
+    if (["month", "week", "day"].includes(v)) VIEW = v;
+    const dq = qp.get("date");
+    SEL = (dq && /^\d{4}-\d{2}-\d{2}$/.test(dq)) ? dq : ymd(new Date());
     load();
     setInterval(() => { if (!document.hidden) load(); }, 120000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });

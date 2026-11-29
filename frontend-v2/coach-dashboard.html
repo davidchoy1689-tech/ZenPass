@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="assets/polish.css?v=1" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=5" />
   <link rel="stylesheet" href="assets/coach-dash.css?v=6" />
-  <link rel="stylesheet" href="assets/coach-calendar.css?v=3" />
+  <link rel="stylesheet" href="assets/coach-calendar.css?v=4" />
   <style>
     .hero{background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;border-radius:20px;padding:16px;display:flex;gap:12px;align-items:center;margin:6px 0 12px}
     .hero .av{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;font-size:20px;font-weight:800}
@@ -97,7 +97,7 @@
         <button class="btn btn-secondary" id="btnAssess" style="flex:none;padding:0 12px" title="專項技能評定">🎖️</button>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px">
-        <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-schedule.html">📅 日／週／月更表</a>
+        <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-schedule.html">🗓️ 我的更表</a>
         <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-earnings.html">💰 收入月結</a>
         <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-announcements.html">📢 公告</a>
       </div>
@@ -141,10 +141,10 @@
 
   <nav class="bottomnav" aria-label="主導航">
     <a class="active" aria-current="page" href="coach-dashboard.html"><span class="ic">📅</span>課堂管理</a>
-    <a href="#" id="navAdd"><span class="ic">➕</span>新增時段</a>
+    <a href="coach-schedule.html"><span class="ic">🗓️</span>我的更表</a>
     <a href="coach-decisions.html"><span class="ic">🧭</span>開班決定</a>
-    <a href="coach-dashboard.html"><span class="ic">💰</span>帳目</a>
-    <a href="coach-dashboard.html"><span class="ic">👤</span>中心</a>
+    <a href="coach-earnings.html"><span class="ic">💰</span>帳目</a>
+    <a href="coach-hub.html"><span class="ic">👤</span>中心</a>
   </nav>
 
   <button class="cd-fab" id="fabQuick" title="快速開班" aria-label="快速開班" onclick="document.getElementById('btnQuick').click()">＋</button>
@@ -158,7 +158,7 @@
   <script src="assets/api.js?v=20"></script>
   <script src="assets/coach-dash-ui.js?v=1"></script>
   <script src="assets/hk-time.js?v=1"></script>
-  <script src="assets/coach-calendar.js?v=3"></script>
+  <script src="assets/coach-calendar.js?v=4"></script>
   <script src="assets/coach-recurrence.js?v=1"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>if(new URLSearchParams(location.search).get("demo")!=="1"){ZPRoles.guardPage("coach");}</script>
@@ -337,7 +337,8 @@
     }
     $("shMask").onclick = closeSheet;
     $("shClose").onclick = closeSheet;
-    $("navAdd").onclick = (e) => { e.preventDefault(); quickSheet(); };
+    const _navAdd = $("navAdd");
+    if (_navAdd) _navAdd.onclick = (e) => { e.preventDefault(); quickSheet(); };
     const _btnScan = $("btnScan"); if (_btnScan) _btnScan.onclick = openScanner;
 
     (async () => {
@@ -373,12 +374,14 @@
         };
         $("btnQuick").onclick = () => openDemoCreateSheet();
         const _fb = $("fab"); if (_fb) _fb.onclick = () => openDemoCreateSheet();
-        $("navAdd").onclick = (e) => { e.preventDefault(); openDemoCreateSheet(); };
+        if (_navAdd) _navAdd.onclick = (e) => { e.preventDefault(); openDemoCreateSheet(); };
         DEMO_LIST();
         // 延後執行，等日曆模組嘅 let 宣告完成（避免 TDZ）
         setTimeout(function () {
           CAL_SESSIONS = DEMO_SESSIONS.slice();
-          SEL_DAY = new Date().toISOString().slice(0, 10);
+          if (!(CD_QP.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(CD_QP.get("date")))) {
+            SEL_DAY = (window.HkTime ? HkTime.today() : new Date().toISOString().slice(0, 10));
+          }
           renderCal(); renderAgenda();
         }, 0);
         return;
@@ -435,8 +438,13 @@
 
     /* ===== 📅 月曆 + 當日時程 ===== */
     let CAL = { y: new Date().getFullYear(), m: new Date().getMonth() }; // m: 0-11
+    // 🔗 深層連結：coach-dashboard.html?view=week|day|month&date=YYYY-MM-DD（或 #week/#day/#month）
+    const CD_QP = new URLSearchParams(location.search);
+    const CD_VIEW = String(CD_QP.get("view") || (location.hash || "").replace("#", "") || "").toLowerCase();
     let CAL_SESSIONS = [];   // 全部時段（<=300）
-    let SEL_DAY = (window.HkTime ? HkTime.today() : new Date().toISOString().slice(0, 10));
+    let SEL_DAY = (CD_QP.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(CD_QP.get("date")))
+      ? CD_QP.get("date")
+      : (window.HkTime ? HkTime.today() : new Date().toISOString().slice(0, 10));
 
     const dayKey = (t) => (window.HkTime ? HkTime.dateOf(t) : (() => { const d = new Date(String(t).replace(" ", "T") + "Z"); return isNaN(d) ? "" : d.toISOString().slice(0, 10); })());
     const hhmm2 = (t) => (window.HkTime ? HkTime.timeOf(t) : (() => { const d = new Date(String(t).replace(" ", "T") + "Z"); return isNaN(d) ? "" : d.toISOString().slice(11, 16); })());
@@ -487,6 +495,7 @@
         _calWidget = CoachCalendar.mount("#calRoot", {
           year: CAL.y,
           month: CAL.m,
+          view: ["month", "week", "day"].includes(CD_VIEW) ? CD_VIEW : "month",
           selected: SEL_DAY,
           onSelectDate: (iso) => { SEL_DAY = iso; _calSel = iso; renderAgenda(); },
           onViewChange: (v) => {

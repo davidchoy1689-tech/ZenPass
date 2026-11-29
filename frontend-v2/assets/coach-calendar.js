@@ -115,6 +115,7 @@
     return c > 0 && b >= c;
   }
   function evClass(ev) {
+    if (ev.locked) return "c-lock";
     if (ev.status === "cancelled") return "c-cancel";
     if (isFull(ev)) return "c-full";
     var b = Number(ev.booked || 0), min = Number(ev.min_participants || 1);
@@ -171,7 +172,9 @@
 
     /* ── 事件分組 ─────────────────────────────────── */
     function eventsOn(iso) {
-      return state.events.filter(function (ev) { return isoOf(ev) === iso; });
+      return state.events
+        .filter(function (ev) { return isoOf(ev) === iso; })
+        .sort(function (a, b) { return startMin(a) - startMin(b); });
     }
     /* ── 月檢視 ───────────────────────────────────── */
     function renderMonth() {
@@ -334,7 +337,7 @@
             ' data-open-session="' + esc(ev.id || "") + '" type="button">' +
             '<span class="te-time">' + esc(hmOf(ev)) + "</span>" +
             '<span class="te-title">' + esc(ev.title || "課堂") + "</span>" +
-            (compact ? "" : '<span class="te-meta">👥 ' + b + "/" + (c || "—") + (ev.venue_name ? " · 📍" + esc(ev.venue_name) : "") + "</span>") +
+            (compact || ev.locked ? "" : '<span class="te-meta">👥 ' + b + "/" + (c || "—") + (ev.venue_name ? " · 📍" + esc(ev.venue_name) : "") + "</span>") +
           "</button>";
         }).join("");
 
@@ -515,7 +518,7 @@
         var id = node.getAttribute("data-session-id");
         var session = null;
         for (var i = 0; i < state.events.length; i++) if (String(state.events[i].id) === String(id)) { session = state.events[i]; break; }
-        if (!session) return;
+        if (!session || session.locked) return;
         node.addEventListener("pointerdown", function (e) {
           if (e.target.closest("[data-open-session]")) return;
           beginDrag(node, session, e);
@@ -525,7 +528,7 @@
 
     /** 外部（例如儀錶板「當日時段」清單）都可以做拖放改期來源 */
     function attachDragSource(node, session) {
-      if (!node || !session || !cbs.onReschedule) return;
+      if (!node || !session || session.locked || !cbs.onReschedule) return;
       node.style.touchAction = "none";
       node.classList.add("cal-external-drag");
       node.addEventListener("pointerdown", function (e) {
