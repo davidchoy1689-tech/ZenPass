@@ -225,10 +225,18 @@
     .foot a{color:var(--dim);font-size:11.5px;font-weight:800;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 13px;transition:.16s}
     .foot a:hover{color:#A7F3D0;border-color:rgba(52,211,153,.38);background:rgba(52,211,153,.08)}
 
+    /* 嵌入後台儀表板模式 */
+    body.embed{padding:10px 0 10px}
+    body.embed .wrap{padding:0 6px}
+    body.embed .top,body.embed .foot{display:none}
+    body.embed .kpis{margin-top:0}
     @media(prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
   </style>
 </head>
 <body>
+<script>
+  try { if (new URLSearchParams(location.search).get("embed") === "1") document.body.classList.add("embed"); } catch (e) {}
+</script>
 <div class="wrap">
   <div class="top">
     <h1>即時營運看板 <small id="sub">載入中…</small></h1>

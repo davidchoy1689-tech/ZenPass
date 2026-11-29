@@ -142,7 +142,8 @@ app.use(
         fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: ["'self'", "https://api.stripe.com", "https://www.google-analytics.com", "https://google-analytics.com"],
-        frameSrc: ["'none'"],
+        // 🧭 2026-11-29：後台儀表板以同源 iframe 嵌入即時看板（frame-ancestors 仍限制 'self'）
+        frameSrc: ["'self'"],
         objectSrc: ["'none'"],
         upgradeInsecureRequests: [],
       },

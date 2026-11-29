@@ -137,6 +137,12 @@ ok(/pending_recognition/.test(be) && /datetime\(s\.end_time\) > datetime\('now'\
 ok(/available: r2\(platformCashIn - platformPaidCoach - platformPaidVenue\)/.test(be), "平台可動用口徑同 platform-wallet 一致");
 ok(/id="wallets"/.test(fe) && /renderWallets/.test(fe), "前端角色錢包卡");
 
+console.log("\n🧪 2m. 合併成一個儀表板");
+const adminHtml = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin.html"), "utf8");
+ok(/async function dash\(\)[\s\S]{0,600}admin-live\.html\?embed=1/.test(adminHtml), "後台「儀表板」嵌入即時看板（embed=1）");
+ok(/body\.embed \.top/.test(fe) && /embed/.test(fe), "嵌入模式隱藏頂欄／頁腳");
+ok(/frameSrc: \["'self'"\]/.test(fs.readFileSync(path.join(__dirname, "../src/index.js"), "utf8")), "CSP 允許同源 iframe（frame-ancestors 仍 self）");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");

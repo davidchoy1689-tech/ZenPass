@@ -217,31 +217,14 @@
     }
 
     async function dash() {
-      const [r, wr] = await Promise.all([
-        api.get("/admin/stats"),
-        api.get("/admin/wallets").catch(() => null),
-      ]);
-      if (r.status === 401 || r.status === 403) return needAdmin();
-      const s = (r.data && r.data.stats) || {};
-      const w = (wr && wr.data && wr.data.success) ? wr.data : null;
-      const walletHtml = w ? `
-        <div class="hd" style="margin:18px 0 8px;font-size:14px;font-weight:900">🏦 角色錢包（記帳）</div>
-        <div class="kpis">
-          <div class="kpi"><div class="big">${Number(w.students.credits).toLocaleString("en-HK")} cr</div><div class="lbl">👩‍🎓 學生 Credits（≈ ${money(w.students.value_hkd)}）</div></div>
-          <div class="kpi"><div class="big">${money(w.coaches.balance)}</div><div class="lbl">🧑‍🏫 教練錢包 · 待出糧 ${money(w.coaches.pending)}</div></div>
-          <div class="kpi"><div class="big">${money(w.venues.payable)}</div><div class="lbl">🏟️ 場地應收（已結算 ${money(w.venues.paid)}）</div></div>
-          <div class="kpi"><div class="big">${money(w.platform.available)}</div><div class="lbl">🏦 平台可動用 · 待確認 ${money(w.platform.pending_recognition)}</div></div>
-        </div>
-        <div class="muted" style="font-size:11.5px;margin-top:6px">${esc2(w.rule || "")}</div>
-        <div style="margin-top:10px"><a class="btn btn-secondary" href="admin-live.html">📡 開即時看板（趨勢／熱力／明細）→</a></div>` : "";
-      panel().innerHTML = `<div class="kpis">
-        <div class="kpi"><div class="big">${s.total_users||0}</div><div class="lbl">總用戶</div></div>
-        <div class="kpi"><div class="big">${s.total_classes||0}</div><div class="lbl">課程總數</div></div>
-        <div class="kpi"><div class="big">${s.total_bookings||0}</div><div class="lbl">總預約</div></div>
-        <div class="kpi"><div class="big">${s.confirmed_bookings||0}</div><div class="lbl">已確認</div></div>
-        <div class="kpi"><div class="big">${s.pending_payments||0}</div><div class="lbl">待核實付款</div></div>
-        <div class="kpi"><div class="big">${money(s.total_revenue)}</div><div class="lbl">總收入</div></div>
-      </div>` + walletHtml;
+      // 🧭 2026-11-29：合併成一個儀表板 — 直接嵌入即時看板（大數字／趨勢／熱力／錢包／明細）
+      const r = await api.get("/admin/stats").catch(() => null);
+      if (r && (r.status === 401 || r.status === 403)) return needAdmin();
+      panel().innerHTML = `
+        <div class="card" style="padding:0;overflow:hidden">
+          <iframe src="admin-live.html?embed=1" title="即時營運儀表板"
+            style="width:100%;height:calc(100vh - 132px);border:0;display:block;background:#050A14"></iframe>
+        </div>`;
     }
 
     async function payments() {
