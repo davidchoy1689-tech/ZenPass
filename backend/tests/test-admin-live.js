@@ -129,6 +129,14 @@ ok(/COALESCE\(payment_type,'single'\) NOT IN \('credits','pass','free'\)/.test(b
 ok(/id="cardWallet"/.test(fe) && /renderWallet/.test(fe), "前端有平台錢包卡");
 ok(/platform-wallet/.test(fe), "前端呼叫 /admin/platform-wallet");
 
+console.log("\n🧪 2l. 角色錢包");
+ok(/router\.get\("\/wallets", authenticateToken, requirePermission\("finance.view"\)/.test(be), "GET /admin/wallets 需登入＋finance.view");
+ok(/students: \{ holders/.test(be) && /coaches: \{ balance/.test(be), "學生／教練錢包");
+ok(/venues: \{ count/.test(be) && /payable: r2\(Math\.max\(0, venueEarned - venuePaid\)\)/.test(be), "場地應收 = 已賺 − 已結算");
+ok(/pending_recognition/.test(be) && /datetime\(s\.end_time\) > datetime\('now'\)/.test(be), "未完堂收入列作「待確認」");
+ok(/available: r2\(platformCashIn - platformPaidCoach - platformPaidVenue\)/.test(be), "平台可動用口徑同 platform-wallet 一致");
+ok(/id="wallets"/.test(fe) && /renderWallets/.test(fe), "前端角色錢包卡");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
