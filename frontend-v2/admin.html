@@ -166,7 +166,13 @@
         return localStorage.getItem("zp_admin_tab") || "dash";
       } catch (e) { return "dash"; }
     })();
-    let curGroup = "overview";
+    let curGroup = (() => {
+      try {
+        const qp = new URLSearchParams(location.search).get("tab");
+        if (qp) { const t = TABS.find((x) => x[0] === qp); if (t && t[2]) return t[2]; }
+      } catch (e) {}
+      return "overview";
+    })();
     let MY_PERMS = null;
     let ALERTS_TIMER = null; // null = 未載入 → 先顯示全部，避免鎖死
     async function loadAlerts() {
