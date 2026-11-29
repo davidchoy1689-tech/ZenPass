@@ -133,6 +133,7 @@ console.log("\n🧪 8. API 都有 est_net");
   const earnSrc = fs.readFileSync(path.join(__dirname, "../src/routes/coach-earnings.js"), "utf8");
   ok(/SELECT value FROM platform_settings WHERE key = 'coach_commission_rate'/.test(earnSrc), "實際結算改用 platform_settings 佣金率");
   ok(/let baseRate = 0\.8;/.test(earnSrc) && /enrolled, gross, net, baseRate/.test(earnSrc), "寫入 coach_earnings 嘅 commission_rate 用同一 baseRate");
+  ok(/IN \('primary','class_teaching'\)/.test(earnSrc), "舊 earning_type='class_teaching' 都會配對（唔會重複出糧）");
 }
 
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);

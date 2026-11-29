@@ -265,7 +265,7 @@ router.post("/earnings/calculate", authenticateToken, async (req, res) => {
         // Phase 4.5：多教練分帳 → 只查自己嘅 primary 記錄（避免覆蓋助教）
         const exists = db
           .prepare(
-            "SELECT id FROM coach_earnings WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') = 'primary'",
+            "SELECT id FROM coach_earnings WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') IN ('primary','class_teaching')",
           )
           .get(s.schedule_id, s.coach_id);
         if (exists) continue;
@@ -1123,7 +1123,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
     // Phase 4.5：複合鍵 (schedule_id, coach_id, earning_type)，避免多教練互相覆蓋
     const existing = db
       .prepare(
-        "SELECT id FROM coach_earnings WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') = 'primary'",
+        "SELECT id FROM coach_earnings WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') IN ('primary','class_teaching')",
       )
       .get(scheduleId, info.actual_coach_id);
 
@@ -1137,7 +1137,7 @@ function syncCoachEarningsForSchedule(scheduleId) {
           unit_price_cents = ?, gross_amount_cents = ?, net_amount_cents = ?,
           status = CASE WHEN ? > 0 THEN 'approved' ELSE 'cancelled' END,
           updated_at = datetime('now')
-        WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') = 'primary'
+        WHERE schedule_id = ? AND coach_id = ? AND COALESCE(earning_type,'primary') IN ('primary','class_teaching')
       `,
       ).run(
         enrolled, gross, net, baseRate,
