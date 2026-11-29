@@ -109,7 +109,7 @@ ok(/root\.setAttribute\("data-mode"/.test(cal), "root 有 data-mode（work/incom
 ok(/cal-amt/.test(cal) && /cal-amt/.test(css), "月格顯示每日收入金額");
 ok(/cal-sum/.test(cal) && /cal-sum\[hidden\]\{display:none\}/.test(css), "收入摘要列（hidden 可真正隱藏）");
 ok(/te-money/.test(cal) && /\.te-money/.test(css), "時間格課堂顯示金額");
-ok(/資金|學員實付 × 80%|學員實付 × 80%/.test(cal), "摘要標明估算基準（學員實付 × 80%）");
+ok(!/學員實付 /.test(cal), "摘要唔再顯示「學員實付 × 80%」（David 2026-11-29 指示）");
 ok(/moneyOf\(ev\)/.test(cal) && /ev\.locked \|\| ev\.status === "cancelled"/.test(cal), "私人時段／已取消唔計收入");
 ok(/data-mode="work"/.test(dash) && /data-mode="income"/.test(dash), "儀錶板有 工作／收入 切換");
 ok(/amount: Math\.round\(Number\(x\.booked \|\| 0\) \* Number\(x\.price_hkd \|\| 0\) \* 0\.8\)/.test(dash), "儀錶板計每堂預估收入");

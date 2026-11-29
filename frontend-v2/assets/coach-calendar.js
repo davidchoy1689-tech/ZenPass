@@ -440,8 +440,8 @@
         });
       });
       el.hidden = false;
-      el.innerHTML = '<span class="cs-l">' + label + '預估收入</span><b>' + hkdShort(total) + "</b>" +
-        '<span class="cs-s">' + cnt + " 堂 · 學員實付 × 80%</span>";
+      el.innerHTML = '<span class="cs-l">' + label + '收入</span><b>' + hkdShort(total) + "</b>" +
+        '<span class="cs-s">' + cnt + " 堂</span>";
     }
 
     function render() {
