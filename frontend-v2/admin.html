@@ -94,10 +94,9 @@
   <script>
     (function () {
       try {
+        // 🌙 預設深色（只有明確揀過「淺色」才用白）
         var t = localStorage.getItem("zp_admin_theme");
-        if (t === "dark" || (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-          document.body.classList.add("dark");
-        }
+        if (t !== "light") document.body.classList.add("dark");
       } catch (e) {}
     })();
   </script>
