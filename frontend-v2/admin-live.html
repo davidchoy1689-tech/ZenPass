@@ -471,6 +471,7 @@
 
   function renderChart(series) {
     const svg = $("chart");
+    if (!series || !series.length) { svg.innerHTML = '<text x="300" y="100" fill="#6C819A" font-size="12" text-anchor="middle">暫無數據</text>'; return; }
     const W = 600, H = 200, padL = 6, padR = 8, padT = 16, padB = 22;
     const maxV = Math.max(1, ...series.map((s) => s.revenue));
     const maxB = Math.max(1, ...series.map((s) => s.bookings));
@@ -550,14 +551,14 @@
       const b = Number(x.enrolled_count) || 0;
       const pct = cap ? Math.min(100, Math.round((b / cap) * 100)) : 0;
       const low = cap && b / cap < 0.4;
-      return `<div class="up-row">
+      return `<a class="up-row" href="admin-schedules.html" style="text-decoration:none;color:inherit">
         <span class="up-time">${fmtWhen(x.start_time)}</span>
         <span class="up-bd">
           <span class="up-t">${esc(x.title)}</span>
           <span class="up-m">${esc(x.coach_name || "")}${x.venue_name ? " · " + esc(x.venue_name) : ""} · ${b}/${cap || "—"} 位</span>
           <span class="up-bar ${low ? "low" : ""}"><i style="width:${pct}%"></i></span>
         </span>
-      </div>`;
+      </a>`;
     }).join("");
   }
 
@@ -593,12 +594,12 @@
       const seats = Number(x.seats) || 1;
       const ic = x.status === "attended" ? "✅" : x.status === "no_show" ? "⚠️" : "📅";
       const isNew = LAST_TOP_EVENT && topId !== LAST_TOP_EVENT && x.id === topId;
-      return `<div class="ev ${isNew ? "new" : ""}">
+      return `<a class="ev ${isNew ? "new" : ""}" href="admin.html#bookings" style="text-decoration:none;color:inherit">
         <span class="ic">${ic}</span>
         <span class="bd"><span class="t">${esc(x.who)} · ${esc(x.title)}</span>
         <span class="m">${seats} 位 · ${relTime(x.created_at)}</span></span>
         <span class="amt">${hkd(x.amount)}</span>
-      </div>`;
+      </a>`;
     }).join("");
     LAST_TOP_EVENT = topId;
   }
@@ -661,7 +662,7 @@
     if (!list.length) { $("dlist").innerHTML = '<div class="empty">暫無分區資料</div>'; return; }
     const max = Math.max(1, ...list.map((x) => Number(x.classes) || 0));
     $("dlist").innerHTML = list.map((x) => `
-      <div class="rank">
+      <div class="rank clickable" data-district="${esc(x.district)}">
         <span class="nm">${esc(x.district)}</span>
         <span class="bar"><i style="width:${Math.max(3, Math.round(((Number(x.classes) || 0) / max) * 100))}%"></i></span>
         <span class="amt" style="flex:0 0 48px">${num(x.classes)} 課</span>
@@ -670,8 +671,9 @@
       </div>`).join("");
   }
 
-  function rowLine(label, value, color) {
-    return `<div class="rank" style="border-bottom:1px solid rgba(255,255,255,.06)">
+  function rowLine(label, value, color, drill) {
+    const attr = drill ? ` data-x='${JSON.stringify(drill)}' class="rank clickable"` : ' class="rank"';
+    return `<div${attr} style="border-bottom:1px solid rgba(255,255,255,.06)">
       <span class="nm" style="color:${color || "var(--dim)"};font-weight:700">${label}</span>
       <span class="amt" style="flex:0 0 auto;color:var(--ink)">${value}</span>
     </div>`;
@@ -681,28 +683,28 @@
     const p = o.payments || {};
     if (!p.channels || !p.channels.length) { $("pay").innerHTML = '<div class="empty">本月暫無收款</div>'; return; }
     $("paySub").textContent = "本月 " + p.month_count + " 筆 · 合計 " + money2(p.month_total);
-    $("pay").innerHTML = p.channels.map((c) => rowLine(esc(c.label), money2(c.amount) + " · " + c.count + " 筆")).join("");
+    $("pay").innerHTML = p.channels.map((c) => rowLine(esc(c.label), money2(c.amount) + " · " + c.count + " 筆", "", { kind: "payments", channel: c.key || "other" })).join("");
   }
 
   function renderSessions(o) {
     const s = o.sessions || {};
     $("sess").innerHTML = [
-      rowLine("✅ 已開班（完成）", num(s.completed) + " 堂"),
-      rowLine("🕒 未開班（即將）", num(s.upcoming) + " 堂"),
-      rowLine("🟢 進行中", num(s.ongoing) + " 堂"),
-      rowLine("⚪ 已取消", num(s.cancelled) + " 堂"),
-      rowLine("📅 本月已開班", num(s.month_completed) + " 堂", "var(--ink)"),
+      rowLine("✅ 已開班（完成）", num(s.completed) + " 堂", "", { kind: "sessions_status", status: "completed" }),
+      rowLine("🕒 未開班（即將）", num(s.upcoming) + " 堂", "", { kind: "sessions_status", status: "upcoming" }),
+      rowLine("🟢 進行中", num(s.ongoing) + " 堂", "", { kind: "sessions_status", status: "ongoing" }),
+      rowLine("⚪ 已取消", num(s.cancelled) + " 堂", "", { kind: "sessions_status", status: "cancelled" }),
+      rowLine("📅 本月已開班", num(s.month_completed) + " 堂", "var(--ink)", { kind: "sessions_status", status: "completed" }),
     ].join("");
   }
 
   function renderCommission(o) {
     const c = o.commission || {};
     $("comm").innerHTML = [
-      rowLine("本月班堂收入（學員實付）", money2(c.month_gross)),
-      rowLine("教練收入（平台支出）", money2(c.month_coach_net)),
-      rowLine("平台佣金（平台收入）", money2(c.month_platform_fee), "var(--ink)"),
-      rowLine("待出糧", money2(c.pending_payout)),
-      rowLine("已出糧", money2(c.paid_payout)),
+      rowLine("本月班堂收入（學員實付）", money2(c.month_gross), "", { kind: "earnings", scope: "pending" }),
+      rowLine("教練收入（平台支出）", money2(c.month_coach_net), "", { kind: "earnings", scope: "pending" }),
+      rowLine("平台佣金（平台收入）", money2(c.month_platform_fee), "var(--ink)", { kind: "earnings", scope: "pending" }),
+      rowLine("待出糧", money2(c.pending_payout), "", { kind: "earnings", scope: "pending" }),
+      rowLine("已出糧", money2(c.paid_payout), "", { kind: "earnings", scope: "paid" }),
     ].join("");
   }
 
@@ -711,13 +713,13 @@
     if (!w || !w.success) { box.innerHTML = '<div class="empty">讀取失敗</div>'; return; }
     const st = w.students || {}, co = w.coaches || {}, ve = w.venues || {}, pl = w.platform || {};
     const tiles = [
-      { l: "👩‍🎓 學生 Credits", n: num(st.credits) + " cr", s: "≈ " + money2(st.value_hkd) + " · " + num(st.holders) + " 位", cls: "b" },
-      { l: "🧑‍🏫 教練錢包", n: money2(co.balance), s: "待出糧 " + money2(co.pending) + " · 已出 " + money2(co.paid), cls: "g" },
-      { l: "🏟️ 場地應收", n: money2(ve.payable), s: num(ve.count) + " 個場地 · 已結算 " + money2(ve.paid), cls: "a" },
-      { l: "🏦 平台錢包", n: money2(pl.available), s: "待確認 " + money2(pl.pending_recognition) + " · 佣金 " + money2(pl.commission), cls: "g" },
+      { l: "👩‍🎓 學生 Credits", n: num(st.credits) + " cr", s: "≈ " + money2(st.value_hkd) + " · " + num(st.holders) + " 位", cls: "b", role: "students" },
+      { l: "🧑‍🏫 教練錢包", n: money2(co.balance), s: "待出糧 " + money2(co.pending) + " · 已出 " + money2(co.paid), cls: "g", role: "coaches" },
+      { l: "🏟️ 場地應收", n: money2(ve.payable), s: num(ve.count) + " 個場地 · 已結算 " + money2(ve.paid), cls: "a", role: "venues" },
+      { l: "🏦 平台錢包", n: money2(pl.available), s: "待確認 " + money2(pl.pending_recognition) + " · 佣金 " + money2(pl.commission), cls: "g", role: "platform" },
     ];
     box.innerHTML = tiles.map((t) => `
-      <div class="ovi ${t.cls}" data-wallet='${JSON.stringify(t)}' style="cursor:pointer">
+      <div class="ovi ${t.cls}" data-walletrole="${t.role || ""}" style="cursor:pointer">
         <div class="l">${t.l}</div><div class="n">${t.n}</div><div class="s">${t.s}</div>
       </div>`).join("") +
       `<div style="grid-column:1/-1;font-size:10.5px;color:var(--dim2);font-weight:700;margin-top:2px">${esc(w.rule || "")}</div>`;
@@ -794,6 +796,10 @@
   }
 
   document.addEventListener("click", (e) => {
+    const any = e.target.closest("[data-x]");
+    if (any) { try { drill(JSON.parse(any.dataset.x)); } catch (err) {} return; }
+    const wr = e.target.closest("[data-walletrole]");
+    if (wr && wr.dataset.walletrole) { drill({ kind: "wallet_role", role: wr.dataset.walletrole }); return; }
     const tile = e.target.closest("[data-tile]");
     if (tile) { try { drill(JSON.parse(tile.dataset.tile)); } catch (err) {} return; }
     const ov = e.target.closest("[data-ov]");

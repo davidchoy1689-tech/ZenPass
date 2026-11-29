@@ -1387,6 +1387,86 @@ router.get("/live-drill", authenticateToken, requirePermission("finance.view"), 
            FROM transactions t LEFT JOIN users u ON u.id=t.user_id
           WHERE t.status='completed' ORDER BY t.created_at DESC LIMIT ${limit}`).all(),
         (r) => ({ id: r.id, title: r.who, sub: r.type || "", amount: Number(r.amount) || 0, time: r.created_at, href: "admin-revenue.html" }));
+    } else if (kind === "payments") {
+      const ch = String(req.query.channel || "");
+      title = "收款明細 · " + (ch || "全部");
+      const mapCh = { credits: "credits", pass: "pass", stripe: "stripe", fps: "fps", payme: "payme", cash: "cash" };
+      let where = "b.status IN ('confirmed','attended','no_show') AND strftime('%Y-%m', b.created_at, " + HK + ") = strftime('%Y-%m','now'," + HK + ")";
+      const args = [];
+      if (mapCh[ch] === "credits" || mapCh[ch] === "pass") { where += " AND COALESCE(b.payment_type,'') = ?"; args.push(mapCh[ch]); }
+      else if (mapCh[ch]) { where += " AND COALESCE(b.payment_method,'') = ?"; args.push(mapCh[ch]); }
+      items = map(db.prepare(
+        `SELECT b.id, b.amount, b.created_at, COALESCE(SUM(COALESCE(b.group_size,1)),1) AS seats,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title,
+                COALESCE(NULLIF(u.name,''), u.email, '學員') AS who
+           FROM bookings b
+           LEFT JOIN class_schedules s ON s.id=b.schedule_id
+           LEFT JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id=b.user_id
+          WHERE ${where} GROUP BY b.id ORDER BY b.created_at DESC LIMIT ${limit}`).all(...args),
+        (r) => ({ id: r.id, title: r.who, sub: r.title + " · " + (Number(r.seats) || 1) + " 位", amount: Number(r.amount) || 0, time: r.created_at, href: "admin.html#bookings" }));
+    } else if (kind === "sessions_status") {
+      const st = String(req.query.status || "completed");
+      const map2 = {
+        completed: `s.status<>'cancelled' AND datetime(s.end_time) < datetime('now')`,
+        upcoming: `s.status<>'cancelled' AND datetime(s.start_time) > datetime('now')`,
+        ongoing: `s.status<>'cancelled' AND datetime(s.start_time) <= datetime('now') AND datetime(s.end_time) >= datetime('now')`,
+        cancelled: `s.status='cancelled'`,
+      };
+      const cond = map2[st] || map2.completed;
+      title = "班次 · " + ({ completed: "已開班", upcoming: "未開班", ongoing: "進行中", cancelled: "已取消" }[st] || st);
+      items = map(db.prepare(
+        `SELECT s.id, s.start_time, s.enrolled_count, s.max_participants, s.status,
+                COALESCE(NULLIF(c.title,''), s.title, '課堂') AS title, c.venue_name,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach_name
+           FROM class_schedules s JOIN classes c ON c.id=s.class_id
+           LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
+          WHERE ${cond} ORDER BY s.start_time DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.title, sub: (r.coach_name || "") + (r.venue_name ? " · " + r.venue_name : ""), badge: (Number(r.enrolled_count) || 0) + "/" + (Number(r.max_participants) || 0), time: r.start_time, href: "admin-schedules.html" }));
+    } else if (kind === "earnings") {
+      const sc = String(req.query.scope || "pending");
+      const cond = sc === "paid" ? "ce.status='paid'" : sc === "cancelled" ? "ce.status='cancelled'" : "ce.status IN ('pending','approved')";
+      title = "教練收入 · " + ({ pending: "待出糧", paid: "已出糧", cancelled: "已取消" }[sc] || sc);
+      items = map(db.prepare(
+        `SELECT ce.id, ce.net_amount, ce.gross_amount, ce.status, COALESCE(ce.date, ce.created_at) AS dt,
+                COALESCE(NULLIF(ce.class_title,''),'課堂') AS title,
+                COALESCE(NULLIF(u.name,''), u.email, '教練') AS coach
+           FROM coach_earnings ce LEFT JOIN users u ON u.id = ce.coach_id
+          WHERE ${cond} AND ce.voided_at IS NULL
+          ORDER BY dt DESC LIMIT ${limit}`).all(),
+        (r) => ({ id: r.id, title: r.coach + " · " + r.title, sub: "gross HK$" + (Math.round((Number(r.gross_amount) || 0) * 100) / 100) + " · " + r.status, amount: Number(r.net_amount) || 0, time: r.dt, href: "admin-coaches.html" }));
+    } else if (kind === "wallet_role") {
+      const role = String(req.query.role || "students");
+      if (role === "students") {
+        title = "學生 Credits（餘額最多）";
+        items = map(db.prepare(
+          `SELECT id, COALESCE(NULLIF(name,''), email, '學生') AS who, credits, email, phone
+             FROM users WHERE role='user' ORDER BY credits DESC LIMIT ${limit}`).all(),
+          (r) => ({ id: r.id, title: r.who, sub: [r.email, r.phone].filter(Boolean).join(" · "), amount: (Number(r.credits) || 0) * 10, badge: (Number(r.credits) || 0) + " cr", href: "admin.html#users" }));
+      } else if (role === "coaches") {
+        title = "教練錢包餘額";
+        items = map(db.prepare(
+          `SELECT id, COALESCE(NULLIF(name,''), email, '教練') AS who, wallet_balance, email
+             FROM users WHERE role='coach' ORDER BY wallet_balance DESC LIMIT ${limit}`).all(),
+          (r) => ({ id: r.id, title: r.who, sub: r.email || "", amount: Number(r.wallet_balance) || 0, href: "admin-coaches.html" }));
+      } else if (role === "venues") {
+        title = "場地應收";
+        items = map(db.prepare(
+          `SELECT COALESCE(b.venue_partner_id,'未分配') AS vid, COUNT(*) c,
+                  COALESCE(SUM(COALESCE(b.venue_earned_amount,0)),0) amt
+             FROM bookings b
+            WHERE b.status IN ('confirmed','attended','no_show') AND COALESCE(b.venue_partner_id,'') <> ''
+            GROUP BY vid ORDER BY amt DESC LIMIT ${limit}`).all(),
+          (r) => ({ id: r.vid, title: r.vid, sub: r.c + " 筆", amount: Number(r.amt) || 0, href: "admin-venues.html" }));
+      } else {
+        title = "平台錢包組成";
+        const rr = require("../services/revenue-metrics").month(db);
+        items = [
+          { id: "r1", title: "班堂實付（本月）", sub: "已收款", amount: rr.class_revenue, href: "admin-revenue.html" },
+          { id: "r2", title: "其他收入（增值／會籍）", sub: "本月", amount: rr.other_revenue, href: "admin-revenue.html" },
+          { id: "r3", title: "退款", sub: "本月", amount: -rr.refunds, href: "admin-ops.html" },
+        ];
+      }
     } else if (kind === "coach") {
       const coachId = String(req.query.id || "");
       title = "教練本月明細";
@@ -1533,17 +1613,18 @@ router.get("/system-overview", authenticateToken, requirePermission("finance.vie
           GROUP BY ptype, pm`).all();
       const bucket = {};
       const labelOf = (r) => {
-        if (r.ptype === "credits") return "課堂點數 Credits";
-        if (r.ptype === "pass") return "通行卡 Pass";
-        if (r.pm === "stripe") return "信用卡 Stripe";
-        if (r.pm === "fps") return "FPS 轉帳";
-        if (r.pm === "payme") return "PayMe";
-        if (r.pm === "cash" || r.pm === "walkin_cash") return "現場現金";
-        return "其他／未標示";
+        if (r.ptype === "credits") return { label: "課堂點數 Credits", key: "credits" };
+        if (r.ptype === "pass") return { label: "通行卡 Pass", key: "pass" };
+        if (r.pm === "stripe") return { label: "信用卡 Stripe", key: "stripe" };
+        if (r.pm === "fps") return { label: "FPS 轉帳", key: "fps" };
+        if (r.pm === "payme") return { label: "PayMe", key: "payme" };
+        if (r.pm === "cash" || r.pm === "walkin_cash") return { label: "現場現金", key: "cash" };
+        return { label: "其他／未標示", key: "other" };
       };
       for (const r of rows) {
-        const k = labelOf(r);
-        bucket[k] = bucket[k] || { label: k, count: 0, amount: 0 };
+        const L = labelOf(r);
+        const k = L.label;
+        bucket[k] = bucket[k] || { label: k, key: L.key, count: 0, amount: 0 };
         bucket[k].count += Number(r.cnt) || 0;
         bucket[k].amount += Number(r.amt) || 0;
       }

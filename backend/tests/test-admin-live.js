@@ -143,6 +143,16 @@ ok(/async function dash\(\)[\s\S]{0,600}admin-live\.html\?embed=1/.test(adminHtm
 ok(/body\.embed \.top/.test(fe) && /embed/.test(fe), "嵌入模式隱藏頂欄／頁腳");
 ok(/frameSrc: \["'self'"\]/.test(fs.readFileSync(path.join(__dirname, "../src/index.js"), "utf8")), "CSP 允許同源 iframe（frame-ancestors 仍 self）");
 
+console.log("\n🧪 2n. 版面所有數字都可撳");
+ok(/kind === "payments"/.test(be) && /kind === "sessions_status"/.test(be), "下鑽：收款渠道／班次狀態");
+ok(/kind === "earnings"/.test(be) && /kind === "wallet_role"/.test(be), "下鑽：教練收入／角色錢包");
+ok(/data-x='\$\{JSON.stringify\(drill\)\}'/.test(fe) || /data-x=/.test(fe), "rowLine 支援下鑽屬性");
+ok(/data-walletrole/.test(fe), "角色錢包格可撳");
+ok(/data-district=/.test(fe), "分區行可撳");
+ok(/class="up-row" href="admin-schedules.html"/.test(fe), "即將開班可撳入班次管理");
+ok(/class="ev \$\{isNew \? "new" : ""\}" href="admin.html#bookings"/.test(fe), "最新動態可撳入預約");
+ok(/if \(!series \|\| !series\.length\)/.test(fe), "空數據走勢圖唔會畫錯 path");
+
 console.log("\n🧪 3. 安全／顯示");
 ok(!/innerHTML\s*=\s*[^`'"]*\$\{[^}]*who[^}]*\}/.test(fe) || /esc\(x\.who\)/.test(fe), "動態資料有 esc() 轉義");
 ok(/hkd\(/.test(fe) && /toLocaleString\("en-HK"/.test(fe), "金額格式化一致");
