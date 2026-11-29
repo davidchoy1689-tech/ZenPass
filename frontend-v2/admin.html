@@ -13,6 +13,15 @@
   <link rel="stylesheet" href="assets/admin-pro.css?v=3" />
 <link rel="preload" href="assets/fonts/NotoSansTC-subset-v3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    .adm-alert{display:inline-flex;align-items:center;gap:5px;border:1px solid #FDE68A;background:#FFFBEB;color:#92400E;
+      border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:900;cursor:pointer;text-decoration:none;white-space:nowrap}
+    .adm-alert:hover{background:#FEF3C7}
+    .adm-alert.red{border-color:#FECACA;background:#FEF2F2;color:#B91C1C}
+    .adm-alert.blue{border-color:#BFDBFE;background:#EFF6FF;color:#1D4ED8}
+    .adm-alert b{font-size:12.5px}
+    @media(max-width:720px){ .adm-alert span{display:none} }
+  </style>
 </head>
 <body class="zp-wide adm-pro">
   <div class="adm-shell">
@@ -41,6 +50,7 @@
           <h1 class="adm-page-title" id="pageTitle">管理後台</h1>
           <p class="adm-page-sub" id="pageSub">營運總覽</p>
         </div>
+        <div id="admAlerts" style="display:flex;gap:6px;align-items:center;margin-right:8px"></div>
         <div class="adm-avatar" id="admAvatar" aria-hidden="true">A</div>
         <span class="adm-role-chip" id="admRole">admin</span>
       </header>
@@ -110,9 +120,53 @@
       ["staff", "🔐 管理員帳號", "system", "users.role.write"],
       ["audit", "審計", "system", "system.audit.view"],
     ];
-    let cur = "dash";
+    let cur = (() => { try { return localStorage.getItem("zp_admin_tab") || "dash"; } catch (e) { return "dash"; } })();
     let curGroup = "overview";
-    let MY_PERMS = null; // null = 未載入 → 先顯示全部，避免鎖死
+    let MY_PERMS = null;
+    let ALERTS_TIMER = null; // null = 未載入 → 先顯示全部，避免鎖死
+    async function loadAlerts() {
+      const box = document.getElementById("admAlerts");
+      if (!box) return;
+      try {
+        const [live, open] = await Promise.all([
+          api.get("/admin/live-stats").catch(() => null),
+          api.get("/admin/classes/pending-open").catch(() => null),
+        ]);
+        const ops = (live && live.data && live.data.ops) || {};
+        const st = (live && live.data && live.data.kpi) || {};
+        const openN = (open && open.data && open.data.count) || 0;
+        const items = [
+          { n: ops.pending_refunds || 0, t: "待退款", tab: "refund", cls: "red" },
+          { n: st.pending_payments || 0, t: "待核實付款", tab: "pay", cls: "" },
+          { n: ops.low_enrollment || 0, t: "低成團", tab: "classes", cls: "" },
+          { n: openN, t: "待開放預約", tab: "classes", cls: "blue" },
+        ].filter((x) => Number(x.n) > 0);
+        box.innerHTML = items.length
+          ? items.map((x) => `<button type="button" class="adm-alert ${x.cls}" onclick="window.__admGo && window.__admGo('${x.tab}')"><b>${Number(x.n).toLocaleString("en-HK")}</b> <span>${x.t}</span></button>`).join("")
+          : "";
+
+      } catch (e) { /* 靜默 */ }
+    }
+
+    window.__admGo = function (tab) {
+      // 用返現有 tab 按鈕嘅流程（避免跨 scope 覆寫 cur）
+      try {
+        var btn = document.querySelector('#tabs button[data-t="' + tab + '"]');
+        if (btn) { btn.click(); return true; }
+        // 該 tab 可能被 group 隱藏 → 先切 group
+        var grp = (TABS.find(function (t) { return t[0] === tab; }) || [])[2];
+        if (grp) {
+          var g = document.querySelector('#groups button[data-g="' + grp + '"]');
+          if (g) { g.click(); }
+          setTimeout(function () {
+            var b2 = document.querySelector('#tabs button[data-t="' + tab + '"]');
+            if (b2) b2.click();
+          }, 60);
+        }
+      } catch (e) { console.error("__admGo", e); }
+      return false;
+    };
+
     const can = (perm) => !perm || MY_PERMS === null || MY_PERMS.includes(perm);
     const allowedTabs = () => TABS.filter((t) => can(t[3]));
 
@@ -175,7 +229,8 @@
     async function load() {
       loading();
       try {
-        if (cur === "dash") return dash();
+        try { localStorage.setItem("zp_admin_tab", cur); } catch (e) {}
+      if (cur === "dash") return dash();
         if (cur === "pay") return payments();
         if (cur === "refund") return refundQueue();
         if (cur === "topup") return topupOrders();
@@ -2005,6 +2060,8 @@
       await loadPerms();
       renderTabs();
       load();
+      loadAlerts();
+      setInterval(loadAlerts, 60000);
     })();
   </script>
   <script src="assets/senior-mode.js?v=4" defer></script>
