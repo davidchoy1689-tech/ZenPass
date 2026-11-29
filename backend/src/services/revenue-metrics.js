@@ -101,7 +101,7 @@ function dataSyncChecks(db) {
   const wallet = scalar(
     db,
     `SELECT COALESCE(SUM(w.amount),0) v FROM wallet_transactions w
-      WHERE w.type IN ('class_income','adjustment') AND w.coach_earning_id IS NOT NULL
+      WHERE w.type IN ('class_income','adjustment') AND w.coach_earning_id IS NOT NULL AND w.coach_earning_id <> ''
         AND NOT EXISTS (SELECT 1 FROM coach_earnings ce WHERE ce.id = w.coach_earning_id AND ce.voided_at IS NOT NULL)`,
   );
   const earnings = scalar(
