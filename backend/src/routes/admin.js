@@ -1866,6 +1866,46 @@ router.get("/wallets", authenticateToken, requirePermission("finance.view"), (re
   }
 });
 
+// ===== GET /api/admin/pricing/preview — 動態定價試算（唯讀；未啟用）=====
+router.get("/pricing/preview", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const dp = require("../services/dynamic-pricing");
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+    const rows = db.prepare(
+      `SELECT s.id FROM class_schedules s
+        WHERE s.status <> 'cancelled' AND datetime(s.start_time) > datetime('now')
+        ORDER BY s.start_time ASC LIMIT ?`).all(limit);
+    const out = [];
+    for (const r of rows) {
+      const inp = dp.inputsFromDb(db, r.id);
+      if (!inp) continue;
+      const calc = dp.calculate(inp.params);
+      out.push({
+        schedule_id: r.id,
+        title: inp.schedule.title,
+        start_time: inp.schedule.start_time,
+        base_credits: inp.params.baseCredits,
+        params: {
+          fill_rate: +Number(inp.params.fillRate).toFixed(2),
+          attendance: +Number(inp.params.historicalAttendanceRate).toFixed(2),
+          popularity: +Number(inp.params.popularityScore).toFixed(2),
+          days_in_advance: inp.params.daysInAdvance,
+          venue_rating: inp.params.venueRating || null,
+        },
+        dynamic_credits: calc.finalCredits,
+        dynamic_price_hkd: calc.price_hkd,
+        delta_pct: Math.round(((calc.finalCredits - inp.params.baseCredits) / Math.max(1, inp.params.baseCredits)) * 100),
+        breakdown: calc.breakdown,
+      });
+    }
+    res.json({ success: true, enabled: false, note: "只供試算，未影響現行價格（需 platform_settings.pricing.dynamic_enabled=1 才生效）", items: out });
+  } catch (err) {
+    console.error("[PRICING PREVIEW] error:", err.message);
+    res.status(500).json({ success: false, error: "試算失敗" });
+  }
+});
+
 // ===== GET /api/admin/revenue-dashboard =====
 router.get("/revenue-dashboard", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {
