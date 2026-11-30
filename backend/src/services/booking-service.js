@@ -17,6 +17,7 @@ const { awardPointsOnce, EARN_RULES } = require("./points");
 const { resolvePrivateUnits, classIsPrivate, hasColumn } = require("../utils/private-units");
 const { parseDbTime, localPartsOf, HK_TZ } = require("../utils/tz");
 const settingsSvc = require("./settings-service");
+const demoMode = require("./demo-mode");
 
 
 /**
@@ -979,30 +980,17 @@ function createBooking(req, options = {}) {
   ensureAttendeeColumns(db);
   ensureLegalColumns(db);
 
-  // 🧪 示範課程（demo-*）唔可以真正收錢／產生金錢紀錄。
-  // 前端只會顯示「即將開班・WhatsApp 優先留位」；呢個 guard 係最後防線。
-  try {
-    const demoCol = db
-      .prepare("PRAGMA table_info(classes)")
-      .all()
-      .some((c) => c.name === "is_demo");
-    if (demoCol) {
-      const demoCls = db
-        .prepare("SELECT is_demo FROM classes WHERE id = ?")
-        .get(class_id);
-      if (demoCls && Number(demoCls.is_demo) === 1) {
-        return {
-          status: 409,
-          body: {
-            success: false,
-            code: "DEMO_CLASS",
-            error: "呢班係示範班次，暫未開放報名。想第一時間知幾時正式開班，請 WhatsApp 我哋留位。",
-          },
-        };
-      }
-    }
-  } catch (e) {
-    console.warn("demo class guard skipped:", e.message);
+  // 🧪 示範班次報名開關（2026-11-30 David：要跑到付款頁）
+  // 預設開放報名；platform_settings.demo.bookable=0 才回復候補模式。
+  if (demoMode.demoBookingBlocked(db, class_id)) {
+    return {
+      status: 409,
+      body: {
+        success: false,
+        code: "DEMO_CLASS",
+        error: "呢班係示範班次，暫未開放報名。想第一時間知幾時正式開班，請 WhatsApp 我哋留位。",
+      },
+    };
   }
 
   // 🎫 4 堂通行證：先驗證擁有權／有效期／餘額（真正扣堂喺 transaction 內原子執行）

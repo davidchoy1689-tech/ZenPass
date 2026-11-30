@@ -624,6 +624,16 @@ const ITEMS = [
     access: "super",
     wired: true,
   },
+  {
+    key: "demo.bookable",
+    group: "launch",
+    label: "示範班可報名（收真錢）",
+    type: "bool",
+    default: true,
+    desc: "開 = 示範班可正常報名並前往付款頁；關 = 回復只收候補留名（WhatsApp）",
+    access: "super",
+    wired: true,
+  },
 ];
 
 const BY_KEY = new Map(ITEMS.map((it) => [it.key, it]));

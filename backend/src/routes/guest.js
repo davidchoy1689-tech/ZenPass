@@ -23,6 +23,7 @@ const { recordAttribution } = require("../services/attribution");
 const bookingQr = require("../services/booking-qr");
 const { claimPayment } = require("../services/payment-claim");
 const settings = require("../services/settings-service");
+const demoMode = require("../services/demo-mode");
 const { publicFormLimiter } = require("../middleware/public-form-limit");
 const guestGuard = require("../middleware/guest-booking-guard");
 const { requireIdempotency } = require("../middleware/idempotency");
@@ -296,23 +297,14 @@ router.post("/book", bookLimiter, requireIdempotency, guestGuard.guard, async (r
     if (!clsRow) return res.status(404).json({ success: false, error: "找不到課程" });
     const basePrice = Number(clsRow.price_hkd) || 0;
 
-    // 🧪 示範課程未真正開班：唔可以收款（亦唔好建 guest 用戶）
-    try {
-      const hasDemoCol = db
-        .prepare("PRAGMA table_info(classes)")
-        .all()
-        .some((c) => c.name === "is_demo");
-      if (hasDemoCol) {
-        const d = db.prepare("SELECT is_demo FROM classes WHERE id = ?").get(classId);
-        if (d && Number(d.is_demo) === 1) {
-          return res.status(409).json({
-            success: false,
-            code: "DEMO_CLASS",
-            error: "呢班係示範班次，暫未開放報名。想第一時間知幾時正式開班，請 WhatsApp 我哋留位。",
-          });
-        }
-      }
-    } catch (e) {}
+    // 🧪 示範班次報名開關：預設開放（要跑到付款頁）；設定 demo.bookable=0 才回復候補模式
+    if (demoMode.demoBookingBlocked(db, classId)) {
+      return res.status(409).json({
+        success: false,
+        code: "DEMO_CLASS",
+        error: "呢班係示範班次，暫未開放報名。想第一時間知幾時正式開班，請 WhatsApp 我哋留位。",
+      });
+    }
 
     // 名額：先確認每個時段都夠位，避免拆單拆到一半失敗
     for (const sid of scheduleIds) {

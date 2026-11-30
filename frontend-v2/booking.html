@@ -1009,7 +1009,21 @@
     // 供自動化測試／除錯用
     window.__zpBookIdem = { key: idempotencyKeyFor, rotate: rotateIdempotencyKey };
 
-    // 🧪 示範班次：一律已滿，只收候補留名（姓名＋WhatsApp），唔會收款
+    // 🧪 示範班次可否報名（跟 /platform/config.demo_bookable）
+    let _demoBookable = null;
+    async function demoBookableNow() {
+      if (_demoBookable !== null) return _demoBookable;
+      try {
+        const c = await api.get("/platform/config");
+        const v = c && c.data && c.data.config && c.data.config.demo_bookable;
+        _demoBookable = v !== false;
+      } catch (e) {
+        _demoBookable = true;
+      }
+      return _demoBookable;
+    }
+
+    // 🧪 候補模式（demo.bookable=0）：只收候補留名（姓名＋WhatsApp），唔會收款
     function renderDemoClass(cls, sess) {
       const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const wa = "https://wa.me/85290335538?text=" + encodeURIComponent("我想查詢：" + (cls.title || ""));
@@ -1133,8 +1147,11 @@
       });
       }
       if (!cls) { $("groups").innerHTML = `<div class="card"><div class="body">搵唔到課程。</div></div>`; return; }
-      // 🧪 示範班次：一律已滿，唔可以付款；只收候補留名
-      if (Number(cls.is_demo) === 1) { renderDemoClass(cls, sessions); return; }
+      // 🧪 示範班次：預設可以正常報名去付款頁；只有後台設 demo.bookable=0 才轉候補留名
+      if (Number(cls.is_demo) === 1) {
+        const canBook = await demoBookableNow();
+        if (!canBook) { renderDemoClass(cls, sessions); return; }
+      }
       updateUpsell();
       // 🛡️ 具體運動固有風險（Volenti 抗辯證據鏈）
       try {

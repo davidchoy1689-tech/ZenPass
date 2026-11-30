@@ -9,6 +9,7 @@ const router = express.Router();
 const { WEATHER_POLICY, evaluateWeather, buildPolicy, formatLead } = require("../config/weather-policy");
 const settings = require("../services/settings-service");
 const { getDb } = require("../services/database");
+const demoMode = require("../services/demo-mode");
 
 const { fetchWarnings } = require("../services/hko-warnings");
 
@@ -36,6 +37,8 @@ router.get("/config", (req, res) => {
         // 未付款鎖位分鐘數：前端倒數一定要跟伺服器一致，
         // 否則畫面顯示 30 分鐘、實際 10 分鐘就釋放 → 客人以為有位但已賣走。
         booking_hold_minutes: settings.num(db, "booking_hold_minutes", 10),
+        // 🧪 示範班次可否報名（2026-11-30 David：要跑去付款頁）
+        demo_bookable: demoMode.demoBookable(db),
       },
     });
   } catch (e) {

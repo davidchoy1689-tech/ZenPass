@@ -170,9 +170,15 @@ ok(DB.prepare("SELECT COUNT(*) c FROM users WHERE email IN ('coach@zenpass.hk','
 console.log("\n[6] 示範班收款防線");
 const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const bookingSvc = read("src/services/booking-service.js");
-ok(/DEMO_CLASS/.test(bookingSvc) && /is_demo/.test(bookingSvc), "booking-service 有 DEMO_CLASS guard");
+ok(/DEMO_CLASS/.test(bookingSvc) && /demoBookingBlocked/.test(bookingSvc), "booking-service 有 DEMO_CLASS 開關");
 const guest = read("src/routes/guest.js");
-ok(/DEMO_CLASS/.test(guest), "guest /book 有 DEMO_CLASS guard");
+ok(/DEMO_CLASS/.test(guest) && /demoBookingBlocked/.test(guest), "guest /book 有 DEMO_CLASS 開關");
+const demoModeSrc = read("src/services/demo-mode.js");
+ok(/demo.bookable/.test(demoModeSrc) && /demoBookingBlocked/.test(demoModeSrc), "demo-mode 讀 demo.bookable 開關");
+const platformSrc = read("src/routes/platform.js");
+ok(/demo_bookable/.test(platformSrc), "/platform/config 公開 demo_bookable");
+ok(/demoBookableNow/.test(read(path.join("..", "frontend-v2", "detail.html"))), "detail.html 跟 demo_bookable 決定模式");
+ok(/demoBookableNow/.test(read(path.join("..", "frontend-v2", "booking.html"))), "booking.html 跟 demo_bookable 決定模式");
 const bookingHtml = read(path.join("..", "frontend-v2", "booking.html"));
 ok(/renderDemoClass/.test(bookingHtml) && /guest-join/.test(bookingHtml), "booking.html 有候補留名表單");
 const detailHtml = read(path.join("..", "frontend-v2", "detail.html"));

@@ -588,11 +588,25 @@
       CLS = r.data.class;
       SESS = (r.data.schedules || []).filter((s) => s.status !== "cancelled");
       renderAll(r.data.reviews || []);
-      if (Number(CLS.is_demo) === 1) applyDemoMode();
+      // 🧪 示範班次：demo.bookable=1（預設）→ 正常報名去付款頁；設 0 才回復候補模式
+      if (Number(CLS.is_demo) === 1 && !(await demoBookableNow())) applyDemoMode();
       loadCoachBadge();
     }
 
-    // 🧪 示範班次（上線前會清除）：一律顯示已滿，只收候補留名
+    // 🧪 示範班次可否報名（跟後台設定 demo.bookable，最長 5 秒 cache）
+    let _demoBookable = null;
+    async function demoBookableNow() {
+      if (_demoBookable !== null) return _demoBookable;
+      try {
+        const c = await api.get("/platform/config");
+        const v = c && c.data && c.data.config && c.data.config.demo_bookable;
+        _demoBookable = v !== false;
+      } catch (e) { _demoBookable = true; }
+      window.__zpDemoBookable = _demoBookable;
+      return _demoBookable;
+    }
+
+    // 🧪 候補模式（demo.bookable=0）：一律顯示已滿，只收候補留名
     function applyDemoMode() {
       const wa = "https://wa.me/85290335538?text=" + encodeURIComponent("我想優先留位：" + (CLS && CLS.title ? CLS.title : ""));
       window.__zpDemoWa = wa;
@@ -1306,7 +1320,7 @@
       $("sheet").classList.remove("show");
     }
     function goBook(sid) {
-      if (CLS && Number(CLS.is_demo) === 1) {
+      if (CLS && Number(CLS.is_demo) === 1 && window.__zpDemoBookable === false) {
         window.open(window.__zpDemoWa || ("https://wa.me/85290335538?text=" + encodeURIComponent("我想優先留位：" + (CLS.title || ""))), "_blank");
         return;
       }

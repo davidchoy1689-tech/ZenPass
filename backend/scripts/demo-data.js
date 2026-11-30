@@ -185,6 +185,64 @@ function status() {
   );
 }
 
+// 📖 示範班可報名（David 2026-11-30：報名流程要跑到付款頁）
+//  - 未來時段：status='available'、enrolled_count 設 35%–60%（睇落有人報，但仍有位）
+//  - 描述移除「名額已滿」字眼
+//  - 已取消時段維持 cancelled
+function openDemo() {
+  ensureDemoColumn();
+  const ids = db
+    .prepare("SELECT id FROM classes WHERE is_demo=1 OR id LIKE 'demo-%'")
+    .all()
+    .map((r) => r.id);
+  if (!ids.length) return console.log("冇示範課程。");
+  const q = ids.map(() => "?").join(",");
+  const scheds = db
+    .prepare(
+      `SELECT id, max_participants FROM class_schedules
+        WHERE class_id IN (${q}) AND datetime(start_time) > datetime('now') AND status <> 'cancelled'`,
+    )
+    .all(...ids);
+  let n = 0;
+  db.transaction(() => {
+    const up = db.prepare("UPDATE class_schedules SET status='available', enrolled_count=? WHERE id=?");
+    scheds.forEach((s, i) => {
+      const cap = Number(s.max_participants) || 10;
+      const pct = 0.35 + ((i * 7) % 26) / 100; // 35%–60%
+      const filled = Math.min(cap - 1, Math.max(1, Math.round(cap * pct)));
+      up.run(filled, s.id);
+      n++;
+    });
+    db.prepare(
+      `UPDATE classes SET description = REPLACE(REPLACE(description,
+          '（熱門班次：名額已滿，可留名候補；加開班次會優先通知。）',''),
+          '（熱門班次：名額已滿，可留名候補；加開班次會優先通知。','')
+        WHERE id IN (${q})`,
+    ).run(...ids);
+  })();
+  console.log(`✅ ${n} 個未來示範時段改為可報名（status=available，約 35–60% 已報）。`);
+  status();
+}
+
+// 🔒 回復舊行為：全部未來示範時段假裝已滿
+function closeDemo() {
+  ensureDemoColumn();
+  const ids = db
+    .prepare("SELECT id FROM classes WHERE is_demo=1 OR id LIKE 'demo-%'")
+    .all()
+    .map((r) => r.id);
+  if (!ids.length) return console.log("冇示範課程。");
+  const q = ids.map(() => "?").join(",");
+  const r = db
+    .prepare(
+      `UPDATE class_schedules SET status='full', enrolled_count=max_participants
+        WHERE class_id IN (${q}) AND datetime(start_time) > datetime('now') AND status <> 'cancelled'`,
+    )
+    .run(...ids);
+  console.log(`🔒 ${r.changes} 個未來示範時段已回復「已滿／候補」。`);
+  status();
+}
+
 function purge() {
   ensureDemoColumn();
   const rows = db
@@ -501,9 +559,15 @@ switch (cmd) {
   case "purge":
     purge();
     break;
+  case "open":
+    openDemo();
+    break;
+  case "close":
+    closeDemo();
+    break;
   case "archive":
     restoreFromArchive(process.argv[3] || path.join(__dirname, "..", "data", "archive", "demo-classes-2026-10-24.json"), { hidden });
     break;
   default:
-    console.log("用法：node scripts/demo-data.js status|restore [--hidden]|purge|archive <file>");
+    console.log("用法：node scripts/demo-data.js status|restore [--hidden]|purge|open|close|archive <file>");
 }
