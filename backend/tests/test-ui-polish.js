@@ -74,7 +74,7 @@ console.log("\n🧪 5. 報名頁席位緊張度");
 console.log("\n🧪 6. 付款頁 FPS 一鍵複製");
 {
   ok("FPS 互動卡 .fps-copy-box", /class="fps-copy-box"/.test(book));
-  ok("顯示 9492 5828 + 戶名", /id="fps-identifier">9492 5828</.test(book) && /戶名：ZenPass/.test(book));
+  ok("顯示 9492 5828 + 戶名", /id="fps-identifier">9492 5828</.test(book) && /戶名：Hong Kong Leisure and Fitness Company Limited/.test(book));
   ok("複製按鈕寫入純數字", /id="btn-copy-fps" data-copy="94925828"/.test(book));
   ok("成功率 Toast 文案", /已複製 FPS 號碼：9492 5828/.test(book));
   ok("按鈕 1.5 秒後復原 + 深綠反饋", /setTimeout\(\(\) => \{ btn\.textContent = old; btn\.classList\.remove\("copied"\); \}, 1500\)/.test(book));

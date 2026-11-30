@@ -21,6 +21,19 @@ function syncEnrolledCount() {
   const db = new Database(DB_PATH);
   db.pragma("foreign_keys = ON");
 
+  // 🧪 示範課程（is_demo=1）嘅 enrolled_count 係「睇落有人氣」嘅展示數字，
+  //    唔可以由真實 booking 覆寫成 0（每次 sync 會令 192 個示範時段變「0 人」）。
+  let demoSkip = "";
+  try {
+    const hasDemo = db
+      .prepare("PRAGMA table_info(classes)")
+      .all()
+      .some((c) => c.name === "is_demo");
+    if (hasDemo) {
+      demoSkip = " AND COALESCE((SELECT is_demo FROM classes WHERE id = cs.class_id), 0) = 0";
+    }
+  } catch (e) {}
+
   // 找出所有 enrolled_count 与实际 booking 数量不一致的 schedule
   const mismatches = db
     .prepare(
@@ -34,7 +47,7 @@ function syncEnrolledCount() {
       SELECT COUNT(*) FROM bookings 
       WHERE schedule_id = cs.id 
       AND (status = 'confirmed' OR status = 'attended')
-    )
+    )${demoSkip}
   `,
     )
     .all();
@@ -54,6 +67,7 @@ function syncEnrolledCount() {
       WHERE schedule_id = class_schedules.id 
       AND (status = 'confirmed' OR status = 'attended')
     )
+    ${demoSkip ? "WHERE COALESCE((SELECT is_demo FROM classes WHERE id = class_schedules.class_id), 0) = 0" : ""}
   `);
 
   const result = updateStmt.run();
@@ -68,7 +82,7 @@ function syncEnrolledCount() {
       SELECT COUNT(*) FROM bookings 
       WHERE schedule_id = cs.id 
       AND (status = 'confirmed' OR status = 'attended')
-    )
+    )${demoSkip}
   `,
     )
     .get();
