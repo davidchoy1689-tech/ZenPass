@@ -1374,8 +1374,9 @@
           e.preventDefault();
           e.stopPropagation();
           const slug = n.getAttribute("data-cslug") || "";
+          const cid = n.getAttribute("data-cid") || "";
           if (slug && !slug.startsWith("demo-")) location.href = "/c/" + encodeURIComponent(slug);
-          else if (n.getAttribute("data-cid")) location.href = "coach-profile.html?id=" + encodeURIComponent(n.getAttribute("data-cid"));
+          else if (cid) location.href = "coach-profile.html?id=" + encodeURIComponent(cid);
         }, true);
         function coverUrl(c) {
           var pick = (typeof cardImage === "function") ? cardImage(c, "list") : { url: c.image_url || "" };

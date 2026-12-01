@@ -493,6 +493,7 @@
         <div class="card"><div class="body">
           <div style="font-weight:700;font-size:14px" id="venueName">—</div>
           <div class="muted" style="font-size:12.5px;margin:3px 0 10px" id="venueAddr">—</div>
+          <a class="btn btn-secondary btn-block mini" id="sameAreaBtn" href="explore.html" style="margin-bottom:10px">🔎 睇同區／同類課程</a>
           <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">場地設施</div>
           <div class="dt-fac" id="facilities"></div>
           <a class="btn btn-secondary btn-block mini" id="mapBtn" target="_blank" rel="noopener" style="margin-top:10px">🗺️ 開啟地圖導航</a>
@@ -770,13 +771,21 @@
       $("coachName").textContent = c.coach_name || "教練資料待更新";
       $("coachMeta").textContent = c.coach_meta || c.coach_headline || [c.coach_verified ? "✅ 已認證" : "", c.category || ""].filter(Boolean).join(" · ");
       $("coachAvatar").innerHTML = c.coach_avatar ? '<img src="' + esc(c.coach_avatar) + '" alt="">' : "🧑‍🏫";
+      // 場地卡 → 一撳去探索頁（同區／同類），唔會撳完冇反應
+      (function wireSameArea() {
+        const btn = $("sameAreaBtn");
+        if (!btn) return;
+        const q = String(c.district || c.category || "").trim();
+        btn.href = q ? "explore.html?q=" + encodeURIComponent(q) : "explore.html";
+      })();
       // 教練名／頭像一撳 → 教練介紹專頁（示範教練冇公開頁，唔出連結）
       (function wireCoachLink() {
         const rawSlug = String(c.coach_slug || "");
         const isDemo = rawSlug.startsWith("demo-");
-        const href = !isDemo && rawSlug
+        // 真教練 → /c/<slug>；示範教練冇公開頁 → 用站內教練頁（一樣有資料，唔會撳完冇反應）
+        const href = rawSlug && !isDemo
           ? "/c/" + encodeURIComponent(rawSlug)
-          : (!isDemo && c.coach_id ? "coach-profile.html?id=" + encodeURIComponent(c.coach_id) : "");
+          : (c.coach_id ? "coach-profile.html?id=" + encodeURIComponent(c.coach_id) : "");
         const linkEl = $("coachLink");
         const pageBtn = $("coachPageBtn");
         if (href) {
