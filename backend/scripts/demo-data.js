@@ -347,50 +347,55 @@ function sessionPlan(idx) {
   return plans[idx % plans.length];
 }
 
-// 示範班封面圖（用現有品牌相片，避免卡片／詳情頁一大片空白）
+// 示範班封面圖：逐項運動配對專屬品牌圖（唔再全部用同一張 emerging-sports）
+const SPORT_IMAGE = {
+  molkky: "assets/img/photos/molkky.jpg",
+  "floor-curling": "assets/img/photos/floor-curling.jpg",
+  cornhole: "assets/img/sports/cornhole.svg",
+  "air-storm": "assets/img/sports/air-storm.svg",
+  roundnet: "assets/img/sports/roundnet.svg",
+  rouliqiu: "assets/img/sports/rouliqiu.svg",
+  "flexi-bar": "assets/img/sports/flexi-bar.svg",
+  "nordic-walking": "assets/img/sports/nordic-walking.svg",
+  badminton: "assets/img/sports/badminton.svg",
+  tennis: "assets/img/sports/tennis.svg",
+  stretch: "assets/img/covers/stretch.jpg",
+  yoga: "assets/img/covers/yoga.jpg",
+  "aerial-yoga": "assets/img/covers/yoga.jpg",
+  pilates: "assets/img/covers/yoga.jpg",
+  postnatal: "assets/img/covers/yoga.jpg",
+  mindfulness: "assets/img/covers/meditation.jpg",
+  "kids-fitness": "assets/img/covers/kids-fitness.jpg",
+  dance: "assets/img/covers/dance.jpg",
+  zumba: "assets/img/covers/dance.jpg",
+  strength: "assets/img/covers/fitness.jpg",
+  hiit: "assets/img/covers/fitness.jpg",
+  trx: "assets/img/covers/trx.jpg",
+  "table-tennis": "assets/img/covers/table-tennis.jpg",
+};
+
 function coverFor(category, sportSlug, audienceEnum) {
-  const s = String(sportSlug || "");
-  const bySport = {
-    trx: "trx.jpg",
-    mindfulness: "meditation.jpg",
-    yoga: "yoga.jpg",
-    "aerial-yoga": "yoga.jpg",
-    pilates: "yoga.jpg",
-    postnatal: "yoga.jpg",
-    stretch: "stretch.jpg",
-    "kids-fitness": "kids-fitness.jpg",
-    zumba: "dance.jpg",
-    dance: "dance.jpg",
-    tennis: "table-tennis.jpg",
-    badminton: "table-tennis.jpg",
-    "table-tennis": "table-tennis.jpg",
-    strength: "fitness.jpg",
-    hiit: "fitness.jpg",
-    molkky: "emerging-sports.jpg",
-    "floor-curling": "emerging-sports.jpg",
-    cornhole: "emerging-sports.jpg",
-    "air-storm": "emerging-sports.jpg",
-    roundnet: "emerging-sports.jpg",
-    rouliqiu: "emerging-sports.jpg",
-    "flexi-bar": "emerging-sports.jpg",
-    "nordic-walking": "emerging-sports.jpg",
-  };
+  const s = String(sportSlug || "").replace(/_/g, "-");
   const byCat = {
-    新興運動: "emerging-sports.jpg",
-    身心伸展: "yoga.jpg",
-    伸展: "stretch.jpg",
-    兒童體適能: "kids-fitness.jpg",
-    健體及新興: "fitness.jpg",
-    舞蹈文化: "dance.jpg",
-    球類及其他: "table-tennis.jpg",
-    戶外活動: "generic.jpg",
+    新興運動: "assets/img/covers/emerging-sports.jpg",
+    身心伸展: "assets/img/covers/yoga.jpg",
+    伸展: "assets/img/covers/stretch.jpg",
+    兒童體適能: "assets/img/covers/kids-fitness.jpg",
+    健體及新興: "assets/img/covers/fitness.jpg",
+    舞蹈文化: "assets/img/covers/dance.jpg",
+    球類及其他: "assets/img/covers/table-tennis.jpg",
+    戶外活動: "assets/img/covers/senior-fitness.jpg",
   };
-  let file = bySport[s] || byCat[category] || "generic.jpg";
-  // 樂齡／長者班用 senior 相片更貼題（瑜伽／伸展以外）
-  if ((audienceEnum === "elderly" || audienceEnum === "active_50plus") && !/yoga|stretch/.test(file)) {
-    file = "senior-fitness.jpg";
+  let img = SPORT_IMAGE[s] || byCat[category] || "assets/img/covers/generic.jpg";
+  // 樂齡／長者班：只有「大類」預設圖時才換長者相片（專屬運動圖保留）
+  if (
+    (audienceEnum === "elderly" || audienceEnum === "active_50plus") &&
+    !SPORT_IMAGE[s] &&
+    !/yoga|stretch/.test(img)
+  ) {
+    img = "assets/img/covers/senior-fitness.jpg";
   }
-  return "assets/img/covers/" + file + "?v=3";
+  return img + "?v=3";
 }
 
 function restore(opts = {}) {
