@@ -1177,7 +1177,7 @@
           const u = (me.data && (me.data.user || me.data)) || {};
           const miss = [];
           if (!u.phone) miss.push("電話號碼");
-          if (Number(u.health_declared) !== 1) miss.push("健康聲明");
+          if (!u.health_valid) miss.push("健康聲明（Part Q）");
           if (miss.length) {
             const el = $("profileWarn");
             if (el) {

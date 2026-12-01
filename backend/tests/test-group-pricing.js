@@ -223,7 +223,7 @@ function call(handler, { body = {}, query = {}, user = null, params = {} }) {
   console.log("\n[9] 前端顯示一致性（原始碼）");
   const html = require("fs").readFileSync(path.join(__dirname, "..", "..", "frontend-v2", "booking.html"), "utf8");
   ok(/base \* n \* q \* gs \* \(gs === 3 \? 0\.8 : 1\)/.test(html), "orderParts 有乘 groupSize");
-  ok(html.includes('if (card.dataset.grp === "3" && isGuest && guestQty > 1) setGuestQty(1)'), "三人票會重置同行人數，避免 3×3");
+  ok(/if \(g === "3" && isGuest && guestQty > 1\) setGuestQty\(1\)/.test(html), "三人票會重置同行人數，避免 3×3");
 
   console.log("\n[10] 改期要搬 3 個位（管理員 + 學員自助）");
   const rMove = createBooking(makeReq("st5", "mv1", "credits"));

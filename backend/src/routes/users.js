@@ -54,7 +54,10 @@ router.get("/profile", authenticateToken, (req, res) => {
 // ===== PUT /api/users/profile — 更新個人資料 =====
 router.put("/profile", authenticateToken, (req, res) => {
   try {
-    const { name, phone, avatar_url, birth_year, gender, emergency_name, emergency_phone, health_declared } = req.body;
+    const {
+      name, phone, avatar_url, birth_year, gender, emergency_name, emergency_phone,
+      health_declared, health_75_mode, health_75_note,
+    } = req.body;
     const db = getDb();
     db.pragma("foreign_keys = ON");
 
@@ -96,8 +99,27 @@ router.put("/profile", authenticateToken, (req, res) => {
       params.push(emergency_phone ? String(emergency_phone).replace(/[^\d+]/g, "").slice(0, 20) : null);
     }
     if (health_declared !== undefined) {
+      // 75 歲以上：必須有醫生報告 或 自行申報適合（有效期同健康聲明一樣 1 年）
+      const by = birth_year !== undefined ? parseInt(birth_year, 10) : null;
+      const current = db.prepare("SELECT birth_year FROM users WHERE id = ?").get(req.user.id) || {};
+      const birthYear = by || current.birth_year || null;
+      const age = birthYear ? new Date().getFullYear() - Number(birthYear) : null;
+      const need75 = !!(health_declared && age !== null && age >= 75);
+      const mode = health_75_mode ? String(health_75_mode).slice(0, 12) : null;
+      if (need75 && !["doctor", "self"].includes(mode || "")) {
+        return res.status(400).json({
+          success: false,
+          error: "75 歲或以上參加者：請選擇「醫生健康報告」或「自行申報適合進行該活動」",
+          code: "HEALTH_75_REQUIRED",
+        });
+      }
       updates.push("health_declared = ?", "health_declared_at = ?");
       params.push(health_declared ? 1 : 0, health_declared ? new Date().toISOString() : null);
+      updates.push("health_75_mode = ?", "health_75_note = ?");
+      params.push(
+        health_declared && need75 ? mode : null,
+        health_declared && need75 && health_75_note ? String(health_75_note).slice(0, 200) : null,
+      );
     }
 
     if (updates.length === 0) {
@@ -171,7 +193,9 @@ router.get("/me", authenticateToken, (req, res) => {
                 membership_expires_at, is_coach, coach_verified, created_at,
                 role, user_reference, points, points_tier, checkin_streak,
                 total_visits, total_spent,
-                birth_year, gender, emergency_name, emergency_phone, COALESCE(health_declared,0) AS health_declared
+                birth_year, gender, emergency_name, emergency_phone,
+                COALESCE(health_declared,0) AS health_declared,
+                health_declared_at, health_75_mode, health_75_note
          FROM users WHERE id = ?`,
       )
       .get(req.user.id);
@@ -181,6 +205,16 @@ router.get("/me", authenticateToken, (req, res) => {
     const { permissionsFor } = require("../config/permissions");
     res.json({
       ...user,
+      // 健康聲明（Part Q）有效期 1 年
+      health_valid:
+        Number(user.health_declared) === 1 &&
+        !!user.health_declared_at &&
+        new Date(user.health_declared_at).getTime() > Date.now() - 365 * 86400000,
+      health_expires_at: user.health_declared_at
+        ? new Date(new Date(user.health_declared_at).getTime() + 365 * 86400000).toISOString().slice(0, 10)
+        : null,
+      is_age_75_plus:
+        !!user.birth_year && new Date().getFullYear() - Number(user.birth_year) >= 75,
       membership_expires_at: user.membership_expires_at || null,
       needs_phone: !user.phone,
       permissions: permissionsFor(user.role),

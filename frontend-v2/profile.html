@@ -48,10 +48,25 @@
           </div>
           <div><div class="lbl">緊急聯絡人姓名</div><input class="field" id="emName" placeholder="選填" /></div>
           <div><div class="lbl">緊急聯絡人電話</div><input class="field" id="emPhone" type="tel" inputmode="tel" placeholder="選填" /></div>
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4">
-            <input type="checkbox" id="health" style="margin-top:3px" />
-            <span>我確認身體狀況適合參與運動課堂，並已閱讀<a href="waiver.html" style="color:var(--brand-600)">免責聲明</a>。</span>
-          </label>
+          <div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;background:#f8fafc">
+            <b style="font-size:13.5px">📋 健康聲明（Part Q）</b>
+            <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;margin-top:8px">
+              <input type="checkbox" id="health" style="margin-top:3px" />
+              <span>我已填寫健康申報（Part Q），確認身體狀況適合參與運動課堂，並已閱讀<a href="waiver.html" style="color:var(--brand-600)">免責聲明</a>。</span>
+            </label>
+            <div id="healthStatus" class="muted" style="font-size:12px;margin-top:6px">有效期 1 年；到期後需重新申報。</div>
+            <div id="health75" hidden style="margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1">
+              <b style="font-size:13px;color:#b45309">⚠️ 75 歲或以上特別要求（有效期 1 年）</b>
+              <div class="muted" style="font-size:12px;margin:4px 0 8px">需要填寫醫生健康報告，或自行申報健康適合進行該活動。</div>
+              <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:6px">
+                <input type="radio" name="h75" value="doctor" /> 已備醫生健康報告
+              </label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:13px">
+                <input type="radio" name="h75" value="self" /> 自行申報健康適合進行該活動
+              </label>
+              <input class="field" id="h75note" maxlength="120" placeholder="醫生報告日期／備註（選填）" style="margin-top:8px" />
+            </div>
+          </div>
         </div>
       </details>
       <button class="btn btn-primary btn-block" id="save">儲存</button>
@@ -88,6 +103,16 @@
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>
+    function is75() {
+      const by = Number(document.getElementById("birthYear").value);
+      return !!by && (new Date().getFullYear() - by) >= 75;
+    }
+    function toggle75() {
+      const box = document.getElementById("health75");
+      if (box) box.hidden = !is75();
+    }
+    document.getElementById("birthYear").addEventListener("input", toggle75);
+
     async function load() {
       const r = await api.get("/users/me");
       const u = (r.data && (r.data.user || r.data)) || {};
@@ -99,6 +124,23 @@
       document.getElementById("emName").value = u.emergency_name || "";
       document.getElementById("emPhone").value = u.emergency_phone || "";
       document.getElementById("health").checked = Number(u.health_declared) === 1;
+      // Part Q 有效期／75+ 特別要求
+      const hs = document.getElementById("healthStatus");
+      if (u.health_valid) {
+        hs.innerHTML = "✅ 已申報 · 有效期至 <b>" + (u.health_expires_at || "—") + "</b>（1 年）";
+        hs.style.color = "#047857";
+      } else if (Number(u.health_declared) === 1) {
+        hs.innerHTML = "⚠️ 健康聲明已過期，請重新申報（有效期 1 年）";
+        hs.style.color = "#b45309";
+      }
+      const mode = u.health_75_mode || "";
+      if (mode) {
+        const r = document.querySelector('input[name=h75][value="' + mode + '"]');
+        if (r) r.checked = true;
+      }
+      const note = document.getElementById("h75note");
+      if (note && u.health_75_note) note.value = u.health_75_note;
+      toggle75();
       if (!u.phone) document.getElementById("phoneWarn").style.display = "block";
       // QR 極速登記帳號：email 係佔位地址 → 提示設定真電郵＋密碼
       if (u.email && String(u.email).endsWith("@phone.zenpass.local")) {
@@ -113,7 +155,12 @@
       const emergency_name = document.getElementById("emName").value.trim();
       const emergency_phone = document.getElementById("emPhone").value.trim();
       const health_declared = document.getElementById("health").checked;
+      const h75 = document.querySelector('input[name="h75"]:checked');
       const msg = document.getElementById("msg");
+      if (health_declared && is75() && !h75) {
+        msg.textContent = "75 歲或以上：請選擇「醫生健康報告」或「自行申報適合進行該活動」";
+        return;
+      }
       if (!name) { msg.textContent = "請輸入姓名"; return; }
       const digits = phone.replace(/\D/g, "").replace(/^852/, "").replace(/^0/, "");
       if (!digits) { msg.textContent = "請填寫電話號碼"; return; }
@@ -121,6 +168,8 @@
       const btn = document.getElementById("save"); btn.disabled = true; btn.textContent = "儲存中…";
       const r = await api.put("/users/profile", {
         name, phone: digits, birth_year, gender, emergency_name, emergency_phone, health_declared,
+        health_75_mode: health_declared && is75() ? (h75 ? h75.value : "") : "",
+        health_75_note: health_declared && is75() && document.getElementById("h75note") ? document.getElementById("h75note").value.trim() : "",
       });
       btn.disabled = false; btn.textContent = "儲存";
       msg.textContent = (r.ok && r.data) ? "✅ 資料已更新" : "❌ " + ((r.data && r.data.error) || "更新失敗");
