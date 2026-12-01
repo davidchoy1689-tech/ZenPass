@@ -533,7 +533,7 @@
           <div class="waiver-checkbox-row">
             <label class="waiver-chk" style="margin:0">
               <input type="checkbox" id="waiverAgree" />
-              <span class="checkbox-text">我已閱讀並同意<b>《平台服務、健康安全及責任聲明》</b></span>
+              <span class="checkbox-text">我已閱讀並同意<b>《平台服務、健康安全及責任聲明》</b>及<b>《取消及缺席政策》</b>（開課前 72 小時免費取消；缺席會扣 penalty credits）</span>
             </label>
             <button type="button" class="btn-toggle-waiver" id="btn-toggle-waiver" aria-expanded="false">條款詳情 ▾</button>
           </div>
@@ -545,12 +545,15 @@
           <b>3. 身體狀況確認：</b>參加者健康狀況良好並適宜參與所選活動；如有隱疾、受傷或心血管狀況，已諮詢專業醫生意見。如現場遇突發急性身體不適，授權現場人員代為安排合理緊急送醫。<br><br>
           <b>4. 條款長期有效：</b>此確認一次生效，永久適用於本人日後經 ZenPass 平台預約之所有活動及課堂。（若參加者未滿 18 歲，剔選即代表本人為其合法監護人並確認上述授權。）<br><br>
           <b>5. 極端天氣：</b>八號或以上風球／黑色暴雨期間之課堂安排、通知及退款選擇，依《<a href="weather-policy.html" target="_blank" rel="noopener" style="color:#0f766e;font-weight:700">極端天氣條款</a>》處理；最終取消與否由平台按實際情況決定並另行通知。<br><br>
-          <b>6. 最終解釋權：</b>香港康樂及體育有限公司（ZenPass 平台營運公司）對本條款、服務規則、預約安排及任何爭議，保留一切最終修改及解釋權利。
+          <b>6. 取消及缺席政策：</b>開課前 72 小時或以上取消，可獲全數退回已付款項；開課前 24–72 小時取消，退回 50%；不足 24 小時取消不設退款。無故缺席（no-show）會按平台政策扣除 penalty credits。極端天氣安排依第 5 條處理。<br><br>
+          <b>7. 最終解釋權：</b>香港康樂及體育有限公司（ZenPass 平台營運公司）對本條款、服務規則、預約安排及任何爭議，保留一切最終修改及解釋權利。
         </div>
           </div>
           <div id="waiver-bound-hint" class="waiver-bound-hint" hidden>✅ 此裝置已記憶健康安全聲明，預約自動適用</div>
         </div>
         <div id="waiverSaved" hidden class="muted" style="font-size:12px;color:#047857">✅ 已綁定全平台健康安全及責任聲明（此裝置）</div>
+        <!-- 與 waiverAgree 同步（保留後端 penalty_consent 為 true） -->
+        <input type="checkbox" id="consent" hidden />
       </div></div>
 
       <div class="spacer"></div>
@@ -598,10 +601,6 @@
         <div class="pass-alt">或 <a href="#" id="passUseCash">改用單堂付款（FPS／PayMe）</a></div>
         <div class="spacer"></div>
       </div>
-      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text-muted)">
-        <input type="checkbox" id="consent" />
-        <span>我明白如缺席（no-show）會按政策收取 penalty credits。</span>
-      </label>
       <div class="spacer"></div>
       <div class="guarantee" id="guarantee0">
         <span class="g-ic">🛡️</span>
@@ -1592,7 +1591,7 @@
     if (passBtn) passBtn.onclick = async () => {
       if (passBusy || !activePass) return;
       if (!sel.size) { alert("請揀最少一堂"); return; }
-      if (!$("consent").checked) { alert("請先同意缺席政策"); return; }
+      if (!$("consent").checked) { alert("請先閱讀並同意平台聲明及取消／缺席政策"); return; }
       if (DEMO_PASS) {
         passBusy = true;
         const b2 = $("btn-pass-submit");
@@ -1726,7 +1725,12 @@
         const box = $("waiverSaved"); if (box) box.hidden = false;
       }
       const cb = $("waiverAgree");
-      if (cb) cb.onchange = () => { const box = $("waiverSaved"); if (box) box.hidden = !cb.checked; };
+      const syncConsent = () => { const c = $("consent"); if (c) c.checked = !!(cb && cb.checked); };
+      syncConsent();
+      if (cb) cb.onchange = () => {
+        const box = $("waiverSaved"); if (box) box.hidden = !cb.checked;
+        syncConsent();
+      };
       const _wBtn = $("btn-toggle-waiver");
       if (_wBtn) _wBtn.onclick = () => {
         const body = $("waiver-collapse-body");
@@ -1800,7 +1804,7 @@
     }
 
     $("toStep3").onclick = () => {
-      if (!$("consent").checked) { alert("請先同意缺席政策"); return; }
+      if (!$("consent").checked) { alert("請先閱讀並同意平台聲明及取消／缺席政策"); return; }
       if (!getAttendeePayload()) return; // 免責聲明／子女資料驗證
       if (isGuest && !validGuest()) return;
       const pm = document.querySelector("input[name=pm]:checked").value;
