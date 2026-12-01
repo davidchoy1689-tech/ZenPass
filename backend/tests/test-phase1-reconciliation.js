@@ -52,8 +52,8 @@ for (const [id, name, phone, origin, mode] of students) {
 // 黃 Sir 的 5% 被動分佣（兩單跨界：線上 + 現場現金）
 for (const b of ["b-s2", "b-s4"]) {
   db.prepare(
-    `INSERT INTO coach_affiliate_payouts (id,beneficiary_coach_id,actual_coach_id,student_user_id,booking_id,session_id,course_id,order_amount_cents,commission_amount_cents,status)
-     VALUES (?,?,?,?,?,?,?,?,?,'cleared')`,
+    `INSERT INTO coach_affiliate_payouts (id,beneficiary_coach_id,actual_coach_id,student_user_id,booking_id,session_id,course_id,order_amount_cents,commission_amount_cents,status,created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,'cleared','2026-11-15 02:00:00')`,
   ).run("ap-" + b, "coachB", "coachA", b.replace("b-", ""), b, "s1", "cl1", 14000, 700);
 }
 

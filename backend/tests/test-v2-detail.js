@@ -41,7 +41,8 @@ has('id="planSinglePrice"', "single price");
 has('id="planSingleBtn"', "single CTA");
 has('id="planPassBtn"', "pass CTA");
 has("4 堂通行卡", "pass plan");
-has("平均每堂 $120", "pass average price");
+has("平均每堂 $130", "pass average price");
+has('<span class="amount">520</span>', "pass price HK$520");
 has("有效期 60 天", "pass validity");
 has("tl-time", "stage duration badge");
 

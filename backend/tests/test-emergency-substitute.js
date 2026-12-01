@@ -106,6 +106,8 @@ db.prepare("INSERT INTO student_coach_affiliations (student_user_id,origin_coach
   console.log("🧪 3b. 結算歸屬實際執教教練");
   const { syncCoachEarningsForSchedule } = require("../src/routes/coach-earnings");
   syncCoachEarningsForSchedule("s1");
+  // 測試固定喺 2026-11 月結算：把自動產生的分佣紀錄歸入 11 月（正式環境按結算時間入賬）
+  db.prepare("UPDATE coach_affiliate_payouts SET created_at='2026-11-10 02:30:00' WHERE session_id='s1'").run();
   const ce = db.prepare("SELECT * FROM coach_earnings WHERE schedule_id='s1'").get();
   ok(ce && ce.coach_id === "c2", "coach_earnings 歸代堂教練（非原教練）", ce && ce.coach_id);
 

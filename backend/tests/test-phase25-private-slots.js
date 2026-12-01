@@ -8,6 +8,8 @@ delete process.env.NODE_ENV;
 require("../src/config/init-db")();
 require("../src/config/update-db")();
 
+// 測試日期要喺「今日 + 2 日」：私人時段要求至少提前 6 小時，寫死日期會過期即敗
+const D = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
 let pass = 0, bad = 0;
 const ok = (c, m, x) => { c ? (pass++, console.log("  ✅ " + m)) : (bad++, console.log("  ❌ " + m, x == null ? "" : JSON.stringify(x))); };
 const { getDb } = require("../src/services/database");
@@ -40,7 +42,7 @@ const tokenA = token("coachA"), token1 = token("stu1"), token2 = token("stu2");
 db.prepare(`INSERT INTO classes (id,coach_id,title,category,duration,price_hkd,max_participants,status,booking_open,district,venue_name)
             VALUES ('group-cls','coachA','團體痛症班','fitness',60,140,8,'active',1,'葵青','葵芳體育館')`).run();
 db.prepare(`INSERT INTO class_schedules (id,class_id,coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,district)
-            VALUES ('group-sch','group-cls','coachA','2026-12-01 11:00:00','2026-12-01 12:00:00',8,0,'available',1,'葵青')`).run();
+            VALUES ('group-sch','group-cls','coachA','${D} 11:00:00','${D} 12:00:00',8,0,'available',1,'葵青')`).run();
 
 const app = express();
 app.use(express.json());
@@ -60,7 +62,7 @@ const server = app.listen(0, async () => {
   const batch = (ranges) => post("/api/coach/slots/batch-create", {
     venue_name: "葵芳體育館 活動室",
     district: "葵青",
-    date: "2026-12-01",
+    date: D,
     time_ranges: ranges,
     price_cents: 55000,
     pass_units_required: 2,
@@ -76,7 +78,7 @@ const server = app.listen(0, async () => {
   ok(cls.is_private === 1 && Number(cls.C) === 550 && cls.max_participants === 1, "私人 class 標記＋價格 HK$550＋1 對 1");
 
   console.log("🧪 2. 公開私人時段");
-  const pub = await get("/api/public/explore/private-slots?district=葵青&date=2026-12-01");
+  const pub = await get("/api/public/explore/private-slots?district=葵青&date=" + D + "");
   ok(pub.status === 200 && pub.body.slots.length === 2, "公開列表 2 個時段");
   ok(pub.body.slots[0].pass_units_required === 3 && pub.body.slots[0].price_cents === 55000, "回傳扣 3 堂／HK$550（一對一規則）");
   ok(!require("../src/routes/public-explore").listExplore(db, { audience: "office_worker", district: "葵青" }).classes.some((c) => c.class_id === cls.class_id), "私人班不混入團體探索");
@@ -87,7 +89,7 @@ const server = app.listen(0, async () => {
   ok(book1.status === 201 && book1.body.units_consumed === 3, "私人時段預約成功、扣 3 堂", book1);
   ok(book1.body.pass.remaining_credits === 1, "Pass 4→1");
   ok(db.prepare("SELECT status FROM coach_availability_slots WHERE id=?").get(slot1.slot_id).status === "booked", "slot booked");
-  const pub2 = await get("/api/public/explore/private-slots?district=葵青&date=2026-12-01");
+  const pub2 = await get("/api/public/explore/private-slots?district=葵青&date=" + D + "");
   ok(pub2.body.slots.length === 1 && pub2.body.slots[0].slot_id === slot2.slot_id, "已預約 slot 從公開 API 消失");
   const bk = db.prepare("SELECT * FROM bookings WHERE id=?").get(book1.body.booking_id);
   ok(bk.units_consumed === 3 && bk.slot_id === slot1.slot_id && bk.health_focus === "右膝痛" && bk.payment_type === "pass", "booking 記錄 slot／3 堂／health_focus");
@@ -103,7 +105,7 @@ const server = app.listen(0, async () => {
   ok(cancel.status === 200 && cancel.body.pass_refunded, "48h 前取消成功", cancel);
   ok(Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(p1.pass.id).remaining_credits) === 4, "Pass 2→4");
   ok(db.prepare("SELECT status FROM coach_availability_slots WHERE id=?").get(slot1.slot_id).status === "available", "slot 恢復 available");
-  const pub3 = await get("/api/public/explore/private-slots?district=葵青&date=2026-12-01");
+  const pub3 = await get("/api/public/explore/private-slots?district=葵青&date=" + D + "");
   ok(pub3.body.slots.length === 2, "公開 API 重新可見");
 
   console.log("🧪 6. AC-5 點名後收益 80/20");

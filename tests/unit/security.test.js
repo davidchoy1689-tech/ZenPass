@@ -14,10 +14,13 @@ const UA_HEADERS = { 'User-Agent': BROWSER_UA };
 
 describe('Security Headers', () => {
   it('API returns security headers', async () => {
-    const res = await fetch(`${API_BASE}/api/health`, { headers: UA_HEADERS });
+    const health = await fetch(`${API_BASE}/api/health`, { headers: UA_HEADERS });
+    expect(health.headers.get('x-request-id')).toBeTruthy();
+
+    // /api/health 刻意 skip 限流（監控每 30 分鐘打一次），所以限流 header
+    // 要喺一般 API endpoint 驗證。express-rate-limit v7 標準 header。
+    const res = await fetch(`${API_BASE}/api/platform/config`, { headers: UA_HEADERS });
     const headers = res.headers;
-    expect(headers.get('x-request-id')).toBeTruthy();
-    // express-rate-limit v7 標準 header（standardHeaders: true）
     expect(
       headers.get('ratelimit-limit') ||
       headers.get('x-ratelimit-limit') ||

@@ -10,8 +10,9 @@ initDatabase(); updateDatabase();
 const { getDb } = require("../src/services/database");
 const db = getDb();
 const fmt = (d) => d.toISOString().slice(0, 19).replace("T", " ");
-const month = new Date().toISOString().slice(0, 7);
 const start = new Date(); start.setDate(start.getDate() - 1); start.setHours(10, 0, 0, 0);
+// 月結月份要跟班次 start_time（UTC 存庫）取，唔好跟「今日」；每月 1 號會唔同月
+const month = start.toISOString().slice(0, 7);
 const end = new Date(start.getTime() + 90 * 60000);
 
 db.prepare("INSERT INTO users (id,email,name,phone,role) VALUES ('coach','c@t.hk','教練甲','90001111','coach')").run();

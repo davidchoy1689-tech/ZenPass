@@ -228,7 +228,7 @@ const authLimiter = rateLimit({
 
 const adminLimiter = rateLimit({
   windowMs: windowMinutes * 60 * 1000,
-  max: process.env.NODE_ENV === "test" ? 1000 : bootLimit("security.rate_limit_admin_per_min", 30),
+  max: process.env.NODE_ENV === "test" ? 1000 : bootLimit("security.rate_limit_admin_per_min", 180),
   message: { success: false, error: "管理操作請求過多，請稍後再試" },
   standardHeaders: true,
   legacyHeaders: false,
@@ -290,6 +290,30 @@ const responseNormalizer = require("./middleware/response-normalizer");
 app.use("/api", responseNormalizer);
 
 // ===== CSRF Protection =====
+// GET /api/session — 公開 session 探測（未登入回 200 user:null，唔會出 401）
+// 用途：首頁／探索頁／預約頁判斷「有冇登入」，避免 anonymous 訪客 console 刷 401
+app.get("/api/session", require("./middleware/auth").optionalAuth, (req, res) => {
+  if (!req.user || !req.user.id) return res.json({ success: true, user: null });
+  try {
+    const { getDb } = require("./services/database");
+    const user = getDb()
+      .prepare(
+        `SELECT id, email, email_verified, name, phone, avatar_url, credits, membership_type,
+                membership_expires_at, is_coach, coach_verified, created_at, role, user_reference,
+                points, points_tier, checkin_streak, total_visits, total_spent,
+                birth_year, gender, emergency_name, emergency_phone,
+                COALESCE(health_declared,0) AS health_declared
+         FROM users WHERE id = ?`,
+      )
+      .get(req.user.id);
+    if (!user) return res.json({ success: true, user: null });
+    const { permissionsFor } = require("./config/permissions");
+    res.json({ success: true, user: { ...user, permissions: permissionsFor(user.role) } });
+  } catch (e) {
+    res.json({ success: true, user: null });
+  }
+});
+
 // GET /api/csrf-token — frontend grabs the CSRF token cookie
 app.get("/api/csrf-token", (req, res) => {
   generateToken(req, res); // sets cookie + responds with JSON

@@ -475,12 +475,15 @@ async function scalpGuardAsync(req, res, next) {
     });
   }
 
-  // ═══ B. 用戶層級 Rate Limit ═══
-  const userLimitResult = await checkUserRateLimit(
-    userId,
-    CONFIG.USER_RATE_LIMIT_WINDOW_MS,
-    CONFIG.USER_RATE_LIMIT_MAX,
-  );
+  // ═══ B. 用戶層級 Rate Limit（只限非 GET；睇預約／錢包列表唔應該被限） ═══
+  const userLimitResult =
+    method === "GET"
+      ? { limited: false }
+      : await checkUserRateLimit(
+          userId,
+          CONFIG.USER_RATE_LIMIT_WINDOW_MS,
+          CONFIG.USER_RATE_LIMIT_MAX,
+        );
 
   if (userLimitResult.limited) {
     logSuspiciousActivity({
