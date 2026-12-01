@@ -31,50 +31,88 @@ function calcNextReset(cycle, now = new Date()) {
   }
 }
 
-function processCorporateResets() {
+/**
+ * 執行到期企業重置。
+ *
+ * 2026-12-01 修正：
+ *  - next_reset_at 存 ISO 字串（...T00:00:00.000Z），直接同 datetime('now')
+ *    做字串比較會因 'T' > ' ' 而延遲到 UTC 跳日（香港 08:00）才觸發。
+ *    改為 datetime(next_reset_at) <= datetime(?) 做真正時間比較。
+ *  - 每間公司用 IMMEDIATE transaction：先 atomic claim（UPDATE ... WHERE 仍然到期），
+ *    再重設員工用量＋寫 audit；重複／併發呼叫只會成功一次。
+ *
+ * @param {{ now?: Date }} [opts] 測試用：可注入「現在」時間
+ */
+function processCorporateResets(opts = {}) {
   const { getDb } = require("./database");
   const db = getDb();
   db.pragma("foreign_keys = ON");
 
   let resetCount = 0;
+  const now = opts && opts.now ? new Date(opts.now) : new Date();
+  const nowIso = now.toISOString();
 
   try {
     const due = db
       .prepare(
         `
-      SELECT id, name, credit_pool, credit_used, billing_cycle, monthly_allocation
+      SELECT id
       FROM corporate_companies
       WHERE next_reset_at IS NOT NULL
-        AND next_reset_at <= datetime('now')
+        AND datetime(next_reset_at) <= datetime(?)
         AND status = 'active'
     `,
       )
-      .all();
+      .all(nowIso);
 
-    for (const company of due) {
-      // Log unused credits before reset
-      const unused = company.credit_pool - company.credit_used;
+    const resetOne = db.transaction((companyId) => {
+      // Atomic claim：讀最新狀態，仍然到期才執行（防併發重複 reset）
+      const company = db
+        .prepare(
+          `SELECT id, name, credit_pool, credit_used, billing_cycle, monthly_allocation
+             FROM corporate_companies
+            WHERE id = ?
+              AND next_reset_at IS NOT NULL
+              AND datetime(next_reset_at) <= datetime(?)
+              AND status = 'active'`,
+        )
+        .get(companyId, nowIso);
+      if (!company) return 0;
 
-      // Reset credit_used to 0
-      db.prepare(
-        `UPDATE corporate_companies
-         SET credit_used = 0,
-             last_reset_at = datetime('now'),
-             next_reset_at = ?,
-             updated_at = datetime('now')
-         WHERE id = ?`,
-      ).run(calcNextReset(company.billing_cycle), company.id);
+      const nextResetAt = calcNextReset(company.billing_cycle, now);
+      // 條件式 UPDATE：同一秒只得一個請求成功（changes=0 即已被其他請求處理）
+      const claim = db
+        .prepare(
+          `UPDATE corporate_companies
+              SET credit_used = 0,
+                  last_reset_at = datetime('now'),
+                  next_reset_at = ?,
+                  updated_at = datetime('now')
+            WHERE id = ?
+              AND datetime(next_reset_at) <= datetime(?)
+              AND status = 'active'`,
+        )
+        .run(nextResetAt, company.id, nowIso);
+      if (claim.changes !== 1) return 0;
 
-      // Also reset all employees' monthly_credit_used for this company
-      const hkMonth = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7);
+      // 未用 credits（唔可以負數）
+      const unused = Math.max(
+        0,
+        Number(company.credit_pool || 0) - Number(company.credit_used || 0),
+      );
+
+      // 同步重設員工每月用量（legacy corporate_members）
+      const hkMonth = new Date(now.getTime() + 8 * 3600 * 1000)
+        .toISOString()
+        .slice(0, 7);
       db.prepare(
         `UPDATE corporate_members
-         SET monthly_credit_used = 0,
-             monthly_reset_at = ?
-         WHERE company_id = ?`,
+            SET monthly_credit_used = 0,
+                monthly_reset_at = ?
+          WHERE company_id = ?`,
       ).run(hkMonth, company.id);
 
-      // Audit log
+      // Audit log（欄位用 action_type / new_values，唔係 action / details）
       db.prepare(
         `INSERT INTO audit_log (id, action_type, entity_type, entity_id, user_id, description, new_values, created_at)
          VALUES (?, 'corporate.reset', 'corporate_company', ?, 'system', ?, ?, datetime('now'))`,
@@ -88,13 +126,25 @@ function processCorporateResets() {
           monthly_allocation: company.monthly_allocation,
           credit_pool_before_reset: company.credit_pool,
           credit_used_before_reset: company.credit_used,
+          next_reset_at: nextResetAt,
         }),
       );
 
       console.log(
         `[CORPORATE RESET] ${company.name}: reset, ${unused} unused credits expired`,
       );
-      resetCount++;
+      return 1;
+    });
+
+    for (const row of due) {
+      try {
+        resetCount += resetOne.immediate(row.id);
+      } catch (err) {
+        console.error(
+          `[CORPORATE RESET] company=${row.id} failed:`,
+          err.message,
+        );
+      }
     }
 
     if (resetCount > 0) {
@@ -102,10 +152,9 @@ function processCorporateResets() {
     }
   } catch (err) {
     console.error("[CORPORATE RESET] Error:", err.message);
-  } finally {
-
-    return resetCount;
   }
+
+  return resetCount;
 }
 
 module.exports = { processCorporateResets, calcNextReset };
