@@ -14,6 +14,8 @@
     .badge-star-coach{display:inline-flex;align-items:center;gap:3px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #fde68a;vertical-align:middle;margin-left:4px}
     .badge-verified-coach{display:inline-flex;align-items:center;gap:3px;background:#ecfdf5;color:#065f46;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid #a7f3d0;vertical-align:middle;margin-left:4px}
     .coach { display:flex; gap:12px; align-items:center; padding:14px 16px; border-bottom:1px solid var(--border); }
+    .avi { overflow:hidden; }
+    .avi img { width:100%; height:100%; object-fit:cover; display:block; border-radius:inherit; }
     .coach:last-child { border-bottom:0; }
     .avi { width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg,var(--brand-500),var(--brand-700)); color:#fff; display:grid; place-items:center; font-weight:800; font-size:18px; flex:0 0 auto; }
     .nm { font-weight:800; }
@@ -88,9 +90,14 @@
 
       function card(c) {
         const tags = (c.specialties || []).slice(0, 4).map((s) => `<span class="zp-tag">${esc(s)}</span>`).join("");
+        const slug = String(c.coach_slug || "");
+        // 優先公開教練專頁 /c/<slug>（SEO／分享友善）；冇 slug 才用舊頁
+        const href = slug
+          ? "/c/" + encodeURIComponent(slug)
+          : "coach-profile.html?id=" + encodeURIComponent(c.id);
         return `
-        <a class="coach" href="coach-profile.html?id=${encodeURIComponent(c.id)}">
-          <div class="avi">${esc((c.name || "教").slice(0, 1))}</div>
+        <a class="coach" href="${href}">
+          <div class="avi">${c.avatar ? `<img src="${esc(c.avatar)}" alt="">` : esc((c.name || "教").slice(0, 1))}</div>
           <div style="flex:1;min-width:0">
             <div class="nm">${esc(c.name || "教練")}
               ${Number(c.coach_starred) === 1 ? `<span class="badge-star-coach" title="已核實專業執照及教學資質">⭐ 星級</span>` : Number(c.coach_verified) === 1 ? `<span class="badge-verified-coach" title="已核實專業資質">✅ 已核實</span>` : ""}

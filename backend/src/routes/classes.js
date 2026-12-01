@@ -299,7 +299,7 @@ router.get("/featured", cache(30), (req, res) => {
     const rows = db
       .prepare(
         `
-      SELECT c.id, c.title, c.category, c.district, c.venue_name, c.venue_address,
+      SELECT c.id, c.title, c.category, c.district, c.venue_name, c.venue_address, c.coach_id,
              c.price_hkd, ${col("credits_cost")}, ${col("duration")}, ${col("image_url")},
              ${col("photos_gallery")}, ${col("difficulty")}, ${col("target_audience")},
              ${col("sport_slug")},
@@ -381,6 +381,10 @@ router.get("/:id", optionalAuth, (req, res) => {
       SELECT c.*, u.name as coach_name, u.coach_slug as coach_slug, u.avatar_url as coach_avatar,
         u.is_coach, u.coach_verified,
         u.coach_headline, u.coach_bio, u.coach_tags, u.coach_languages, u.coach_years,
+        (SELECT ROUND(AVG(rating), 1) FROM mutual_reviews
+          WHERE target_type='coach' AND target_id = c.coach_id AND rater_role='student') as coach_rating,
+        (SELECT COUNT(*) FROM mutual_reviews
+          WHERE target_type='coach' AND target_id = c.coach_id AND rater_role='student') as coach_rating_count,
         (SELECT MAX(cs.end_time) FROM class_schedules cs WHERE cs.class_id = c.id) as last_session_end,
         CASE WHEN COALESCE(c.booking_open,0) = 1
               AND (SELECT MAX(cs.end_time) FROM class_schedules cs WHERE cs.class_id = c.id) IS NOT NULL
@@ -461,6 +465,12 @@ router.get("/:id", optionalAuth, (req, res) => {
       .prepare("SELECT COUNT(*) c FROM classes WHERE coach_id = ? AND status = 'active'")
       .get(classData.coach_id || "").c;
     if (taughtCount) classData.coach_stats.push({ v: String(taughtCount), k: "開辦課程" });
+    if (Number(classData.coach_rating) > 0) {
+      classData.coach_stats.push({
+        v: "⭐ " + Number(classData.coach_rating).toFixed(1),
+        k: "教練評分" + (Number(classData.coach_rating_count) > 0 ? `（${classData.coach_rating_count}）` : ""),
+      });
+    }
     if (langs.length) classData.coach_stats.push({ v: String(langs.length), k: "授課語言" });
 
     // Get schedules

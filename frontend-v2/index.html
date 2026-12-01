@@ -355,6 +355,8 @@
   .hot-card .coach-line { display:flex; align-items:center; gap:5px; font-size:11.5px; color:#475569; margin:2px 0 4px; }
   .hot-card .coach-line .cname { font-weight:800; color:#0F172A; }
   .hot-card .coach-line .cstar { color:#B45309; font-weight:800; }
+  .hot-card .coach-line .cname { cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+  .hot-card .coach-line .cgo { margin-left:auto; color:#b8421a; font-weight:900; }
   .live-badge {
     position: absolute; left: 10px; bottom: 10px; z-index: 3;
     display: inline-flex; align-items: center; gap: 5px;
@@ -1312,7 +1314,7 @@
             '<div class="hot-body">' +
               '<span class="hot-cat">' + esc(c.category || "課堂") + '</span>' +
               '<p class="hot-name">' + esc(c.title || "") + '</p>' +
-              (c.coach_name ? '<div class="coach-line">👤 <span class="cname">' + esc(c.coach_name) + '</span>' + (Number(c.coach_starred) === 1 ? ' <span class="cstar">⭐ 星級</span>' : '') + '</div>' : '') +
+              (c.coach_name ? '<div class="coach-line">👤 <span class="cname" data-cslug="' + esc(c.coach_slug || '') + '" data-cid="' + esc(c.coach_id || '') + '" role="link" tabindex="0">' + esc(c.coach_name) + '</span>' + (Number(c.coach_starred) === 1 ? ' <span class="cstar">⭐ 星級</span>' : '') + '<span class="cgo" aria-hidden="true">›</span></div>' : '') +
               '<p class="hot-meta" style="font-weight:600;color:var(--text)">' + esc(fmtWhen(c.start_time)) + '</p>' +
               '<p class="hot-meta">' + esc(c.venue_name || c.district || "") + ' · ' + (c.duration || 60) + ' 分鐘' +
                 (leftTxt ? ' <span class="' + leftCls + '">· ' + leftTxt + '</span>' : '') + '</p>' +
@@ -1365,6 +1367,16 @@
           "保齡球": "senior",
           "劍擊": "emerging",
         };
+        // 教練名一撳 → 公開教練專頁（/c/<slug>；冇 slug 用舊頁）
+        document.addEventListener("click", function (e) {
+          const n = e.target.closest && e.target.closest(".coach-line .cname[data-cslug],.coach-line .cname[data-cid]");
+          if (!n) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const slug = n.getAttribute("data-cslug") || "";
+          if (slug && !slug.startsWith("demo-")) location.href = "/c/" + encodeURIComponent(slug);
+          else if (n.getAttribute("data-cid")) location.href = "coach-profile.html?id=" + encodeURIComponent(n.getAttribute("data-cid"));
+        }, true);
         function coverUrl(c) {
           var pick = (typeof cardImage === "function") ? cardImage(c, "list") : { url: c.image_url || "" };
           if (pick.url && pick.url.indexOf("http") === 0) return pick.url;

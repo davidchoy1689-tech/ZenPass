@@ -44,6 +44,9 @@
     .dt-coach { display: flex; gap: 12px; align-items: center; }
     .dt-avatar { width: 54px; height: 54px; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 22px; overflow: hidden; flex: 0 0 auto; }
     .dt-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .dt-coach-link { text-decoration: none; color: inherit; border-radius: 12px; transition: background .15s; }
+    .dt-coach-link:active { background: rgba(232,73,29,.06); }
+    .dt-chev { font-size: 22px; color: #b8421a; line-height: 1; padding: 0 2px; }
     .dt-rev { border-bottom: 1px solid var(--border); padding: 12px 0; }
     .dt-rev:last-child { border-bottom: 0; }
     .dt-rev .u { font-size: 12.5px; font-weight: 700; }
@@ -467,18 +470,20 @@
       <section class="dt-sec">
         <h2>🧑‍🏫 教練</h2>
         <div class="card"><div class="body">
-          <div class="dt-coach">
+          <a class="dt-coach dt-coach-link" id="coachLink" href="#" aria-label="查看教練專頁">
             <div class="dt-avatar" id="coachAvatar">🧑‍🏫</div>
-            <div style="flex:1">
+            <div style="flex:1;min-width:0">
               <div style="font-weight:800;font-size:15px" class="skeleton" id="coachName"></div>
               <div class="muted" style="font-size:12.5px" id="coachMeta"></div>
               <div class="muted" id="coachNote" style="font-size:11px;margin-top:2px">本課程由上述核證教練主理；ZenPass 提供技術預訂及認證存證支援。</div>
             </div>
-          </div>
+            <span class="dt-chev" aria-hidden="true">›</span>
+          </a>
           <div id="coachBadges" style="margin-top:6px"></div>
           <p class="muted" id="coachBio" style="font-size:13px;line-height:1.7;margin:10px 0 0"></p>
           <div class="dt-tags" style="margin-top:8px" id="coachTags"></div>
           <div class="dt-coach-stats" id="coachStats"></div>
+          <a class="btn btn-secondary btn-block mini" id="coachPageBtn" href="#" style="margin-top:10px;display:none">👤 查看教練專頁 ›</a>
         </div></div>
       </section>
 
@@ -765,6 +770,26 @@
       $("coachName").textContent = c.coach_name || "教練資料待更新";
       $("coachMeta").textContent = c.coach_meta || c.coach_headline || [c.coach_verified ? "✅ 已認證" : "", c.category || ""].filter(Boolean).join(" · ");
       $("coachAvatar").innerHTML = c.coach_avatar ? '<img src="' + esc(c.coach_avatar) + '" alt="">' : "🧑‍🏫";
+      // 教練名／頭像一撳 → 教練介紹專頁（示範教練冇公開頁，唔出連結）
+      (function wireCoachLink() {
+        const rawSlug = String(c.coach_slug || "");
+        const isDemo = rawSlug.startsWith("demo-");
+        const href = !isDemo && rawSlug
+          ? "/c/" + encodeURIComponent(rawSlug)
+          : (!isDemo && c.coach_id ? "coach-profile.html?id=" + encodeURIComponent(c.coach_id) : "");
+        const linkEl = $("coachLink");
+        const pageBtn = $("coachPageBtn");
+        if (href) {
+          linkEl.href = href;
+          linkEl.removeAttribute("aria-disabled");
+          if (pageBtn) { pageBtn.href = href; pageBtn.style.display = ""; }
+        } else {
+          linkEl.removeAttribute("href");
+          linkEl.setAttribute("aria-disabled", "true");
+          linkEl.querySelector(".dt-chev").style.display = "none";
+          if (pageBtn) pageBtn.style.display = "none";
+        }
+      })();
       // ⛑️ 急救資格徽章 + 平台定位說明
       const badges = [];
       if (c.coach_first_aid) badges.push('<span class="dt-tag green" title="持有有效急救證書">⛑️ 具備認可急救資格</span>');
