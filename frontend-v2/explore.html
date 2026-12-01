@@ -1069,7 +1069,8 @@
       ].filter(Boolean).join(" ｜ ");
       const ab = c.audience_badge;
       const stateLine = expired ? "已完結" : soldOut ? "🔒 已約滿" : fullWait ? "🔔 已滿 · 可留名候補" : (nextLine(c) ? "📅 " + nextLine(c) : "暫無時段");
-      const coachSlug = c.coach_slug || "";
+      // 示範教練（demo-coachN）冇公開專頁 → 唔好出 /c/ 連結（會 404）
+      const coachSlug = (c.coach_slug && !String(c.coach_slug).startsWith("demo-")) ? c.coach_slug : "";
       return `<div class="ex-card${expired ? " expired" : ""}" role="link" tabindex="0" data-href="detail.html?id=${encodeURIComponent(c.id)}">
         <div class="ex-cover">
           <img src="${esc(coverUrl(c))}" alt="${esc(c.title || "")}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
