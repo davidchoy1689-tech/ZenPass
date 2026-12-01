@@ -7,7 +7,8 @@
   let _csrf = null;
 
   function getToken() { return localStorage.getItem("zenpass_token") || ""; }
-  function setToken(t) { if (t) localStorage.setItem("zenpass_token", t); }
+  let _sessCache; // undefined = 未載入；null = 未登入；object = 已登入
+  function setToken(t) { if (t) { localStorage.setItem("zenpass_token", t); _sessCache = undefined; } }
   function getUser() { try { return JSON.parse(localStorage.getItem("zenpass_user") || "null"); } catch (e) { return null; } }
   function setUser(u) { if (u) localStorage.setItem("zenpass_user", JSON.stringify(u)); }
   async function logout() {
@@ -15,6 +16,7 @@
     try { await req("POST", "/auth/logout", {}); } catch (e) {}
     localStorage.removeItem("zenpass_token");
     localStorage.removeItem("zenpass_user");
+    _sessCache = undefined;
     // 教練／場地示範身分亦要清，避免登出後仍帶著舊角色
     localStorage.removeItem("zenpass_coach_id");
     localStorage.removeItem("zenpass_coach_name");
@@ -125,13 +127,34 @@
     return { ok: out.res.ok, status: out.res.status, data: out.data };
   }
 
+  // 公開 session 探測：GET /api/session 未登入回 200 { user:null }
+  // 好處：匿名訪客唔會喺 console 見到一堆 401，header 仍然識得顯示「登入」
+  async function session(force) {
+    if (_sessCache !== undefined && !force) return _sessCache;
+    const r = await req("GET", "/session");
+    const u = (r.ok && r.data && r.data.user) || null;
+    _sessCache = u;
+    // 只喺伺服器明確回 200 + user:null（token 已失效／被撤銷）才清 token；
+    // 網絡錯誤／5xx 唔可以清，否則短暫斷線＝用戶被登出。
+    if (r.ok && !u) {
+      try { localStorage.removeItem("zenpass_token"); localStorage.removeItem("zenpass_user"); } catch (e) {}
+    }
+    return u;
+  }
+
   const api = {
     get: (p, o) => req("GET", p, undefined, o),
     post: (p, b, o) => req("POST", p, b, o),
     put: (p, b, o) => req("PUT", p, b, o),
     patch: (p, b, o) => req("PATCH", p, b, o),
     del: (p, b) => req("DELETE", p, b),
-    me: () => req("GET", "/users/me"),
+    session,
+    me: async () => {
+      const u = await session();
+      return u
+        ? { ok: true, status: 200, data: u }
+        : { ok: false, status: 401, data: { error: "需要登入認證" } };
+    },
     login: async (email, password) => {
       const r = await req("POST", "/auth/login", { email, password });
       // login 係 public path，唔需要 CSRF；但 req() 會照攞，無害

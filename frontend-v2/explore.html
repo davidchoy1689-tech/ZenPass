@@ -648,6 +648,8 @@
     let corpInfo = null;
     (async () => {
       try {
+        // 未登入訪客直接跳過（避免無謂 401 同請求）
+        if (!(await api.session())) return;
         const r = await api.get("/b2b/employee/me");
         if (r.ok && r.data && r.data.corporate && r.data.quota && r.data.quota.remaining > 0) {
           corpInfo = r.data;

@@ -1100,7 +1100,8 @@
     (async () => {
       // 登入狀態：localStorage token 或 HTTP-only cookie 都算已登入
       let loggedIn = api.isLoggedIn();
-      if (!loggedIn) { try { const me = await api.get("/users/me"); loggedIn = !!(me && me.ok); } catch (e) {} }
+      // cookie-only 登入（localStorage 冇 token）→ 用公開 session 探測，唔會出 401
+      if (!loggedIn) { try { loggedIn = !!(await api.session()); } catch (e) {} }
       isGuest = !loggedIn;
       if (!isGuest || DEMO_PASS) loadPass();
       // 📱 已登入但資料未齊（電話／健康聲明）→ 軟提示，唔阻止預約
