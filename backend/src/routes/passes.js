@@ -434,4 +434,40 @@ router.get("/admin/list", authenticateToken, requirePermission("finance.refund.v
   }
 });
 
+// ===== GET /api/passes/admin/expired-report — 過期未用堂數對賬 =====
+router.get(
+  "/admin/expired-report",
+  authenticateToken,
+  requirePermission("finance.refund.view"),
+  (req, res) => {
+    try {
+      const db = getDb();
+      passes.ensureSchema(db);
+      const summary = db
+        .prepare(
+          `SELECT COUNT(*) AS expired_cards,
+                  COALESCE(SUM(remaining_credits),0) AS unused_units,
+                  COALESCE(SUM(ROUND(price_paid * 100)),0) AS paid_cents
+             FROM user_passes WHERE status='expired'`,
+        )
+        .get();
+      const rows = db
+        .prepare(
+          `SELECT id, user_id, student_name,
+                  CASE WHEN length(user_phone) >= 4 THEN substr(user_phone, -4) ELSE '' END AS phone_last4,
+                  total_credits, remaining_credits, price_paid, expires_at, family_group_id
+             FROM user_passes
+            WHERE status='expired'
+            ORDER BY datetime(expires_at) DESC
+            LIMIT 200`,
+        )
+        .all();
+      res.json({ success: true, summary, passes: rows });
+    } catch (e) {
+      console.error("[PASS] expired-report:", e.message);
+      res.status(500).json({ success: false, error: "讀取過期 Pass 失敗" });
+    }
+  },
+);
+
 module.exports = router;

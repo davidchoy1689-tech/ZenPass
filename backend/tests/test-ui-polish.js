@@ -270,7 +270,7 @@ console.log("\n🧪 17. 續付舊單／成功頁金額（2026-11-28 修正）");
   ok("重複 Stripe 付款會自動退款", /duplicate refunded/.test(payRoute) && /zp-dup-/.test(payRoute));
   ok("Stripe 回跳確認同樣核對金額／取消／重複付款", /STRIPE CONFIRM\] AMOUNT MISMATCH/.test(payRoute) && /if \(!upd\.changes\)/.test(payRoute) && /課堂已取消（付款後）/.test(payRoute));
   ok("天氣取消用香港日期（凌晨班唔會漏）", /date\(start_time, '\+8 hours'\) = \?/.test(adminOps));
-  ok("天氣取消會還原通行證堂數", /restoreInTx\(db, \{ passId: b\.pass_id, bookingId: b\.id \}\)/.test(adminOps) && /refund_channel='pass'/.test(adminOps));
+  ok("天氣取消會還原通行證堂數（含平台原因延長）", /restoreInTx\(db, \{ passId: b\.pass_id, bookingId: b\.id, reason: "weather_cancel", extendIfExpiredDays: 7 \}\)/.test(adminOps) && /refund_channel='pass'/.test(adminOps));
   ok("通行證退款文案正確", /堂數已退回你嘅通行證/.test(mine));
   const coachEarn = fs.readFileSync(path.join(__dirname, "..", "src", "routes", "coach-earnings.js"), "utf8");
   ok("教練收入日期／月份用香港時區", /Date\.now\(\) \+ 8 \* 3600 \* 1000/.test(coachEarn) && /getTime\(\) \+ 8 \* 3600 \* 1000\)\.toISOString\(\)\.slice\(0, 10\)/.test(coachEarn));

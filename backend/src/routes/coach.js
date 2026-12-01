@@ -1209,7 +1209,7 @@ router.post("/schedules/:sid/cancel", authenticateToken, (req, res) => {
       ).run(Number(b.group_size) || 1, s.id);
       if (b.payment_type === "pass" && b.pass_id) {
         try {
-          const okRefund = require("../services/passes").restoreInTx(db, { passId: b.pass_id, bookingId: b.id });
+          const okRefund = require("../services/passes").restoreInTx(db, { passId: b.pass_id, bookingId: b.id, reason: "coach_emergency_cancel", extendIfExpiredDays: 7 });
           if (okRefund) refunded++;
         } catch (e) {
           console.error("[COACH CANCEL] pass restore:", e.message);

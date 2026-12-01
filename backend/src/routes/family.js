@@ -144,6 +144,8 @@ router.delete("/groups/:id/members/:memberId", authenticateToken, (req, res) => 
       return res.status(400).json({ success: false, error: "付款人不可移除自己" });
     }
 
+    // 政策（2A）：已成立嘅預約保留（已付款），移除只停「之後」用家庭卡
+    const upcoming = familyWallet.upcomingBookingsForMember(db, row.member_user_id);
     db.prepare("DELETE FROM family_members WHERE id=?").run(row.id);
 
     try {
@@ -157,7 +159,14 @@ router.delete("/groups/:id/members/:memberId", authenticateToken, (req, res) => 
       });
     } catch (e) {}
 
-    res.json({ success: true, removed: row.member_user_id });
+    res.json({
+      success: true,
+      removed: row.member_user_id,
+      upcoming_bookings: upcoming,
+      notice: upcoming.length
+        ? `已移除成員；佢仍有 ${upcoming.length} 個未上堂預約會照常生效（如要取消，開課前 24 小時可退堂）。`
+        : "已移除成員",
+    });
   } catch (e) {
     console.error("[FAMILY] remove member:", e.message);
     res.status(500).json({ success: false, error: "移除成員失敗" });
@@ -183,6 +192,15 @@ router.post("/groups/:id/passes/:passId", authenticateToken, requirePhoneGate, (
       g.owner_user_id,
       p.id,
     );
+    try {
+      require("../services/passes").logPassEvent(db, {
+        passId: p.id,
+        userId: req.user.id,
+        type: "bind_family",
+        reason: "attach_to_group",
+        meta: { family_group_id: g.id, remaining_credits: p.remaining_credits },
+      });
+    } catch (e) {}
     try {
       audit({
         actionType: "family.pass_attached",

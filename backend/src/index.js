@@ -716,6 +716,24 @@ setTimeout(autoNotifyLargeVacancies, 60 * 1000);
 setInterval(processCorporateResets, 15 * 60 * 1000);
 processCorporateResets();
 
+// ===== 家庭 Pass 到期 sweep（每小時；HKT 日尾後標記 expired）=====
+try {
+  const passesService = require("./services/passes");
+  const runPassExpiry = () => {
+    try {
+      const db = require("./services/database").getDb();
+      const n = passesService.expireDuePasses(db);
+      if (n > 0) console.log(`🎫 [PASS EXPIRY] ${n} 張 Pass 已到期`);
+    } catch (e) {
+      console.error("[PASS EXPIRY] error:", e.message);
+    }
+  };
+  setInterval(runPassExpiry, 60 * 60 * 1000);
+  setTimeout(runPassExpiry, 90 * 1000);
+} catch (e) {
+  console.error("[PASS EXPIRY] mount failed:", e.message);
+}
+
 // ===== 完堂自動入帳（上完堂才出糧；每 10 分鐘掃一次）=====
 try {
   const { settleDue } = require("./services/coach-settle-due");

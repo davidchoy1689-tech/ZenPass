@@ -162,6 +162,16 @@ function applyPlanInTx(db, { plan, bookingId, userId }) {
       `INSERT INTO pass_redemptions (id, pass_id, booking_id, user_id, credits, status)
        VALUES (?, ?, ?, ?, ?, 'used')`,
     ).run("PRD-" + crypto.randomUUID(), item.passId, bookingId, userId || null, item.units);
+    try {
+      require("./passes").logPassEvent(db, {
+        passId: item.passId,
+        bookingId,
+        userId,
+        type: "redeem",
+        units: item.units,
+        reason: "fifo",
+      });
+    } catch (e) {}
   }
   return plan.length;
 }

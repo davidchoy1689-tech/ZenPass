@@ -13,6 +13,68 @@ const DEFAULT_TOTAL = 4;
 const DEFAULT_PRICE = 480;
 const DEFAULT_VALID_DAYS = 60;
 
+/**
+ * 到期時間：HKT 當日 23:59:59（2026-12-01 政策 3A）
+ * DB 統一存 UTC "YYYY-MM-DD HH:MM:SS"（同現有 datetime() 比較方式一致）
+ */
+function hktEndOfDayAfterDays(days) {
+  const hk = new Date(Date.now() + 8 * 3600 * 1000);
+  const d = Number(days) || 0;
+  const utc = new Date(
+    Date.UTC(
+      hk.getUTCFullYear(),
+      hk.getUTCMonth(),
+      hk.getUTCDate() + d,
+      15,
+      59,
+      59,
+    ),
+  );
+  return utc.toISOString().slice(0, 19).replace("T", " ");
+}
+
+// 核銷／狀態事件（append-only；用於對賬同客戶查詢）
+function ensureEventSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS pass_events (
+      id TEXT PRIMARY KEY,
+      pass_id TEXT NOT NULL,
+      booking_id TEXT,
+      user_id TEXT,
+      event_type TEXT NOT NULL,
+      units INTEGER DEFAULT 0,
+      amount_cents INTEGER DEFAULT 0,
+      reason TEXT,
+      meta_json TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_pass_events_pass ON pass_events(pass_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_pass_events_type ON pass_events(event_type, created_at);
+  `);
+}
+
+function logPassEvent(db, e) {
+  try {
+    ensureEventSchema(db);
+    db.prepare(
+      `INSERT INTO pass_events (id, pass_id, booking_id, user_id, event_type, units, amount_cents, reason, meta_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "PEV-" + crypto.randomUUID(),
+      e.passId,
+      e.bookingId || null,
+      e.userId || null,
+      e.type,
+      Number(e.units || 0),
+      Number(e.amountCents || 0),
+      e.reason || null,
+      e.meta ? JSON.stringify(e.meta) : null,
+    );
+  } catch (err) {
+    console.error("[PASS] log event failed:", err.message);
+  }
+}
+
 const PASS_PLANS = {
   pack_4: { id: "pack_4", name: "4 堂全家健康通行 Pass", units: 4, price_cents: 52000, valid_days: 60 },
   pack_8: { id: "pack_8", name: "8 堂全家健康通行 Pass", units: 8, price_cents: 96000, valid_days: 90 },
@@ -74,6 +136,7 @@ function ensureSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_pass_redemptions_booking ON pass_redemptions(booking_id);
     CREATE INDEX IF NOT EXISTS idx_pass_orders_status ON pass_purchase_orders(status, created_at);
   `);
+  ensureEventSchema(db);
   const pcols = db.prepare("PRAGMA table_info(user_passes)").all().map((c) => c.name);
   if (!pcols.includes("owner_user_id")) db.exec("ALTER TABLE user_passes ADD COLUMN owner_user_id TEXT");
   if (!pcols.includes("family_group_id")) db.exec("ALTER TABLE user_passes ADD COLUMN family_group_id TEXT");
@@ -259,13 +322,20 @@ function redeemUnitsInTx(db, { passId, userId, bookingId, units }) {
     `INSERT INTO pass_redemptions (id, pass_id, booking_id, user_id, credits, status)
      VALUES (?, ?, ?, ?, ?, 'used')`,
   ).run("PRD-" + crypto.randomUUID(), passId, bookingId, userId || null, n);
+  logPassEvent(db, {
+    passId,
+    bookingId,
+    userId,
+    type: "redeem",
+    units: n,
+  });
 }
 
 /**
  * 取消預約回滾（同一個 transaction 內呼叫；每張 booking 只回一次）
  * Phase 4.5：一筆預約可能跨多張卡（FIFO），所以按 booking_id 逐筆還原所有 'used' redemption
  */
-function restoreInTx(db, { passId, bookingId }) {
+function restoreInTx(db, { passId, bookingId, reason = "cancel", extendIfExpiredDays = 0 }) {
   let reds = [];
   if (bookingId) {
     reds = db
@@ -281,18 +351,107 @@ function restoreInTx(db, { passId, bookingId }) {
   if (!reds.length) return false;
 
   for (const red of reds) {
+    const pid = red.pass_id || passId;
+    const pass = db.prepare("SELECT * FROM user_passes WHERE id = ?").get(pid);
+    if (!pass) continue;
+    const expired = !(new Date(String(pass.expires_at).replace(" ", "T") + "Z") > new Date());
+
     db.prepare(
       "UPDATE pass_redemptions SET status = 'refunded', refunded_at = datetime('now') WHERE id = ?",
     ).run(red.id);
-    db.prepare(
-      `UPDATE user_passes
-          SET remaining_credits = MIN(total_credits, remaining_credits + ?),
-              status = CASE WHEN status = 'exhausted' AND datetime(expires_at) > datetime('now') THEN 'active' ELSE status END,
-              updated_at = datetime('now')
-        WHERE id = ?`,
-    ).run(Number(red.credits) || 1, red.pass_id || passId);
+
+    const units = Number(red.credits) || 1;
+    const extendDays = Math.max(0, Number(extendIfExpiredDays) || 0);
+
+    if (expired && extendDays > 0) {
+      // 政策 1B：平台／教練原因取消，若卡已過期 → 延長 max(原到期, 今日 + N 日) 23:59:59 HKT
+      const nowExtMs = Date.now() + extendDays * 86400000;
+      const hk = new Date(nowExtMs + 8 * 3600 * 1000);
+      const extended = new Date(
+        Date.UTC(hk.getUTCFullYear(), hk.getUTCMonth(), hk.getUTCDate(), 15, 59, 59),
+      )
+        .toISOString()
+        .slice(0, 19)
+        .replace("T", " ");
+      db.prepare(
+        `UPDATE user_passes
+            SET remaining_credits = MIN(total_credits, remaining_credits + ?),
+                expires_at = ?,
+                status = 'active',
+                updated_at = datetime('now')
+          WHERE id = ?`,
+      ).run(units, extended, pid);
+      logPassEvent(db, {
+        passId: pid,
+        bookingId,
+        type: "extend",
+        units,
+        reason,
+        meta: { old_expires_at: pass.expires_at, new_expires_at: extended, extend_days: extendDays },
+      });
+    } else {
+      db.prepare(
+        `UPDATE user_passes
+            SET remaining_credits = MIN(total_credits, remaining_credits + ?),
+                status = CASE
+                           WHEN datetime(expires_at) <= datetime('now') THEN 'expired'
+                           WHEN status = 'exhausted' THEN 'active'
+                           ELSE status
+                         END,
+                updated_at = datetime('now')
+          WHERE id = ?`,
+      ).run(units, pid);
+    }
+
+    logPassEvent(db, {
+      passId: pid,
+      bookingId,
+      type: "refund",
+      units,
+      reason,
+    });
   }
   return true;
+}
+
+/**
+ * 每日到期 sweep（政策 3A：HKT 日尾到期後標記 expired）
+ * @returns {number} 受影響卡數
+ */
+function expireDuePasses(db) {
+  ensureSchema(db);
+  const rows = db
+    .prepare(
+      `SELECT id, user_id, remaining_credits, expires_at
+         FROM user_passes
+        WHERE status = 'active'
+          AND datetime(expires_at) <= datetime('now')`,
+    )
+    .all();
+  if (!rows.length) return 0;
+  const run = db.transaction(() => {
+    let n = 0;
+    for (const p of rows) {
+      const upd = db
+        .prepare(
+          `UPDATE user_passes SET status='expired', updated_at=datetime('now')
+            WHERE id=? AND status='active' AND datetime(expires_at) <= datetime('now')`,
+        )
+        .run(p.id);
+      if (upd.changes !== 1) continue;
+      logPassEvent(db, {
+        passId: p.id,
+        userId: p.user_id,
+        type: "expire",
+        units: Number(p.remaining_credits) || 0,
+        reason: "expired",
+        meta: { expires_at: p.expires_at, unused_units: Number(p.remaining_credits) || 0 },
+      });
+      n++;
+    }
+    return n;
+  });
+  return run.immediate();
 }
 
 function issuePass(db, opts) {
@@ -319,10 +478,8 @@ function issuePass(db, opts) {
   let id = newPassId();
   for (let i = 0; i < 5 && db.prepare("SELECT 1 FROM user_passes WHERE id = ?").get(id); i++) id = newPassId();
 
-  const expiresAt = new Date(Date.now() + days * 86400000)
-    .toISOString()
-    .slice(0, 19)
-    .replace("T", " ");
+  // 政策 3A：到期日 = N 日後嘅 HKT 23:59:59
+  const expiresAt = hktEndOfDayAfterDays(days);
   const ownerUserId = opts.familyGroupId ? opts.ownerUserId || userId : null;
   const familyGroupId = opts.familyGroupId || null;
   db.prepare(
@@ -343,6 +500,16 @@ function issuePass(db, opts) {
     ownerUserId,
     familyGroupId,
   );
+
+  logPassEvent(db, {
+    passId: id,
+    userId,
+    type: "issue",
+    units: total,
+    amountCents: Math.round(paid * 100),
+    reason: opts.notes || "manual",
+    meta: { expires_at: expiresAt, family_group_id: familyGroupId },
+  });
 
   return { ok: true, pass: shape(db.prepare("SELECT * FROM user_passes WHERE id = ?").get(id)) };
 }
@@ -377,10 +544,7 @@ function fulfillPassPurchase(db, opts) {
   }
 
   const id = "pass_" + crypto.randomBytes(8).toString("hex");
-  const expiresAt = new Date(Date.now() + plan.valid_days * 86400000)
-    .toISOString()
-    .slice(0, 19)
-    .replace("T", " ");
+  const expiresAt = hktEndOfDayAfterDays(plan.valid_days);
   db.prepare(
     `INSERT INTO user_passes (id, user_id, user_phone, student_name, total_credits, remaining_credits,
                               price_paid, status, expires_at, notes, created_by, owner_user_id, family_group_id,
@@ -402,6 +566,15 @@ function fulfillPassPurchase(db, opts) {
     pi,
     plan.id,
   );
+  logPassEvent(db, {
+    passId: id,
+    userId,
+    type: "issue",
+    units: plan.units,
+    amountCents: Math.round(paidHkd * 100),
+    reason: "purchase:" + plan.id,
+    meta: { expires_at: expiresAt, family_group_id: familyGroupId, payment_ref: pi },
+  });
   return { ok: true, pass: shape(db.prepare("SELECT * FROM user_passes WHERE id = ?").get(id)), duplicated: false };
 }
 
@@ -414,6 +587,10 @@ module.exports = {
   redeemInTx,
   redeemUnitsInTx,
   restoreInTx,
+  expireDuePasses,
+  logPassEvent,
+  ensureEventSchema,
+  hktEndOfDayAfterDays,
   issuePass,
   fulfillPassPurchase,
   PASS_PLANS,

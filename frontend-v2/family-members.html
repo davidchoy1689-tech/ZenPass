@@ -165,8 +165,11 @@
       async function remove(gid, mid, name) {
         if (!confirm("確定移除「" + name + "」？\n\n移除後佢唔可以再用家庭 Pass 扣堂，但可以重新加入。")) return;
         var r = await api.del("/family/groups/" + encodeURIComponent(gid) + "/members/" + encodeURIComponent(mid));
-        if (r.ok) { await load(); }
-        else alert((r.data && r.data.error) || "移除失敗");
+        if (r.ok) {
+          const notice = (r.data && (r.data.notice || (r.data.data && r.data.data.notice))) || "";
+          if (notice) alert(notice);
+          await load();
+        } else alert((r.data && r.data.error) || "移除失敗");
       }
 
       (async function () {

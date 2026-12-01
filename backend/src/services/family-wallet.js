@@ -147,4 +147,31 @@ function badgesForAudience(enumValue) {
   return map[enumValue] || map.general_fitness;
 }
 
-module.exports = { ensureSchema, findApplicablePass, describePass, badgesForAudience, AUDIENCES };
+/** 成員名下未上堂嘅預約（移除成員時提示用；政策 2A：保留 booking） */
+function upcomingBookingsForMember(db, memberUserId) {
+  try {
+    return db
+      .prepare(
+        `SELECT b.id, b.booking_reference, b.payment_type, b.status,
+                cs.start_time, c.title, c.venue_name
+           FROM bookings b
+           JOIN class_schedules cs ON cs.id = b.schedule_id
+           LEFT JOIN classes c ON c.id = b.class_id
+          WHERE b.user_id = ? AND b.status IN ('confirmed','pending_payment')
+            AND datetime(cs.start_time) > datetime('now')
+          ORDER BY datetime(cs.start_time) ASC`,
+      )
+      .all(memberUserId);
+  } catch (e) {
+    return [];
+  }
+}
+
+module.exports = {
+  ensureSchema,
+  findApplicablePass,
+  describePass,
+  badgesForAudience,
+  upcomingBookingsForMember,
+  AUDIENCES,
+};

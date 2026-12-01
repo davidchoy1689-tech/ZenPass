@@ -290,7 +290,7 @@ router.post("/attendance/batch", (req, res) => {
         // 合規請假：如用通行卡，退 1 堂（只退一次，restoreInTx 有防重）
         let pass_restored = false;
         if (status === "absent_notified" && b.pass_id) {
-          pass_restored = passes.restoreInTx(db, { passId: b.pass_id, bookingId: b.id });
+          pass_restored = passes.restoreInTx(db, { passId: b.pass_id, bookingId: b.id, reason: "coach_marked_leave", extendIfExpiredDays: 7 });
         }
 
         results.push({ booking_id: b.id, status, pass_restored, referral_reward });

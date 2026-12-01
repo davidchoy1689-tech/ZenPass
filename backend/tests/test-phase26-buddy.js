@@ -50,7 +50,7 @@ const pb = db.prepare("SELECT * FROM user_passes WHERE payment_intent_id='buddy_
 ok(pa && pb && Number(pa.remaining_credits) === 4 && Number(pb.remaining_credits) === 4, "雙方各 4 堂");
 ok(pa.user_id === "alice" && pb.user_id === "bob", "Pass 歸屬正確");
 const daysA = (new Date(pa.expires_at.replace(" ", "T") + "Z") - Date.now()) / 86400000;
-ok(daysA > 59 && daysA <= 60, "有效期 60 天");
+ok(daysA > 59 && daysA <= 61, "有效期 60 日（至 HKT 當日 23:59:59）");
 ok(Number(pa.price_paid) === 460 && pa.pass_type === "buddy_pack_4", "實付 HK$460、buddy_pack_4");
 ok(!!db.prepare("SELECT 1 FROM referral_rewards WHERE referrer_user_id='alice' AND referred_user_id='bob'").get(), "寫入轉介獎勵");
 const again = buddy.completeGroup(db, { token: "tok_buddy_1", partnerUserId: "bob", partnerPaymentIntentId: "pi_buddy_b" });

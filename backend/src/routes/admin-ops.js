@@ -197,7 +197,7 @@ router.post("/weather-cancel", authenticateToken, requireAdmin, requireOpsRole, 
           if (doRefund && b.payment_status === "paid" && b.pass_id) {
             try {
               require("../services/booking-service").ensureRefundColumns(db);
-              require("../services/passes").restoreInTx(db, { passId: b.pass_id, bookingId: b.id });
+              require("../services/passes").restoreInTx(db, { passId: b.pass_id, bookingId: b.id, reason: "weather_cancel", extendIfExpiredDays: 7 });
               db.prepare(
                 `UPDATE bookings SET payment_status='refunded', refund_status='refunded',
                         refund_channel='pass', refund_reason=?, refunded_at=datetime('now') WHERE id=?`,

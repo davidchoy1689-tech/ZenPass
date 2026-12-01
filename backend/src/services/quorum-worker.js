@@ -164,7 +164,7 @@ function refundBooking(db, bk) {
 
   if (bk.pass_id) {
     try {
-      const ok = require("./passes").restoreInTx(db, { passId: bk.pass_id, bookingId: bk.id });
+      const ok = require("./passes").restoreInTx(db, { passId: bk.pass_id, bookingId: bk.id, reason: "class_cancelled_quorum", extendIfExpiredDays: 7 });
       if (ok) {
         out.method = "pass";
         out.pass_restored = true;
