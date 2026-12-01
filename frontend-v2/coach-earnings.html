@@ -257,7 +257,7 @@
             <tr><td style="padding:8px">發放日期</td><td style="padding:8px;text-align:right">${esc(String(p.disbursed_at || "").slice(0, 19))}</td></tr>
           </table>
           <p style="margin-top:24px;color:#059669;font-weight:800;border:2px dashed #059669;display:inline-block;padding:8px 14px;border-radius:10px">✅ ZenPass 數位核證 · ${esc(p.status)}</p>
-          </body>`);
+</body>`);
         w.document.close();
         setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 350);
       };
@@ -425,5 +425,6 @@
   })();
 </script>
   <script src="assets/senior-mode.js?v=4" defer></script>
+  <script src="assets/zp-back.js?v=1" defer></script>
 </body>
 </html>
