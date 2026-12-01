@@ -255,9 +255,12 @@ router.get("/upcoming", optionalAuth, (req, res) => {
       SELECT cs.id as schedule_id, COALESCE(NULLIF(cs.title,''), c.title) as title,
              COALESCE(NULLIF(cs.title,''), c.title) as session_title, c.title as class_title,
              c.id as class_id, cs.start_time, cs.end_time,
-             c.venue_name, c.venue_address, c.latitude, c.longitude, c.coach_id, c.price_hkd, c.credits_cost, cs.enrolled_count, cs.max_participants
-      FROM class_schedules cs, classes c
-      WHERE cs.class_id = c.id
+             c.venue_name, c.venue_address, c.latitude, c.longitude, c.coach_id,
+             u.coach_slug, c.price_hkd, c.credits_cost, cs.enrolled_count, cs.max_participants
+      FROM class_schedules cs
+      JOIN classes c ON cs.class_id = c.id
+      LEFT JOIN users u ON u.id = c.coach_id
+      WHERE 1=1
         AND cs.start_time >= strftime('%Y-%m-%dT%H:%M:%S', 'now')
         AND cs.status = 'available'
       ORDER BY cs.start_time ASC
@@ -268,10 +271,11 @@ router.get("/upcoming", optionalAuth, (req, res) => {
     // Enrich with coach names
     var enriched = schedules.map(function (s) {
       var coach = db
-        .prepare("SELECT name FROM users WHERE id = ?")
+        .prepare("SELECT name, coach_slug FROM users WHERE id = ?")
         .get(s.coach_id);
       s.coach_name = coach ? coach.name : "";
-      delete s.coach_id;
+      s.coach_slug = coach && coach.coach_slug ? coach.coach_slug : s.coach_slug || null;
+      // 保留 coach_id 作前端 fallback（教練名 → 專頁）
       return s;
     });
 
