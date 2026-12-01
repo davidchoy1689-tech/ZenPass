@@ -118,7 +118,7 @@
 
   (async () => {
     const me = await api.me();
-    const role = me.ok && me.data.user && me.data.user.role;
+    const role = me.ok && me.data && (me.data.user || me.data).role;
     if (!["super_admin", "platform_manager", "admin"].includes(role)) {
       location.href = "login.html?next=" + encodeURIComponent(location.pathname);
       return;

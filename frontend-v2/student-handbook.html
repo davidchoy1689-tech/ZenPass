@@ -141,7 +141,7 @@
     if (!SID) {
       const me = await api.me();
       if (!me.ok) { location.href = "login.html?next=" + encodeURIComponent(location.pathname + location.search); return; }
-      SID = me.data.user.id;
+      SID = (me.data && (me.data.user || me.data) || {}).id;
     }
     loadWallet();
     loadUpcoming();
