@@ -13,7 +13,8 @@
   <link rel="stylesheet" href="assets/my-v2.css?v=1" />
   <style>
     .profile { display: flex; align-items: center; gap: 12px; padding: 16px 0; }
-    .avatar { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg,var(--brand-500),var(--brand-700)); color:#fff; display:grid; place-items:center; font-weight:800; font-size:20px; }
+    .avatar { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg,var(--brand-500),var(--brand-700)); color:#fff; display:grid; place-items:center; font-weight:800; font-size:20px; overflow:hidden; }
+    .avatar img { width:100%; height:100%; object-fit:cover; display:block; }
     .grid2c { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
     .tile { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:16px; }
     .tile .big { font-size:22px; font-weight:800; }
@@ -386,7 +387,13 @@
       const u = (me.data && (me.data.user || me.data)) || {};
       const name = u.name || u.email || "用戶";
       document.getElementById("nm").textContent = name;
-      document.getElementById("av").textContent = name.slice(0, 1).toUpperCase();
+      const avEl = document.getElementById("av");
+      if (u.avatar_url) {
+        avEl.innerHTML = '<img src="' + String(u.avatar_url).replace(/"/g, "&quot;") + '" alt="頭像">';
+        avEl.style.background = "none";
+      } else {
+        avEl.textContent = name.slice(0, 1).toUpperCase();
+      }
       document.getElementById("mCredits").textContent = (u.credits != null ? u.credits : 0);
       const pts = await api.get("/points");
       const d = (pts.data && (pts.data.summary || pts.data)) || {};

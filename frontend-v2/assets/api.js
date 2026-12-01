@@ -155,6 +155,32 @@
         ? { ok: true, status: 200, data: u }
         : { ok: false, status: 401, data: { error: "需要登入認證" } };
     },
+    /**
+     * 上載檔案（multipart）。回傳 { ok, data }，data.files = [{ url, ... }]
+     * 用於教練頭像／證書／場地相片；自動帶 JWT + CSRF。
+     */
+    upload: async (files) => {
+      const list = Array.isArray(files) ? files : [files];
+      const fd = new FormData();
+      for (const f of list) fd.append("files", f);
+      const token = getToken();
+      const headers = {};
+      if (token) headers.Authorization = "Bearer " + token;
+      headers["x-csrf-token"] = await csrf();
+      try {
+        const res = await fetch(API_BASE + "/upload", {
+          method: "POST",
+          headers,
+          credentials: "include",
+          body: fd,
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
+        return { ok: res.ok, status: res.status, data: data || {} };
+      } catch (e) {
+        return { ok: false, status: 0, data: { error: "網絡錯誤，請重試" } };
+      }
+    },
     login: async (email, password) => {
       const r = await req("POST", "/auth/login", { email, password });
       // login 係 public path，唔需要 CSRF；但 req() 會照攞，無害

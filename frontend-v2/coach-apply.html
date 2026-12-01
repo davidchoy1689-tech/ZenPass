@@ -112,7 +112,8 @@
     <div class="spacer"></div>
   </div>
 
-  <script src="assets/api.js?v=20"></script>
+  <script src="assets/api.js?v=21"></script>
+  <script src="assets/avatar-upload.js?v=1"></script>
   <script>
     const SPECS = ["芬蘭木柱","地板冰壺","布袋球","穿雲箭","北歐式健步行","圓網球","柔力球","健體","瑜伽","伸展","兒童健體","其他"];
     const LANGS = ["廣東話","English","普通話"];
@@ -294,13 +295,15 @@
           <label class="lbl">簡介</label><textarea class="fld" id="p-bio" rows="4">${esc(d.coach_bio || "")}</textarea>
           <div class="grid2">
             <div><label class="lbl">教學年資（年）</label><input class="fld" id="p-years" type="number" min="0" value="${d.coach_years || ""}" /></div>
-            <div><label class="lbl">頭像連結</label><input class="fld" id="p-avatar" value="${esc(d.avatar_url || "")}" /></div>
           </div>
+          <label class="lbl">教練頭像</label>
+          <div id="p-avMount"></div>
           <label class="lbl">資歷 / 標籤（逗號分隔）</label><input class="fld" id="p-tags" value="${esc(tags.join(", "))}" placeholder="認可導師, 新手友善" />
           <label class="lbl">授課語言（逗號分隔）</label><input class="fld" id="p-langs" value="${esc(langs.join(", "))}" placeholder="廣東話, English" />
           <button class="btn btn-primary btn-block" id="p-save" style="margin-top:12px">儲存教練資料</button>
           <div id="p-msg" class="center muted" style="font-size:13px;margin-top:8px"></div>
         </div></div>`;
+      const av = window.zpMountAvatar({ mount: "p-avMount", value: d.avatar_url || "" });
       document.getElementById("p-save").onclick = async () => {
         const btn = document.getElementById("p-save");
         btn.disabled = true; btn.textContent = "儲存中…";
@@ -308,7 +311,7 @@
           headline: document.getElementById("p-headline").value.trim(),
           bio: document.getElementById("p-bio").value.trim(),
           years: document.getElementById("p-years").value,
-          avatar_url: document.getElementById("p-avatar").value.trim(),
+          avatar_url: av.getUrl(),
           tags: document.getElementById("p-tags").value.split(",").map(x => x.trim()).filter(Boolean),
           languages: document.getElementById("p-langs").value.split(",").map(x => x.trim()).filter(Boolean),
         };

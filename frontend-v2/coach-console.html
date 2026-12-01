@@ -119,6 +119,17 @@
       <div class="cc-hero" id="ccHero"></div>
       <div id="list"></div>
 
+      <details class="card" id="avBox" style="margin-top:12px">
+        <summary>🧑‍🏫 教練頭像</summary>
+        <div class="body" style="padding-top:0">
+          <div class="muted2" style="font-size:12px;margin:4px 0 10px">頭像會顯示喺你嘅課程詳情頁同教練專頁；撳教練名即可進入你嘅公開介紹頁。</div>
+          <div id="ccAvMount"></div>
+          <button class="btn btn-primary btn-block" id="ccAvSave" type="button" style="margin-top:10px">儲存頭像</button>
+          <div class="muted2" id="ccAvMsg" style="margin-top:8px"></div>
+          <a class="muted2" href="coach-apply.html" style="display:inline-block;margin-top:8px;font-size:12px">✏️ 編輯完整教練資料（頭銜／簡介／專長）</a>
+        </div>
+      </details>
+
       <details class="card" id="credBox" style="margin-top:12px">
         <summary>🪪 教練資質（牌照／急救證書）</summary>
         <div class="body" style="padding-top:0">
@@ -203,7 +214,8 @@
     <div class="spacer"></div>
   </div>
 
-  <script src="assets/api.js?v=20"></script>
+  <script src="assets/api.js?v=21"></script>
+  <script src="assets/avatar-upload.js?v=1"></script>
   <script src="assets/hk-time.js?v=1"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>ZPRoles.guardPage("coach");</script>
@@ -623,6 +635,30 @@
       $("cTitle").value = ""; $("slots").innerHTML = ""; addSlot();
       loadClasses();
     }
+    /* 🧑‍🏫 教練頭像上載（顯示於課程詳情頁／教練專頁） */
+    (async function initCoachAvatar() {
+      const mount = document.getElementById("ccAvMount");
+      if (!mount || !window.zpMountAvatar) return;
+      let av = null;
+      try {
+        const r = await api.get("/coach/public-profile");
+        const d = (r.data && r.data.data) || {};
+        av = window.zpMountAvatar({ mount: "ccAvMount", value: d.avatar_url || "" });
+      } catch (e) {
+        av = window.zpMountAvatar({ mount: "ccAvMount" });
+      }
+      const btn = document.getElementById("ccAvSave");
+      const msg = document.getElementById("ccAvMsg");
+      if (!btn) return;
+      btn.onclick = async function () {
+        btn.disabled = true; btn.textContent = "儲存中…";
+        const r = await api.post("/coach/public-profile", { avatar_url: av.getUrl() });
+        btn.disabled = false; btn.textContent = "儲存頭像";
+        msg.textContent = r.ok
+          ? "✅ 已儲存，課程頁同教練專頁會即時更新"
+          : ((r.data && r.data.error) || "儲存失敗");
+      };
+    })();
   </script>
   <script src="assets/footer.js?v=7" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>

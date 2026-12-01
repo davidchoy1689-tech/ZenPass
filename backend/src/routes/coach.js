@@ -861,6 +861,11 @@ router.post("/public-profile", authenticateToken, (req, res) => {
        WHERE id = ?`,
     ).run(clean(headline), clean(bio), join(tags), join(languages), yrs, clean(avatar_url), req.user.id);
 
+    // 允許清空頭像（前端送空字串）；COALESCE 會保留舊值，所以另外處理
+    if (avatar_url === "") {
+      db.prepare("UPDATE users SET avatar_url = '', updated_at = datetime('now') WHERE id = ?").run(req.user.id);
+    }
+
     res.json({ success: true, message: "✅ 教練資料已更新，會自動顯示於你嘅課程頁" });
   } catch (err) {
     console.error("coach/public-profile POST error:", err.message);
