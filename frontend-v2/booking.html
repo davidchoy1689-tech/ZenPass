@@ -835,10 +835,17 @@
     });
     document.querySelectorAll(".grp-card").forEach((card) => {
         card.addEventListener("click", () => {
+        const g = card.dataset.grp;
         // 三人同行套票已包 3 位，唔可以再疊「同行人數」避免 3×3=9 位
-        if (card.dataset.grp === "3" && isGuest && guestQty > 1) setGuestQty(1);
+        if (g === "3" && isGuest && guestQty > 1) setGuestQty(1);
         // 揀「1 人或 3 人同行」時，收返自訂人數
-        if (card.dataset.grp !== "custom" && isGuest && guestQty > 1) setGuestQty(1);
+        if (g !== "custom" && isGuest && guestQty > 1) setGuestQty(1);
+        // 揀「2–4 人」→ 強制轉去自訂卡，最少 2 人
+        if (g === "custom" && isGuest) {
+          const r = card.querySelector('input[name=grp]');
+          if (r) r.checked = true;
+          if (guestQty < 2) setGuestQty(2);
+        }
         document.querySelectorAll(".grp-card").forEach((c) => c.classList.remove("is-on"));
         card.classList.add("is-on");
         updateBar();
@@ -1438,8 +1445,10 @@
           const k = b.dataset.date;
           if (k === selectedDate) return;
           selectedDate = k;
-          const keep = [...sel].some(id => vis.some(s => s.id === id && hkDateKey(s.start_time) === k));
-          if (!keep) sel.clear();
+          // 揀日子 = 回到「單堂」模式：只保留該日嘅第一堂
+          const onDay = [...sel].filter(id => vis.some(s => s.id === id && hkDateKey(s.start_time) === k));
+          sel.clear();
+          if (onDay.length) sel.add(onDay[0]);
           render(); saveBookingDraft();
         });
       }
