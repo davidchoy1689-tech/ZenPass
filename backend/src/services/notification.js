@@ -436,13 +436,14 @@ ${data?.body || ""}`;
       break;
     case "membership.expiring":
       title = "會籍即將到期";
-      message = `⏰ 你嘅會籍將於 ${data?.end_date || "—"} 到期（剩 ${data?.days_left ?? "—"} 日）。到期後每月 Credits 及會員權益會停止，記得續會啦！`;
-      html = `<h2>⏰ 會籍即將到期</h2><p>你嘅會籍將於 <b>${data?.end_date || "—"}</b> 到期（剩 <b>${data?.days_left ?? "—"}</b> 日）。</p><p>到期後每月 Credits 及會員權益會停止，記得續會啦！</p>`;
+      message = `⏰ 你嘅會籍將於 ${data?.end_date || "—"} 到期（剩 ${data?.days_left ?? "—"} 日）。到期後會員權益（優先預約等）會停止；已入帳嘅 Credits 永久有效，記得續會啦！`;
+      html = `<h2>⏰ 會籍即將到期</h2><p>你嘅會籍將於 <b>${data?.end_date || "—"}</b> 到期（剩 <b>${data?.days_left ?? "—"}</b> 日）。</p><p>到期後會員權益（優先預約等）會停止；已入帳嘅 Credits <b>永久有效</b>，記得續會啦！</p>`;
       break;
     case "credit_expiring":
-      title = "Credits 即將到期";
-      message = `⏰ 你嘅 ${data?.plan_name || "月費"} Plan 將於 ${data?.expiry_date || "下月 1 日"} 重置，剩餘 ${data?.remaining_credits || 0} Credits 將歸零。快啲用埋佢啦！`;
-      html = `<h2>⏰ Credits 即將到期</h2><p>你嘅 <b>${data?.plan_name || "月費"}</b> Plan 將於 <b>${data?.expiry_date || "下月 1 日"}</b> 重置，剩餘 <b>${data?.remaining_credits || 0}</b> Credits 將歸零。</p><p>快啲用埋佢啦！</p>`;
+      // 2026-12-01 政策 B：個人 Credits 永久有效（此類型已停用，保留舊通知相容）
+      title = "Credits 永久有效";
+      message = `ℹ️ 你嘅 ${data?.plan_name || "會籍"} Credits 永久有效（剩 ${data?.remaining_credits || 0}），唔會每月歸零。`;
+      html = `<h2>ℹ️ Credits 永久有效</h2><p>你嘅 <b>${data?.plan_name || "會籍"}</b> Credits <b>永久有效</b>（剩 <b>${data?.remaining_credits || 0}</b>），唔會每月歸零。</p>`;
       break;
     case "venue.vacancy":
       title = "📉 有空置時段";

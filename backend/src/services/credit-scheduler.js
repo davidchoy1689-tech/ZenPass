@@ -1,13 +1,12 @@
 /**
- * ZenPass — Credit 到期預警排程器
+ * ZenPass — 個人 Credits 到期政策排程器
  *
- * 每月通知 membership 用戶 credit 即將到期重置。
- * Credits 係月費 Plan 嘅每月配額，每月 1 號歸零（由 corporate-reset.js 處理實際 reset）。
+ * 📌 2026-12-01 政策（David 拍板：方案 B）：
+ *    個人 Credits **永久有效**（top-up 同會籍贈送都唔會每月清零）。
+ *    「每月 1 號歸零」只適用於企業配額（corporate-reset.js / b2b-corporate.js）。
  *
- * 排程：
- * - 每日 check 係咪 25-30 號/31 號，如是則通知所有 active membership 用戶
- * - 通知類型：credit_expiring
- * - 到期前 2 天提醒（即 28-30 號發送）
+ *    因此本排程器**唔會再發 credit_expiring 通知**，避免誤導會員。
+ *    會員到期提醒由 membership-expiry.js 負責（只講會員權益）。
  */
 
 const { sendNotification } = require("./notification");
@@ -21,11 +20,18 @@ const PLAN_NAMES = {
   gold: "VIP Pass ($2899)",
 };
 
+// 個人 Credits 是否每月清零：false = 永久有效（現行政策）
+const MEMBERSHIP_CREDITS_MONTHLY_FORFEIT = false;
+
 /**
  * 發送 Credit 到期通知
  * 檢查所有 active membership 用戶，如有剩餘 credits 則發通知
  */
 function sendCreditExpiryNotifications({ now = new Date() } = {}) {
+  if (!MEMBERSHIP_CREDITS_MONTHLY_FORFEIT) {
+    // 方案 B：個人 Credits 永久有效 → 冇「即將到期」呢回事
+    return 0;
+  }
   try {
     const db = getDb();
     db.pragma("foreign_keys = ON");
@@ -131,6 +137,10 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000; // every hour
 let schedulerTimer = null;
 
 function startCreditScheduler() {
+  if (!MEMBERSHIP_CREDITS_MONTHLY_FORFEIT) {
+    console.log("⏰ [CREDIT EXPIRY] 個人 Credits 永久有效（方案 B）— 到期通知排程器唔啟動");
+    return;
+  }
   console.log("⏰ [CREDIT EXPIRY] Credit 到期通知排程器已啟動");
 
   // Check immediately on startup
@@ -161,4 +171,5 @@ module.exports = {
   stopCreditScheduler,
   sendCreditExpiryNotifications,
   isExpiryCheckDay,
+  MEMBERSHIP_CREDITS_MONTHLY_FORFEIT,
 };

@@ -1,4 +1,4 @@
-/** ZenPass — Credit 到期通知（防重複 + HKT）tests */
+/** ZenPass — 個人 Credits 到期政策（2026-12-01 方案 B：永久有效）tests */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -32,45 +32,40 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   const db = getDb();
   db.prepare("INSERT INTO memberships (id,user_id,type,price_hkd,credits_granted,start_date,end_date,status) VALUES ('ms1','m1','gold',2899,362,'2026-10-01','2030-12-31','active')").run();
 
-  const { isExpiryCheckDay, sendCreditExpiryNotifications } = require("../src/services/credit-scheduler");
+  const {
+    isExpiryCheckDay,
+    sendCreditExpiryNotifications,
+    startCreditScheduler,
+    MEMBERSHIP_CREDITS_MONTHLY_FORFEIT,
+  } = require("../src/services/credit-scheduler");
 
-  console.log("🧪 Credit 到期通知 tests");
+  console.log("🧪 個人 Credits 政策 tests（方案 B：永久有效）");
 
-  console.log("── 日子判斷（HKT）──");
-  ok(isExpiryCheckDay(new Date("2026-10-30T16:30:00Z")), "10 月 31 日 → 通知日");
-  ok(isExpiryCheckDay(new Date("2026-10-29T16:30:00Z")), "10 月 30 日 → 通知日");
-  ok(isExpiryCheckDay(new Date("2026-10-28T16:30:00Z")), "10 月 29 日 → 通知日（月尾最後 3 日）");
-  ok(isExpiryCheckDay(new Date("2026-10-27T16:30:00Z")) === false, "10 月 28 日 → 唔係");
+  console.log("── 政策常數 ──");
+  ok(MEMBERSHIP_CREDITS_MONTHLY_FORFEIT === false, "MEMBERSHIP_CREDITS_MONTHLY_FORFEIT = false");
 
-  console.log("── 發送 + 去重 ──");
-  const now = new Date("2026-10-29T16:30:00Z"); // 10/30 00:30 HKT
-  const n1 = sendCreditExpiryNotifications({ now });
+  console.log("── 唔會再發到期通知 ──");
+  const n1 = sendCreditExpiryNotifications({ now: new Date("2026-10-29T16:30:00Z") });
   await new Promise((r) => setTimeout(r, 60));
-  ok(n1 === 1, "首次發送 1 個通知");
-  const notif = db.prepare("SELECT * FROM notifications WHERE user_id='m1' AND type='credit_expiring'").get();
-  ok(!!notif && /2026-11-01/.test(notif.message) && /22/.test(notif.message), "內容有到期日 + 剩餘 credits");
+  ok(n1 === 0, "月尾呼叫 → 0 個通知");
+  const n2 = sendCreditExpiryNotifications({ now: new Date("2026-11-28T04:00:00Z") });
+  ok(n2 === 0, "下一個月尾 → 仍然 0 個通知");
+  const total = db.prepare("SELECT COUNT(*) c FROM notifications WHERE user_id='m1' AND type='credit_expiring'").get().c;
+  ok(Number(total) === 0, "資料庫冇 credit_expiring 通知", total);
 
-  const n2 = sendCreditExpiryNotifications({ now });
-  ok(n2 === 0, "同一小時再跑 → 唔重複發");
-  const n3 = sendCreditExpiryNotifications({ now: new Date("2026-10-30T20:00:00Z") });
-  ok(n3 === 0, "同日晚上再跑 → 仍然唔重複");
-  ok(db.prepare("SELECT COUNT(*) c FROM notifications WHERE user_id='m1' AND type='credit_expiring'").get().c === 1, "全月只發一次");
+  console.log("── 排程器唔會啟動（唔會誤導）──");
+  startCreditScheduler();
+  ok(true, "startCreditScheduler() 安全返回（no-op）");
 
-  // 去重係用真實 created_at 同「模擬月份起點」比較；測試跑喺其他月份時，
-  // 上面嗰則通知會帶住真實日期，令下一段誤判為「本月已發」。將它 backdate 去模擬月份。
-  db.prepare("UPDATE notifications SET created_at='2026-10-30 00:30:00' WHERE user_id='m1' AND type='credit_expiring'").run();
+  console.log("── 月尾判斷函數仍然保留（其他用途）──");
+  ok(isExpiryCheckDay(new Date("2026-10-30T16:30:00Z")), "10/31 HKT → true");
+  ok(isExpiryCheckDay(new Date("2026-10-27T16:30:00Z")) === false, "10/28 HKT → false");
 
-  console.log("── 下個月可以再發 ──");
-  const n4 = sendCreditExpiryNotifications({ now: new Date("2026-11-28T04:00:00Z") });
-  await new Promise((r) => setTimeout(r, 60));
-  ok(n4 === 1, "11 月 28 日 → 新月份可再通知");
-  const n5 = db.prepare("SELECT COUNT(*) c FROM notifications WHERE user_id='m1' AND type='credit_expiring'").get().c;
-  ok(n5 === 2, "兩個月各一則");
-
-  console.log("── 接線 ──");
-  const src = fs.readFileSync(path.join(__dirname, "../src/services/credit-scheduler.js"), "utf8");
-  ok(/monthStartUtc/.test(src) && /already/.test(src), "有月度去重邏輯");
-  ok(/lastDay - 2/.test(src), "只限月尾最後 3 日");
+  console.log("── 通知文案唔會再講「歸零」──");
+  const src = fs.readFileSync(path.join(__dirname, "../src/services/notification.js"), "utf8");
+  ok(/Credits 永久有效/.test(src), "credit_expiring 文案 = 永久有效");
+  ok(/永久有效/.test(src) && !/將歸零/.test(src), "冇『將歸零』字眼");
+  ok(/會員權益（優先預約等）會停止/.test(src), "membership.expiring 只停會員權益");
 
   console.log(fail === 0 ? "\n🎉 全部通過" : `\n❌ ${fail} 項失敗`);
   process.exit(fail === 0 ? 0 : 1);
