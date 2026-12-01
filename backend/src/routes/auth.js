@@ -320,8 +320,9 @@ router.post("/register", (req, res) => {
       gender ? String(gender).slice(0, 12) : null,
       emergency_name ? String(emergency_name).slice(0, 60) : null,
       emergency_phone ? String(emergency_phone).replace(/[^\d+]/g, "").slice(0, 20) : null,
-      health_declared ? 1 : 0,
-      health_declared ? new Date().toISOString() : null,
+      // 健康聲明（PAR-Q）只可以在登入後「個人資料」填寫（需 7 條答案＋有效期 1 年）
+      0,
+      null,
     );
 
     // 👥 教練私域相認：註冊電話若在教練名冊 → 即時標記「已上平台」並綁定原教練（5% 分佣）

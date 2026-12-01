@@ -960,6 +960,8 @@ CREATE TABLE IF NOT EXISTS users (
     "ALTER TABLE users ADD COLUMN health_declared_at TEXT",
     "ALTER TABLE users ADD COLUMN health_75_mode TEXT",
     "ALTER TABLE users ADD COLUMN health_75_note TEXT",
+    "ALTER TABLE users ADD COLUMN health_parq_json TEXT",
+    "ALTER TABLE users ADD COLUMN health_parq_any_yes INTEGER DEFAULT 0",
     "ALTER TABLE users ADD COLUMN terms_accepted_at TEXT",
   ]) {
     try {

@@ -67,13 +67,14 @@ const ok = (c, m) => {
   ok(u2.birth_year === 1992, "出生年份已存");
   ok(u2.gender === "female", "性別已存");
   ok(u2.emergency_name === "陳大文", "緊急聯絡人姓名已存");
-  ok(u2.health_declared === 1 && !!u2.health_declared_at, "健康聲明有存同意時間");
+  ok(u2.health_declared === 0, "註冊唔會直接簽健康聲明（改為個人資料填 PAR-Q）");
 
   // 註冊頁有欄位
   const fs = require("fs");
   const html = fs.readFileSync(path.join(__dirname, "..", "..", "frontend-v2", "register.html"), "utf8");
   ok(/id="phone"[^>]*required/.test(html), "註冊頁電話欄標示必填");
-  ok(/id="birthYear"/.test(html) && /id="emName"/.test(html) && /id="health"/.test(html), "註冊頁有選填欄位");
+  ok(/id="birthYear"/.test(html) && /id="emName"/.test(html), "註冊頁有選填欄位");
+  ok(!/id="health"/.test(html) && /PAR-Q/.test(html), "註冊頁提示 PAR-Q 到個人資料填寫");
 
   console.log("── 社交登入補填（profile.html）──");
   const users = require("../src/routes/users");
@@ -97,10 +98,17 @@ const ok = (c, m) => {
   ok(bad.status === 400 && bad.body.code === "PHONE_INVALID", "補填錯誤電話 → 400 PHONE_INVALID");
 
   const goodPut = await callPut(
-    { phone: "+852 6123 4567", birth_year: 1988, gender: "male", emergency_name: "陳太", emergency_phone: "98765432", health_declared: true },
+    { phone: "+852 6123 4567", birth_year: 1988, gender: "male", emergency_name: "陳太", emergency_phone: "98765432", health_declared: true }, // 舊客戶端無 PAR-Q → 應被拒
+
     { id: "soc1", role: "user" },
   );
-  ok(goodPut.status === 200, "補填成功 → 200");
+  ok(goodPut.status === 400 && goodPut.body.code === "PARQ_REQUIRED", "冇 PAR-Q → 400 PARQ_REQUIRED");
+  const goodPut2 = await callPut(
+    { phone: "+852 6123 4567", birth_year: 1988, gender: "male", emergency_name: "陳太", emergency_phone: "98765432", health_declared: true,
+      health_parq: { answers: [false,false,false,false,false,false,false] } },
+    { id: "soc1", role: "user" },
+  );
+  ok(goodPut2.status === 200, "補填＋PAR-Q → 200");
   const soc = db.prepare("select phone,birth_year,gender,emergency_name,health_declared from users where id='soc1'").get();
   ok(soc.phone === "61234567", "社交帳號電話已正規化");
   ok(soc.birth_year === 1988 && soc.gender === "male" && soc.emergency_name === "陳太", "選填欄位已更新");

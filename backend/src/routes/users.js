@@ -56,7 +56,7 @@ router.put("/profile", authenticateToken, (req, res) => {
   try {
     const {
       name, phone, avatar_url, birth_year, gender, emergency_name, emergency_phone,
-      health_declared, health_75_mode, health_75_note,
+      health_declared, health_75_mode, health_75_note, health_parq,
     } = req.body;
     const db = getDb();
     db.pragma("foreign_keys = ON");
@@ -99,6 +99,34 @@ router.put("/profile", authenticateToken, (req, res) => {
       params.push(emergency_phone ? String(emergency_phone).replace(/[^\d+]/g, "").slice(0, 20) : null);
     }
     if (health_declared !== undefined) {
+      // PAR-Q（體能活動適應能力問卷）7 條：申報時必須全部作答
+      let parqJson = null;
+      let parqAnyYes = 0;
+      if (health_declared) {
+        const answers = health_parq && Array.isArray(health_parq.answers) ? health_parq.answers : null;
+        if (!answers || answers.length !== 7 || answers.some((a) => typeof a !== "boolean")) {
+          return res.status(400).json({
+            success: false,
+            error: "請完成 PAR-Q 問卷全部 7 條問題（是／否）",
+            code: "PARQ_REQUIRED",
+          });
+        }
+        parqAnyYes = answers.some(Boolean) ? 1 : 0;
+        if (parqAnyYes && !(health_parq && health_parq.ack)) {
+          return res.status(400).json({
+            success: false,
+            error: "PAR-Q 有「是」嘅答案：請先諮詢醫生，並勾選確認",
+            code: "PARQ_CLEARANCE_REQUIRED",
+          });
+        }
+        parqJson = JSON.stringify({
+          answers,
+          any_yes: !!parqAnyYes,
+          ack: !!(health_parq && health_parq.ack),
+          at: new Date().toISOString(),
+          form: "CHP-PAR-Q",
+        });
+      }
       // 75 歲以上：必須有醫生報告 或 自行申報適合（有效期同健康聲明一樣 1 年）
       const by = birth_year !== undefined ? parseInt(birth_year, 10) : null;
       const current = db.prepare("SELECT birth_year FROM users WHERE id = ?").get(req.user.id) || {};
@@ -120,6 +148,8 @@ router.put("/profile", authenticateToken, (req, res) => {
         health_declared && need75 ? mode : null,
         health_declared && need75 && health_75_note ? String(health_75_note).slice(0, 200) : null,
       );
+      updates.push("health_parq_json = ?", "health_parq_any_yes = ?");
+      params.push(parqJson, parqAnyYes);
     }
 
     if (updates.length === 0) {
@@ -195,7 +225,8 @@ router.get("/me", authenticateToken, (req, res) => {
                 total_visits, total_spent,
                 birth_year, gender, emergency_name, emergency_phone,
                 COALESCE(health_declared,0) AS health_declared,
-                health_declared_at, health_75_mode, health_75_note
+                health_declared_at, health_75_mode, health_75_note,
+                health_parq_json, COALESCE(health_parq_any_yes,0) AS health_parq_any_yes
          FROM users WHERE id = ?`,
       )
       .get(req.user.id);
@@ -215,6 +246,9 @@ router.get("/me", authenticateToken, (req, res) => {
         : null,
       is_age_75_plus:
         !!user.birth_year && new Date().getFullYear() - Number(user.birth_year) >= 75,
+      health_parq: (() => {
+        try { return user.health_parq_json ? JSON.parse(user.health_parq_json) : null; } catch (e) { return null; }
+      })(),
       membership_expires_at: user.membership_expires_at || null,
       needs_phone: !user.phone,
       permissions: permissionsFor(user.role),

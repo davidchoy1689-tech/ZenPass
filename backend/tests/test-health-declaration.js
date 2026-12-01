@@ -46,16 +46,29 @@ const ok = (c, m, x) =>
 
   console.log("🧪 健康聲明（Part Q）");
 
-  // 1) 75+ 冇揀模式 → 400
+  const noYes = [false, false, false, false, false, false, false];
+  const anyYes = [true, false, false, false, false, false, false];
+
+  // 0) 未做 PAR-Q → 400
   let r = await call(putProfile, { health_declared: true, birth_year: "1945" });
+  ok(r.status === 400 && r.body.code === "PARQ_REQUIRED", "未完成 PAR-Q → 400", r.body);
+
+  // 0b) PAR-Q 有「是」但未確認 → 400
+  r = await call(putProfile, { health_declared: true, birth_year: "1945", health_parq: { answers: anyYes } });
+  ok(r.status === 400 && r.body.code === "PARQ_CLEARANCE_REQUIRED", "PAR-Q 有『是』未確認 → 400", r.body);
+
+  // 1) 75+ 冇揀模式 → 400
+  r = await call(putProfile, { health_declared: true, birth_year: "1945", health_parq: { answers: noYes } });
   ok(r.status === 400 && r.body.code === "HEALTH_75_REQUIRED", "75+ 未揀醫生報告／自行申報 → 400", r.body);
 
   // 2) 選「自行申報」→ 成功
-  r = await call(putProfile, { health_declared: true, birth_year: "1945", health_75_mode: "self", health_75_note: "自行申報" });
+  r = await call(putProfile, { health_declared: true, birth_year: "1945", health_parq: { answers: noYes }, health_75_mode: "self", health_75_note: "自行申報" });
   ok(r.status === 200, "75+ 自行申報 → 200", r.body);
-  let row = db.prepare("SELECT health_declared,health_declared_at,health_75_mode,health_75_note FROM users WHERE id=?").get(uid);
+  let row = db.prepare("SELECT health_declared,health_declared_at,health_75_mode,health_75_note,health_parq_json FROM users WHERE id=?").get(uid);
   ok(Number(row.health_declared) === 1 && !!row.health_declared_at, "已記錄 health_declared + 時間");
   ok(row.health_75_mode === "self" && row.health_75_note === "自行申報", "已記錄 75+ 模式／備註", row);
+  const parq = JSON.parse(row.health_parq_json || "{}");
+  ok(parq.answers && parq.answers.length === 7 && parq.any_yes === false, "已記錄 PAR-Q 7 條答案", parq);
 
   // 3) /me → health_valid + 到期日 + is_age_75_plus
   r = await call(getMe, {});

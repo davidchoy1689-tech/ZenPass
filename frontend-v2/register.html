@@ -51,10 +51,9 @@
           </select>
           <input class="field" id="emName" placeholder="緊急聯絡人姓名（選填）" />
           <input class="field" id="emPhone" placeholder="緊急聯絡人電話（選填）" type="tel" inputmode="tel" />
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4">
-            <input type="checkbox" id="health" style="margin-top:3px" />
-            <span>我確認身體狀況適合參與運動課堂，並已閱讀及同意<a href="waiver.html" style="color:var(--brand-600)">免責聲明及參加者同意書</a>。</span>
-          </label>
+          <div class="muted" style="font-size:12px;line-height:1.5;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;padding:9px 11px">
+            📋 健康聲明（PAR-Q）需於首次預約前到<a href="profile.html" style="color:#0f766e;font-weight:700">個人資料</a>填寫，有效期 1 年；75 歲或以上須醫生報告或自行申報。
+          </div>
         </div>
       </details>
       <button class="btn btn-primary btn-block" id="go">註冊</button>
@@ -82,7 +81,7 @@
       const gender = document.getElementById("gender").value || "";
       const emergency_name = (document.getElementById("emName").value || "").trim();
       const emergency_phone = (document.getElementById("emPhone").value || "").trim();
-      const health_declared = document.getElementById("health").checked;
+      const health_declared = false; // 健康聲明（PAR-Q）改為註冊後到個人資料填寫
       const msg = document.getElementById("msg");
       if (!name || !email || !pw) { msg.textContent = "請填寫姓名、電郵和密碼"; return; }
       const digits = (phone || "").replace(/\D/g, "").replace(/^852/, "").replace(/^0/, "");
