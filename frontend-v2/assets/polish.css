@@ -202,29 +202,3 @@ img[loading="lazy"].zp-loaded { animation: none; background: none; }
   .monthbar button { min-height: 36px; padding: 0 10px; }
 }
 #audienceBar button { min-height: 40px; }
-
-/* ---------- ZenPass 品牌畫框（課程相片）2026-12-01 ---------- */
-.ex-cover, .dt-slide, .hot-cover { position: relative; }
-.ex-cover::before, .dt-slide::before, .hot-cover::before {
-  content: "";
-  position: absolute; inset: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 10px;
-  pointer-events: none;
-  z-index: 2;
-  box-shadow: inset 0 0 0 1px rgba(232, 73, 29, 0.10);
-}
-.ex-cover::after, .dt-slide::after, .hot-cover::after {
-  content: "禪流 ZenPass";
-  position: absolute; left: 10px; bottom: 8px;
-  z-index: 2; pointer-events: none;
-  font: 800 10px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
-  letter-spacing: 0.06em;
-  color: #fff;
-  padding-left: 7px;
-  border-left: 2.5px solid #e8491d;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-  opacity: 0.92;
-}
-.hot-cover::after { font-size: 9px; letter-spacing: 0.04em; left: 8px; bottom: 6px; }
-.hot-cover::before { inset: 4px; border-radius: 8px; }

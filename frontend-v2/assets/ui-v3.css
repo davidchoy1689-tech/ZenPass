@@ -395,3 +395,39 @@ a.btn-action:active {
   .btn-primary:hover, .btn-cta:hover, a.btn-action:hover { transform: none; }
   .btn-primary:active, .btn-cta:active, a.btn-action:active { transform: none; }
 }
+
+/* ---------- ZenPass 品牌畫框（課程相片）2026-12-01 ---------- */
+.ex-cover, .dt-slide, .hot-cover { position: relative; }
+.ex-cover::before, .dt-slide::before, .hot-cover::before {
+  content: "";
+  position: absolute; inset: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: inset 0 0 0 1px rgba(232, 73, 29, 0.10);
+}
+.ex-cover::after, .dt-slide::after, .hot-cover::after {
+  content: "禪流 ZenPass";
+  position: absolute; left: 10px; bottom: 8px;
+  z-index: 3; pointer-events: none;
+  font: 800 11px/1 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+  letter-spacing: 0.04em;
+  color: #fff;
+  padding-left: 13px;
+  background: radial-gradient(circle at 4px 50%, #e8491d 3.2px, rgba(232,73,29,0) 3.6px) no-repeat;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  opacity: 0.95;
+}
+.hot-cover::after { font-size: 9.5px; left: 8px; bottom: 6px; padding-left: 11px; background: radial-gradient(circle at 3px 50%, #e8491d 2.6px, rgba(232,73,29,0) 3px) no-repeat; }
+.hot-cover::before { inset: 4px; border-radius: 8px; }
+.sp-hero { position: relative; }
+.sp-hero::before {
+  content: "";
+  position: absolute; inset: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: inset 0 0 0 1px rgba(232, 73, 29, 0.10);
+}
