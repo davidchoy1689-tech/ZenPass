@@ -107,7 +107,12 @@
               ${Number(c.coach_starred) === 1 ? `<span class="badge-star-coach" title="已核實專業執照及教學資質">⭐ 星級</span>` : Number(c.coach_verified) === 1 ? `<span class="badge-verified-coach" title="已核實專業資質">✅ 已核實</span>` : ""}
               ${Number(c.rating) > 0 ? `<span style="color:#f59e0b">⭐ ${esc(c.rating)}</span>` : ""}</div>
             ${c.coach_headline ? `<div class="meta" style="color:#334155;font-weight:600">${esc(c.coach_headline)}</div>` : ""}
-            <div class="meta">${c.courses ? c.courses + " 個課程 · " : ""}${c.students ? c.students + " 位學生" : "新晉教練"}${c.coach_years ? " · " + esc(c.coach_years) + " 年經驗" : ""}${(c.districts || []).length ? " · 📍 " + esc((c.districts || []).slice(0, 2).join("、")) : ""}</div>
+            <div class="meta">${[
+              c.courses ? c.courses + " 個課程" : "",
+              c.students ? c.students + " 位學生" : "",
+              c.coach_years ? esc(c.coach_years) + " 年經驗" : "",
+              (c.districts || []).length ? "📍 " + esc((c.districts || []).slice(0, 2).join("、")) : "",
+            ].filter(Boolean).join(" · ") || "新晉教練"}</div>
             ${tags ? `<div class="zp-tags">${tags}</div>` : ""}
             ${c.bio ? `<div class="meta" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.bio)}</div>` : ""}
           </div>
