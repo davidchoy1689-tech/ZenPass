@@ -89,10 +89,14 @@
       selEl.innerHTML = `<option value="">全港</option>` + districts.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
 
       function card(c) {
-        const tags = (c.specialties || []).slice(0, 4).map((s) => `<span class="zp-tag">${esc(s)}</span>`).join("");
+        const langs = String(c.coach_languages || "").split(/[,、，/]/).map((x) => x.trim()).filter(Boolean);
+        const tags = (c.specialties || []).slice(0, 4)
+          .map((s) => `<span class="zp-tag">${esc(s)}</span>`)
+          .concat(langs.slice(0, 2).map((l) => `<span class="zp-tag" style="background:#eef2ff;color:#3730a3">🗣 ${esc(l)}</span>`))
+          .join("");
         const slug = String(c.coach_slug || "");
         // 優先公開教練專頁 /c/<slug>（SEO／分享友善）；冇 slug 才用舊頁
-        const href = slug
+        const href = slug && !slug.startsWith("demo-")
           ? "/c/" + encodeURIComponent(slug)
           : "coach-profile.html?id=" + encodeURIComponent(c.id);
         return `
@@ -102,7 +106,8 @@
             <div class="nm">${esc(c.name || "教練")}
               ${Number(c.coach_starred) === 1 ? `<span class="badge-star-coach" title="已核實專業執照及教學資質">⭐ 星級</span>` : Number(c.coach_verified) === 1 ? `<span class="badge-verified-coach" title="已核實專業資質">✅ 已核實</span>` : ""}
               ${Number(c.rating) > 0 ? `<span style="color:#f59e0b">⭐ ${esc(c.rating)}</span>` : ""}</div>
-            <div class="meta">${c.courses ? c.courses + " 個課程 · " : ""}${c.students ? c.students + " 位學生" : "新晉教練"}${(c.districts || []).length ? " · 📍 " + esc((c.districts || []).slice(0, 2).join("、")) : ""}</div>
+            ${c.coach_headline ? `<div class="meta" style="color:#334155;font-weight:600">${esc(c.coach_headline)}</div>` : ""}
+            <div class="meta">${c.courses ? c.courses + " 個課程 · " : ""}${c.students ? c.students + " 位學生" : "新晉教練"}${c.coach_years ? " · " + esc(c.coach_years) + " 年經驗" : ""}${(c.districts || []).length ? " · 📍 " + esc((c.districts || []).slice(0, 2).join("、")) : ""}</div>
             ${tags ? `<div class="zp-tags">${tags}</div>` : ""}
             ${c.bio ? `<div class="meta" style="margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.bio)}</div>` : ""}
           </div>

@@ -161,6 +161,7 @@ router.get("/list", (req, res) => {
     const HAS_CC2 = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coach_credentials'").get();
     const coaches = db.prepare(`
       SELECT u.id, u.name, u.coach_slug, u.avatar_url as avatar,
+        u.coach_headline, u.coach_years, u.coach_languages,
         COALESCE(cr.avg_rating, 0) as rating,
         COALESCE(cr.total_students, 0) as students,
         (SELECT COUNT(*) FROM classes c WHERE c.coach_id = u.id AND c.status = 'active') as courses,
