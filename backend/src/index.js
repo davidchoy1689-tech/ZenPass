@@ -1134,9 +1134,13 @@ try {
 // ===== 啟動 =====
 console.log("🛡️ CSRF protection enabled (Double Submit Cookie)");
 
-const server = app.listen(PORT, "0.0.0.0", () => {
+// HOST 可設定為 127.0.0.1，令 Node 只聽本機（由 nginx 反向代理），避免直接對公網開放
+const HOST = process.env.HOST || "0.0.0.0";
+
+const server = app.listen(PORT, HOST, () => {
   logger.info(`ZenPass 伺服器已啟動`, {
     port: PORT,
+    host: HOST,
     env: process.env.NODE_ENV || "development",
     cors: process.env.CORS_ORIGIN || "http://localhost:8080",
   });
