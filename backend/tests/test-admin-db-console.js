@@ -173,11 +173,22 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   ok(coachRow && coachRow.coach_verified === 1, "教練已核實欄");
   ok(coachRow && coachRow.email === "coach@dbc.hk", "super_admin 睇到完整 Email");
   ok(coachRow && coachRow.coach_slug === "coach-bing", "教練有 coach_slug（用嚟跳公開頁）", coachRow && coachRow.coach_slug);
+  ok(coachRow && coachRow.public_page === "/c/coach-bing", "已核實教練有 public_page", coachRow && coachRow.public_page);
+  // demo／測試帳號唔應該有公開頁（同 coach-profile 規則一致）
+  iu.run("r-demo", "陳志豪", "demo.coach1@zenpass.hk", "60001111", "coach", 0, 0, 0, 1, 1);
+  db.prepare("UPDATE users SET coach_slug='demo-coach1' WHERE id='r-demo'").run();
+  r = await get("/api/admin/db-roles/coach?q=" + encodeURIComponent("陳志豪"));
+  const demoRow = r.body.rows[0];
+  ok(demoRow && demoRow.public_page === "", "demo 教練冇公開頁（避免 404）", demoRow && demoRow.public_page);
 
   r = await get("/api/admin/db-roles/user?q=" + encodeURIComponent("學生甲"));
   const stuRow = r.body.rows[0];
   ok(stuRow && stuRow.bookings_count === 2, "學生附預約數 2", stuRow && stuRow.bookings_count);
   ok(stuRow && stuRow.attended_count === 1, "學生附出席數 1");
+  ok(stuRow && stuRow.guest_account === false, "正式學生唔係 guest");
+  iu.run("r-guest", "訪客甲", "guest+abc@guest.zenpass.local", "60002222", "user", 0, 0, 0, 0, 0);
+  r = await get("/api/admin/db-roles/user?q=" + encodeURIComponent("訪客甲"));
+  ok(r.body.rows[0] && r.body.rows[0].guest_account === true, "guest 帳號有標記（前端唔跳學生頁）");
 
   r = await get("/api/admin/db-roles/partner_owner");
   ok(r.body.rows.some((x) => x.id === "r-part" && x.venues_count === 0), "商戶附場地數");
@@ -215,7 +226,8 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   ok(page.includes("db-users/") && page.includes("/summary"), "用戶全景接線");
   ok(page.includes("roleCols"), "角色欄位設定");
   ok(page.includes("profileLink"), "姓名可跳專頁");
-  ok(page.includes('"/c/"'), "教練 → 公開專頁 /c/");
+  ok(page.includes("row.public_page"), "教練 → 用後端判定嘅公開專頁路徑");
+  ok(page.includes("admin-coaches.html"), "冇公開頁嘅教練 → 教練名冊");
   ok(page.includes("tab=students&q="), "學生 → 學生資料頁（帶搜尋）");
   ok(page.includes("profileOpen"), "個人全景有「開啟專頁」");
   const adm = fs.readFileSync(path.join(fe, "admin.html"), "utf8");

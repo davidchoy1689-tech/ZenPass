@@ -644,9 +644,10 @@
     }
 
     // 姓名 → 相關專頁（教練公開頁／學生檔案／商戶管理）
+    // 教練公開頁由後端判定（demo／測試帳號冇公開頁），避免跳去 404
     function profileLink(row, role) {
-      if (role === "coach" && row.coach_slug) return "/c/" + encodeURIComponent(row.coach_slug);
-      if (role === "user") return "admin.html?tab=students&q=" + encodeURIComponent(row.name || "");
+      if (role === "coach") return row.public_page || "admin-coaches.html";
+      if (role === "user") return row.guest_account ? "" : "admin.html?tab=students&q=" + encodeURIComponent(row.name || "");
       if (role.startsWith("partner_")) return "admin-ops.html";
       return "admin.html?tab=staff";
     }
@@ -698,6 +699,7 @@
               if (isName) {
                 const href = profileLink(row, ROLE);
                 const inner = v == null || v === "" ? '<span class="null">—</span>' : esc(v);
+                if (!href) return '<td title="' + esc(v == null ? "" : String(v)) + '">' + inner + "</td>";
                 return '<td title="' + esc(v == null ? "" : String(v)) + '"><a class="plink" href="' + esc(href) + '" target="_blank" rel="noopener" title="開啟專頁">' + inner + "</a></td>";
               }
               if (k === "coach_verified") v = v ? "✅" : "—";

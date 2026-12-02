@@ -912,11 +912,19 @@ router.get("/db-roles/:role", authenticateToken, requirePermission("system.db.vi
       .all(...params, limit, offset);
 
     const showContact = ["super_admin", "platform_manager"].includes(req.user && req.user.role);
+    // 公開專頁能否打開：同 coach-profile.getPublicProfile 同一套規則（排除 demo／測試帳號）
+    const publicOk = (r) => {
+      const email = String(r.email || "").toLowerCase();
+      const isTest = /e2e|\btest\b|demo/.test(email) || /測試|demo|e2e/i.test(String(r.name || ""));
+      return r.role === "coach" && Number(r.coach_verified) === 1 && !!r.coach_slug && !isTest;
+    };
     const out = rows.map((r) => ({
       ...r,
       email: showContact ? r.email : dbMaskEmail(r.email),
       phone: showContact ? r.phone : dbMaskPhone(r.phone),
       _masked: !showContact,
+      public_page: r.role === "coach" && publicOk(r) ? "/c/" + encodeURIComponent(r.coach_slug) : "",
+      guest_account: /guest\./i.test(String(r.email || "")),
     }));
 
     res.json({ success: true, role, label: (DB_ROLE_META[role] || {}).label || role, total, limit, offset, rows: out, masked: !showContact });
