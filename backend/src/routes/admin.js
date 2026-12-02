@@ -1040,6 +1040,41 @@ router.get("/db-users/:id/summary", authenticateToken, requirePermission("system
   }
 });
 
+// ===== 📑 年度審計報告（2026-12-03）=====
+router.get("/annual-report", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const { runAnnualReport } = require("../services/annual-report");
+    const year = parseInt(req.query.year, 10) || new Date().getFullYear();
+    if (year < 2020 || year > 2100) return res.status(400).json({ success: false, error: "年份無效" });
+    const report = runAnnualReport(getDb(), { year });
+    res.json({ success: true, report });
+  } catch (err) {
+    console.error("[ANNUAL-REPORT] 產生失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+router.get("/annual-report.csv", authenticateToken, requirePermission("finance.view"), (req, res) => {
+  try {
+    const { runAnnualReport } = require("../services/annual-report");
+    const year = parseInt(req.query.year, 10) || new Date().getFullYear();
+    const report = runAnnualReport(getDb(), { year });
+    const rows = report.trial_balance.rows;
+    const head = ["科目編號", "科目名稱", "本期借方", "本期貸方", "本期餘額", "累計借方", "累計貸方", "期末餘額"];
+    const csv =
+      "\uFEFF" + head.join(",") + "\n" +
+      rows.map((r) => [r.code, `"${String(r.name).replace(/"/g, '""')}"`, r.period_debit, r.period_credit, r.period_balance, r.closing_debit, r.closing_credit, r.closing_balance].join(",")).join("\n") +
+      "\n" +
+      ["合計", "", report.trial_balance.period_debit_total, report.trial_balance.period_credit_total, "", report.trial_balance.closing_debit_total, report.trial_balance.closing_credit_total, ""].join(",") +
+      "\n";
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="zenpass-trial-balance-${year}.csv"`);
+    res.send(csv);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ===== POST /api/admin/process-payouts =====
 router.post("/process-payouts", authenticateToken, requirePermission("finance.payout.process"), (req, res) => {
   try {

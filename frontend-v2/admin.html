@@ -157,6 +157,7 @@
       ["rolemx", "🛡️ 角色權限", "system", "users.view"],
       ["db", "🗄️ 資料庫", "system", "system.db.view"],
       ["dbconsole", "🧰 資料庫管理台", "system", "system.db.view"],
+      ["auditreport", "📑 年度審計報告", "system", "finance.view"],
       ["staff", "🔐 管理員帳號", "system", "users.role.write"],
       ["audit", "審計", "system", "system.audit.view"],
     ];
@@ -244,6 +245,7 @@
       $("tabs").innerHTML = inGroup.map(([k, l]) => `<button data-t="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("");
       document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
         if (b.dataset.t === "dbconsole") { location.href = "admin-db.html"; return; }
+        if (b.dataset.t === "auditreport") { location.href = "admin-audit-report.html"; return; }
         cur = b.dataset.t; renderTabs(); load();
       });
     }

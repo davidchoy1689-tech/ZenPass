@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <title>年度審計報告 · ZenPass</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    :root{--paper:#fff;--ink:#111;--muted:#555;--line:#d7dce3;--accent:#0b6b4f;}
+    *{box-sizing:border-box}
+    body{margin:0;background:#0b1220;color:#e8eef7;font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC",sans-serif}
+    .bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:rgba(10,18,32,.92);border-bottom:1px solid rgba(148,180,214,.2);backdrop-filter:blur(8px)}
+    .bar h1{font-size:15px;margin:0;flex:1;min-width:200px}
+    .btn{border:1px solid rgba(148,180,214,.35);background:rgba(255,255,255,.06);color:#dbe7f5;border-radius:999px;padding:8px 14px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-decoration:none}
+    .btn:hover{background:rgba(255,255,255,.12)}
+    .btn.primary{background:#12b76a;border-color:#12b76a;color:#04231a}
+    select{border:1px solid rgba(148,180,214,.35);background:#101a2b;color:#dbe7f5;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px}
+    .wrap{max-width:900px;margin:18px auto 40px;padding:0 14px}
+    .sheet{background:var(--paper);color:var(--ink);padding:38px 44px;border-radius:6px;box-shadow:0 20px 50px rgba(0,0,0,.45);margin-bottom:16px;font-size:12.5px;line-height:1.55}
+    .sheet h2{font-size:17px;margin:0 0 4px;letter-spacing:.02em}
+    .sheet h3{font-size:13px;margin:18px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+    .cover{text-align:center;padding:70px 44px 54px}
+    .cover .co{font-size:20px;font-weight:800;letter-spacing:.04em}
+    .cover .coen{font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.06em}
+    .cover .title{font-size:26px;font-weight:900;margin:38px 0 6px}
+    .cover .sub{color:var(--muted);font-size:13px}
+    .cover .period{margin-top:22px;font-size:15px;font-weight:700}
+    .cover .badge{display:inline-block;margin-top:26px;border:1.5px solid #b42318;color:#b42318;padding:4px 12px;border-radius:3px;font-size:11px;font-weight:900;letter-spacing:.18em}
+    .cover .meta{margin-top:34px;font-size:11.5px;color:var(--muted);line-height:1.8}
+    table.t{width:100%;border-collapse:collapse;margin:6px 0 2px;font-size:12px}
+    table.t th,table.t td{border-bottom:1px solid var(--line);padding:6px 4px;vertical-align:top}
+    table.t th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:#374151;text-align:left;border-bottom:1.5px solid #9aa4b2}
+    table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+    table.t tr.total td{border-top:1.5px solid #6b7280;border-bottom:3px double #6b7280;font-weight:800}
+    table.t tr.sub td{font-weight:700}
+    .indent{padding-left:14px !important}
+    .note{font-size:11px;color:var(--muted);margin-top:8px}
+    .flag{background:#fff7ed;border-left:3px solid #d97706;padding:8px 10px;font-size:11.5px;margin:8px 0}
+    .ok{background:#ecfdf5;border-left:3px solid #059669;padding:8px 10px;font-size:11.5px;margin:8px 0}
+    .bad{background:#fef2f2;border-left:3px solid #dc2626;padding:8px 10px;font-size:11.5px;margin:8px 0}
+    .sign{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:34px}
+    .sig{border-top:1px solid #6b7280;padding-top:6px;font-size:11px;color:var(--muted)}
+    .sig b{display:block;color:var(--ink);font-size:12px;margin-bottom:22px}
+    @page{size:A4;margin:16mm 14mm}
+    @media print{
+      body{background:#fff;color:#000}
+      .bar{display:none !important}
+      .wrap{max-width:none;margin:0;padding:0}
+      .sheet{box-shadow:none;border-radius:0;padding:0;margin:0 0 0;page-break-after:always}
+      .sheet:last-child{page-break-after:auto}
+      .cover{min-height:88vh;padding-top:60mm}
+      table.t{font-size:10.5px}
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1>📑 年度審計報告</h1>
+    <select id="year"></select>
+    <button class="btn primary" id="gen">生成報告</button>
+    <button class="btn" id="print">🖨️ 列印／存 PDF</button>
+    <button class="btn" id="csv">⬇️ 科目餘額 CSV</button>
+    <a class="btn" href="admin.html">← 後台</a>
+  </div>
+  <div class="wrap" id="out">
+    <div class="sheet"><h2>請撳「生成報告」</h2><div class="note">唯讀產生，不會修改任何資料。</div></div>
+  </div>
+
+  <script src="assets/zp-back.js?v=1" defer></script>
+  <script src="assets/api.js?v=20"></script>
+  <script src="assets/roles.js?v=3"></script>
+  <script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const money = (n) => "HK$" + (Number(n) || 0).toLocaleString("en-HK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = (n) => (Number(n) || 0).toLocaleString("en-HK", { maximumFractionDigits: 2 });
+    const dt = (s) => {
+      if (!s) return "";
+      try { return new Date(s).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" }); } catch (e) { return s; }
+    };
+
+    let REPORT = null;
+
+    function row(label, val, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : "") + "><td>" + label + '</td><td class="n">' + val + "</td></tr>";
+    }
+
+    function render(r) {
+      const tb = r.trial_balance || {};
+      const p = r.pnl || {};
+      const b = r.balance || {};
+      const cf = r.cashflow || {};
+      const ig = r.integrity || {};
+      const ex = r.exceptions || {};
+      const s = r.schedules || {};
+
+      const trialRows = (tb.rows || [])
+        .map(
+          (a) =>
+            "<tr><td>" + esc(a.code) + "</td><td>" + esc(a.name) + '</td><td class="n">' + num(a.period_debit) + '</td><td class="n">' + num(a.period_credit) + '</td><td class="n">' + num(a.closing_balance) + "</td></tr>",
+        )
+        .join("");
+
+      const monthlyRows = (r.monthly || [])
+        .map((m) => "<tr><td>" + esc(m.month) + '</td><td class="n">' + num(m.points) + '</td><td class="n">' + num(m.cash) + '</td><td class="n">' + num(m.total) + "</td></tr>")
+        .join("");
+
+      const sched = (title, arr, cols) => {
+        if (!arr || !arr.length) return "";
+        const head = cols.map((c) => '<th class="' + (c.n ? "n" : "") + '">' + esc(c.t) + "</th>").join("");
+        const body = arr
+          .map((x) => "<tr>" + cols.map((c) => '<td class="' + (c.n ? "n" : "") + '">' + esc(typeof c.f === "function" ? c.f(x) : x[c.k]) + "</td>").join("") + "</tr>")
+          .join("");
+        return "<h3>" + esc(title) + "</h3><table class=\"t\"><thead><tr>" + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+      };
+
+      const assets = (b.assets && b.assets.rows) || [];
+      const liabs = (b.liabilities && b.liabilities.rows) || [];
+
+      $("out").innerHTML =
+        // 封面
+        '<div class="sheet cover">' +
+        '<div class="co">' + esc(r.company.name_zh) + "</div>" +
+        '<div class="coen">' + esc(r.company.name_en) + "</div>" +
+        '<div class="title">年度財務報告</div>' +
+        '<div class="sub">Annual Financial Report · ' + esc(r.company.platform) + "</div>" +
+        '<div class="period">' + esc(r.period.label) + "</div>" +
+        '<div class="badge">未經審計 UNAUDITED</div>' +
+        '<div class="meta">貨幣單位：' + esc(r.currency) + "<br/>編製日期：" + esc(dt(r.prepared_at)) + "<br/>" + esc(r.basis) + "</div>" +
+        "</div>" +
+
+        // 損益表
+        '<div class="sheet"><h2>綜合損益表</h2><div class="note">Statement of Profit or Loss · ' + esc(r.period.label) + "</div>" +
+        '<table class="t"><tbody>' +
+        row("收入 — 點數消耗（Credits）", money(p.revenue_points)) +
+        row("收入 — 現金／Stripe 直接收款", money(p.revenue_cash)) +
+        row("收入總額", money(p.revenue_total), "total") +
+        row("平台收入（佣金）", money(p.platform_revenue)) +
+        row("教練成本", "(" + money(p.coach_cost) + ")") +
+        row("場地成本", "(" + money(p.venue_cost) + ")") +
+        row("退款", "(" + money(p.refunds) + ")") +
+        row("營運開支", "(" + money(p.opex) + ")") +
+        row("本期結果", money(p.net_result), "total") +
+        "</tbody></table>" +
+        '<div class="note">' + esc(p.note) + "</div></div>" +
+
+        // 財務狀況表
+        '<div class="sheet"><h2>財務狀況表</h2><div class="note">Statement of Financial Position · 期末（累計）</div>' +
+        "<h3>資產</h3><table class=\"t\"><tbody>" +
+        assets.map((a) => row(esc(a.code) + " " + esc(a.name), money(a.amount))).join("") +
+        row("資產總額", money(b.assets && b.assets.total), "total") +
+        "</tbody></table>" +
+        "<h3>負債</h3><table class=\"t\"><tbody>" +
+        liabs.map((a) => row(esc(a.code) + " " + esc(a.name), money(a.amount))).join("") +
+        row("負債總額（帳面）", money(b.liabilities && b.liabilities.total), "total") +
+        "</tbody></table>" +
+        '<div class="note">備忘：未用 Credits ' + num(b.liabilities && b.liabilities.credits_unused) + " cr（面值 " + money(b.liabilities && b.liabilities.credits_unused_value) + "）；其中非測試帳戶 " +
+        num(b.liabilities && b.liabilities.credits_real) + " cr（" + money(b.liabilities && b.liabilities.credits_real_value) + "）。通行卡 " +
+        num(b.liabilities && b.liabilities.passes_active) + " 張（未用 " + num(b.liabilities && b.liabilities.passes_remaining) + " 堂）。</div>" +
+        "<h3>權益</h3><table class=\"t\"><tbody>" + row("累計損益", money(b.equity), "total") + "</tbody></table>" +
+        '<div class="note">' + esc(b.note) + "</div></div>" +
+
+        // 現金流
+        '<div class="sheet"><h2>現金流量摘要</h2><div class="note">Cash Flow Summary</div><table class="t"><tbody>' +
+        row("期初現金", money(cf.opening)) +
+        row("本期現金流入", money(cf.inflow)) +
+        row("本期現金流出（出糧／退款）", "(" + money(cf.outflow) + ")") +
+        row("期末現金", money(cf.closing), "total") +
+        "</tbody></table></div>" +
+
+        // 科目餘額
+        '<div class="sheet"><h2>科目餘額表（Trial Balance）</h2><div class="note">' + esc(r.period.label) + "</div>" +
+        '<table class="t"><thead><tr><th>科目</th><th>名稱</th><th class="n">本期借方</th><th class="n">本期貸方</th><th class="n">期末餘額</th></tr></thead><tbody>' +
+        trialRows +
+        '<tr class="total"><td colspan="2">合計</td><td class="n">' + num(tb.period_debit_total) + '</td><td class="n">' + num(tb.period_credit_total) + '</td><td class="n">' + num(tb.closing_debit_total) + "</td></tr>" +
+        "</tbody></table>" +
+        (tb.balanced_period && tb.balanced_closing
+          ? '<div class="ok">✅ 借貸平衡：借方 ' + num(tb.closing_debit_total) + " ＝ 貸方 " + num(tb.closing_credit_total) + "</div>"
+          : '<div class="bad">❌ 借貸不平：差額 ' + num((tb.closing_debit_total || 0) - (tb.closing_credit_total || 0)) + "</div>") +
+        "</div>" +
+
+        // 月別收入
+        (monthlyRows
+          ? '<div class="sheet"><h2>月別收入</h2><table class="t"><thead><tr><th>月份</th><th class="n">點數</th><th class="n">現金</th><th class="n">合計</th></tr></thead><tbody>' + monthlyRows + "</tbody></table></div>"
+          : "") +
+
+        // 營運明細
+        '<div class="sheet"><h2>營運明細（審計憑證索引）</h2><div class="note">Supporting Schedules</div>' +
+        sched("預約", s.bookings, [
+          { t: "付款狀態", k: "payment_status" }, { t: "狀態", k: "status" },
+          { t: "筆數", n: 1, f: (x) => num(x.n) }, { t: "金額", n: 1, f: (x) => num(x.amt) },
+        ]) +
+        sched("增值單", s.topups, [
+          { t: "狀態", k: "status" }, { t: "筆數", n: 1, f: (x) => num(x.n) },
+          { t: "金額", n: 1, f: (x) => num(x.amt) }, { t: "Credits", n: 1, f: (x) => num(x.credits) },
+        ]) +
+        sched("教練收入", s.coach_earnings, [
+          { t: "狀態", k: "status" }, { t: "筆數", n: 1, f: (x) => num(x.n) },
+          { t: "毛額", n: 1, f: (x) => num(x.gross) }, { t: "淨額", n: 1, f: (x) => num(x.net) },
+        ]) +
+        sched("出糧", s.payouts, [
+          { t: "狀態", k: "status" }, { t: "筆數", n: 1, f: (x) => num(x.n) }, { t: "金額", n: 1, f: (x) => num(x.amt) },
+        ]) +
+        sched("退款", s.refunds, [
+          { t: "退款狀態", k: "refund_status" }, { t: "筆數", n: 1, f: (x) => num(x.n) }, { t: "金額", n: 1, f: (x) => num(x.amt) },
+        ]) +
+        "</div>" +
+
+        // 完整性 + 對數例外
+        '<div class="sheet"><h2>完整性檢查與對數例外</h2>' +
+        '<table class="t"><tbody>' +
+        row("Ledger 借貸平衡", ig.ledger_balanced ? "✅ 是" : "❌ 否（差 " + num(ig.diff) + "）") +
+        row("Ledger 記錄數", num(ig.counts && ig.counts.ledger)) +
+        row("預約記錄數", num(ig.counts && ig.counts.bookings)) +
+        row("審計日誌記錄數", num(ig.counts && ig.counts.audit_log)) +
+        "</tbody></table>" +
+        '<div class="note">對數例外：阻斷 ' + num(ex.block) + " ／ 提示 " + num(ex.advisory) + " ／ 已知 " + num(ex.info) + "</div>" +
+        ((ex.items || []).length
+          ? '<table class="t"><thead><tr><th>級別</th><th>項目</th><th>說明</th></tr></thead><tbody>' +
+            ex.items.slice(0, 12).map((f) => "<tr><td>" + esc(f.severity) + "</td><td>" + esc(f.code || "") + "</td><td>" + esc(f.message || "") + "</td></tr>").join("") +
+            "</tbody></table>"
+          : '<div class="ok">✅ 冇需要披露的對數例外</div>') +
+        "</div>" +
+
+        // 附註
+        '<div class="sheet"><h2>附註</h2>' +
+        "<h3>1. 編製基礎</h3><div>" + esc(r.basis) + "</div>" +
+        "<h3>2. 收入確認</h3><div>點數（Credits）於學員實際消耗時確認為收入；現金及 Stripe 收款於交易完成時入帳。未用點數以備忘方式披露，不確認為收入。</div>" +
+        "<h3>3. 關聯方及員工點數</h3><div>員工／測試帳戶的期初點數結餘屬內部調整，不視為對外負債；管理層應定期清理或轉列權益。</div>" +
+        "<h3>4. 或有事項</h3><div>已取消而未退款之預約、待核實之 FPS／PayMe 收款，已列於「營運明細」及對數例外，管理層需於期後跟進。</div>" +
+        "<h3>5. 期後事項</h3><div>本報告編製日期後之交易未反映在內。</div>" +
+        '<div class="sign"><div class="sig"><b>編製人（Prepared by）</b>姓名／職位／日期</div><div class="sig"><b>覆核人（Reviewed by）</b>姓名／職位／日期</div>' +
+        '<div class="sig"><b>董事簽署（Director）</b>簽名／日期</div><div class="sig"><b>會計師（Auditor）</b>事務所名稱／日期</div></div>' +
+        "</div>";
+    }
+
+    async function generate() {
+      const y = $("year").value;
+      $("out").innerHTML = '<div class="sheet"><h2>生成中…</h2></div>';
+      const r = await api.get("/admin/annual-report?year=" + encodeURIComponent(y));
+      if (!r.ok) {
+        $("out").innerHTML = '<div class="sheet"><h2>生成失敗</h2><div class="note">' + esc((r.data && r.data.error) || r.status) + "</div></div>";
+        return;
+      }
+      REPORT = r.data.report;
+      render(REPORT);
+    }
+
+    (async () => {
+      const me = await api.get("/users/me");
+      if (!me.ok) { location.href = "login.html?next=admin-audit-report.html"; return; }
+      const u = (me.data && (me.data.user || me.data)) || {};
+      if (!["super_admin", "platform_manager", "admin", "auditor"].includes(u.role)) {
+        $("out").innerHTML = '<div class="sheet"><h2>權限不足</h2></div>';
+        return;
+      }
+      const nowY = new Date().getFullYear();
+      const opts = [];
+      for (let y = 2026; y <= nowY; y++) opts.push(y);
+      $("year").innerHTML = opts.map((y) => '<option value="' + y + '">' + y + " 年度</option>").join("");
+      $("year").value = String(nowY);
+      $("gen").onclick = generate;
+      $("print").onclick = () => window.print();
+      $("csv").onclick = () => {
+        const y = $("year").value;
+        fetch("/api/admin/annual-report.csv?year=" + encodeURIComponent(y), {
+          headers: { Authorization: "***" + (localStorage.getItem("zenpass_token") || "") },
+          credentials: "include",
+        })
+          .then((res) => (res.ok ? res.blob() : Promise.reject(res.status)))
+          .then((blob) => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "zenpass-trial-balance-" + y + ".csv";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          })
+          .catch(() => alert("匯出失敗"));
+      };
+      await generate();
+    })();
+  </script>
+</body>
+</html>
