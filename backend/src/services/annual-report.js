@@ -113,18 +113,40 @@ function runAnnualReport(db, opts = {}) {
   const refunds = r2(acc("5000").period_debit - acc("5000").period_credit);
   const opex = r2(acc("6000").period_debit - acc("6000").period_credit);
 
+  // 平台屬「代理人（agent）」：只確認佣金收入；GMV 及教練／場地分成屬代收代付，不作收入／費用
   const pnl = {
+    gmv: r2(revenue_points + revenue_cash),
     revenue_points,
     revenue_cash,
-    revenue_total: r2(revenue_points + revenue_cash),
+    commission_revenue: platform_revenue,
     platform_revenue,
-    coach_cost,
-    venue_cost,
+    pass_through: { coach: coach_cost, venue: venue_cost, total: r2(coach_cost + venue_cost) },
     refunds,
     opex,
     net_result: r2(platform_revenue - opex - refunds),
-    note: "平台收入以 ledger 3000/3100 為準；教練及場地成本以 2001/2002 貸方為準。",
+    note:
+      "平台以代理人身分營運：收入只確認平台佣金（ledger 3000/3100）。交易總額（GMV）、教練及場地分成屬代收代付，於附註披露，不計入收入或成本。",
   };
+
+  // ── 2b. 上年度比較 ──────────────────────────────────
+  const priorRange = hkRange(year - 1);
+  const priorAgg = all(
+    `SELECT account_code, COALESCE(SUM(debit),0) d, COALESCE(SUM(credit),0) c
+       FROM ledger WHERE created_at>=? AND created_at<? GROUP BY account_code`,
+    priorRange.start,
+    priorRange.end,
+  );
+  const pa = (code) => priorAgg.find((x) => x.account_code === code) || { d: 0, c: 0 };
+  const prior_pnl = {
+    year: year - 1,
+    gmv: r2(pa("1200").d + pa("1100").d + pa("1000").d),
+    commission_revenue: r2(pa("3000").c - pa("3000").d + pa("3100").c - pa("3100").d),
+    pass_through: {
+      coach: r2(pa("2001").c - pa("2001").d),
+      venue: r2(pa("2002").c - pa("2002").d),
+    },
+  };
+  prior_pnl.pass_through.total = r2(prior_pnl.pass_through.coach + prior_pnl.pass_through.venue);
 
   // ── 3. 資產負債（期末累計）──────────────────────────
   const cash_accounts = trial.filter((a) => ["1000", "1100", "1200", "1300"].includes(a.code));
@@ -145,10 +167,20 @@ function runAnnualReport(db, opts = {}) {
     ? one(`SELECT COUNT(*) n, COALESCE(SUM(remaining_credits),0) r, COALESCE(SUM(price_paid),0) p FROM user_passes WHERE status='active'`)
     : {};
 
+  const cashOnly = trial.filter((a) => ["1000", "1100", "1300"].includes(a.code));
+  const assetsTotal = r2(cashOnly.reduce((s2, a) => s2 + a.closing_balance, 0));
+  const liabTotalBook = r2(liab_accounts.reduce((s2, a) => s2 + -a.closing_balance, 0));
+  const equityRecorded = r2(
+    -acc("3000").closing_balance - acc("3100").closing_balance - acc("6000").closing_balance - acc("5000").closing_balance,
+  );
+  const deferredAll = r2(credits_total * 10);
+  const deferredReal = r2(credits_real * 10);
+
   const balance = {
     assets: {
-      rows: cash_accounts.map((a) => ({ code: a.code, name: a.name, amount: a.closing_balance })),
-      total: r2(cash_accounts.reduce((s, a) => s + a.closing_balance, 0)),
+      rows: cashOnly.map((a) => ({ code: a.code, name: a.name, amount: a.closing_balance })),
+      total: assetsTotal,
+      clearing_1200: r2(acc("1200").closing_balance),
     },
     liabilities: {
       rows: liab_accounts.map((a) => ({ code: a.code, name: a.name, amount: r2(-a.closing_balance) })),
@@ -161,10 +193,18 @@ function runAnnualReport(db, opts = {}) {
       passes_remaining: Number(passRow.r || 0),
       passes_paid: r2(passRow.p || 0),
     },
-    equity: r2(
-      -acc("3000").closing_balance - acc("3100").closing_balance - acc("6000").closing_balance - acc("5000").closing_balance,
-    ),
-    note: "Credits 未用結餘按 1 credit = HK$10 備忘計值；只有非測試帳戶才視為對外負債。",
+    equity: equityRecorded,
+    equity_recorded: equityRecorded,
+    equity_proforma: r2(assetsTotal - liabTotalBook - deferredReal),
+    proforma: {
+      assets: assetsTotal,
+      liabilities_book: liabTotalBook,
+      deferred_credits: deferredReal,
+      deferred_credits_all: deferredAll,
+      equity: r2(assetsTotal - liabTotalBook - deferredReal),
+    },
+    note:
+      "帳面權益 = 累計佣金收入 − 開支。調整後權益把未用 Credits（非測試帳戶）視為預收負債一併扣除。1200 為點數結算科目，借方餘額代表已消耗點數，不作資產。",
   };
 
   // ── 4. 現金流摘要 ───────────────────────────────────
@@ -291,6 +331,7 @@ function runAnnualReport(db, opts = {}) {
     prepared_at: new Date().toISOString(),
     trial_balance: tb,
     pnl,
+    prior_pnl,
     balance,
     cashflow,
     monthly,

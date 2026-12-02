@@ -43,6 +43,9 @@
     .sign{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:34px}
     .sig{border-top:1px solid #6b7280;padding-top:6px;font-size:11px;color:var(--muted)}
     .sig b{display:block;color:var(--ink);font-size:12px;margin-bottom:22px}
+    .pfoot{margin-top:26px;padding-top:6px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:10px;color:#6b7280}
+    .toc{font-size:12.5px}
+    .toc div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dotted #d7dce3}
     @page{size:A4;margin:16mm 14mm}
     @media print{
       body{background:#fff;color:#000}
@@ -132,35 +135,50 @@
         '<div class="meta">貨幣單位：' + esc(r.currency) + "<br/>編製日期：" + esc(dt(r.prepared_at)) + "<br/>" + esc(r.basis) + "</div>" +
         "</div>" +
 
+        // 目錄
+        '<div class="sheet"><h2>目錄</h2><div class="note">Contents</div><div class="toc">' +
+        [
+          "1. 綜合損益表（含上年度比較）",
+          "2. 財務狀況表（帳面及調整後）",
+          "3. 現金流量摘要",
+          "4. 科目餘額表（Trial Balance）",
+          "5. 收入明細（月別）",
+          "6. 營運明細（審計憑證索引）",
+          "7. 完整性檢查與對數例外",
+          "8. 附註",
+        ].map((t, i) => "<div><span>" + esc(t) + "</span><span>" + (i + 2) + "</span></div>").join("") +
+        "</div></div>" +
+
         // 損益表
-        '<div class="sheet"><h2>綜合損益表</h2><div class="note">Statement of Profit or Loss · ' + esc(r.period.label) + "</div>" +
-        '<table class="t"><tbody>' +
-        row("收入 — 點數消耗（Credits）", money(p.revenue_points)) +
-        row("收入 — 現金／Stripe 直接收款", money(p.revenue_cash)) +
-        row("收入總額", money(p.revenue_total), "total") +
-        row("平台收入（佣金）", money(p.platform_revenue)) +
-        row("教練成本", "(" + money(p.coach_cost) + ")") +
-        row("場地成本", "(" + money(p.venue_cost) + ")") +
-        row("退款", "(" + money(p.refunds) + ")") +
-        row("營運開支", "(" + money(p.opex) + ")") +
-        row("本期結果", money(p.net_result), "total") +
+        '<div class="sheet"><h2>綜合損益表</h2><div class="note">Statement of Profit or Loss · ' + esc(r.period.label) + "（平台為代理人，只確認佣金收入）</div>" +
+        '<table class="t"><thead><tr><th>項目</th><th class="n">' + esc(String(r.period.year)) + '</th><th class="n">' + esc(String((r.prior_pnl && r.prior_pnl.year) || r.period.year - 1)) + "</th></tr></thead><tbody>" +
+        '<tr class="sub"><td>收入</td><td class="n"></td><td class="n"></td></tr>' +
+        '<tr><td class="indent">平台佣金收入</td><td class="n">' + money(p.commission_revenue) + '</td><td class="n">' + money(r.prior_pnl && r.prior_pnl.commission_revenue) + "</td></tr>" +
+        '<tr><td class="indent">其他收入</td><td class="n">HK$0.00</td><td class="n">HK$0.00</td></tr>' +
+        '<tr class="total"><td>收入總額</td><td class="n">' + money(p.commission_revenue) + '</td><td class="n">' + money(r.prior_pnl && r.prior_pnl.commission_revenue) + "</td></tr>" +
+        '<tr class="sub"><td>開支</td><td class="n"></td><td class="n"></td></tr>' +
+        '<tr><td class="indent">營運開支</td><td class="n">(' + money(p.opex) + ')</td><td class="n">(HK$0.00)</td></tr>' +
+        '<tr><td class="indent">退款（平台承擔）</td><td class="n">(' + money(p.refunds) + ')</td><td class="n">(HK$0.00)</td></tr>' +
+        '<tr class="total"><td>本期淨利</td><td class="n">' + money(p.net_result) + '</td><td class="n">' + money(r.prior_pnl && r.prior_pnl.commission_revenue) + "</td></tr>" +
         "</tbody></table>" +
-        '<div class="note">' + esc(p.note) + "</div></div>" +
+        '<div class="note">' + esc(p.note) + "</div>" +
+        '<div class="flag">備註：交易總額（GMV）' + money(p.gmv) + "（上年 " + money(r.prior_pnl && r.prior_pnl.gmv) + '）。教練分成 ' + money(p.pass_through && p.pass_through.coach) + "、場地分成 " + money(p.pass_through && p.pass_through.venue) +
+        " 屬代收代付，已直接付予服務提供者，不計入平台收入或成本。</div></div>" +
 
         // 財務狀況表
         '<div class="sheet"><h2>財務狀況表</h2><div class="note">Statement of Financial Position · 期末（累計）</div>' +
-        "<h3>資產</h3><table class=\"t\"><tbody>" +
-        assets.map((a) => row(esc(a.code) + " " + esc(a.name), money(a.amount))).join("") +
-        row("資產總額", money(b.assets && b.assets.total), "total") +
+        '<table class="t"><thead><tr><th>項目</th><th class="n">帳面</th><th class="n">調整後</th></tr></thead><tbody>' +
+        '<tr class="sub"><td>資產</td><td class="n"></td><td class="n"></td></tr>' +
+        assets.map((a) => '<tr><td class="indent">' + esc(a.code) + " " + esc(a.name) + '</td><td class="n">' + money(a.amount) + '</td><td class="n">' + money(a.amount) + "</td></tr>").join("") +
+        '<tr class="total"><td>資產總額</td><td class="n">' + money(b.assets && b.assets.total) + '</td><td class="n">' + money(b.proforma && b.proforma.assets) + "</td></tr>" +
+        '<tr class="sub"><td>負債</td><td class="n"></td><td class="n"></td></tr>' +
+        (liabs.length ? liabs.map((a) => '<tr><td class="indent">' + esc(a.code) + " " + esc(a.name) + '</td><td class="n">' + money(a.amount) + '</td><td class="n">' + money(a.amount) + "</td></tr>").join("") : "") +
+        '<tr><td class="indent">預收 Credits（非測試帳戶）</td><td class="n">備忘</td><td class="n">' + money(b.proforma && b.proforma.deferred_credits) + "</td></tr>" +
+        '<tr class="total"><td>負債總額</td><td class="n">' + money(b.liabilities && b.liabilities.total) + '</td><td class="n">' + money((b.proforma && b.proforma.liabilities_book) != null ? (b.proforma.liabilities_book + (b.proforma.deferred_credits || 0)) : 0) + "</td></tr>" +
+        '<tr class="sub"><td>權益</td><td class="n"></td><td class="n"></td></tr>' +
+        '<tr class="total"><td>累計損益（權益）</td><td class="n">' + money(b.equity_recorded) + '</td><td class="n">' + money(b.equity_proforma) + "</td></tr>" +
         "</tbody></table>" +
-        "<h3>負債</h3><table class=\"t\"><tbody>" +
-        liabs.map((a) => row(esc(a.code) + " " + esc(a.name), money(a.amount))).join("") +
-        row("負債總額（帳面）", money(b.liabilities && b.liabilities.total), "total") +
-        "</tbody></table>" +
-        '<div class="note">備忘：未用 Credits ' + num(b.liabilities && b.liabilities.credits_unused) + " cr（面值 " + money(b.liabilities && b.liabilities.credits_unused_value) + "）；其中非測試帳戶 " +
-        num(b.liabilities && b.liabilities.credits_real) + " cr（" + money(b.liabilities && b.liabilities.credits_real_value) + "）。通行卡 " +
-        num(b.liabilities && b.liabilities.passes_active) + " 張（未用 " + num(b.liabilities && b.liabilities.passes_remaining) + " 堂）。</div>" +
-        "<h3>權益</h3><table class=\"t\"><tbody>" + row("累計損益", money(b.equity), "total") + "</tbody></table>" +
+        '<div class="note">調整後＝把未用 Credits（非測試帳戶 ' + num(b.liabilities && b.liabilities.credits_real) + " cr）視為預收負債；帳面未計此項。1200 為點數結算科目（借方 " + money(b.assets && b.assets.clearing_1200) + "），不作資產列示。</div>" +
         '<div class="note">' + esc(b.note) + "</div></div>" +
 
         // 現金流
@@ -235,6 +253,15 @@
         '<div class="sign"><div class="sig"><b>編製人（Prepared by）</b>姓名／職位／日期</div><div class="sig"><b>覆核人（Reviewed by）</b>姓名／職位／日期</div>' +
         '<div class="sig"><b>董事簽署（Director）</b>簽名／日期</div><div class="sig"><b>會計師（Auditor）</b>事務所名稱／日期</div></div>' +
         "</div>";
+
+      // 頁尾：頁碼（每個 sheet 一頁）
+      const sheets = $("out").querySelectorAll(".sheet");
+      sheets.forEach((sh, i) => {
+        const f = document.createElement("div");
+        f.className = "pfoot";
+        f.innerHTML = "<span>ZenPass 禪流 · " + esc(r.company.name_zh) + " · 年度財務報告 " + esc(String(r.period.year)) + "</span><span>第 " + (i + 1) + " / " + sheets.length + " 頁</span>";
+        sh.appendChild(f);
+      });
     }
 
     async function generate() {

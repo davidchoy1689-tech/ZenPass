@@ -78,16 +78,24 @@ try {
   console.log("\n🧪 3. 損益");
   ok(r.pnl.revenue_points === 150, "點數收入 150", r.pnl.revenue_points);
   ok(r.pnl.revenue_cash === 140, "現金收入 140", r.pnl.revenue_cash);
-  ok(r.pnl.revenue_total === 290, "收入總額 290");
+  ok(r.pnl.gmv === 290, "GMV 290（備註用）", r.pnl.gmv);
   ok(r.pnl.platform_revenue === 65, "平台收入 65（30+35）", r.pnl.platform_revenue);
-  ok(r.pnl.coach_cost === 120, "教練成本 120");
-  ok(r.pnl.venue_cost === 105, "場地成本 105");
-  ok(r.pnl.net_result === 65, "本期結果 65", r.pnl.net_result);
+  ok(r.pnl.pass_through.coach === 120, "教練代收代付 120");
+  ok(r.pnl.pass_through.venue === 105, "場地代收代付 105");
+  ok(r.pnl.pass_through.total === 225, "代收代付合計 225");
+  ok(r.pnl.net_result === 65, "本期結果 = 佣金 65", r.pnl.net_result);
+  ok(r.pnl.commission_revenue === 65, "佣金收入 65");
 
   console.log("\n🧪 4. 負債備忘（Credits）");
   ok(r.balance.liabilities.credits_unused === 125, "未用 Credits 總數 125", r.balance.liabilities.credits_unused);
   ok(r.balance.liabilities.credits_real === 25, "非測試帳戶 25 cr", r.balance.liabilities.credits_real);
   ok(r.balance.liabilities.credits_real_value === 250, "真客負債 HK$250");
+  ok(r.balance.assets.clearing_1200 === 250, "1200 結算科目另列（不作資產）", r.balance.assets.clearing_1200);
+  ok(r.balance.equity_recorded === 85, "帳面權益 85（含上年 20）", r.balance.equity_recorded);
+  ok(r.balance.proforma && r.balance.proforma.deferred_credits === 250, "調整後：預收 Credits 250");
+  ok(r.balance.equity_proforma === 140 - 305 - 250, "調整後權益 = 資產−負債−預收", r.balance.equity_proforma);
+  ok(r.prior_pnl && r.prior_pnl.year === 2025, "有上年度比較");
+  ok(r.prior_pnl && r.prior_pnl.commission_revenue === 20, "上年佣金 20", r.prior_pnl && r.prior_pnl.commission_revenue);
 
   console.log("\n🧪 5. 現金流 + 月別");
   ok(r.cashflow.inflow === 140, "本期流入 140", r.cashflow.inflow);
@@ -148,6 +156,9 @@ try {
   ok(page.includes("/annual-report?year="), "接 API");
   ok(page.includes("annual-report.csv"), "CSV 匯出");
   ok(page.includes("編製人") && page.includes("覆核人") && page.includes("董事簽署"), "簽署欄");
+  ok(page.includes("代理人") && page.includes("代收代付"), "佣金收入／代收代付披露");
+  ok(page.includes("調整後") && page.includes("proforma"), "帳面 vs 調整後");
+  ok(page.includes("目錄") && page.includes("pfoot"), "目錄＋頁碼");
   ok(page.includes("trial_balance") && page.includes("pnl"), "有科目餘額同損益");
   const adm = fs.readFileSync(path.join(fe, "admin.html"), "utf8");
   ok(adm.includes("admin-audit-report.html"), "後台有入口");
