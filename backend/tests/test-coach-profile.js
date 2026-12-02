@@ -96,9 +96,11 @@ function call(handler, { params = {}, headers = {}, query = {} } = {}) {
   );
   db.prepare("INSERT INTO users (id,name,email,phone,role) VALUES (?,?,?,?,?)").run("stu-1", "陳大文", "s@x.com", "91111111", "user");
 
+  // 急救證書到期日用相對未來日期，避免測試隨時間失效（曾硬編 2026-12-01 到期）
+  const faExpiry = new Date(Date.now() + 300 * 86400000).toISOString().slice(0, 10);
   db.prepare(
     "INSERT INTO coach_credentials (id,user_id,license_type,license_no,license_expiry,first_aid_type,first_aid_expiry,is_starred,status,qualified_sports) VALUES (?,?,?,?,?,?,?,?,?,?)",
-  ).run("cred-1", "coach-a", "註冊教練", "AB123456789", "2027-03-31", "聖約翰急救證書", "2026-12-01", 1, "verified", '["molkky"]');
+  ).run("cred-1", "coach-a", "註冊教練", "AB123456789", "2027-03-31", "聖約翰急救證書", faExpiry, 1, "verified", '["molkky"]');
 
   db.prepare(
     "INSERT INTO classes (id,coach_id,title,category,duration,max_participants,price_hkd,status,district,venue_name,booking_open) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
