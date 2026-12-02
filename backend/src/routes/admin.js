@@ -813,6 +813,224 @@ router.get("/db/:table", authenticateToken, requirePermission("system.db.view"),
   }
 });
 
+// ===== 👥 角色資料檢視（2026-12-02）=====
+// 目的：用「人」做單位睇資料（教練／學生／商戶／管理員），唔使逐張表拼
+const DB_ROLE_META = {
+  user: { label: "學員", icon: "🎓" },
+  coach: { label: "教練", icon: "🧑‍🏫" },
+  partner_owner: { label: "商戶（東主）", icon: "🏟️" },
+  partner_admin: { label: "商戶（管理）", icon: "🏟️" },
+  partner_staff: { label: "商戶（職員）", icon: "🏟️" },
+  org_admin: { label: "機構／企業", icon: "🏢" },
+  admin: { label: "客服管理員", icon: "🛟" },
+  platform_manager: { label: "平台經理", icon: "🧭" },
+  platform_staff: { label: "平台職員", icon: "🧰" },
+  super_admin: { label: "超級管理員", icon: "👑" },
+  auditor: { label: "核數", icon: "🔍" },
+};
+
+function dbMaskPhone(v) {
+  const s = String(v == null ? "" : v);
+  if (s.length < 7) return s ? "••••" : "";
+  return s.slice(0, 4) + "•••" + s.slice(-2);
+}
+function dbMaskEmail(v) {
+  const s = String(v == null ? "" : v);
+  const at = s.indexOf("@");
+  if (at < 2) return s ? "••••" : "";
+  return s.slice(0, 2) + "•••" + s.slice(at);
+}
+
+// ----- GET /api/admin/db-roles — 角色概覽 -----
+router.get("/db-roles", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const rows = db.prepare("SELECT role, COUNT(*) AS c FROM users GROUP BY role ORDER BY c DESC").all();
+    const total = rows.reduce((a, r) => a + r.c, 0);
+    const roles = rows.map((r) => ({
+      role: r.role,
+      label: (DB_ROLE_META[r.role] || {}).label || r.role,
+      icon: (DB_ROLE_META[r.role] || {}).icon || "👤",
+      count: r.c,
+    }));
+    res.json({ success: true, total, roles });
+  } catch (err) {
+    console.error("[DB-ROLES] 概覽失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ----- GET /api/admin/db-roles/:role — 某角色成員（含角色專屬統計）-----
+router.get("/db-roles/:role", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const role = String(req.params.role || "");
+    if (!DB_ROLE_META[role] && !/^[a-z_]{2,32}$/.test(role)) {
+      return res.status(400).json({ success: false, error: "角色無效" });
+    }
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
+    const offset = Math.max(parseInt(req.query.offset) || 0, 0);
+    const q = String(req.query.q || "").trim().slice(0, 60);
+
+    let where = " WHERE role = ?";
+    const params = [role];
+    if (q) {
+      where += " AND (name LIKE ? OR email LIKE ? OR phone LIKE ?)";
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    }
+    const total = db.prepare(`SELECT COUNT(*) AS c FROM users${where}`).get(...params).c;
+
+    const selectExtras = {
+      coach: `,
+        (SELECT COUNT(*) FROM classes c WHERE c.coach_id = u.id) AS classes_count,
+        (SELECT COUNT(*) FROM class_schedules s JOIN classes c2 ON c2.id=s.class_id WHERE c2.coach_id=u.id AND s.start_time >= datetime('now')) AS upcoming_sessions,
+        (SELECT COUNT(*) FROM student_coach_affiliations a WHERE a.origin_coach_id=u.id AND a.status='active') AS students_count,
+        (SELECT COALESCE(SUM(net_amount),0) FROM coach_earnings e WHERE e.coach_id=u.id AND e.status!='void') AS earnings_total`,
+      user: `,
+        (SELECT COUNT(*) FROM bookings b WHERE b.user_id=u.id) AS bookings_count,
+        (SELECT COUNT(*) FROM bookings b2 WHERE b2.user_id=u.id AND b2.status IN ('attended','no_show')) AS attended_count,
+        (SELECT COALESCE(SUM(remaining_credits),0) FROM user_passes p WHERE p.user_id=u.id AND p.status='active') AS passes_remaining`,
+      partner_owner: `,
+        (SELECT COUNT(*) FROM partner_venues v WHERE v.owner_id=u.id OR v.user_id=u.id) AS venues_count,
+        (SELECT COUNT(*) FROM classes c3 WHERE c3.partner_id IN (SELECT id FROM partner_venues v2 WHERE v2.owner_id=u.id OR v2.user_id=u.id)) AS classes_count,
+        (SELECT COALESCE(SUM(total_revenue),0) FROM partner_venues v3 WHERE v3.owner_id=u.id OR v3.user_id=u.id) AS revenue_total`,
+      partner_admin: `, (SELECT COUNT(*) FROM partner_venues v WHERE v.user_id=u.id) AS venues_count`,
+      partner_staff: `, (SELECT COUNT(*) FROM partner_venues v WHERE v.user_id=u.id) AS venues_count`,
+    };
+    const extras = selectExtras[role] || "";
+
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.name, u.email, u.phone, u.role, u.created_at, u.last_visit,
+                u.credits, u.points, u.total_spent, u.total_visits,
+                u.is_coach, u.coach_verified, u.rating, u.wallet_balance, u.pending_payout,
+                u.membership_type, u.membership_expires_at, u.lead_source, u.referral_code${extras}
+         FROM users u${where}
+         ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
+      )
+      .all(...params, limit, offset);
+
+    const showContact = ["super_admin", "platform_manager"].includes(req.user && req.user.role);
+    const out = rows.map((r) => ({
+      ...r,
+      email: showContact ? r.email : dbMaskEmail(r.email),
+      phone: showContact ? r.phone : dbMaskPhone(r.phone),
+      _masked: !showContact,
+    }));
+
+    res.json({ success: true, role, label: (DB_ROLE_META[role] || {}).label || role, total, limit, offset, rows: out, masked: !showContact });
+  } catch (err) {
+    console.error("[DB-ROLES] 成員失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ----- GET /api/admin/db-users/:id/summary — 單一用戶全景 -----
+router.get("/db-users/:id/summary", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const u = db
+      .prepare(
+        `SELECT id,name,email,phone,role,created_at,last_visit,total_visits,total_spent,credits,points,
+                is_coach,coach_verified,rating,wallet_balance,pending_payout,membership_type,membership_expires_at,
+                lead_source,referral_code,commission_rate,notes
+         FROM users WHERE id=?`,
+      )
+      .get(req.params.id);
+    if (!u) return res.status(404).json({ success: false, error: "用戶不存在" });
+
+    // 逐表安全計數：舊 DB／精簡測試 DB 可能缺表，唔好成個請求 500
+    const countSafe = (sql, ...args) => {
+      try {
+        const row = db.prepare(sql).get(...args);
+        return row ? row.c : 0;
+      } catch (e) {
+        return 0;
+      }
+    };
+    const counts = {
+      bookings: countSafe("SELECT COUNT(*) c FROM bookings WHERE user_id=?", u.id),
+      attended: countSafe("SELECT COUNT(*) c FROM bookings WHERE user_id=? AND status='attended'", u.id),
+      credits_tx: countSafe("SELECT COUNT(*) c FROM credit_transactions WHERE user_id=?", u.id),
+      passes: countSafe("SELECT COUNT(*) c FROM user_passes WHERE user_id=?", u.id),
+      certificates: countSafe("SELECT COUNT(*) c FROM certificates WHERE user_id=?", u.id),
+    };
+
+    let coach = null;
+    try {
+      const c = db
+        .prepare(
+          `SELECT (SELECT COUNT(*) FROM classes WHERE coach_id=?) AS classes_count,
+                  (SELECT COUNT(*) FROM class_schedules s JOIN classes cl ON cl.id=s.class_id WHERE cl.coach_id=? AND s.start_time>=datetime('now')) AS upcoming,
+                  (SELECT COALESCE(SUM(net_amount),0) FROM coach_earnings WHERE coach_id=? AND status!='void') AS earnings_total,
+                  (SELECT COUNT(*) FROM student_coach_affiliations WHERE origin_coach_id=? AND status='active') AS students`,
+        )
+        .get(u.id, u.id, u.id, u.id);
+      if (c && (c.classes_count || c.students)) coach = c;
+    } catch (e) {
+      /* 表可能未存在 */
+    }
+
+    let venues = [];
+    try {
+      venues = db
+        .prepare("SELECT id,name,district,status,total_revenue,rating FROM partner_venues WHERE owner_id=? OR user_id=? LIMIT 20")
+        .all(u.id, u.id);
+    } catch (e) {
+      /* 忽略 */
+    }
+
+    const recent = { bookings: [], credits: [], earnings: [], passes: [] };
+    try {
+      recent.bookings = db
+        .prepare(
+          `SELECT b.id,b.status,b.payment_status,b.amount,b.created_at,cl.title
+           FROM bookings b LEFT JOIN classes cl ON cl.id=b.class_id
+           WHERE b.user_id=? ORDER BY b.created_at DESC LIMIT 8`,
+        )
+        .all(u.id);
+    } catch (e) {
+      /* 缺表時留空 */
+    }
+    try {
+      recent.credits = db
+        .prepare("SELECT type,credits,balance_after,description,created_at FROM credit_transactions WHERE user_id=? ORDER BY created_at DESC LIMIT 8")
+        .all(u.id);
+    } catch (e) {
+      /* 缺表時留空 */
+    }
+    try {
+      recent.earnings = db
+        .prepare("SELECT class_title,date,net_amount,status FROM coach_earnings WHERE coach_id=? ORDER BY date DESC LIMIT 8")
+        .all(u.id);
+    } catch (e) {
+      /* 忽略 */
+    }
+    try {
+      recent.passes = db
+        .prepare("SELECT id,pass_type,total_credits,remaining_credits,status,expires_at FROM user_passes WHERE user_id=? ORDER BY created_at DESC LIMIT 8")
+        .all(u.id);
+    } catch (e) {
+      /* 忽略 */
+    }
+
+    const showContact = ["super_admin", "platform_manager"].includes(req.user && req.user.role);
+    res.json({
+      success: true,
+      user: { ...u, email: showContact ? u.email : dbMaskEmail(u.email), phone: showContact ? u.phone : dbMaskPhone(u.phone) },
+      masked: !showContact,
+      counts,
+      coach,
+      venues,
+      recent,
+      role_label: (DB_ROLE_META[u.role] || {}).label || u.role,
+    });
+  } catch (err) {
+    console.error("[DB-ROLES] 用戶全景失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ===== POST /api/admin/process-payouts =====
 router.post("/process-payouts", authenticateToken, requirePermission("finance.payout.process"), (req, res) => {
   try {

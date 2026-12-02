@@ -140,7 +140,60 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   r = await get("/api/admin/db-meta/backups");
   ok(r.status === 200 && r.body.success && Array.isArray(r.body.backups), "回傳備份陣列（可為空）");
 
-  console.log("\n🧪 10. 前端接線");
+  console.log("\n🧪 10. 角色檢視（教練／學生／商戶）");
+  db.prepare("DELETE FROM users WHERE email LIKE '%@dbc.hk'").run();
+  const iu = db.prepare("INSERT INTO users (id,name,email,phone,role,credits,points,total_spent,is_coach,coach_verified,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))");
+  iu.run("r-stu", "學生甲", "stu@dbc.hk", "91234567", "user", 40, 120, 560, 0, 0);
+  iu.run("r-stu2", "學生乙", "stu2@dbc.hk", "98765432", "user", 10, 20, 140, 0, 0);
+  iu.run("r-coach", "教練丙", "coach@dbc.hk", "61112222", "coach", 0, 0, 0, 1, 1);
+  iu.run("r-part", "場地丁", "part@dbc.hk", "63334444", "partner_owner", 0, 0, 0, 0, 0);
+  db.prepare("INSERT INTO classes (id,coach_id,title,category,duration,max_participants,price_hkd,status,district,venue_name) VALUES ('dbc-cls','r-coach','測試班','伸展',60,8,120,'active','觀塘','測試場')").run();
+  db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('dbc-s1','dbc-cls',datetime('now','+1 day'),datetime('now','+1 day','+1 hour'),8,2,'available')").run();
+  db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('dbc-s2','dbc-cls',datetime('now','+2 day'),datetime('now','+2 day','+1 hour'),8,2,'available')").run();
+  db.prepare("INSERT INTO bookings (id,user_id,schedule_id,class_id,payment_type,payment_status,amount,status,created_at) VALUES ('dbc-bk1','r-stu','dbc-s1','dbc-cls','credits','paid',120,'attended',datetime('now'))").run();
+  db.prepare("INSERT INTO bookings (id,user_id,schedule_id,class_id,payment_type,payment_status,amount,status,created_at) VALUES ('dbc-bk2','r-stu','dbc-s2','dbc-cls','credits','paid',120,'confirmed',datetime('now'))").run();
+
+  global.__me = { id: "adm", role: "super_admin" };
+  r = await get("/api/admin/db-roles");
+  ok(r.status === 200 && r.body.total >= 4, "角色概覽有總數", r.body.total);
+  ok(r.body.roles.some((x) => x.role === "coach" && x.label === "教練"), "教練角色有中文標籤");
+  ok(r.body.roles.some((x) => x.role === "partner_owner" && /商戶/.test(x.label)), "商戶角色標籤");
+
+  r = await get("/api/admin/db-roles/coach?q=" + encodeURIComponent("教練丙"));
+  ok(r.status === 200 && r.body.total === 1, "搜尋教練命中 1");
+  const coachRow = r.body.rows[0];
+  ok(coachRow && coachRow.classes_count === 1, "教練附課程數", coachRow && coachRow.classes_count);
+  ok(coachRow && coachRow.coach_verified === 1, "教練已核實欄");
+  ok(coachRow && coachRow.email === "coach@dbc.hk", "super_admin 睇到完整 Email");
+
+  r = await get("/api/admin/db-roles/user?q=" + encodeURIComponent("學生甲"));
+  const stuRow = r.body.rows[0];
+  ok(stuRow && stuRow.bookings_count === 2, "學生附預約數 2", stuRow && stuRow.bookings_count);
+  ok(stuRow && stuRow.attended_count === 1, "學生附出席數 1");
+
+  r = await get("/api/admin/db-roles/partner_owner");
+  ok(r.body.rows.some((x) => x.id === "r-part" && x.venues_count === 0), "商戶附場地數");
+
+  // 非特權角色（auditor）睇到嘅聯絡資料要遮蔽
+  global.__me = { id: "aud", role: "auditor" };
+  r = await get("/api/admin/db-roles/user?q=" + encodeURIComponent("學生甲"));
+  ok(r.body.masked === true, "auditor 標記為遮蔽");
+  ok(r.body.rows[0].email.includes("•••"), "auditor Email 已遮蔽", r.body.rows[0].email);
+  ok(r.body.rows[0].phone.includes("•••"), "auditor 電話已遮蔽", r.body.rows[0].phone);
+
+  // 用戶全景
+  global.__me = { id: "adm", role: "super_admin" };
+  r = await get("/api/admin/db-users/r-stu/summary");
+  ok(r.status === 200 && r.body.counts.bookings === 2, "用戶全景：預約 2", r.body.counts && r.body.counts.bookings);
+  ok(r.body.recent.bookings.length === 2, "用戶全景：最近預約 2 筆");
+  ok(r.body.user.credits === 40, "用戶全景：credits 40");
+
+  r = await get("/api/admin/db-users/r-coach/summary");
+  ok(r.body.coach && r.body.coach.classes_count === 1, "教練全景有課程統計");
+  r = await get("/api/admin/db-users/nope/summary");
+  ok(r.status === 404, "不存在用戶 → 404");
+
+  console.log("\n🧪 11. 前端接線");
   const fe = path.join(__dirname, "../../frontend-v2");
   const page = fs.readFileSync(path.join(fe, "admin-db.html"), "utf8");
   ok(page.includes("setInterval") && page.includes("10000"), "10 秒自動更新");
@@ -150,6 +203,9 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   ok(page.includes("schemaModal"), "結構彈窗");
   ok(page.includes("filters"), "欄位篩選接線");
   ok(page.includes("ZPRoles.guardPage"), "有頁面守衛");
+  ok(page.includes("modeRoles") && page.includes("db-roles"), "角色檢視有接 API");
+  ok(page.includes("db-users/") && page.includes("/summary"), "用戶全景接線");
+  ok(page.includes("roleCols"), "角色欄位設定");
   const adm = fs.readFileSync(path.join(fe, "admin.html"), "utf8");
   ok(adm.includes("admin-db.html"), "後台有入口");
   ok(adm.includes("dbconsole"), "側欄有管理台選項");

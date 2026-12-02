@@ -104,6 +104,27 @@
       .side .card{max-height:260px}
       .scroll{max-height:none}
     }
+
+    /* ── 角色檢視 ─────────────────────────── */
+    .modes{display:flex;gap:6px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:999px;padding:3px}
+    .modes button{all:unset;cursor:pointer;font-size:12px;font-weight:800;color:#9FB6CC;padding:6px 12px;border-radius:999px}
+    .modes button.on{background:rgba(52,211,153,.16);color:#A7F3D0;box-shadow:inset 0 0 0 1px rgba(52,211,153,.35)}
+    .roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;padding:14px}
+    .rolecard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:13px;cursor:pointer;transition:.16s}
+    .rolecard:hover{border-color:rgba(52,211,153,.4);transform:translateY(-1px)}
+    .rolecard.on{border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.10)}
+    .rolecard .ri{font-size:20px}
+    .rolecard .rl{font-size:12.5px;font-weight:800;margin-top:6px}
+    .rolecard .rc{font-size:22px;font-weight:900;color:#A7F3D0;font-variant-numeric:tabular-nums}
+    .rolecard .rs{font-size:10.5px;color:#6C819A;font-weight:700}
+    .sumgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}
+    .sumcell{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+    .sumcell .k{font-size:10.5px;color:#8CA3BC;font-weight:800}
+    .sumcell .v{font-size:17px;font-weight:900;margin-top:2px;font-variant-numeric:tabular-nums}
+    .sec{margin-top:12px}
+    .sec h4{margin:0 0 6px;font-size:12.5px;color:#B9CBE0}
+    .mini2{font-size:11.5px;color:#9FB6CC;padding:5px 8px;border-bottom:1px solid rgba(148,180,214,.08);display:flex;gap:8px}
+    .mini2 span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   </style>
 </head>
 <body>
@@ -114,6 +135,7 @@
       <span class="chip" id="mRows">— 行</span>
       <span class="chip" id="mSize">—</span>
       <span class="chip" id="mJournal">—</span>
+      <div class="modes"><button class="on" id="modeTables">🗂️ 資料表</button><button id="modeRoles">👥 角色</button></div>
       <button class="btn on" id="autoBtn"><span class="dot" id="autoDot"></span> 自動更新 10s</button>
       <button class="btn" id="refBtn">🔄 立即更新</button>
       <a class="btn" href="admin.html">← 後台</a>
@@ -546,10 +568,209 @@
       if (on) {
         timer = setInterval(() => {
           if (document.hidden) return;
+          if (MODE === "roles") return; // 角色檢視用「立即更新」避免打斷閱讀
           if (TABLE) loadTable();
           else loadTables();
         }, 10000);
       }
+    }
+
+    // ===== 角色檢視 =====
+    let MODE = "tables";
+    let ROLE = "";
+    let RQ = "";
+    let ROFFSET = 0;
+    let RROLES = [];
+
+    function setMode(m) {
+      MODE = m;
+      $("modeTables").classList.toggle("on", m === "tables");
+      $("modeRoles").classList.toggle("on", m === "roles");
+      document.querySelector(".layout").style.gridTemplateColumns = m === "tables" ? "262px 1fr" : "1fr";
+      document.querySelector(".side").style.display = m === "tables" ? "" : "none";
+      $("autoBtn").style.display = m === "tables" ? "" : "none";
+      if (m === "roles") renderRoles();
+      else {
+        if (TABLE && !$("grid")) shell();
+        if (TABLE) loadTable();
+        else renderPickTable();
+      }
+    }
+
+    function renderPickTable() {
+      $("main").innerHTML =
+        '<div class="card"><div class="empty"><div class="big">🗂️</div><div>左邊揀一張表開始</div>' +
+        '<div style="font-size:12px;margin-top:6px;color:#6C819A">或者切去「👥 角色」睇人</div></div></div>';
+    }
+
+    async function renderRoles() {
+      $("main").innerHTML = '<div class="card"><div class="pad" style="padding:16px;color:#8CA3BC">載入角色…</div></div>';
+      const r = await api.get("/admin/db-roles");
+      if (!r.ok) {
+        $("main").innerHTML = '<div class="card"><div class="err">載入失敗：' + esc((r.data && r.data.error) || r.status) + "</div></div>";
+        return;
+      }
+      RROLES = (r.data && r.data.roles) || [];
+      const cards = RROLES.map(
+        (x) =>
+          '<div class="rolecard' + (ROLE === x.role ? " on" : "") + '" data-role="' + esc(x.role) + '">' +
+          '<div class="ri">' + (x.icon || "👤") + '</div><div class="rc">' + fmtNum(x.count) + '</div><div class="rl">' + esc(x.label) + '</div><div class="rs">' + esc(x.role) + "</div></div>",
+      ).join("");
+      $("main").innerHTML =
+        '<div class="card" style="margin-bottom:12px"><div class="thead"><h2>👥 角色總覽</h2><span class="sub">' +
+        fmtNum(RROLES.reduce((a, x) => a + x.count, 0)) + ' 個帳號</span><span style="flex:1"></span>' +
+        '<input type="search" id="rq" placeholder="🔍 姓名／電話／Email" style="width:210px" value="' + esc(RQ) + '" /></div>' +
+        '<div class="roles" id="roleCards">' + cards + "</div></div>" +
+        '<div id="roleDetail"></div>';
+      $("rq").oninput = (e) => {
+        RQ = e.target.value.trim();
+        clearTimeout(window.__rqt);
+        window.__rqt = setTimeout(() => {
+          ROFFSET = 0;
+          if (ROLE) loadRole();
+        }, 350);
+      };
+      $("roleCards").querySelectorAll("[data-role]").forEach((el) => {
+        el.onclick = () => {
+          ROLE = el.dataset.role;
+          ROFFSET = 0;
+          renderRoles();
+        };
+      });
+      if (ROLE) loadRole();
+    }
+
+    function roleCols(role) {
+      if (role === "coach")
+        return [
+          ["name", "姓名"], ["email", "Email"], ["phone", "電話"], ["coach_verified", "已核實"],
+          ["classes_count", "課程"], ["upcoming_sessions", "未來班"], ["students_count", "學生"],
+          ["earnings_total", "累計收入"], ["rating", "評分"],
+        ];
+      if (role === "user")
+        return [
+          ["name", "姓名"], ["email", "Email"], ["phone", "電話"], ["credits", "Credits"],
+          ["bookings_count", "預約"], ["attended_count", "出席"], ["passes_remaining", "通行卡堂數"],
+          ["total_spent", "消費"], ["created_at", "註冊"],
+        ];
+      if (role.startsWith("partner_"))
+        return [
+          ["name", "名稱"], ["email", "Email"], ["phone", "電話"], ["venues_count", "場地"],
+          ["classes_count", "課程"], ["revenue_total", "場地收入"], ["created_at", "加入"],
+        ];
+      return [["name", "姓名"], ["email", "Email"], ["phone", "電話"], ["role", "角色"], ["created_at", "建立"], ["last_visit", "最近登入"]];
+    }
+
+    async function loadRole() {
+      const box = $("roleDetail");
+      if (!box) return;
+      box.innerHTML = '<div class="card"><div class="pad" style="padding:16px;color:#8CA3BC">載入中…</div></div>';
+      const p = new URLSearchParams();
+      p.set("limit", 50);
+      p.set("offset", ROFFSET);
+      if (RQ) p.set("q", RQ);
+      const r = await api.get("/admin/db-roles/" + encodeURIComponent(ROLE) + "?" + p.toString());
+      if (!r.ok) {
+        box.innerHTML = '<div class="card"><div class="err">' + esc((r.data && r.data.error) || "載入失敗") + "</div></div>";
+        return;
+      }
+      const d = r.data || {};
+      const cols = roleCols(ROLE);
+      const rows = d.rows || [];
+      const head = cols.map(([k, l]) => "<th>" + esc(l) + "</th>").join("");
+      const body = rows
+        .map((row, i) => {
+          const tds = cols
+            .map(([k]) => {
+              let v = row[k];
+              if (k === "coach_verified") v = v ? "✅" : "—";
+              else if (k === "created_at" || k === "last_visit") v = v ? String(v).slice(0, 16) : "—";
+              else if (k === "earnings_total" || k === "revenue_total" || k === "total_spent") v = "HK$" + Math.round(Number(v) || 0).toLocaleString("en-HK");
+              else if (k === "rating") v = v ? Number(v).toFixed(1) + "★" : "—";
+              else if (k === "phone") v = row._masked ? String(v || "") : String(v || "");
+              return '<td title="' + esc(v == null ? "" : String(v)) + '">' + (v == null || v === "" ? '<span class="null">—</span>' : esc(v)) + "</td>";
+            })
+            .join("");
+          return '<tr data-user="' + esc(row.id) + '">' + tds + "</tr>";
+        })
+        .join("");
+      box.innerHTML =
+        '<div class="card"><div class="thead"><h2>' + esc(d.label || ROLE) + '</h2><span class="sub">' + fmtNum(d.total) +
+        " 位" + (d.masked ? " · 聯絡資料部分遮蔽" : "") + '</span><span style="flex:1"></span>' +
+        '<button class="btn" id="rPrev">← 上一頁</button><button class="btn" id="rNext">下一頁 →</button></div>' +
+        (rows.length
+          ? '<div class="scroll" style="max-height:calc(100vh - 420px)"><table class="data"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table></div>"
+          : '<div class="empty">冇資料</div>') +
+        '<div class="pager"><span>第 ' + (Math.floor(ROFFSET / 50) + 1) + " / " + Math.max(1, Math.ceil((d.total || 0) / 50)) + " 頁</span></div></div>";
+      box.querySelectorAll("tr[data-user]").forEach((tr) => {
+        tr.onclick = () => openUser(tr.dataset.user);
+      });
+      $("rPrev").onclick = () => {
+        ROFFSET = Math.max(0, ROFFSET - 50);
+        loadRole();
+      };
+      $("rNext").onclick = () => {
+        if (ROFFSET + 50 < (d.total || 0)) {
+          ROFFSET += 50;
+          loadRole();
+        }
+      };
+    }
+
+    async function openUser(id) {
+      const r = await api.get("/admin/db-users/" + encodeURIComponent(id) + "/summary");
+      if (!r.ok) return toast("讀取失敗");
+      const d = r.data || {};
+      const u = d.user || {};
+      const c = d.counts || {};
+      const cell = (k, v) => '<div class="sumcell"><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>";
+      const coachHtml = d.coach
+        ? '<div class="sec"><h4>🧑‍🏫 教練數據</h4><div class="sumgrid">' +
+          cell("課程", fmtNum(d.coach.classes_count)) + cell("未來班次", fmtNum(d.coach.upcoming)) +
+          cell("學生", fmtNum(d.coach.students)) + cell("累計收入", "HK$" + Math.round(Number(d.coach.earnings_total) || 0).toLocaleString("en-HK")) +
+          "</div></div>"
+        : "";
+      const venueHtml = (d.venues || []).length
+        ? '<div class="sec"><h4>🏟️ 場地</h4>' +
+          d.venues.map((v) => '<div class="mini2"><span>' + esc(v.name) + " · " + esc(v.district || "") + "</span><span>" + esc(v.status || "") + "</span></div>").join("") +
+          "</div>"
+        : "";
+      const listBook = (d.recent && d.recent.bookings) || [];
+      const listCred = (d.recent && d.recent.credits) || [];
+      const listEarn = (d.recent && d.recent.earnings) || [];
+      const listPass = (d.recent && d.recent.passes) || [];
+      const secList = (title, arr, fmt) =>
+        arr.length ? '<div class="sec"><h4>' + title + "</h4>" + arr.map(fmt).join("") + "</div>" : "";
+
+      $("schemaTitle").textContent = (u.name || "用戶") + " · " + (d.role_label || u.role || "");
+      $("schemaBody").innerHTML =
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
+        '<span class="chip">' + esc(u.role || "") + "</span>" +
+        '<span class="chip">' + esc(u.email || "") + "</span>" +
+        '<span class="chip">' + esc(u.phone || "") + "</span>" +
+        (d.masked ? '<span class="chip">部分遮蔽</span>' : "") +
+        "</div>" +
+        '<div class="sumgrid">' +
+        cell("Credits", fmtNum(u.credits)) + cell("積分", fmtNum(u.points)) +
+        cell("預約", fmtNum(c.bookings)) + cell("出席", fmtNum(c.attended)) +
+        cell("通行卡", fmtNum(c.passes)) + cell("證書", fmtNum(c.certificates)) +
+        cell("消費", "HK$" + Math.round(Number(u.total_spent) || 0).toLocaleString("en-HK")) +
+        cell("錢包", "HK$" + Math.round(Number(u.wallet_balance) || 0).toLocaleString("en-HK")) +
+        "</div>" +
+        coachHtml + venueHtml +
+        secList("🧾 最近預約", listBook, (b) =>
+          '<div class="mini2"><span>' + esc(b.title || b.id.slice(0, 8)) + '</span><span>' + esc(b.status) + '</span><span>HK$' + Math.round(Number(b.amount) || 0) + "</span></div>",
+        ) +
+        secList("💳 最近 Credits", listCred, (x) =>
+          '<div class="mini2"><span>' + esc(x.description || x.type) + "</span><span>" + (x.credits > 0 ? "+" : "") + fmtNum(x.credits) + "</span><span>餘 " + fmtNum(x.balance_after) + "</span></div>",
+        ) +
+        secList("💰 最近收入", listEarn, (e) =>
+          '<div class="mini2"><span>' + esc(e.class_title || "") + " · " + esc(e.date || "") + "</span><span>HK$" + Math.round(Number(e.net_amount) || 0) + "</span></div>",
+        ) +
+        secList("🎟️ 通行卡", listPass, (x) =>
+          '<div class="mini2"><span>' + esc(x.pass_type || "") + "</span><span>剩 " + fmtNum(x.remaining_credits) + "/" + fmtNum(x.total_credits) + "</span><span>" + esc(x.status) + "</span></div>",
+        );
+      $("schemaModal").classList.add("on");
     }
 
     (async () => {
@@ -564,8 +785,15 @@
       }
 
       $("tblSearch").oninput = renderTables;
+      $("modeTables").onclick = () => setMode("tables");
+      $("modeRoles").onclick = () => setMode("roles");
       $("autoBtn").onclick = () => setAuto(!AUTO);
       $("refBtn").onclick = async () => {
+        if (MODE === "roles") {
+          await renderRoles();
+          toast("已更新");
+          return;
+        }
         await loadTables();
         if (TABLE) await loadTable();
         toast("已更新");
