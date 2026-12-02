@@ -1040,6 +1040,25 @@ router.get("/db-users/:id/summary", authenticateToken, requirePermission("system
   }
 });
 
+// ===== 📊 每日營運摘要（2026-12-03）=====
+// 本機 cron／scheduler 可直接讀（唔需要 token）；外部必須 admin
+function digestOrLocal(req, res, next) {
+  const ip = String(req.ip || "").replace("::ffff:", "");
+  if (ip === "127.0.0.1" || ip === "::1") return next();
+  authenticateToken(req, res, () => requireAdmin(req, res, next));
+}
+
+router.get("/daily-digest", digestOrLocal, (req, res) => {
+  try {
+    const { runDailyDigest } = require("../services/daily-digest");
+    const d = runDailyDigest(getDb(), { date: req.query.date });
+    res.json({ success: true, digest: d });
+  } catch (err) {
+    console.error("[DIGEST] 失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ===== 📑 年度審計報告（2026-12-03）=====
 router.get("/annual-report", authenticateToken, requirePermission("finance.view"), (req, res) => {
   try {
