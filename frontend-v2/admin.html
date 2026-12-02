@@ -156,6 +156,7 @@
       ["selfcheck", "🧪 系統自檢", "system", "system.audit.view"],
       ["rolemx", "🛡️ 角色權限", "system", "users.view"],
       ["db", "🗄️ 資料庫", "system", "system.db.view"],
+      ["dbconsole", "🧰 資料庫管理台", "system", "system.db.view"],
       ["staff", "🔐 管理員帳號", "system", "users.role.write"],
       ["audit", "審計", "system", "system.audit.view"],
     ];
@@ -241,7 +242,10 @@
       const inGroup = tabs.filter((t) => t[2] === curGroup);
       if (inGroup.length && !inGroup.some((t) => t[0] === cur)) { cur = inGroup[0][0]; }
       $("tabs").innerHTML = inGroup.map(([k, l]) => `<button data-t="${k}" class="${cur === k ? "on" : ""}">${l}</button>`).join("");
-      document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => { cur = b.dataset.t; renderTabs(); load(); });
+      document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+        if (b.dataset.t === "dbconsole") { location.href = "admin-db.html"; return; }
+        cur = b.dataset.t; renderTabs(); load();
+      });
     }
 
     async function loadPerms() {
@@ -1296,6 +1300,7 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <div style="font-size:15px;font-weight:800;margin-bottom:4px">🗄️ 資料庫（唯讀）</div>
           <div class="kv" style="margin-bottom:8px">共 ${tables.length} 張表。只可以睇，唔可以改／刪（金錢紀錄一律經既有流程同 audit）。密碼、Token、銀行帳號等敏感欄會遮蔽。</div>
+          <a class="btn" href="admin-db.html" style="display:inline-block;margin-bottom:10px">🧰 開啟完整管理台（排序／搜尋／篩選／CSV／結構）</a>
           <input class="ef" id="dbSearch" placeholder="🔍 搵表名…" />
           <div class="kv" id="dbTableInfo" style="margin-top:8px"></div>
         </div></div>

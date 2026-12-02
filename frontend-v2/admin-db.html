@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050B18" />
+  <meta name="robots" content="noindex" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <title>資料庫管理台 · ZenPass</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    :root{
+      --bg:#050A14; --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.065);
+      --line:rgba(148,180,214,.16); --line2:rgba(148,180,214,.30);
+      --ink:#EAF2FB; --dim:#8CA3BC; --dim2:#6C819A;
+      --g:#34D399; --amber:#F5C451; --red:#FB7185; --blue:#5FA8FF; --purple:#A78BFA;
+      --r:18px; --r2:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{background:var(--bg)}
+    body{
+      margin:0;min-height:100vh;color:var(--ink);
+      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang HK","Noto Sans TC",sans-serif;
+      font-feature-settings:"tnum" 1;
+      background:
+        radial-gradient(1000px 620px at 6% -14%, rgba(16,185,129,.18), transparent 60%),
+        radial-gradient(900px 560px at 102% 2%, rgba(95,168,255,.13), transparent 62%),
+        linear-gradient(180deg,#060C17 0%,#050A14 60%,#04070F 100%);
+      background-attachment:fixed;
+      -webkit-font-smoothing:antialiased;
+    }
+    .wrap{max-width:1500px;margin:0 auto;padding:18px 14px 40px}
+    .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    .top h1{font-size:18px;margin:0;font-weight:900;letter-spacing:-.02em;flex:1;min-width:200px}
+    .top h1 small{display:block;font-size:11px;color:var(--dim2);font-weight:700;margin-top:4px}
+    .chip{font-size:11.5px;font-weight:800;color:#BBD0E5;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 11px;white-space:nowrap}
+    .chip b{color:#EAF2FB}
+    .btn{border:1px solid var(--line);background:rgba(255,255,255,.045);color:#D7E4F2;border-radius:999px;font:inherit;font-size:12px;font-weight:800;padding:8px 13px;cursor:pointer;text-decoration:none;transition:.18s;white-space:nowrap}
+    .btn:hover{border-color:var(--line2);background:rgba(255,255,255,.08)}
+    .btn.on{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#A7F3D0}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .layout{display:grid;grid-template-columns:262px 1fr;gap:14px;align-items:start}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+    .side{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:10px}
+    .side .card{flex:1;min-height:0;display:flex;flex-direction:column}
+    .pad{padding:10px}
+    input[type=search],input[type=text],select{
+      width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);
+      border-radius:10px;padding:9px 11px;font:inherit;font-size:13px;outline:none
+    }
+    input:focus,select:focus{border-color:rgba(52,211,153,.5)}
+    .tbl-list{overflow:auto;padding:4px 6px 8px}
+    .trow{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;cursor:pointer;font-size:12.5px}
+    .trow:hover{background:rgba(255,255,255,.05)}
+    .trow.on{background:rgba(52,211,153,.14);box-shadow:inset 0 0 0 1px rgba(52,211,153,.3)}
+    .trow .tn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+    .trow .tc{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+    .trow.on .tn{color:#A7F3D0}
+    .main{min-width:0}
+    .thead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+    .thead h2{margin:0;font-size:15px;font-weight:900;letter-spacing:-.01em}
+    .thead .sub{font-size:11.5px;color:var(--dim);font-weight:700}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+    .toolbar .grow{flex:1;min-width:180px}
+    .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+    .fchip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:#FDE68A;background:rgba(245,196,81,.12);border:1px solid rgba(245,196,81,.35);border-radius:999px;padding:4px 9px}
+    .fchip button{all:unset;cursor:pointer;color:#FDE68A;font-weight:900;opacity:.8}
+    .fchip button:hover{opacity:1}
+    .scroll{overflow:auto;max-height:calc(100vh - 330px)}
+    table.data{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+    table.data th{
+      position:sticky;top:0;z-index:2;background:#0B1424;text-align:left;font-size:11.5px;font-weight:800;
+      color:#9FB6CC;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none
+    }
+    table.data th:hover{color:#EAF2FB}
+    table.data th .arr{color:var(--g);margin-left:4px}
+    table.data td{padding:8px 10px;border-bottom:1px solid rgba(148,180,214,.09);vertical-align:top;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    table.data tbody tr:hover{background:rgba(255,255,255,.035)}
+    table.data tbody tr{cursor:pointer}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+    .null{color:#64748B;font-style:italic}
+    .num{color:#93C5FD;font-variant-numeric:tabular-nums}
+    .pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+    .pager .grow{flex:1}
+    .empty{padding:38px 18px;text-align:center;color:var(--dim)}
+    .empty .big{font-size:40px;margin-bottom:8px}
+    .modal{position:fixed;inset:0;background:rgba(3,7,14,.72);display:none;z-index:60;padding:18px;overflow:auto}
+    .modal.on{display:block}
+    .modal .box{max-width:900px;margin:40px auto;background:#0A1220;border:1px solid var(--line2);border-radius:16px;padding:16px}
+    .modal h3{margin:0 0 10px;font-size:15px}
+    pre{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:11.5px;line-height:1.5;max-height:280px;white-space:pre-wrap;word-break:break-word}
+    .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:12.5px}
+    .kv div:nth-child(odd){color:var(--dim);font-weight:700}
+    .filterbox{display:none;padding:0 14px 10px}
+    .filterbox.on{display:block}
+    .filterrow{display:flex;gap:6px;margin-top:6px}
+    .hint{font-size:11px;color:var(--dim2);padding:0 14px 8px}
+    .dot{width:7px;height:7px;border-radius:50%;background:var(--g);display:inline-block;box-shadow:0 0 8px var(--g)}
+    .dot.off{background:#64748B;box-shadow:none}
+    .err{color:#FCA5A5;font-size:12px;padding:8px 14px}
+    @media (max-width:900px){
+      .layout{grid-template-columns:1fr}
+      .side{position:static;max-height:none}
+      .side .card{max-height:260px}
+      .scroll{max-height:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>🗄️ 資料庫管理台<small>唯讀 · 敏感欄自動遮蔽 · 動態更新</small></h1>
+      <span class="chip" id="mTables">— 張表</span>
+      <span class="chip" id="mRows">— 行</span>
+      <span class="chip" id="mSize">—</span>
+      <span class="chip" id="mJournal">—</span>
+      <button class="btn on" id="autoBtn"><span class="dot" id="autoDot"></span> 自動更新 10s</button>
+      <button class="btn" id="refBtn">🔄 立即更新</button>
+      <a class="btn" href="admin.html">← 後台</a>
+    </div>
+
+    <div class="layout">
+      <aside class="side">
+        <div class="card">
+          <div class="pad"><input type="search" id="tblSearch" placeholder="🔍 搵表名…" autocomplete="off" /></div>
+          <div class="tbl-list" id="tblList"></div>
+        </div>
+        <div class="card">
+          <div class="pad" style="display:flex;align-items:center;gap:8px">
+            <strong style="font-size:12.5px">💾 備份</strong>
+            <span style="flex:1"></span>
+            <button class="btn" id="bkBtn" style="padding:5px 9px;font-size:11px">載入</button>
+          </div>
+          <div class="tbl-list" id="bkList" style="max-height:180px;font-size:11.5px;color:var(--dim)">未載入</div>
+        </div>
+      </aside>
+
+      <main class="main" id="main">
+        <div class="card">
+          <div class="empty">
+            <div class="big">🗂️</div>
+            <div>左邊揀一張表開始</div>
+            <div style="font-size:12px;margin-top:6px;color:#6C819A">只讀檢視 · 可排序／搜尋／篩選／匯出 CSV</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal" id="jsonModal">
+    <div class="box">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <h3 style="flex:1;margin:0" id="jsonTitle">行資料</h3>
+        <button class="btn" id="jsonCopy">複製 JSON</button>
+        <button class="btn" id="jsonClose">關閉</button>
+      </div>
+      <pre id="jsonBody" class="mono"></pre>
+    </div>
+  </div>
+
+  <div class="modal" id="schemaModal">
+    <div class="box">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <h3 style="flex:1;margin:0" id="schemaTitle">表結構</h3>
+        <button class="btn" id="schemaClose">關閉</button>
+      </div>
+      <div id="schemaBody"></div>
+    </div>
+  </div>
+
+  <script src="assets/zp-back.js?v=1" defer></script>
+  <script src="assets/api.js?v=20"></script>
+  <script src="assets/roles.js?v=3"></script>
+  <script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtBytes = (n) => {
+      n = Number(n) || 0;
+      if (n < 1024) return n + " B";
+      if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+      if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+      return (n / 1073741824).toFixed(2) + " GB";
+    };
+    const fmtNum = (n) => Number(n || 0).toLocaleString("en-HK");
+    const readOnlyRole = (role) => !["super_admin", "platform_manager"].includes(role);
+
+    let ME = null;
+    let TABLES = [];
+    let META = {};
+    let TABLE = "";
+    let SORT = "";
+    let DIR = "asc";
+    let Q = "";
+    let LIMIT = 50;
+    let OFFSET = 0;
+    let FILTERS = {};
+    let AUTO = true;
+    let timer = null;
+    let busy = false;
+
+    function toast(msg) {
+      const d = document.createElement("div");
+      d.textContent = msg;
+      d.style.cssText = "position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0B1424;border:1px solid rgba(148,180,214,.3);color:#EAF2FB;padding:10px 16px;border-radius:999px;font-size:12.5px;font-weight:700;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.5)";
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 2400);
+    }
+
+    async function guard() {
+      const me = await api.get("/users/me");
+      if (!me.ok) { location.href = "login.html?next=admin-db.html"; return false; }
+      ME = (me.data && (me.data.user || me.data)) || {};
+      if (!["super_admin", "platform_manager", "admin", "auditor"].includes(ME.role)) {
+        $("main").innerHTML = '<div class="card"><div class="empty">需要營運管理員或核數權限。</div></div>';
+        return false;
+      }
+      return true;
+    }
+
+    function renderMeta() {
+      $("mTables").innerHTML = "<b>" + fmtNum(META.table_count || TABLES.length) + "</b> 張表";
+      $("mRows").innerHTML = "<b>" + fmtNum(META.total_rows) + "</b> 行";
+      $("mSize").innerHTML = "DB <b>" + fmtBytes(META.file_size) + "</b>";
+      $("mJournal").innerHTML = "journal <b>" + esc(META.journal_mode || "—") + "</b>";
+    }
+
+    function renderTables() {
+      const kw = $("tblSearch").value.trim().toLowerCase();
+      const arr = TABLES.filter((t) => !kw || t.table.toLowerCase().includes(kw));
+      $("tblList").innerHTML = arr.length
+        ? arr
+            .map(
+              (t) =>
+                '<div class="trow' +
+                (t.table === TABLE ? " on" : "") +
+                '" data-tbl="' +
+                esc(t.table) +
+                '"><span class="tn">' +
+                esc(t.table) +
+                '</span><span class="tc">' +
+                (t.count < 0 ? "err" : fmtNum(t.count)) +
+                "</span></div>",
+            )
+            .join("")
+        : '<div style="padding:14px;color:#6C819A;font-size:12px">冇符合嘅表</div>';
+      $("tblList").querySelectorAll("[data-tbl]").forEach((el) => {
+        el.onclick = () => {
+          TABLE = el.dataset.tbl;
+          SORT = "";
+          DIR = "asc";
+          Q = "";
+          FILTERS = {};
+          OFFSET = 0;
+          renderTables();
+          loadTable(true);
+        };
+      });
+    }
+
+    async function loadTables() {
+      const r = await api.get("/admin/db");
+      if (!r.ok) {
+        $("tblList").innerHTML = '<div class="err">載入失敗：' + esc((r.data && r.data.error) || r.status) + "</div>";
+        return;
+      }
+      TABLES = (r.data && r.data.tables) || [];
+      META = (r.data && r.data.meta) || {};
+      renderMeta();
+      renderTables();
+    }
+
+    function currentFilters() {
+      const keys = Object.keys(FILTERS);
+      return keys.length ? JSON.stringify(FILTERS) : "";
+    }
+
+    function renderFilters() {
+      const box = $("filterChips");
+      if (!box) return;
+      const keys = Object.keys(FILTERS);
+      box.innerHTML = keys
+        .map(
+          (k) =>
+            '<span class="fchip">' +
+            esc(k.replace(/__like$/, " ≈")) +
+            "： " +
+            esc(FILTERS[k]) +
+            '<button data-fk="' +
+            esc(k) +
+            '" title="移除">✕</button></span>',
+        )
+        .join("");
+      box.querySelectorAll("[data-fk]").forEach((b) => {
+        b.onclick = () => {
+          delete FILTERS[b.dataset.fk];
+          OFFSET = 0;
+          loadTable();
+        };
+      });
+    }
+
+    function shell() {
+      $("main").innerHTML =
+        '<div class="card">' +
+        '<div class="thead"><h2 id="tName">—</h2><span class="sub" id="tCount"></span><span style="flex:1"></span>' +
+        '<button class="btn" id="csvBtn">⬇️ CSV</button>' +
+        '<button class="btn" id="schemaBtn">🧬 結構</button></div>' +
+        '<div class="toolbar">' +
+        '<input type="search" class="grow" id="qBox" placeholder="🔍 全表搜尋（任何文字欄）" autocomplete="off" />' +
+        '<button class="btn" id="filterBtn">🧲 欄位篩選</button>' +
+        '<select id="limitSel" style="width:auto"><option>25</option><option selected>50</option><option>100</option><option>200</option><option>500</option></select>' +
+        "</div>" +
+        '<div class="filterbox" id="filterBox"><div class="filterrow"><select id="fCol" style="flex:1"></select><input type="text" id="fVal" placeholder="值（等於）" style="flex:1" /><button class="btn" id="fAdd">加入</button></div><div class="hint">想包含關鍵字就用「≈」模糊比對；日期用 YYYY-MM-DD。</div></div>' +
+        '<div class="chips" id="filterChips"></div>' +
+        '<div class="scroll" id="grid"><div class="empty">載入中…</div></div>' +
+        '<div class="pager"><span id="pgInfo">—</span><span class="grow"></span><button class="btn" id="prev">← 上一頁</button><button class="btn" id="next">下一頁 →</button></div>' +
+        "</div>";
+
+      $("qBox").value = Q;
+      let t = null;
+      $("qBox").oninput = (e) => {
+        Q = e.target.value.trim();
+        clearTimeout(t);
+        t = setTimeout(() => {
+          OFFSET = 0;
+          loadTable();
+        }, 350);
+      };
+      $("limitSel").value = String(LIMIT);
+      $("limitSel").onchange = (e) => {
+        LIMIT = Number(e.target.value) || 50;
+        OFFSET = 0;
+        loadTable();
+      };
+      $("csvBtn").onclick = () => {
+        const p = new URLSearchParams();
+        if (Q) p.set("q", Q);
+        if (SORT) {
+          p.set("sort", SORT);
+          p.set("dir", DIR);
+        }
+        if (currentFilters()) p.set("filters", currentFilters());
+        toast("匯出中…");
+        // CSV 唔經 api.js（佢會當 JSON 解析），直接 fetch blob
+        fetch("/api/admin/db/" + encodeURIComponent(TABLE) + "/export?" + p.toString(), {
+          headers: { Authorization: "Bearer " + (localStorage.getItem("zenpass_token") || "") },
+          credentials: "include",
+        })
+          .then((res) => {
+            if (!res.ok) throw new Error("export " + res.status);
+            return res.blob();
+          })
+          .then((blob) => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "zenpass-" + TABLE + ".csv";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          })
+          .catch(() => toast("匯出失敗"));
+      };
+      $("schemaBtn").onclick = showSchema;
+      $("filterBtn").onclick = () => $("filterBox").classList.toggle("on");
+      $("prev").onclick = () => {
+        if (OFFSET <= 0) return;
+        OFFSET = Math.max(0, OFFSET - LIMIT);
+        loadTable();
+      };
+      $("next").onclick = () => {
+        OFFSET += LIMIT;
+        loadTable();
+      };
+    }
+
+    function cellHtml(v, colName) {
+      if (v == null) return '<span class="null">NULL</span>';
+      const s = String(v);
+      if (/^-?\d+(\.\d+)?$/.test(s) && s.length < 14 && /id|count|amount|credits|price|total|size|level|hours|minutes|seats/i.test(colName || ""))
+        return '<span class="num">' + esc(s) + "</span>";
+      return esc(s.length > 160 ? s.slice(0, 160) + "…" : s);
+    }
+
+    async function loadTable(fresh) {
+      if (!TABLE || busy) return;
+      busy = true;
+      try {
+        if (!$("grid")) shell();
+        const p = new URLSearchParams();
+        p.set("limit", LIMIT);
+        p.set("offset", OFFSET);
+        if (SORT) {
+          p.set("sort", SORT);
+          p.set("dir", DIR);
+        }
+        if (Q) p.set("q", Q);
+        if (currentFilters()) p.set("filters", currentFilters());
+
+        const r = await api.get("/admin/db/" + encodeURIComponent(TABLE) + "?" + p.toString());
+        if (!r.ok) {
+          $("grid").innerHTML = '<div class="err">' + esc((r.data && r.data.error) || "載入失敗") + "</div>";
+          return;
+        }
+        const d = r.data || {};
+        const cols = d.columns || [];
+        const rows = d.rows || [];
+        $("tName").textContent = d.table || TABLE;
+        $("tCount").textContent =
+          fmtNum(d.filtered) + (d.filtered !== d.total ? " / " + fmtNum(d.total) : "") + " 行" + (d.filtered !== d.total ? "（已篩選）" : "");
+
+        // 篩選欄位選單
+        const fCol = $("fCol");
+        if (fCol && fCol.options.length !== cols.length) {
+          fCol.innerHTML = cols.map((c) => '<option value="' + esc(c.name) + '">' + esc(c.name) + "</option>").join("");
+        }
+        const fAdd = $("fAdd");
+        if (fAdd) {
+          fAdd.onclick = () => {
+            const col = $("fCol").value;
+            const val = $("fVal").value.trim();
+            if (!col || !val) return toast("請揀欄位同輸入值");
+            FILTERS[col] = val;
+            OFFSET = 0;
+            $("fVal").value = "";
+            loadTable();
+          };
+        }
+        renderFilters();
+
+        if (!rows.length) {
+          $("grid").innerHTML = '<div class="empty">冇資料</div>';
+        } else {
+          const head = cols
+            .map((c) => {
+              const arr = SORT === c.name ? '<span class="arr">' + (DIR === "asc" ? "▲" : "▼") + "</span>" : "";
+              return '<th data-col="' + esc(c.name) + '" title="' + esc(c.name + " · " + (c.type || "ANY")) + '">' + esc(c.name) + arr + "</th>";
+            })
+            .join("");
+          const body = rows
+            .map((row, i) => {
+              const tds = cols.map((c) => '<td title="' + esc(row[c.name] == null ? "" : String(row[c.name])) + '">' + cellHtml(row[c.name], c.name) + "</td>").join("");
+              return '<tr data-row="' + i + '">' + tds + "</tr>";
+            })
+            .join("");
+          $("grid").innerHTML = '<table class="data"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table>";
+
+          $("grid").querySelectorAll("th[data-col]").forEach((th) => {
+            th.onclick = () => {
+              const c = th.dataset.col;
+              if (SORT === c) DIR = DIR === "asc" ? "desc" : "asc";
+              else {
+                SORT = c;
+                DIR = "asc";
+              }
+              OFFSET = 0;
+              loadTable();
+            };
+          });
+          $("grid").querySelectorAll("tr[data-row]").forEach((tr) => {
+            tr.onclick = () => {
+              const row = rows[Number(tr.dataset.row)];
+              $("jsonTitle").textContent = (d.table || TABLE) + " · 第 " + (OFFSET + Number(tr.dataset.row) + 1) + " 行";
+              $("jsonBody").textContent = JSON.stringify(row, null, 2);
+              $("jsonModal").classList.add("on");
+            };
+          });
+        }
+
+        const pages = Math.max(1, Math.ceil((d.filtered || 0) / LIMIT));
+        const cur = Math.floor(OFFSET / LIMIT) + 1;
+        $("pgInfo").textContent = "第 " + cur + " / " + pages + " 頁 · 顯示 " + (rows.length ? OFFSET + 1 : 0) + "–" + (OFFSET + rows.length);
+        $("prev").disabled = OFFSET <= 0;
+        $("next").disabled = OFFSET + LIMIT >= (d.filtered || 0);
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function showSchema() {
+      if (!TABLE) return;
+      const r = await api.get("/admin/db/" + encodeURIComponent(TABLE) + "/schema");
+      if (!r.ok) return toast("讀結構失敗");
+      const d = r.data || {};
+      const cols = (d.columns || [])
+        .map(
+          (c) =>
+            "<tr><td>" +
+            esc(c.name) +
+            '</td><td class="mono">' +
+            esc(c.type || "ANY") +
+            "</td><td>" +
+            (c.pk ? "🔑 PK" : "")
+            + (c.notnull ? " NOT NULL" : "") +
+            "</td><td>" +
+            esc(c.dflt_value == null ? "" : c.dflt_value) +
+            "</td></tr>",
+        )
+        .join("");
+      const idx = (d.indexes || [])
+        .map((i) => "<tr><td>" + esc(i.name) + "</td><td>" + (i.unique ? "唯一" : "普通") + "</td><td>" + esc((i.columns || []).join(", ")) + "</td></tr>")
+        .join("");
+      const fks = (d.foreign_keys || [])
+        .map((f) => "<tr><td>" + esc(f.from) + "</td><td>" + esc(f.table + "." + f.to) + "</td></tr>")
+        .join("");
+      $("schemaTitle").textContent = d.table + " · 結構";
+      $("schemaBody").innerHTML =
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+        '<span class="chip">' + (d.columns || []).length + " 欄</span>" +
+        '<span class="chip">' + (d.indexes || []).length + " 索引</span>" +
+        '<span class="chip">' + (d.foreign_keys || []).length + " 外鍵</span></div>" +
+        '<table class="data"><thead><tr><th>欄位</th><th>型別</th><th>約束</th><th>預設</th></tr></thead><tbody>' + cols + "</tbody></table>" +
+        (idx ? '<h3 style="margin:14px 0 6px;font-size:13px">索引</h3><table class="data"><thead><tr><th>名稱</th><th>類型</th><th>欄位</th></tr></thead><tbody>' + idx + "</tbody></table>" : "") +
+        (fks ? '<h3 style="margin:14px 0 6px;font-size:13px">外鍵</h3><table class="data"><thead><tr><th>欄</th><th>參照</th></tr></thead><tbody>' + fks + "</tbody></table>" : "") +
+        '<h3 style="margin:14px 0 6px;font-size:13px">DDL</h3><pre class="mono">' + esc(d.ddl || "") + "</pre>";
+      $("schemaModal").classList.add("on");
+    }
+
+    async function loadBackups() {
+      const r = await api.get("/admin/db-meta/backups");
+      if (!r.ok) {
+        $("bkList").innerHTML = '<div class="err">載入失敗</div>';
+        return;
+      }
+      const arr = (r.data && r.data.backups) || [];
+      $("bkList").innerHTML = arr.length
+        ? arr
+            .map(
+              (b) =>
+                '<div style="padding:6px 9px;border-bottom:1px solid rgba(148,180,214,.08)"><div style="color:#C9D8E8;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+                esc(b.name) +
+                '</div><div style="font-size:10.5px;color:#6C819A">' +
+                fmtBytes(b.size) +
+                " · " +
+                esc(new Date(b.modified_at).toLocaleString("zh-HK")) +
+                "</div></div>",
+            )
+            .join("")
+        : '<div style="padding:12px">呢個環境搵唔到備份檔（生產喺 /var/backups/zenpass）</div>';
+    }
+
+    function setAuto(on) {
+      AUTO = on;
+      $("autoBtn").classList.toggle("on", on);
+      $("autoDot").classList.toggle("off", !on);
+      clearInterval(timer);
+      if (on) {
+        timer = setInterval(() => {
+          if (document.hidden) return;
+          if (TABLE) loadTable();
+          else loadTables();
+        }, 10000);
+      }
+    }
+
+    (async () => {
+      const ok = await guard();
+      if (!ok) return;
+      // 提示：角色唯讀（後端本身已經只讀，呢個只係文案）
+      if (readOnlyRole(ME.role)) {
+        const n = document.createElement("span");
+        n.className = "chip";
+        n.textContent = "👀 唯讀檢視";
+        $("refBtn").after(n);
+      }
+
+      $("tblSearch").oninput = renderTables;
+      $("autoBtn").onclick = () => setAuto(!AUTO);
+      $("refBtn").onclick = async () => {
+        await loadTables();
+        if (TABLE) await loadTable();
+        toast("已更新");
+      };
+      $("bkBtn").onclick = loadBackups;
+      $("jsonClose").onclick = () => $("jsonModal").classList.remove("on");
+      $("jsonModal").onclick = (e) => {
+        if (e.target.id === "jsonModal") $("jsonModal").classList.remove("on");
+      };
+      $("jsonCopy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText($("jsonBody").textContent);
+          toast("已複製");
+        } catch (e) {
+          toast("複製失敗");
+        }
+      };
+      $("schemaClose").onclick = () => $("schemaModal").classList.remove("on");
+      $("schemaModal").onclick = (e) => {
+        if (e.target.id === "schemaModal") $("schemaModal").classList.remove("on");
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          $("jsonModal").classList.remove("on");
+          $("schemaModal").classList.remove("on");
+        }
+      });
+
+      await loadTables();
+      setAuto(true);
+    })();
+  </script>
+</body>
+</html>

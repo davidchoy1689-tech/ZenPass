@@ -67,10 +67,18 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   const deploySrc = fs.readFileSync(path.join(root, "deploy.js"), "utf8");
   const auditSrc = fs.readFileSync(path.join(root, "audit.js"), "utf8");
   // 2026-10-24：DB 瀏覽改用 system.db.view（比 requireAdmin 更嚴）
+  // 2026-12-02：/db/:table 改為單行定義（加排序／搜尋／篩選），兩種寫法都要接受
+  const dbRoutes = [
+    ...adminSrc.matchAll(/router\.get\(\s*"\/db(\/[^"]*)?"\s*,\s*([\s\S]{0,220}?)\)\s*=>/g),
+  ];
+  const dbViewGuarded = dbRoutes.filter((m) => /requirePermission\("system\.db\.view"\)/.test(m[2]));
   ok(
-    /router\.get\("\/db", authenticateToken, requirePermission\("system\.db\.view"\)/.test(adminSrc) &&
-      /"\/db\/:table",\s*\n\s*authenticateToken,\s*\n\s*requirePermission\("system\.db\.view"\)/.test(adminSrc),
+    dbRoutes.length >= 2 &&
+      dbViewGuarded.length === dbRoutes.length &&
+      dbViewGuarded.some((m) => !m[1]) &&
+      dbViewGuarded.some((m) => m[1] === "/:table"),
     "DB dump 兩個 route 都要 system.db.view",
+    dbRoutes.map((m) => m[1] || "/db").join(","),
   );
   ok(!/router\.post\("\/write-file", authenticateToken, \(/.test(deploySrc) && /router\.post\("\/write-file", authenticateToken, requireAdmin/.test(deploySrc), "write-file 有 requireAdmin");
   ok(/router\.post\("\/deploy", authenticateToken, requireAdmin/.test(deploySrc), "deploy 有 requireAdmin");

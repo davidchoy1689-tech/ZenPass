@@ -536,85 +536,282 @@ router.get("/classes", authenticateToken, requirePermission("ops.class.view"), (
   }
 });
 
-// ===== GET /api/admin/db & /api/admin/db/:table =====
-// 🔧 2026-10-24：舊版查 Supabase（該 project 根本冇呢啲表 → 一直 500／DB not connected），
-// 而且真正嘅生產數據喺本地 SQLite。改為列出 SQLite 表 + 筆數（read-only，唔會查大表）。
+// ===== 🗄️ 資料庫管理台（唯讀，2026-12-02 擴充）=====
+// 設計原則：
+// 1. 只讀：冇 UPDATE／DELETE／DDL 入口，金錢表改動一律經 service 層 + audit_log
+// 2. 表名／欄名一律先對 sqlite_master / PRAGMA 驗證，再以雙引號轉義，防 SQL injection
+// 3. 敏感欄（密碼、token、銀行、API key）在 API 層遮蔽，唔會離開伺服器
+const fs = require("fs");
+const path = require("path");
+const DB_SENSITIVE_RE = /^(password_hash|verification_token|reset_token|reset_token_expires|verification_code|stripe_|bank_account|bank_code|bank_name|api_key|secret)/i;
+const DB_EXPORT_MAX = 20000;
+
+function dbQuoteIdent(name) {
+  return '"' + String(name).replace(/"/g, '""') + '"';
+}
+
+function dbGetTable(db, table) {
+  const t = String(table || "");
+  if (!t || t.length > 64) return null;
+  const row = db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type='table' AND name=? AND name NOT LIKE 'sqlite_%'")
+    .get(t);
+  return row || null;
+}
+
+function dbGetColumns(db, table) {
+  return db.prepare(`PRAGMA table_info(${dbQuoteIdent(table)})`).all();
+}
+
+function dbMaskRow(row) {
+  const o = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (DB_SENSITIVE_RE.test(k) && v != null && String(v) !== "") o[k] = "••••";
+    else o[k] = v;
+  }
+  return o;
+}
+
+// 共用：由 query 組 WHERE + ORDER（欄名全部經 PRAGMA 驗證）
+function dbBuildQuery(db, table, query) {
+  const cols = dbGetColumns(db, table);
+  const colNames = cols.map((c) => c.name);
+  const params = [];
+  const where = [];
+
+  const rawQ = String(query.q || "").trim().slice(0, 100);
+  if (rawQ) {
+    const textCols = cols.filter((c) => /TEXT|CHAR|CLOB|BLOB|^$/i.test(String(c.type || ""))).map((c) => c.name);
+    const searchCols = (textCols.length ? textCols : colNames).slice(0, 24);
+    if (searchCols.length) {
+      where.push("(" + searchCols.map((c) => `CAST(${dbQuoteIdent(c)} AS TEXT) LIKE ?`).join(" OR ") + ")");
+      searchCols.forEach(() => params.push(`%${rawQ}%`));
+    }
+  }
+
+  let filters = {};
+  if (query.filters) {
+    try {
+      const parsed = typeof query.filters === "string" ? JSON.parse(query.filters) : query.filters;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) filters = parsed;
+    } catch (e) {
+      filters = {};
+    }
+  }
+  Object.keys(filters).slice(0, 12).forEach((key) => {
+    const like = key.endsWith("__like");
+    const col = like ? key.slice(0, -6) : key;
+    if (!colNames.includes(col)) return;
+    const val = filters[key];
+    if (like) {
+      where.push(`CAST(${dbQuoteIdent(col)} AS TEXT) LIKE ?`);
+      params.push(`%${String(val == null ? "" : val).slice(0, 100)}%`);
+    } else if (val === null || val === "__null__") {
+      where.push(`${dbQuoteIdent(col)} IS NULL`);
+    } else {
+      where.push(`${dbQuoteIdent(col)} = ?`);
+      params.push(val);
+    }
+  });
+
+  let sort = String(query.sort || "");
+  if (!colNames.includes(sort)) sort = colNames.includes("id") ? "id" : colNames[0] || "rowid";
+  const dir = String(query.dir || "asc").toLowerCase() === "desc" ? "DESC" : "ASC";
+
+  return {
+    cols,
+    colNames,
+    whereSql: where.length ? " WHERE " + where.join(" AND ") : "",
+    params,
+    orderSql: ` ORDER BY ${dbQuoteIdent(sort)} ${dir}`,
+    sort,
+    dir,
+  };
+}
+
+// ----- GET /api/admin/db — 表清單 + 資料庫概況 -----
 router.get("/db", authenticateToken, requirePermission("system.db.view"), (req, res) => {
   try {
-    const db = require("../services/database").getDb();
+    const db = getDb();
     const tables = db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-      )
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .all()
       .map((r) => r.name);
 
     const result = [];
     for (const t of tables) {
       try {
-        const row = db.prepare(`SELECT COUNT(*) AS c FROM "${t}"`).get();
-        result.push({ table: t, count: row ? row.c : 0 });
+        const row = db.prepare(`SELECT COUNT(*) AS c FROM ${dbQuoteIdent(t)}`).get();
+        const colCount = dbGetColumns(db, t).length;
+        result.push({ table: t, count: row ? row.c : 0, columns: colCount });
       } catch (e) {
-        result.push({ table: t, count: -1, error: e.message });
+        result.push({ table: t, count: -1, columns: 0, error: e.message });
       }
     }
 
-    res.json({ success: true, engine: "sqlite", table_count: result.length, tables: result });
+    let meta = { engine: "sqlite" };
+    try {
+      const file = db.name;
+      const st = fs.statSync(file);
+      const journal = db.prepare("PRAGMA journal_mode").get();
+      const pc = db.prepare("PRAGMA page_count").get();
+      const fl = db.prepare("PRAGMA freelist_count").get();
+      meta = {
+        engine: "sqlite",
+        file_size: st.size,
+        modified_at: st.mtime.toISOString(),
+        journal_mode: journal ? Object.values(journal)[0] : "unknown",
+        page_count: pc ? Object.values(pc)[0] : null,
+        freelist_count: fl ? Object.values(fl)[0] : null,
+      };
+    } catch (e) {
+      meta.error = e.message;
+    }
+
+    res.json({ success: true, engine: "sqlite", table_count: result.length, total_rows: result.reduce((a, r) => a + Math.max(0, r.count), 0), tables: result, meta });
+  } catch (err) {
+    console.error("[DB] 列表失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ----- GET /api/admin/db-meta/backups — 備份清單 -----
+router.get("/db-meta/backups", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const dirs = [process.env.BACKUP_DIR || "/var/backups/zenpass", path.join(__dirname, "../../data")];
+    const out = [];
+    for (const dir of dirs) {
+      let names = [];
+      try {
+        names = fs.readdirSync(dir);
+      } catch (e) {
+        continue;
+      }
+      for (const n of names) {
+        if (!/\.(db|db\.gz|enc|gz)$/i.test(n)) continue;
+        try {
+          const st = fs.statSync(path.join(dir, n));
+          out.push({ dir, name: n, size: st.size, modified_at: st.mtime.toISOString() });
+        } catch (e) {
+          /* 跳過讀取失敗 */
+        }
+      }
+    }
+    out.sort((a, b) => String(b.modified_at).localeCompare(String(a.modified_at)));
+    res.json({ success: true, dirs, backups: out.slice(0, 40) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// ===== GET /api/admin/db/:table — 唯讀瀏覽單一表（分頁 + 敏感欄遮蔽）=====
-router.get(
-  "/db/:table",
-  authenticateToken,
-  requirePermission("system.db.view"),
-  (req, res) => {
+// ----- GET /api/admin/db/:table/schema — 結構、索引、外鍵、DDL -----
+router.get("/db/:table/schema", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const meta = dbGetTable(db, req.params.table);
+    if (!meta) return res.status(404).json({ success: false, error: "表不存在" });
+    const cols = dbGetColumns(db, meta.name).map((c) => ({
+      name: c.name, type: c.type || "", notnull: !!c.notnull, pk: !!c.pk, dflt_value: c.dflt_value,
+    }));
+    let indexes = [];
     try {
-      const db = require("../services/database").getDb();
-      const table = String(req.params.table || "");
-
-      const exists = db
-        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=? AND name NOT LIKE 'sqlite_%'")
-        .get(table);
-      if (!exists) return res.status(404).json({ success: false, error: "表不存在" });
-
-      const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 500);
-      const offset = Math.max(parseInt(req.query.offset) || 0, 0);
-
-      const cols = db.prepare(`PRAGMA table_info("${table}")`).all();
-      const total = db.prepare(`SELECT COUNT(*) AS c FROM "${table}"`).get().c;
-
-      const rows = db
-        .prepare(`SELECT * FROM "${table}" LIMIT ? OFFSET ?`)
-        .all(limit, offset);
-
-      // 敏感欄遮蔽（唔會經 API 泄漏）
-      const SENSITIVE = /^(password_hash|verification_token|reset_token|verification_code|stripe_|bank_account|bank_code|api_key|secret)/i;
-      const masked = rows.map((r) => {
-        const o = {};
-        for (const [k, v] of Object.entries(r)) {
-          if (SENSITIVE.test(k) && v != null && String(v) !== "") o[k] = "••••";
-          else o[k] = v;
+      const list = db.prepare(`PRAGMA index_list(${dbQuoteIdent(meta.name)})`).all();
+      indexes = list.map((ix) => {
+        let cols2 = [];
+        try {
+          cols2 = db.prepare(`PRAGMA index_info(${dbQuoteIdent(ix.name)})`).all().map((c) => c.name);
+        } catch (e) {
+          /* 忽略單一索引錯誤 */
         }
-        return o;
+        return { name: ix.name, unique: !!ix.unique, origin: ix.origin, columns: cols2 };
       });
-
-      res.json({
-        success: true,
-        table,
-        total,
-        limit,
-        offset,
-        columns: cols.map((c) => ({ name: c.name, type: c.type, notnull: c.notnull, pk: c.pk })),
-        rows: masked,
-      });
-    } catch (err) {
-      res.status(500).json({ success: false, error: err.message });
+    } catch (e) {
+      /* 忽略 */
     }
-  },
-);
+    let foreign_keys = [];
+    try {
+      foreign_keys = db.prepare(`PRAGMA foreign_key_list(${dbQuoteIdent(meta.name)})`).all();
+    } catch (e) {
+      /* 忽略 */
+    }
+    res.json({ success: true, table: meta.name, columns: cols, indexes, foreign_keys, ddl: meta.sql || "" });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ----- GET /api/admin/db/:table/export — CSV（沿用篩選，上限 20000 行）-----
+router.get("/db/:table/export", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const meta = dbGetTable(db, req.params.table);
+    if (!meta) return res.status(404).json({ success: false, error: "表不存在" });
+    const q = dbBuildQuery(db, meta.name, req.query);
+    const rows = db
+      .prepare(`SELECT * FROM ${dbQuoteIdent(meta.name)}${q.whereSql}${q.orderSql} LIMIT ${DB_EXPORT_MAX}`)
+      .all(...q.params);
+
+    const colNames = q.cols.map((c) => c.name);
+    const cell = (v) => (v == null ? "" : String(v));
+    const csv =
+      "\uFEFF" +
+      colNames.join(",") +
+      "\n" +
+      rows
+        .map((r) => {
+          const m = dbMaskRow(r);
+          return colNames.map((c) => `"${cell(m[c]).replace(/"/g, '""')}"`).join(",");
+        })
+        .join("\n") +
+      (rows.length ? "\n" : "");
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="zenpass-${meta.name}-${stamp}.csv"`);
+    res.send(csv);
+  } catch (err) {
+    console.error("[DB] 匯出失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ----- GET /api/admin/db/:table — 唯讀瀏覽（分頁 + 排序 + 搜尋 + 欄位篩選）-----
+router.get("/db/:table", authenticateToken, requirePermission("system.db.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const meta = dbGetTable(db, req.params.table);
+    if (!meta) return res.status(404).json({ success: false, error: "表不存在" });
+    const table = meta.name;
+
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 500);
+    const offset = Math.max(parseInt(req.query.offset) || 0, 0);
+    const q = dbBuildQuery(db, table, req.query);
+
+    const total = db.prepare(`SELECT COUNT(*) AS c FROM ${dbQuoteIdent(table)}`).get().c;
+    const filtered = q.whereSql
+      ? db.prepare(`SELECT COUNT(*) AS c FROM ${dbQuoteIdent(table)}${q.whereSql}`).get(...q.params).c
+      : total;
+
+    const rows = db
+      .prepare(`SELECT * FROM ${dbQuoteIdent(table)}${q.whereSql}${q.orderSql} LIMIT ? OFFSET ?`)
+      .all(...q.params, limit, offset);
+
+    res.json({
+      success: true,
+      table,
+      total,
+      filtered,
+      limit,
+      offset,
+      sort: q.sort,
+      dir: q.dir.toLowerCase(),
+      columns: q.cols.map((c) => ({ name: c.name, type: c.type, notnull: c.notnull, pk: c.pk })),
+      rows: rows.map(dbMaskRow),
+    });
+  } catch (err) {
+    console.error("[DB] 讀表失敗:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
 
 // ===== POST /api/admin/process-payouts =====
 router.post("/process-payouts", authenticateToken, requirePermission("finance.payout.process"), (req, res) => {
