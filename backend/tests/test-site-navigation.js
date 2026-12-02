@@ -15,8 +15,10 @@ const ok = (c, m, x) =>
 console.log("🧪 全站導航／按鈕去處");
 
 const explore = read("explore.html");
-ok(/data-href="detail\.html\?id=/.test(explore), "探索卡 → 課程詳情");
-ok(/class="ex-coach"/.test(explore), "探索卡教練名可撳");
+// 2026-12-03：卡片改由 assets/zp-class-card.js 渲染
+const cardSrc = read("assets/zp-class-card.js");
+ok(/detail\.html\?id=/.test(explore) && /data-href/.test(cardSrc), "探索卡 → 課程詳情");
+ok(/zc-coach/.test(cardSrc) && /coach_slug/.test(cardSrc), "探索卡教練名可撳");
 
 const detail = read("detail.html");
 ok(/sticky-booking-dock/.test(detail) && /dtSticky/.test(detail), "詳情頁有固定預約 dock");

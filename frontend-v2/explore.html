@@ -278,6 +278,7 @@
   </style>
 <link rel="preload" href="assets/fonts/NotoSansTC-subset-v3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=1" />
 </head>
 <body class="zp-editorial zp-wide">
   <a class="skip-link" href="#main">跳至主要內容</a>
@@ -371,6 +372,7 @@
   </nav>
 
   <script src="assets/covers.js?v=8"></script>
+  <script src="assets/zp-class-card.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
   <script src="assets/lifestyle-images.js?v=1"></script>
@@ -1053,48 +1055,29 @@
     }
     function hkd(n) { return "HK$" + Number(n || 0).toLocaleString("en-HK"); }
 
+    function firstFutureStart(c) {
+      const nowMs = Date.now();
+      let best = null;
+      (c.schedules || []).forEach((x) => {
+        const rw = String(x.start_time || "");
+        const tt = new Date(/Z|[+-]\d\d:?\d\d$/.test(rw) ? rw : rw.replace(" ", "T") + "Z").getTime();
+        if (!isNaN(tt) && tt > nowMs && (best === null || tt < best)) best = tt;
+      });
+      return best ? new Date(best).toISOString() : "";
+    }
+
+    // 課程卡：統一由可重用組件渲染（assets/zp-class-card.js），其他頁可照用
     function cardHtml(c) {
-      const expired = Number(c.is_expired) === 1;
-      const soldOut = !expired && (c.booking_open === 0 || c.booking_open === false || c.booking_open === null || c.booking_open === undefined);
-      const rating = Number(c.avg_rating || c.rating || 0);
-      const rc = Number(c.review_count || 0);
       const price = Number(c.price_hkd) || 0;
-      const final = PROMO && price ? Math.round(price / 2) : 0;
-      const left = seatsLeft(c);
-      const fullWait = !expired && !soldOut && allFutureFull(c);
-      const where = c.district || c.venue_name || "";
-      const meta = [
-        where ? "📍 " + where : "",
-        c.duration ? "⏱️ " + c.duration + " 分鐘" : "",
-      ].filter(Boolean).join(" ｜ ");
-      const ab = c.audience_badge;
-      const stateLine = expired ? "已完結" : soldOut ? "🔒 已約滿" : fullWait ? "🔔 已滿 · 可留名候補" : (nextLine(c) ? "📅 " + nextLine(c) : "暫無時段");
-      // 示範教練（demo-coachN）冇公開專頁 → 唔好出 /c/ 連結（會 404）
-      const coachSlug = (c.coach_slug && !String(c.coach_slug).startsWith("demo-")) ? c.coach_slug : "";
-      return `<div class="ex-card${expired ? " expired" : ""}" role="link" tabindex="0" data-href="detail.html?id=${encodeURIComponent(c.id)}">
-        <div class="ex-cover">
-          <img src="${esc(coverUrl(c))}" alt="${esc(c.title || "")}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
-          <span class="shade"></span>
-          ${PROMO && price ? '<span class="badge-trial glass-badge-highlight">🎉 WELCOME50 半價</span>' : ""}
-          ${rating > 0 ? '<span class="badge-star glass-badge-dark">⭐ ' + rating.toFixed(1) + (rc > 0 ? " (" + (rc > 99 ? "99+" : rc) + ")" : "") + "</span>" : ""}
-          ${fullWait ? '<span class="badge-seats">🔒 已滿・可候補</span>' : (left && left <= 5 && !expired && !soldOut ? '<span class="badge-seats">' + (Number(c.enrolled_count || 0) >= Math.max(1, Number(c.min_participants) || 1) ? "🟢 已確認開班 · 尚餘 " : "🔥 尚餘 ") + left + " 位</span>" : "")}
-        </div>
-        <div class="ex-body">
-          <p class="ex-name">${esc(c.title || "未命名課程")}${Number(c.coach_starred) === 1 ? ' <span style="display:inline-block;background:#fef3c7;color:#b45309;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;vertical-align:middle">⭐ 星級教練</span>' : ""}</p>
-          <p class="ex-meta">${esc(meta)}</p>
-          ${c.coach_name ? (coachSlug
-            ? `<a class="ex-coach" href="/c/${encodeURIComponent(coachSlug)}" onclick="event.stopPropagation()">🧑‍🏫 ${esc(c.coach_name)}</a>`
-            : `<span class="ex-coach">🧑‍🏫 ${esc(c.coach_name)}</span>`) : ""}
-          ${ab && ab.label ? `<p class="ex-state" style="color:${ab.color === "blue" ? "#1d4ed8" : ab.color === "pink" ? "#be185d" : ab.color === "green" ? "#047857" : "#475569"}">${esc(ab.label)}</p>` : ""}
-          <p class="ex-state">${esc(stateLine)}</p>
-          <div class="ex-foot">
-            <div class="ex-price${PROMO ? " shake" : ""}">
-              ${final ? `<s>${hkd(price)}</s><b>${hkd(final)}</b>` : `<b>${hkd(price)}</b>`}
-            </div>
-            <span class="ex-cta">${expired ? "已完結" : soldOut ? "已約滿" : fullWait ? "候補" : "預約"}</span>
-          </div>
-        </div>
-      </div>`;
+      const promo = PROMO && price ? Math.round(price / 2) : 0;
+      return ZPClassCard.html(
+        Object.assign({}, c, {
+          next_start: firstFutureStart(c),
+          seats_left: seatsLeft(c),
+          promo_price_hkd: promo,
+        }),
+        { href: "detail.html?id=" + encodeURIComponent(c.id) },
+      );
     }
 
     document.addEventListener("click", function (e) {

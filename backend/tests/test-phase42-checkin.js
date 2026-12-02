@@ -64,14 +64,16 @@ const server = app.listen(0, async () => {
   ok(expired.status === 400 && expired.body.code === "TOKEN_EXPIRED", "45 秒前舊 Token → TOKEN_EXPIRED", expired);
 
   console.log("🧪 2. 近距離核銷＋AC-2 防重");
-  const v1 = await post("/api/coach/verify-checkin", { checkin_token: tr.body.token, scanner_lat: 22.2783, scanner_lng: 114.1722, device_hash: "dev1" }, tokenCoach);
+  // 用即時產生嘅 Token（API token 只有 30 秒窗口，慢機／CI 會過期造成假失敗）
+  const fresh = checkin.makeToken("bk1", "stu");
+  const v1 = await post("/api/coach/verify-checkin", { checkin_token: fresh, scanner_lat: 22.2783, scanner_lng: 114.1722, device_hash: "dev1" }, tokenCoach);
   ok(v1.status === 200 && v1.body.attendance_status === "present" && v1.body.fraud_audit_status === "clean", "近距離核銷成功", v1.body);
   ok(v1.body.settled === true, "即時觸發結算");
   const bk1 = db.prepare("SELECT status,attendance_status,checkin_method,fraud_audit_status FROM bookings WHERE id='bk1'").get();
   ok(bk1.status === "attended" && bk1.attendance_status === "present" && bk1.checkin_method === "dynamic_qr", "booking 狀態／方法正確");
   const earn1 = db.prepare("SELECT net_amount FROM coach_earnings WHERE schedule_id='sch-c1'").get();
   ok(earn1 && Number(earn1.net_amount) === 112, "80% = HK$112", earn1);
-  const dup = await post("/api/coach/verify-checkin", { checkin_token: tr.body.token, scanner_lat: 22.2783, scanner_lng: 114.1722 }, tokenCoach);
+  const dup = await post("/api/coach/verify-checkin", { checkin_token: fresh, scanner_lat: 22.2783, scanner_lng: 114.1722 }, tokenCoach);
   ok(dup.status === 409 && dup.body.code === "ALREADY_CHECKED_IN", "第二次掃碼 → 409", dup);
 
   console.log("🧪 3. AC-3 地理圍欄");

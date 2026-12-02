@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>課程卡範本 · ZenPass</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=1" />
+  <style>
+    :root{--bg:#f6f8fb;--ink:#0f172a;--dim:#64748b;--line:#e2e8f0}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC",sans-serif;padding:20px 16px 48px}
+    .wrap{max-width:1080px;margin:0 auto}
+    h1{font-size:19px;margin:0 0 4px}
+    .sub{color:var(--dim);font-size:12.5px;margin-bottom:18px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+    .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:18px}
+    .panel h2{font-size:14px;margin:0 0 8px}
+    pre{background:#0f172a;color:#d7e3f4;padding:12px;border-radius:10px;overflow:auto;font-size:11.5px;line-height:1.55}
+    code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+    .btn.primary{background:#0d9488;border-color:#0d9488;color:#fff}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .hint{font-size:11.5px;color:var(--dim)}
+    @media print{ body{background:#fff} .panel,.row,.hint{display:none} .grid{grid-template-columns:1fr 1fr} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>課程卡範本</h1>
+    <div class="sub">同一個組件，全站通用（探索頁、教練頁、推廣頁）。改一個檔案，全部卡片同步。</div>
+
+    <div class="grid" id="demo"></div>
+
+    <div class="panel">
+      <h2>用法（3 行）</h2>
+      <pre><code>&lt;link rel="stylesheet" href="assets/zp-class-card.css"&gt;
+&lt;script src="assets/zp-class-card.js"&gt;&lt;/script&gt;
+
+&lt;div id="list"&gt;&lt;/div&gt;
+&lt;script&gt;ZPClassCard.mount(document.getElementById("list"), classes);&lt;/script&gt;</code></pre>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="copy">複製用法</button>
+        <button class="btn" onclick="window.print()">🖨️ 列印／存 PDF</button>
+        <span class="hint">卡片比例 16:10，截圖可直接用於 WhatsApp／IG 推廣。</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>狀態一覽</h2>
+      <div class="hint">🟢 確認開班｜⏳ 待成團｜🔥 剩餘少位｜🔒 已滿（可候補）｜已完結（淡化）</div>
+    </div>
+  </div>
+
+  <script src="assets/zp-back.js?v=1" defer></script>
+  <script src="assets/zp-class-card.js?v=1"></script>
+  <script>
+    const samples = [
+      {
+        id: "demo-1", title: "芬蘭木柱 Mölkky 新手體驗班", price_hkd: 140,
+        district: "觀塘", venue_name: "新興運動推廣社", duration: 90, coach_name: "陳志豪",
+        enrolled_count: 6, min_participants: 4, max_participants: 10, seats_left: 4,
+        next_start: new Date(Date.now() + 2 * 864e5).toISOString(), sport_slug: "molkky", avg_rating: 4.8,
+      },
+      {
+        id: "demo-2", title: "長者深層伸展・防跌強肌", price_hkd: 120,
+        district: "葵青", venue_name: "葵芳社區中心", duration: 60, coach_name: "靜儀導師",
+        enrolled_count: 2, min_participants: 4, max_participants: 8, seats_left: 6,
+        next_start: new Date(Date.now() + 3 * 864e5).toISOString(), sport_slug: "stretching", promo_price_hkd: 60,
+      },
+      {
+        id: "demo-3", title: "兒童體適能遊戲班（4–6 歲）", price_hkd: 160,
+        district: "沙田", venue_name: "沙田體育館", duration: 60, coach_name: "黃嘉欣",
+        enrolled_count: 8, min_participants: 6, max_participants: 8, seats_left: 0,
+        next_start: new Date(Date.now() + 1 * 864e5).toISOString(), sport_slug: "kids",
+      },
+      {
+        id: "demo-4", title: "地板冰壺體驗日", price_hkd: 150,
+        district: "灣仔", venue_name: "灣仔活動室", duration: 90, coach_name: "李俊賢",
+        enrolled_count: 2, min_participants: 4, max_participants: 12, seats_left: 3,
+        next_start: new Date(Date.now() + 4 * 864e5).toISOString(), sport_slug: "floor-curling",
+      },
+    ];
+    ZPClassCard.mount(document.getElementById("demo"), samples);
+    document.getElementById("copy").onclick = async () => {
+      try {
+        const S = "<" + "script";
+        const E = "<" + "/script" + ">";
+        await navigator.clipboard.writeText(
+          '<link rel="stylesheet" href="assets/zp-class-card.css">\n' +
+            S + ' src="assets/zp-class-card.js">' + E + "\n\n" +
+            '<div id="list"></div>\n' + S + ">" +
+            'ZPClassCard.mount(document.getElementById("list"), classes);' + E,
+        );
+        alert("已複製");
+      } catch (e) { alert("複製失敗"); }
+    };
+  </script>
+</body>
+</html>

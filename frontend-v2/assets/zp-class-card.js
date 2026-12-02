@@ -1,0 +1,164 @@
+/* ZenPass 課程卡範本 v1 — 2026-12-03
+ * 可重用組件：ZPClassCard.html(item, opts) / ZPClassCard.mount(el, items)
+ * 資料格式（同 /api/classes 一致）：
+ * { id,title,price_hkd,district,venue_name,duration,coach_name,coach_slug,
+ *   enrolled_count,min_participants,max_participants,booking_open,is_expired,
+ *   avg_rating,review_count,next_start,seats_left,audience_badge,image_url,photos_gallery,coach_starred }
+ */
+(function (global) {
+  var esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  var hkd = function (n) {
+    return "HK$" + Math.round(Number(n) || 0).toLocaleString("en-HK");
+  };
+  var SPORT_DIR = "assets/img/sports/";
+  var FALLBACK_IMG = "assets/img/sports/stretch.svg";
+  var SPORT_SLUGS = ["molkky","floor-curling","cornhole","air-storm","roundnet","rouliqiu","flexi-bar","nordic-walking","badminton","tennis"];
+
+  function cover(item) {
+    if (item.image_url) return item.image_url;
+    try {
+      var g = typeof item.photos_gallery === "string" ? JSON.parse(item.photos_gallery) : item.photos_gallery;
+      if (Array.isArray(g) && g.length) return g[0];
+    } catch (e) {}
+    var slug = String(item.sport_slug || "").replace(/_/g, "-");
+    if (slug && SPORT_SLUGS.indexOf(slug) >= 0) return SPORT_DIR + slug + ".svg";
+    return FALLBACK_IMG;
+  }
+
+  function initials(name) {
+    var s = String(name || "").trim();
+    if (!s) return "?";
+    return s.slice(0, 1).toUpperCase();
+  }
+
+  function fmtWhen(item) {
+    var raw = item.next_start || item.next_start_time || item.start_time || "";
+    if (!raw) return "";
+    var d = new Date(raw);
+    if (isNaN(d)) return String(raw).slice(0, 16);
+    var hk = new Date(d.getTime() + 8 * 3600e3);
+    var wd = ["日", "一", "二", "三", "四", "五", "六"][hk.getUTCDay()];
+    var hh = String(hk.getUTCHours()).padStart(2, "0");
+    var mm = String(hk.getUTCMinutes()).padStart(2, "0");
+    return (hk.getUTCMonth() + 1) + "/" + hk.getUTCDate() + "（週" + wd + "）" + hh + ":" + mm;
+  }
+
+  function seats(item) {
+    if (item.seats_left != null) return Number(item.seats_left);
+    var max = Number(item.max_participants || 0);
+    var en = Number(item.enrolled_count || 0);
+    return max > 0 ? Math.max(0, max - en) : null;
+  }
+
+  function html(item, opts) {
+    opts = opts || {};
+    var expired = Number(item.is_expired) === 1 || item.is_expired === true;
+    var closed = item.booking_open === 0 || item.booking_open === false || item.booking_open === null || item.booking_open === undefined;
+    var left = seats(item);
+    var full = !expired && !closed && left === 0;
+    var minP = Math.max(1, Number(item.min_participants) || 1);
+    var confirmed = Number(item.enrolled_count || 0) >= minP;
+    var price = Number(item.price_hkd) || 0;
+    var promo = Number(item.promo_price_hkd) || 0;
+    var when = fmtWhen(item);
+    var where = item.district || item.venue_name || "";
+    var dur = Number(item.duration) || 0;
+
+    var stateChip = expired
+      ? '<span class="zc-chip tl muted">已完結</span>'
+      : closed
+        ? '<span class="zc-chip tl full">🔒 已約滿</span>'
+        : full
+          ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
+          : confirmed
+            ? '<span class="zc-chip tl ok">🟢 確認開班</span>'
+            : '<span class="zc-chip tl hot">⏳ 待成團</span>';
+
+    var rating = Number(item.avg_rating || item.rating || 0);
+    var starChip = rating > 0 ? '<span class="zc-chip tr muted">⭐ ' + rating.toFixed(1) + "</span>" : "";
+    var seatChip = !expired && !closed && !full && left != null && left <= 5 ? '<span class="zc-seats">🔥 剩 ' + left + " 位</span>" : "";
+
+    var metaParts = [];
+    if (where) metaParts.push("📍 " + esc(where));
+    if (dur) metaParts.push("⏱ " + dur + " 分鐘");
+    var meta = metaParts.join('<span class="dot">·</span>');
+
+    var coachSlug = item.coach_slug && !String(item.coach_slug).startsWith("demo-") ? item.coach_slug : "";
+    var coach = item.coach_name
+      ? coachSlug
+        ? '<a class="zc-coach" href="/c/' + encodeURIComponent(coachSlug) + '" onclick="event.stopPropagation()"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</a>"
+        : '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
+      : "";
+
+    var ctaText = expired ? "已完結" : closed ? "已約滿" : full ? "候補" : "預約";
+    var priceHtml = promo && promo < price
+      ? '<span class="zc-price"><s>' + hkd(price) + "</s><b>" + hkd(promo) + '</b><small>起</small></span>'
+      : '<span class="zc-price"><b>' + hkd(price) + '</b><small>起</small></span>';
+
+    var href = opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
+    return (
+      '<article class="zc-card' + (expired ? " is-expired" : "") + (full || closed ? " is-full" : "") +
+      '" role="link" tabindex="0" data-href="' + esc(href) + '" aria-label="' + esc(item.title || "課程") + '">' +
+      '<div class="zc-cover">' +
+      '<img src="' + esc(cover(item)) + '" alt="' + esc(item.title || "") + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' +
+      stateChip + starChip +
+      '<div class="zc-oncover">' + priceHtml + seatChip + "</div>" +
+      "</div>" +
+      '<div class="zc-body">' +
+      '<h3 class="zc-title">' + esc(item.title || "未命名課程") + "</h3>" +
+      (meta ? '<p class="zc-meta">' + meta + "</p>" : "") +
+      (when ? '<p class="zc-when">📅 ' + esc(when) + "</p>" : "") +
+      coach +
+      '<div class="zc-foot">' +
+      '<span class="zc-tag">' + (full || closed ? "可留名候補" : confirmed ? "確定開班" : "成團後確認") + "</span>" +
+      '<button class="zc-cta" type="button">' + ctaText + "</button>" +
+      "</div></div></article>"
+    );
+  }
+
+  function mount(el, items, opts) {
+    if (!el) return;
+    el.innerHTML = (items || []).map(function (x) {
+      return html(x, opts);
+    }).join("");
+    el.querySelectorAll(".zc-card[data-href]").forEach(function (card) {
+      var go = function () {
+        location.href = card.getAttribute("data-href");
+      };
+      card.addEventListener("click", function (e) {
+        if (e.target.closest("a,button")) return;
+        go();
+      });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          go();
+        }
+      });
+    });
+  }
+
+  // 全域委派：任何用 html() 直接插入嘅卡片都撳得
+  if (!global.__zcDelegated) {
+    global.__zcDelegated = true;
+    global.document.addEventListener("click", function (e) {
+      var card = e.target.closest && e.target.closest(".zc-card[data-href]");
+      if (!card) return;
+      if (e.target.closest("a,button")) return;
+      global.location.href = card.getAttribute("data-href");
+    });
+    global.document.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var card = e.target.closest && e.target.closest(".zc-card[data-href]");
+      if (!card) return;
+      e.preventDefault();
+      global.location.href = card.getAttribute("data-href");
+    });
+  }
+
+  global.ZPClassCard = { html: html, mount: mount, cover: cover };
+})(window);
