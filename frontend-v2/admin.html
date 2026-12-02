@@ -1228,7 +1228,16 @@
           </div>
         </div></div>
         <div id="stuList"></div>`;
+      // 支援由資料庫管理台跳入：admin.html?tab=students&q=姓名
       let q = "";
+      try {
+        const sq = new URLSearchParams(location.search).get("q");
+        if (sq) {
+          q = sq;
+          const qi = $("stuSearch");
+          if (qi) qi.value = sq;
+        }
+      } catch (e) {}
       const load = async () => {
         $("stuList").innerHTML = `<div class="card"><div class="body muted center">載入中…</div></div>`;
         const r = await api.get("/admin/students?limit=100" + (q ? "&q=" + encodeURIComponent(q) : ""));

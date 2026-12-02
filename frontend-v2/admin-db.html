@@ -125,6 +125,8 @@
     .sec h4{margin:0 0 6px;font-size:12.5px;color:#B9CBE0}
     .mini2{font-size:11.5px;color:#9FB6CC;padding:5px 8px;border-bottom:1px solid rgba(148,180,214,.08);display:flex;gap:8px}
     .mini2 span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    a.plink{color:#8FD8FF;text-decoration:none;font-weight:800;border-bottom:1px dashed rgba(143,216,255,.45)}
+    a.plink:hover{color:#C7ECFF;border-bottom-style:solid}
   </style>
 </head>
 <body>
@@ -184,6 +186,7 @@
     <div class="box">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
         <h3 style="flex:1;margin:0" id="schemaTitle">表結構</h3>
+        <a class="btn" id="profileOpen" href="#" target="_blank" rel="noopener" style="display:none">🔗 開啟專頁</a>
         <button class="btn" id="schemaClose">關閉</button>
       </div>
       <div id="schemaBody"></div>
@@ -640,6 +643,14 @@
       if (ROLE) loadRole();
     }
 
+    // 姓名 → 相關專頁（教練公開頁／學生檔案／商戶管理）
+    function profileLink(row, role) {
+      if (role === "coach" && row.coach_slug) return "/c/" + encodeURIComponent(row.coach_slug);
+      if (role === "user") return "admin.html?tab=students&q=" + encodeURIComponent(row.name || "");
+      if (role.startsWith("partner_")) return "admin-ops.html";
+      return "admin.html?tab=staff";
+    }
+
     function roleCols(role) {
       if (role === "coach")
         return [
@@ -683,6 +694,12 @@
           const tds = cols
             .map(([k]) => {
               let v = row[k];
+              const isName = k === "name";
+              if (isName) {
+                const href = profileLink(row, ROLE);
+                const inner = v == null || v === "" ? '<span class="null">—</span>' : esc(v);
+                return '<td title="' + esc(v == null ? "" : String(v)) + '"><a class="plink" href="' + esc(href) + '" target="_blank" rel="noopener" title="開啟專頁">' + inner + "</a></td>";
+              }
               if (k === "coach_verified") v = v ? "✅" : "—";
               else if (k === "created_at" || k === "last_visit") v = v ? String(v).slice(0, 16) : "—";
               else if (k === "earnings_total" || k === "revenue_total" || k === "total_spent") v = "HK$" + Math.round(Number(v) || 0).toLocaleString("en-HK");
@@ -743,6 +760,12 @@
         arr.length ? '<div class="sec"><h4>' + title + "</h4>" + arr.map(fmt).join("") + "</div>" : "";
 
       $("schemaTitle").textContent = (u.name || "用戶") + " · " + (d.role_label || u.role || "");
+      const pl = $("profileOpen");
+      if (pl) {
+        const href = profileLink(u, u.role || "");
+        pl.href = href;
+        pl.style.display = href ? "" : "none";
+      }
       $("schemaBody").innerHTML =
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
         '<span class="chip">' + esc(u.role || "") + "</span>" +

@@ -142,10 +142,17 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
 
   console.log("\n🧪 10. 角色檢視（教練／學生／商戶）");
   db.prepare("DELETE FROM users WHERE email LIKE '%@dbc.hk'").run();
+  // 測試 DB 係精簡 schema：補 coach_slug 以覆蓋「姓名 → 公開專頁」
+  try {
+    db.exec("ALTER TABLE users ADD COLUMN coach_slug TEXT");
+  } catch (e) {
+    /* 已存在 */
+  }
   const iu = db.prepare("INSERT INTO users (id,name,email,phone,role,credits,points,total_spent,is_coach,coach_verified,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))");
   iu.run("r-stu", "學生甲", "stu@dbc.hk", "91234567", "user", 40, 120, 560, 0, 0);
   iu.run("r-stu2", "學生乙", "stu2@dbc.hk", "98765432", "user", 10, 20, 140, 0, 0);
   iu.run("r-coach", "教練丙", "coach@dbc.hk", "61112222", "coach", 0, 0, 0, 1, 1);
+  db.prepare("UPDATE users SET coach_slug='coach-bing' WHERE id='r-coach'").run();
   iu.run("r-part", "場地丁", "part@dbc.hk", "63334444", "partner_owner", 0, 0, 0, 0, 0);
   db.prepare("INSERT INTO classes (id,coach_id,title,category,duration,max_participants,price_hkd,status,district,venue_name) VALUES ('dbc-cls','r-coach','測試班','伸展',60,8,120,'active','觀塘','測試場')").run();
   db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('dbc-s1','dbc-cls',datetime('now','+1 day'),datetime('now','+1 day','+1 hour'),8,2,'available')").run();
@@ -165,6 +172,7 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   ok(coachRow && coachRow.classes_count === 1, "教練附課程數", coachRow && coachRow.classes_count);
   ok(coachRow && coachRow.coach_verified === 1, "教練已核實欄");
   ok(coachRow && coachRow.email === "coach@dbc.hk", "super_admin 睇到完整 Email");
+  ok(coachRow && coachRow.coach_slug === "coach-bing", "教練有 coach_slug（用嚟跳公開頁）", coachRow && coachRow.coach_slug);
 
   r = await get("/api/admin/db-roles/user?q=" + encodeURIComponent("學生甲"));
   const stuRow = r.body.rows[0];
@@ -206,9 +214,14 @@ ins.run("c3", "黃美儀", "cancelled", 70, "hash-ghi", "555-000-111", "cus_789"
   ok(page.includes("modeRoles") && page.includes("db-roles"), "角色檢視有接 API");
   ok(page.includes("db-users/") && page.includes("/summary"), "用戶全景接線");
   ok(page.includes("roleCols"), "角色欄位設定");
+  ok(page.includes("profileLink"), "姓名可跳專頁");
+  ok(page.includes('"/c/"'), "教練 → 公開專頁 /c/");
+  ok(page.includes("tab=students&q="), "學生 → 學生資料頁（帶搜尋）");
+  ok(page.includes("profileOpen"), "個人全景有「開啟專頁」");
   const adm = fs.readFileSync(path.join(fe, "admin.html"), "utf8");
   ok(adm.includes("admin-db.html"), "後台有入口");
   ok(adm.includes("dbconsole"), "側欄有管理台選項");
+  ok(adm.includes('get("q")') && adm.includes("stuSearch"), "學生頁支援 ?q= 預填搜尋");
 
   console.log("\n──────────────────────────────");
   console.log((bad ? "❌" : "🎉") + ` 資料庫管理台：${pass} 通過，${bad} 失敗`);

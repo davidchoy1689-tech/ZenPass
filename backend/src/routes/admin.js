@@ -899,11 +899,12 @@ router.get("/db-roles/:role", authenticateToken, requirePermission("system.db.vi
     };
     const extras = selectExtras[role] || "";
 
+    const hasSlug = dbGetColumns(db, "users").some((c) => c.name === "coach_slug");
     const rows = db
       .prepare(
-        `SELECT u.id, u.name, u.email, u.phone, u.role, u.created_at, u.last_visit,
+        `SELECT u.id, u.name, u.email, u.phone, u.role,${hasSlug ? " u.coach_slug," : ""} u.coach_verified, u.created_at, u.last_visit,
                 u.credits, u.points, u.total_spent, u.total_visits,
-                u.is_coach, u.coach_verified, u.rating, u.wallet_balance, u.pending_payout,
+                u.is_coach, u.rating, u.wallet_balance, u.pending_payout,
                 u.membership_type, u.membership_expires_at, u.lead_source, u.referral_code${extras}
          FROM users u${where}
          ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
