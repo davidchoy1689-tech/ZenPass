@@ -39,7 +39,7 @@
 .zc-chip.trial{background:rgba(180,83,9,.9);color:#fff7ed}
 
 /* 封面底部：價錢（一眼） */
-.zc-oncover{position:absolute;left:8px;right:8px;bottom:7px;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:12px;background:linear-gradient(90deg,rgba(15,23,42,.62),rgba(15,23,42,.24) 72%,rgba(15,23,42,.5))}
+.zc-oncover{position:absolute;left:8px;right:8px;bottom:7px;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:12px;background-color:rgba(15,23,42,.45);background-image:linear-gradient(90deg,rgba(15,23,42,.55),rgba(15,23,42,.18) 72%,rgba(15,23,42,.42))}
 .zc-price{color:#fff;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 .zc-price b{font-size:22px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .zc-price s{font-size:13px;opacity:.9;margin-right:5px}
