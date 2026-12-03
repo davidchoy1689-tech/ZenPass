@@ -46,7 +46,7 @@
     '.zp-legal-row a{color:rgba(255,255,255,.62);text-decoration:none}' +
     '.zp-legal-row a:hover{color:#fff;text-decoration:underline}' +
     '.zp-dot{color:rgba(255,255,255,.28)}' +
-    '.zp-back-top{position:fixed;right:16px;bottom:88px;width:42px;height:42px;border-radius:50%;background:#c94420;color:#fff;border:none;font-size:18px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:800;opacity:0;transform:translateY(16px);transition:.3s;pointer-events:none}' +
+    '.zp-back-top{position:fixed;right:16px;bottom:88px;width:44px;height:44px;border-radius:50%;background:#c94420;color:#fff;border:none;font-size:18px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:800;opacity:0;transform:translateY(16px);transition:.3s;pointer-events:none}' +
     '.zp-back-top.on{opacity:1;transform:none;pointer-events:auto}';
 
   var html =

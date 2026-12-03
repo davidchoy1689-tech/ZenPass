@@ -11,7 +11,7 @@
     var st = document.createElement("style");
     st.id = CSS_ID;
     st.textContent = [
-      ".zp-back{display:inline-flex;align-items:center;gap:2px;height:38px;padding:0 13px 0 10px;border-radius:999px;border:1px solid rgba(15,23,42,.12);background:rgba(255,255,255,.94);color:#0f172a;font:800 13px/1 -apple-system,'PingFang TC','Noto Sans TC',sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.10);-webkit-tap-highlight-color:transparent;backdrop-filter:blur(8px)}",
+      ".zp-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 15px 0 11px;border-radius:999px;border:1px solid rgba(15,23,42,.12);background:rgba(255,255,255,.94);color:#0f172a;font:800 14px/1 -apple-system,'PingFang TC','Noto Sans TC',sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(15,23,42,.10);-webkit-tap-highlight-color:transparent;backdrop-filter:blur(8px)}",
       ".zp-back .arr{font-size:19px;line-height:1;margin-top:-1px;color:#b8421a}",
       ".zp-back:active{transform:scale(.96)}",
       ".zp-back.in-place{flex:0 0 auto}",
