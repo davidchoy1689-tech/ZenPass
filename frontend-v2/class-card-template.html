@@ -32,22 +32,9 @@
 
     <div class="grid" id="demo"></div>
 
-    <div class="panel">
-      <h2>給開發者：重用方法</h2>
-      <div class="hint" style="margin-bottom:8px">其他頁面想用同一款卡片，撳「複製用法」貼落去即可（一般使用者唔需要理）。</div>
-      <details>
-        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#0d9488;margin-bottom:8px">顯示程式碼</summary>
-      <pre><code>&lt;link rel="stylesheet" href="assets/zp-class-card.css"&gt;
-&lt;script src="assets/zp-class-card.js"&gt;&lt;/script&gt;
-
-&lt;div id="list"&gt;&lt;/div&gt;
-&lt;script&gt;ZPClassCard.mount(document.getElementById("list"), classes);&lt;/script&gt;</code></pre>
-      </details>
-      <div class="row" style="margin-top:10px">
-        <button class="btn primary" id="copy">複製用法</button>
-        <button class="btn" onclick="window.print()">🖨️ 列印／存 PDF</button>
-        <span class="hint">卡片比例 16:10，截圖可直接用於 WhatsApp／IG 推廣。</span>
-      </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" onclick="window.print()">🖨️ 列印／存 PDF</button>
+      <span class="hint">卡片比例 16:10，截圖可直接用於 WhatsApp／IG 推廣。</span>
     </div>
 
     <div class="panel">
@@ -86,19 +73,6 @@
       },
     ];
     ZPClassCard.mount(document.getElementById("demo"), samples);
-    document.getElementById("copy").onclick = async () => {
-      try {
-        const S = "<" + "script";
-        const E = "<" + "/script" + ">";
-        await navigator.clipboard.writeText(
-          '<link rel="stylesheet" href="assets/zp-class-card.css">\n' +
-            S + ' src="assets/zp-class-card.js">' + E + "\n\n" +
-            '<div id="list"></div>\n' + S + ">" +
-            'ZPClassCard.mount(document.getElementById("list"), classes);' + E,
-        );
-        alert("已複製");
-      } catch (e) { alert("複製失敗"); }
-    };
   </script>
 </body>
 </html>

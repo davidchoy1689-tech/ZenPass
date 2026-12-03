@@ -144,6 +144,7 @@
       ["promo", "優惠碼", "content", "content.marketing.write"],
       ["marketing", "推廣", "content", "content.marketing.write"],
       ["promoqr", "📣 推廣 QR", "content", "content.marketing.write"],
+      ["cardtmpl", "🧩 課程卡", "content", "content.class.write"],
       ["nps", "評價", "content", "content.marketing.write"],
       ["partners", "商戶", "content", "ops.partner.view"],
       ["corp", "企業", "content", "ops.partner.view"],
@@ -246,6 +247,7 @@
       document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
         if (b.dataset.t === "dbconsole") { location.href = "admin-db.html"; return; }
         if (b.dataset.t === "auditreport") { location.href = "admin-audit-report.html"; return; }
+        if (b.dataset.t === "cardtmpl") { location.href = "admin-class-card.html"; return; }
         cur = b.dataset.t; renderTabs(); load();
       });
     }
