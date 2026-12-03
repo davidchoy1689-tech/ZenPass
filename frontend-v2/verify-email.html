@@ -64,8 +64,6 @@
         b.disabled = false; b.textContent = "重新發送驗證電郵";
         const m = document.getElementById("rmsg");
         m.textContent = (r.data && (r.data.message || r.data.error)) || (r.ok ? "已發送" : "發送失敗");
-        const dev = r.data && r.data.dev_verify_url;
-        if (dev) m.innerHTML = `開發模式：<a href="${esc(dev)}">驗證連結</a>`;
       };
     }
   </script>
