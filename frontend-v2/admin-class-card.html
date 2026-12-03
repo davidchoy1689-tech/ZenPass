@@ -28,8 +28,8 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>🧩 課程卡管理（後台）</h1>
-    <div class="sub">預覽真實課程卡片 + 開發者重用方法。此頁只在後台可見，公開頁面不會顯示。</div>
+    <h1>🧩 課程卡管理</h1>
+    <div class="sub">預覽真實課程卡片與開發者重用方法（僅管理員可見，公開頁面不會顯示）。</div>
 
     <div class="row" style="margin-bottom:12px">
       <button class="btn primary" id="reload">🔄 重新載入真實課程</button>
@@ -65,7 +65,7 @@
   <script src="assets/roles.js?v=3"></script>
   <script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
   <script src="assets/zp-back.js?v=1" defer></script>
-  <script src="assets/zp-class-card.js?v=1"></script>
+  <script src="assets/zp-class-card.js?v=2"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const FALLBACK = [

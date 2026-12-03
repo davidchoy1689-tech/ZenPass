@@ -71,7 +71,7 @@
     var stateChip = expired
       ? '<span class="zc-chip tl muted">已完結</span>'
       : closed
-        ? '<span class="zc-chip tl full">🔒 已約滿</span>'
+        ? '<span class="zc-chip tl full">🔒 未開放預約</span>'
         : full
           ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
           : confirmed
@@ -94,7 +94,7 @@
         : '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
       : "";
 
-    var ctaText = expired ? "已完結" : closed ? "已約滿" : full ? "候補" : "預約";
+    var ctaText = expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
     var priceHtml = promo && promo < price
       ? '<span class="zc-price"><s>' + hkd(price) + "</s><b>" + hkd(promo) + '</b><small>起</small></span>'
       : '<span class="zc-price"><b>' + hkd(price) + '</b><small>起</small></span>';
@@ -114,7 +114,7 @@
       (when ? '<p class="zc-when">📅 ' + esc(when) + "</p>" : "") +
       coach +
       '<div class="zc-foot">' +
-      '<span class="zc-tag">' + (full || closed ? "可留名候補" : confirmed ? "確定開班" : "成團後確認") + "</span>" +
+      '<span class="zc-tag">' + (expired ? "已完結" : closed ? "暫停預約" : full ? "可留名候補" : confirmed ? "確定開班" : "成團後確認") + "</span>" +
       '<button class="zc-cta" type="button">' + ctaText + "</button>" +
       "</div></div></article>"
     );
