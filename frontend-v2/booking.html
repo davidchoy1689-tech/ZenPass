@@ -391,6 +391,15 @@
   </div>
 
   <div class="wrap" style="padding-bottom:110px" id="main">
+    <section id="noCourse" class="hide">
+      <div class="card"><div class="body center" style="padding:30px 18px">
+        <div style="font-size:42px;line-height:1">🧭</div>
+        <h2 id="noCourseTitle" style="margin:10px 0 6px;font-size:20px">請先揀選課程</h2>
+        <p class="muted" id="noCourseMsg" style="font-size:14px;line-height:1.7;margin:0 auto 16px;max-width:30em">呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。</p>
+        <a class="btn btn-primary btn-block" href="explore.html" style="min-height:48px">🔍 探索課程</a>
+        <button class="btn btn-secondary btn-block" type="button" id="noCourseBack" style="min-height:48px;margin-top:8px">返回上一頁</button>
+      </div></div>
+    </section>
     <section id="step1">
       <div id="profileWarn" style="display:none;margin-bottom:10px"></div>
       <p class="muted" id="pickHint" style="font-size:13px">先揀日子 → 再揀時段；想一次報多堂，先打開下面「想一次報多堂／成個期？」。</p>
@@ -778,6 +787,17 @@
   <script src="assets/pricing-telemetry.js?v=1"></script>
   <script>
     const $ = (x) => document.getElementById(x);
+    function showNoCourse(title, message) {
+      const box = $("noCourse");
+      if (box) box.classList.remove("hide");
+      if ($("noCourseTitle")) $("noCourseTitle").textContent = title || "請先揀選課程";
+      if ($("noCourseMsg")) $("noCourseMsg").textContent = message || "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。";
+      ["step1", "step2", "step3", "pay", "done"].forEach((id) => { const el = $(id); if (el) el.classList.add("hide"); });
+      const steps = document.querySelector(".zp-steps"); if (steps) steps.style.display = "none";
+      const bar = $("bar"); if (bar) bar.style.display = "none";
+      const back = $("noCourseBack");
+      if (back) back.onclick = () => { try { if (history.length > 1) history.back(); else location.href = "explore.html"; } catch (e) { location.href = "explore.html"; } };
+    }
     const utmFields = () => {
       try {
         const o = JSON.parse(sessionStorage.getItem("zenpass_utm") || "{}");
@@ -914,7 +934,9 @@
     const params = new URLSearchParams(location.search);
     const classId = params.get("id");
     // 2026-10-25：未揀課堂就直接入預約頁 → 帶去探索頁（避免「缺少課程」死路）
-    if (!classId && !DEMO_PASS) { location.replace("explore.html?nobook=1"); }
+    if (!classId && !DEMO_PASS) {
+      showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。");
+    }
     let cls = null, sessions = [], sel = new Set(), promoFinal = null, ban = "A";
     let promoFromSaved = false; // 由「領取優惠碼」自動帶入（要用家睇得見、可取消）
     let guestQty = 1;
@@ -1196,7 +1218,7 @@
         const mk = (days, h) => { const d = new Date(Date.now() + days * 86400000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(h)}:00:00`; };
         cls = { id: "demo-class", title: "樂齡防跌關節班（示範）", price_hkd: 140, venue_name: "青衣楓樹窩體育館", target_audience: "長者", risk_notice: null };
         sessions = [1, 8, 15].map((w, i) => ({ id: "demo-s" + i, start_time: mk(7 * w, 10), end_time: mk(7 * w, 12), notes: "A班", status: "scheduled", max_participants: 8, enrolled_count: 2 + i }));
-      } else if (!classId) { $("groups").innerHTML = `<div class="card"><div class="body">缺少課程。</div></div>`; return; }
+      } else if (!classId) { showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。"); return; }
       if (!cls) {
       const r = await api.get("/classes/" + encodeURIComponent(classId));
       cls = r.data && r.data.class;
@@ -1212,7 +1234,7 @@
         return isNaN(_t) ? true : _t > _nowMs;
       });
       }
-      if (!cls) { $("groups").innerHTML = `<div class="card"><div class="body">搵唔到課程。</div></div>`; return; }
+      if (!cls) { showNoCourse("搵唔到呢個課程", "課程可能已下架、改期或連結有誤。請返回探索頁揀其他班次。"); return; }
       // 🧪 示範班次：預設可以正常報名去付款頁；只有後台設 demo.bookable=0 才轉候補留名
       if (Number(cls.is_demo) === 1) {
         const canBook = await demoBookableNow();
