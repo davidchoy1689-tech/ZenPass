@@ -2247,7 +2247,8 @@
       const ib = $("icsBtn");
       if (ib) {
         ib.href = icsUrl;                       // iOS：直接彈「加入日曆」；Android：下載 .ics
-        ib.onclick = function () {
+        ib.onclick = function (e) {
+          e.preventDefault();
           const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
             (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
           if (!isIOS) setTimeout(() => { const h = $("icsHint"); if (h) h.style.display = "block"; }, 1200);
