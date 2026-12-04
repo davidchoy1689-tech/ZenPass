@@ -170,7 +170,7 @@ function applyPartner(req) {
       id, reference: refNumber,
       commission_plan: planKey, commission_rate: plan.commission_rate,
       status: "active",
-      dashboard_url: "/partner-dashboard.html",
+      dashboard_url: "/partner.html",
       message: "🎉 登記成功！你嘅場地已自動啟用，而家可以開始加入課程",
     },
   };

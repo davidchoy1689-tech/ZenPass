@@ -18,8 +18,6 @@ const ALL_PAGES = [
   "/coach-profile.html",
   "/coaches.html",
   "/courses.html",
-  "/crm.html",
-  "/demo-setup.html",
   "/explore.html",
   "/faq.html",
   "/index.html",
@@ -34,8 +32,6 @@ const ALL_PAGES = [
 // ===== 管理員頁面（需要 token）=====
 const ADMIN_PAGES = [
   "/admin.html",
-  "/add-demo-class.html",
-  "/design-prototype.html",
 ];
 
 // ===== JS code 外露檢測 pattern =====
@@ -329,8 +325,7 @@ test.describe("📋 特別檢查：JS code 外露 Bug", () => {
       "/wallet.html",
       "/class-detail.html?id=f9e35b02-eb78-4e8c-a117-7d40cb6c3258",
       "/coach-dashboard.html",
-      "/crm.html",
-      "/buy-credits.html",
+          "/buy-credits.html",
     ];
     for (const url of heavyPages) {
       const resp = await page.goto(url, { waitUntil: "networkidle" });

@@ -1,6 +1,6 @@
 # frontend-v2 — ZenPass UI 升級版（並行開發）
 
-舊版 `frontend/` **完全唔動**（繼續 live）。新版喺度逐步砌，透過 `/v2/` 預覽。
+舊版 `frontend/` 已於 2026-12-05 移至 `_legacy_archive/frontend-v1/`，唔再對外 serve；現行 live 係 `frontend-v2/`。
 
 ## 預覽
 - `https://zenpass.hk/v2/`（nginx alias → 呢個目錄）

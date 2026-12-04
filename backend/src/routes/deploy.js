@@ -9,7 +9,7 @@ const path = require("path");
 const { authenticateToken, requireAdmin } = require("../middleware/auth");
 
 const router = express.Router();
-const FRONTEND_DIR = path.resolve(__dirname, "../../../frontend");
+const FRONTEND_DIR = path.resolve(__dirname, "../../../frontend-v2");
 
 // ===== POST /api/admin/write-file — Admin 寫檔案 =====
 router.post("/write-file", authenticateToken, requireAdmin, (req, res) => {
@@ -19,7 +19,7 @@ router.post("/write-file", authenticateToken, requireAdmin, (req, res) => {
       return res.status(400).json({ success: false, error: "需要 filename 同 content" });
     }
 
-    // Security: only allow writing to frontend/ directory
+    // Security: only allow writing to live frontend-v2/ directory
     const safePath = path.resolve(FRONTEND_DIR, filename);
     if (safePath !== FRONTEND_DIR && !safePath.startsWith(FRONTEND_DIR + path.sep)) {
       return res.status(403).json({ success: false, error: "路徑唔允許" });

@@ -36,7 +36,7 @@ ok(/\.hscroll\.loc-row \{ overflow-x: auto; flex-wrap: nowrap;/.test(home), "手
 ok(/\.hero \{ padding-bottom: 34px; \}/.test(home), "手機 Hero 收緊下邊距");
 
 console.log("\n🧪 3. 唔會撞爛既有功能");
-ok(/\.search-capsule\{border:2px solid #059669/.test(home), "保留 2px 綠框搜尋列規則（test-ui-polish）");
+ok(/\.search-capsule\s*\{[^}]*border:\s*2px solid #059669/i.test(home), "保留 2px 綠框搜尋列規則（test-ui-polish）");
 ok(/id="qsArea"/.test(home) && /id="qsDate"/.test(home) && /id="qsCat"/.test(home), "三個篩選器齊");
 ok(/id="heroSearchSummary"/.test(home), "手機膠囊摘要節點保留（drawer 會寫入）");
 ok(/id="searchDrawer"/.test(home) && /id="sdGo"/.test(home), "全螢幕篩選抽屜未受影響");

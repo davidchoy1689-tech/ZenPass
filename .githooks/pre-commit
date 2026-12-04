@@ -121,7 +121,8 @@ if [ "$HAS_FRONTEND_CHANGES" -gt 0 ]; then
   done
 
   # 🧠 檢查 inline <script> 語法（一個 syntax error 就會搞死成頁，例如 admin.html 曾中招）
-  HTML_FILES=$(echo "$STAGED_FILES" | grep -E "\.html$" || true)
+  # 2026-12-05：_legacy_archive/ 只作歷史參考，唔納入 live inline JS 檢查
+  HTML_FILES=$(echo "$STAGED_FILES" | grep -E "\.html$" | grep -v "^_legacy_archive/" || true)
   if [ -n "$HTML_FILES" ]; then
     echo "${YELLOW}🔎 檢查 inline <script> JS 語法...${NC}"
     python3 zenpass-tester/scripts/check-inline-js.py $HTML_FILES || {

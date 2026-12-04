@@ -174,10 +174,9 @@ app.use("/api/og", require("./routes/og-coach"));
 // 否則本機 dev server（直接跑 backend）會 serve 專案根目錄嘅舊版 v1 頁面，
 // 造成「改咗但睇唔到」嘅錯覺。只喺 frontend-v2 冇該檔案時才 fallback 去 root。
 app.use(express.static(path.join(__dirname, "../../frontend-v2")));
-app.use(express.static(path.join(__dirname, "../..")));
-// Also serve frontend/ for admin-internal pages
-app.use("/admin", express.static(path.join(__dirname, "../../frontend/admin")));
-// admin files served from frontend/admin/ via root static middleware
+// 2026-12-05：舊版 frontend/ 已移至 _legacy_archive/frontend-v1，不再 serve。
+// 舊 /admin/* 書籤統一導向現行後台；避免暴露 legacy admin 頁面。
+app.use("/admin", (req, res) => res.redirect(301, "/admin.html"));
 app.use(
   "/uploads",
   express.static(path.join(__dirname, "../uploads"), {
@@ -557,7 +556,7 @@ app.use((req, res) => {
       .status(404)
       .json({ success: false, error: "API endpoint not found" });
   }
-  res.status(404).sendFile(path.join(__dirname, "../../frontend/404.html"));
+  res.status(404).sendFile(path.join(__dirname, "../../frontend-v2/404.html"));
 });
 
 // ===== 錯誤處理（集中式） =====

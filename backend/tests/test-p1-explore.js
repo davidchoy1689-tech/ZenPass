@@ -32,7 +32,7 @@ ok("教練連結無誤導 aria-label", !/id="coachLink"[^>]*aria-label=/.test(de
 // 字級／觸控
 const sizes = [...ex.matchAll(/font-size:\s*([\d.]+)px/g)].map(m => parseFloat(m[1]));
 ok("explore 全部字級 ≥13px（最小 " + Math.min(...sizes) + "）", Math.min(...sizes) >= 13);
-ok("active tag 44px", /\.ex-active \.tag \{ font-size: 13px; padding: 8px 12px; min-height: 44px; \}/.test(ex));
+ok("active tag 44px", /\.ex-active \.tag\s*\{[^}]*font-size:\s*13px[^}]*padding:\s*8px 12px[^}]*min-height:\s*44px/i.test(ex));
 ok("清除搜尋 44px", /\.ex-search-clear \{[\s\S]{0,160}width: 44px; height: 44px/.test(ex));
 
 console.log(`\n${fail === 0 ? "✅" : "❌"} P1 explore：${pass} 通過，${fail} 失敗`);

@@ -326,49 +326,48 @@ async function runTests() {
   // Check class-detail.html has the waiver checkbox
   const fs = require("fs");
   const PROJ_ROOT = __dirname + "/../../";
-  const classDetailPath = PROJ_ROOT + "frontend/class-detail.html";
+  const classDetailPath = PROJ_ROOT + "frontend-v2/booking.html";
   if (fs.existsSync(classDetailPath)) {
     const content = fs.readFileSync(classDetailPath, "utf-8");
     assert(
-      "class-detail.html 有 waiver checkbox",
-      content.includes('id="waiver-agree"') && content.includes("免責聲明"),
+      "booking.html 有 waiver checkbox",
+      content.includes('id="waiverAgree"') && content.includes("免責聲明"),
       "Waiver checkbox 或 label 缺失",
     );
     assert(
-      "class-detail.html 有 waiver error display",
-      content.includes('id="waiver-error"'),
+      "booking.html 有 waiver 綁定提示",
+      content.includes('id="waiverSaved"'),
       "waiver-error element 缺失",
     );
     assert(
-      "handleBooking 檢查 waiver checkbox",
-      content.includes("waiverEl.checked") ||
-        content.includes("waiver-agree.checked"),
-      "handleBooking 未檢查 waiver agreement",
+      "booking 流程送出 waiver payload",
+      content.includes("waiverPayload()") && content.includes("waiver: wv"),
+      "booking 未送出 waiver payload",
     );
   } else {
     console.log(
-      "  ⚠️  class-detail.html 未找到 (path: " + classDetailPath + ")",
+      "  ⚠️  booking.html 未找到 (path: " + classDetailPath + ")",
     );
   }
 
   // ===== 12. CSS file exists =====
   console.log("\n🎨 CSS File Check");
-  const cssPath = PROJ_ROOT + "frontend/css/zenpass.css";
+  const cssPath = PROJ_ROOT + "frontend-v2/assets/v2.css";
   if (fs.existsSync(cssPath)) {
     const cssContent = fs.readFileSync(cssPath, "utf-8");
     assert(
-      "frontend/css/zenpass.css 存在",
+      "frontend-v2/assets/v2.css 存在",
       cssContent.length > 1000,
       `only ${cssContent.length} bytes`,
     );
     assert(
       "CSS 包含 CSS variables",
-      cssContent.includes(":root") && cssContent.includes("--orange-500"),
+      cssContent.includes(":root") && cssContent.includes("--zp-orange-500"),
       "Missing CSS variables",
     );
     assert(
       "CSS 包含 bottom-nav",
-      cssContent.includes("bottom-nav") && cssContent.includes(".nav-item"),
+      cssContent.includes(".bottomnav"),
       "Missing bottom-nav styles",
     );
     assert(
@@ -377,7 +376,7 @@ async function runTests() {
       "Missing dark mode",
     );
   } else {
-    assert("frontend/css/zenpass.css 存在", false, "File not found");
+    assert("frontend-v2/assets/v2.css 存在", false, "File not found");
   }
 
   // ===== 13. DEPLOY.md exists =====

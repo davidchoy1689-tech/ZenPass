@@ -63,7 +63,7 @@ ok(/getElementById\('dsFilterBtn'\)/.test(home), "按鈕已接線開 sheet");
 console.log("\n🧪 6. 唔破壞既有");
 ok(/id="searchDrawer"/.test(home) && /id="sdGo"/.test(home), "保留 searchDrawer / sdGo");
 ok(/id="heroSearchPill"/.test(home) && /id="ssOpen"/.test(home), "兩個入口仍然開到 sheet");
-ok(/\.search-capsule\{border:2px solid #059669/.test(home), "桌面搜尋列規則未被動");
+ok(/\.search-capsule\s*\{[^}]*border:\s*2px solid #059669/i.test(home), "桌面搜尋列規則未被動");
 
 console.log(`\n📊 結果: ${pass} passed / ${bad} failed`);
 process.exit(bad ? 1 : 0);

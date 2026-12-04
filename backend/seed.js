@@ -1,11 +1,12 @@
 const Database = require("better-sqlite3");
 const db = new Database("./data/zenpass.db");
 const fs = require("fs");
+const path = require("path");
 const crypto = require("crypto");
 
 db.pragma("foreign_keys = OFF"); // Temporarily disable FK for seeding
 
-const data = JSON.parse(fs.readFileSync("../frontend/courses.json", "utf8"));
+const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "courses.json"), "utf8"));
 const classes = data.classes;
 
 // Create a coach user if not exists
