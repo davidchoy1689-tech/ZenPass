@@ -1,8 +1,15 @@
 /**
- * ZenPass 統一頁腳 footer.js (v2)
+ * ZenPass 統一頁腳 footer.js (v3)
  * 由 DOMContentLoaded 自動注入，全站一致。
- * 用法：<script src="assets/footer.js" defer></script>（放 </body> 之前）
+ * 用法：<script src="assets/footer.js?v=9" defer></script>（放 </body> 之前）
  * 可用 <body data-no-footer> 或頁面加 class="no-footer" 停用。
+ *
+ * v3（2026-12-04）：
+ * - 移除深紫→橙漸變，改用品牌深綠實色（符合 UI 鐵律：唔用無理由漸變）
+ * - 全部文字 ≥13px、連結觸控高度 ≥44px（長者可用）
+ * - 聯絡資料可撳（WhatsApp / 電話 / 電郵 / 地圖）
+ * - 社交圖示改為統一線性 SVG，棄用 emoji
+ * - 新增 18 區地圖、運動項目、使用指南、家庭成員、場地租用、學校計劃等入口
  */
 (function markImagesLoaded(){
   function mark(img){ try { img.classList.add("zp-loaded"); } catch(e){} }
@@ -16,82 +23,108 @@
   'use strict';
 
   var css =
-    '.zp-footer{background:linear-gradient(135deg,#1a1a2e 0%,#2d2d44 50%,#c94420 100%);color:#fff;margin-top:32px;padding-bottom:calc(88px + env(safe-area-inset-bottom))}' +
+    '.zp-footer{background:#064e3b;color:#fff;margin-top:32px;padding-bottom:calc(88px + env(safe-area-inset-bottom));border-top:3px solid #10b981}' +
     '@media(min-width:768px){.zp-footer{padding-bottom:24px}}' +
-    '.zp-footer-inner{max-width:760px;margin:0 auto;padding:32px 18px 8px}' +
-    '.zp-footer-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}' +
-    '@media(min-width:768px){.zp-footer-grid{grid-template-columns:2fr 1fr 1fr 1.2fr}}' +
-    '.zp-footer-brand{color:#fff;font-weight:700;font-size:15px;margin-bottom:8px}' +
-    '.zp-footer-desc{font-size:12px;line-height:1.7;color:rgba(255,255,255,.66)}' +
-    '.zp-footer-title{color:rgba(255,255,255,.55);font-size:11px;font-weight:700;letter-spacing:.06em;margin-bottom:10px}' +
+    '.zp-footer-inner{max-width:1040px;margin:0 auto;padding:36px 20px 8px}' +
+    '.zp-footer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}' +
+    '@media(min-width:860px){.zp-footer-grid{grid-template-columns:1.7fr 1fr 1fr 1fr 1.25fr;gap:28px}}' +
+    '.zp-footer-brandcol{grid-column:1 / -1}' +
+    '@media(min-width:860px){.zp-footer-brandcol{grid-column:auto}}' +
+    '.zp-footer-brand{color:#fff;font-weight:800;font-size:17px;margin-bottom:10px;letter-spacing:.01em}' +
+    '.zp-footer-desc{font-size:14px;line-height:1.75;color:rgba(255,255,255,.8)}' +
+    '.zp-footer-title{color:rgba(255,255,255,.72);font-size:13px;font-weight:800;letter-spacing:.08em;margin:18px 0 6px}' +
+    '@media(min-width:860px){.zp-footer-title{margin-top:0}}' +
     '.zp-footer ul{list-style:none;padding:0;margin:0}' +
-    '.zp-footer li{margin-bottom:6px;font-size:13px;color:rgba(255,255,255,.8)}' +
-    '.zp-footer a.zp-link{color:rgba(255,255,255,.8);text-decoration:none;display:inline-flex;align-items:center;min-height:32px}' +
-    '.zp-footer a.zp-link:hover{color:#fff}' +
-    '.zp-footer-social{display:flex;gap:8px;margin-top:12px}' +
-    '.zp-footer-social a{width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.12);text-decoration:none;font-size:15px;color:#fff;transition:transform .15s}' +
+    '.zp-footer li{margin:0;min-width:0;font-size:14px;color:rgba(255,255,255,.88)}' +
+    '.zp-footer a.zp-link{color:rgba(255,255,255,.9);text-decoration:none;display:flex;align-items:center;min-height:44px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}' +
+    '.zp-footer a.zp-link:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}' +
+    '.zp-footer a.zp-link:focus-visible,.zp-footer-social a:focus-visible,.zp-contact a:focus-visible,.zp-legal-row a:focus-visible,.zp-back-top:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:6px}' +
+    '.zp-footer-social{display:flex;gap:10px;margin-top:14px}' +
+    '.zp-footer-social a{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.14);text-decoration:none;color:#fff;transition:transform .15s,background .15s}' +
+    '.zp-footer-social a:hover{background:rgba(255,255,255,.24)}' +
     '.zp-footer-social a:active{transform:scale(.94)}' +
-    '.zp-footer-social a.wa{background:#25D366}' +
-    '.zp-footer-social a.ig{background:linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)}' +
+    '.zp-footer-social a.wa{background:#1faf55}' +
+    '.zp-footer-social a.ig{background:#d6336c}' +
     '.zp-footer-social a.fb{background:#1877F2}' +
-    '.zp-pay{margin-top:22px}' +
-    '.zp-pay-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}' +
-    '.zp-pay-badge{display:inline-flex;border-radius:5px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
+    '.zp-footer-social svg{display:block}' +
+    '.zp-contact{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:2px}' +
+    '@media(min-width:860px){.zp-contact{grid-template-columns:1fr}}' +
+    '.zp-contact a{display:flex;align-items:center;gap:9px;min-width:0;min-height:44px;overflow-wrap:anywhere;color:rgba(255,255,255,.9);text-decoration:none;font-size:14px}' +
+    '.zp-contact a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}' +
+    '.zp-contact svg{flex:0 0 auto;opacity:.9}' +
+    '.zp-pay{margin-top:26px}' +
+    '.zp-pay-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}' +
+    '.zp-pay-badge{display:inline-flex;border-radius:5px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.2);line-height:0}' +
     '.zp-pay-badge svg{display:block}' +
-    '.zp-pay-note{font-size:11px;color:rgba(255,255,255,.62);margin-top:8px;letter-spacing:.01em}' +
-    '.zp-footer-copy{border-top:1px solid rgba(255,255,255,.12);margin-top:18px;padding:14px 18px 22px;text-align:center;font-size:11.5px;color:rgba(255,255,255,.5)}' +
-    '.zp-trust{display:inline-block;margin:2px 0 10px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.10);color:rgba(255,255,255,.85);font-size:11px;font-weight:700}' +
-    '.zp-micro-disclaimer{max-width:680px;margin:0 auto 10px;font-size:11.5px;line-height:1.65;color:rgba(255,255,255,.46);text-align:center}' +
-    '.zp-legal-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;font-size:11px;color:rgba(255,255,255,.55);line-height:1.7}' +
-    '.zp-legal-row a{color:rgba(255,255,255,.62);text-decoration:none}' +
-    '.zp-legal-row a:hover{color:#fff;text-decoration:underline}' +
-    '.zp-dot{color:rgba(255,255,255,.28)}' +
-    '.zp-back-top{position:fixed;right:16px;bottom:88px;width:44px;height:44px;border-radius:50%;background:#c94420;color:#fff;border:none;font-size:18px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:800;opacity:0;transform:translateY(16px);transition:.3s;pointer-events:none}' +
+    '.zp-pay-note{font-size:13px;color:rgba(255,255,255,.72);margin-top:10px;letter-spacing:.01em;line-height:1.5}' +
+    '.zp-footer-copy{border-top:1px solid rgba(255,255,255,.16);margin-top:22px;padding:16px 20px 24px;text-align:center;font-size:13px;color:rgba(255,255,255,.7)}' +
+    '.zp-trust{display:inline-block;margin:2px 0 12px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.92);font-size:13px;font-weight:700;line-height:1.5}' +
+    '.zp-micro-disclaimer{max-width:720px;margin:0 auto 8px;font-size:13px;line-height:1.65;color:rgba(255,255,255,.66);text-align:center}' +
+    '.zp-legal-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 6px;font-size:13px;color:rgba(255,255,255,.72);line-height:1.7}' +
+    '.zp-legal-row a{color:rgba(255,255,255,.82);text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:0 2px}' +
+    '.zp-legal-row a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}' +
+    '.zp-dot{color:rgba(255,255,255,.3)}' +
+    '.zp-back-top{position:fixed;right:16px;bottom:88px;width:44px;height:44px;border-radius:50%;background:#e55a2b;color:#fff;border:none;font-size:18px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:800;opacity:0;transform:translateY(16px);transition:.3s;pointer-events:none}' +
     '.zp-back-top.on{opacity:1;transform:none;pointer-events:auto}';
+
+  var icoWa = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 9.5c.4 2.6 3.4 5.6 6 6l1.2-1.2-1.9-1.1-1 .7c-.8-.3-1.6-1.1-1.9-1.9l.7-1-1.1-1.9z" fill="currentColor" stroke="none"/></svg>';
+  var icoIg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg>';
+  var icoFb = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H7v3h3v7h3v-7h3l1-3h-4v-2c0-.6.4-1 1-1z"/></svg>';
+  var icoMail = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+  var icoTel = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h3l2 5-2.5 1.5a12 12 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
+  var icoPin = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+  var icoWa2 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';
 
   var html =
     '<div class="zp-footer-inner">' +
       '<div class="zp-footer-grid">' +
-        '<div>' +
+        '<div class="zp-footer-brandcol">' +
           '<div class="zp-footer-brand">🧘 ZenPass 禪流</div>' +
           '<div class="zp-footer-desc">一個Pass，通行全城運動體驗。<br>由 香港康樂及體育有限公司 營運<br>專注新興運動推廣・運動連結社區</div>' +
           '<div class="zp-footer-social">' +
-            '<a class="wa" href="https://wa.me/85290335538" target="_blank" rel="noopener" title="WhatsApp 客服" aria-label="WhatsApp 客服">💬</a>' +
-            '<a class="ig" href="https://www.instagram.com/zenpass_hk" target="_blank" rel="noopener" title="Instagram 專頁" aria-label="Instagram 專頁">📸</a>' +
-            '<a class="fb" href="https://www.facebook.com/zenpass.hk" target="_blank" rel="noopener" title="Facebook 專頁" aria-label="Facebook 專頁">👍</a>' +
+            '<a class="wa" href="https://wa.me/85290335538" target="_blank" rel="noopener" title="WhatsApp 客服" aria-label="WhatsApp 客服">' + icoWa + '</a>' +
+            '<a class="ig" href="https://www.instagram.com/zenpass_hk" target="_blank" rel="noopener" title="Instagram 專頁" aria-label="Instagram 專頁">' + icoIg + '</a>' +
+            '<a class="fb" href="https://www.facebook.com/zenpass.hk" target="_blank" rel="noopener" title="Facebook 專頁" aria-label="Facebook 專頁">' + icoFb + '</a>' +
           '</div>' +
         '</div>' +
         '<div>' +
           '<div class="zp-footer-title">探索</div>' +
           '<ul>' +
             '<li><a class="zp-link" href="/explore.html">探索課程</a></li>' +
+            '<li><a class="zp-link" href="/explore-map.html">18 區運動地圖</a></li>' +
+            '<li><a class="zp-link" href="/sport.html">運動項目</a></li>' +
             '<li><a class="zp-link" href="/coaches.html">星級教練</a></li>' +
             '<li><a class="zp-link" href="/membership.html">會籍方案</a></li>' +
-            '<li><a class="zp-link" href="/partner.html">教練／場地加盟</a></li>' +
-            '<li><a class="zp-link" href="/coach-apply.html">申請成為教練</a></li>' +
-            '<li><a class="zp-link" href="/partner-apply.html">場地登記（即開通）</a></li>' +
-            '<li><a class="zp-link" href="/corporate.html">企業計劃</a></li>' +
           '</ul>' +
         '</div>' +
         '<div>' +
           '<div class="zp-footer-title">支援</div>' +
           '<ul>' +
             '<li><a class="zp-link" href="/faq.html">常見問題</a></li>' +
+            '<li><a class="zp-link" href="/guides.html">使用指南</a></li>' +
             '<li><a class="zp-link" href="/my-bookings.html">我的預約</a></li>' +
             '<li><a class="zp-link" href="/wallet.html">錢包／退款</a></li>' +
-            '<li><a class="zp-link" href="/privacy.html">私隱政策</a></li>' +
-            '<li><a class="zp-link" href="/terms.html">服務條款</a></li>' +
-            '<li><a class="zp-link" href="/weather-policy.html">極端天氣條款</a></li>' +
-            '<li><a class="zp-link" href="/about.html">關於我們</a></li>' +
+            '<li><a class="zp-link" href="/family-members.html">家庭成員</a></li>' +
+          '</ul>' +
+        '</div>' +
+        '<div>' +
+          '<div class="zp-footer-title">合作</div>' +
+          '<ul>' +
+            '<li><a class="zp-link" href="/partner.html">教練／場地加盟</a></li>' +
+            '<li><a class="zp-link" href="/coach-apply.html">申請成為教練</a></li>' +
+            '<li><a class="zp-link" href="/partner-apply.html">場地登記（即開通）</a></li>' +
+            '<li><a class="zp-link" href="/venue-rentals.html">場地租用</a></li>' +
+            '<li><a class="zp-link" href="/corporate.html">企業／學校計劃</a></li>' +
           '</ul>' +
         '</div>' +
         '<div>' +
           '<div class="zp-footer-title">聯絡我們</div>' +
-          '<ul>' +
-            '<li>📧 support@zenpass.hk</li>' +
-            '<li>📞 2387 0724</li>' +
-            '<li>📍 香港九龍觀塘</li>' +
-          '</ul>' +
+          '<div class="zp-contact">' +
+            '<a href="https://wa.me/85290335538" target="_blank" rel="noopener">' + icoWa2 + ' WhatsApp 9033 5538</a>' +
+            '<a href="tel:+85223870724">' + icoTel + ' 2387 0724</a>' +
+            '<a href="mailto:support@zenpass.hk">' + icoMail + ' support@zenpass.hk</a>' +
+            '<a href="https://www.google.com/maps/search/?api=1&query=%E9%A6%99%E6%B8%AF%E4%B9%9D%E9%BE%8D%E8%A7%80%E5%A1%98" target="_blank" rel="noopener">' + icoPin + ' 香港九龍觀塘</a>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="zp-pay">' +

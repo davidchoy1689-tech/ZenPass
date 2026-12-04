@@ -89,11 +89,11 @@ const css = fs.readFileSync(path.join(root, "assets/v2.css"), "utf8");
 const has = (s, m, l) => { if (!s.includes(m)) fails.push("missing " + (l || "") + ": " + m); };
 // 2026-12-03：課程卡改由 assets/zp-class-card.js 渲染
 const cardJs = fs.readFileSync(path.join(root, "assets/zp-class-card.js"), "utf8");
-has(exp.includes("已約滿") ? exp : cardJs, "已約滿", "explore locked label（已約滿）");
+has(exp + cardJs, "已滿", "explore locked label（已滿）");
 has(exp, "ZPClassCard.html", "explore 用課程卡組件");
 has(cardJs, "is-expired", "expired class 樣式");
-has(cardJs, 'closed ? "已約滿"', "lock state shows 已約滿");
-has(det, "已約滿", "detail locked label（已約滿）");
+has(cardJs, 'full ? "候補"', "full state shows 候補");
+has(det, "已滿", "detail locked label（已滿）");
 has(det, "已完結", "detail expired label");
 has(css, ".card.expired", "grey css");
 has(css, ".tag-lock", "tag css");

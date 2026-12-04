@@ -39,9 +39,9 @@ ok(!/minutes:\s*\d+,\s*desc:/.test(detail) || detail.includes("Array.isArray(c.h
   "課程流程只用真實 highlights");
 
 const explore = fs.readFileSync(path.join(root, "explore.html"), "utf8");
-// 2026-12-03：卡片改由 assets/zp-class-card.js 渲染，檢查兩處任一有「已約滿」
+// 2026-12-03：卡片改由 assets/zp-class-card.js 渲染；2026-12-04 滿額文案統一為「已滿／候補」
 const cardJs = fs.readFileSync(path.join(root, "assets/zp-class-card.js"), "utf8");
-ok(explore.includes("已約滿") || cardJs.includes("已約滿"), "explore 未開放卡片顯示「已約滿」");
+ok(/候補/.test(explore + cardJs) && /已滿/.test(explore + cardJs), "滿額卡片顯示「已滿／候補」");
 ok(!explore.includes("敬請期待"), "explore 移除「敬請期待」");
 
 const merchant = fs.readFileSync(path.join(root, "merchant-centre.html"), "utf8");

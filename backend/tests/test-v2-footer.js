@@ -35,7 +35,8 @@ if (!/#E30613/.test(js)) fails.push("FPS brand color #E30613");
 if (!/#E6007E/.test(js)) fails.push("PayMe brand color #E6007E");
 // CSS
 has(".zp-pay-badge", "pay badge css");
-has(".zp-footer-social a.wa{background:#25D366}", "WhatsApp brand color");
+has(".zp-footer-social a.wa{background:#1faf55}", "WhatsApp brand color");
+if (/linear-gradient\(135deg,#1a1a2e/.test(js)) fails.push("footer 不應使用深紫→橙漸變");
 
 if (fails.length) { console.error("❌ FAILED:\n" + fails.join("\n")); process.exit(1); }
 console.log("✅ footer 社群連結 + 付款圖示 tests passed");

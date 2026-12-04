@@ -35,9 +35,9 @@ ok(/firstFutureStart/.test(explore), "有下堂時間");
 ok(/promo_price_hkd/.test(explore), "優惠價走同一欄位");
 
 console.log("\n🧪 4. 範本頁");
-ok(/課程卡範本/.test(tpl), "有範本頁");
+ok(/<title>[^<]*課程卡/.test(tpl), "有範本頁");
 ok(/ZPClassCard\.mount/.test(tpl), "範本頁示範 mount");
-ok(/複製用法/.test(tpl), "可複製用法");
+ok(!/複製用法|給開發者|開發模式/.test(tpl), "公開頁無開發者訊息");
 ok(/window\.print/.test(tpl), "可列印");
 
 console.log("\n──────────────────────────────");
