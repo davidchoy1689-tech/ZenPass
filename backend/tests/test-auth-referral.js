@@ -184,7 +184,7 @@ function mkBooking(id, uid) {
   const wel = fs.readFileSync(path.join(base, "welcome.html"), "utf8");
   ok(/auth\/otp\/send/.test(otpPage) && /auth\/otp\/verify/.test(otpPage), "OTP 頁接 API");
   ok(/autocomplete="one-time-code"/.test(otpPage), "支援手機自動填入驗證碼");
-  ok(/login-otp\.html/.test(login), "登入頁有免密碼入口");
+  ok(/電話驗證碼登入／註冊暫未開放/.test(login) && !/href="login-otp\.html"/.test(login), "SMS 未開：登入頁顯示 OTP 暫停");
   ok(/我的堂數存簿/.test(hb) && /student\/referral\/summary/.test(hb), "手冊有堂數存簿");
   ok(/&ref=/.test(wel) && /referral\/claim-code/.test(wel), "迎新頁帶推薦碼");
 
