@@ -410,7 +410,7 @@
     <section id="step1">
       <div id="profileWarn" style="display:none;margin-bottom:10px"></div>
       <p class="muted" id="pickHint" style="font-size:13px">先揀日子 → 再揀時段；想一次報多堂，先打開下面「想一次報多堂／成個期？」。</p>
-      <a class="card" id="guestReturnBar" href="#" style="display:none;text-decoration:none">
+      <a class="card" id="guestReturnBar" href="/my-bookings.html" style="display:none;text-decoration:none">
         <div class="body" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <span style="font-size:13px"><b>📋 你有進行中嘅訪客預約</b><br/><span class="muted" style="font-size:12px">免登入查看狀態／取消</span></span>
           <span style="color:#047857;font-weight:800;font-size:13px">查看 ›</span>
@@ -643,7 +643,7 @@
           <div class="pass-auto-perk">✨ 專屬禮遇：已為 <b id="passStudentName">學員</b> 自動保留席位，無需重複 FPS 對數！</div>
           <button type="button" class="btn-pass-confirm" id="btn-pass-submit">⚡ 立即以通行卡扣堂確認（實付 $0）</button>
         </div>
-        <div class="pass-alt">或 <a href="#" id="passUseCash">改用單堂付款（FPS／PayMe）</a></div>
+        <div class="pass-alt">或 <a href="javascript:void(0)" role="button" id="passUseCash">改用單堂付款（FPS／PayMe）</a></div>
         <div class="spacer"></div>
       </div>
       <div class="spacer"></div>
@@ -748,11 +748,11 @@
         </div>
       </div>
 
-      <a class="btn btn-secondary btn-block" id="seniorCardBtn" href="#" style="display:none;margin-top:12px">🖨️ 列印長者隨身卡（名片大小 / 防走失）</a>
-      <a class="btn btn-primary btn-block success-hero-action" id="seniorViewBtn" href="#" style="display:none;margin-top:12px">📲 發送長者大字版通知（WhatsApp 一鍵轉發給父母）</a>
-      <a class="btn btn-secondary btn-block" id="adultPassBtn" href="#" style="display:none;margin-top:8px">🎫 我的電子票券（加日曆 / 地圖）</a>
+      <a class="btn btn-secondary btn-block" id="seniorCardBtn" href="/senior-card.html" style="display:none;margin-top:12px">🖨️ 列印長者隨身卡（名片大小 / 防走失）</a>
+      <a class="btn btn-primary btn-block success-hero-action" id="seniorViewBtn" href="/senior-view.html" style="display:none;margin-top:12px">📲 發送長者大字版通知（WhatsApp 一鍵轉發給父母）</a>
+      <a class="btn btn-secondary btn-block" id="adultPassBtn" href="/pass.html" style="display:none;margin-top:8px">🎫 我的電子票券（加日曆 / 地圖）</a>
       <div id="doneActions" style="display:none;width:100%;margin-top:12px">
-        <a class="btn btn-secondary btn-block" id="icsBtn" href="#" download="zenpass-class.ics">📅 加到手機行事曆</a>
+        <a class="btn btn-secondary btn-block" id="icsBtn" href="javascript:void(0)" role="button" download="zenpass-class.ics">📅 加到手機行事曆</a>
         <div id="icsHint" class="muted" style="display:none;font-size:11.5px;margin-top:6px;line-height:1.5">
           📥 已下載 <b>zenpass-class.ics</b>：iPhone 用「檔案」App 撳一下即可加入日曆；Android 用「Google 日曆 → 設定 → 匯入」。
         </div>
