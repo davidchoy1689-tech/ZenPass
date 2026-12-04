@@ -75,6 +75,8 @@
     .cp-cred-row:last-child { border-bottom: 0; }
     .cp-cred-row .k { font-size: 13px; color: #64748b; flex: 0 0 auto; }
     .cp-cred-row .v { font-size: 14px; font-weight: 700; color: #0f172a; text-align: right; line-height: 1.45; }
+    .cp-share { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .cp-share button, .cp-share a { flex: 1; min-width: 150px; min-height: 44px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #334155; font: inherit; font-size: 13.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; cursor: pointer; }
     .cp-empty { padding: 22px 16px; text-align: center; color: #64748b; font-size: 15px; }
     .cp-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-top: 1px solid #e2e8f0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     .cp-bottom-in { max-width: var(--cp-max); margin: 0 auto; display: flex; gap: 10px; }
@@ -187,6 +189,7 @@
                 '<p class="cp-headline">' + esc(c.headline || "ZenPass 核證教練") + "</p>" +
               "</div></div>" +
               '<div class="cp-badges">' + badges + "</div>" +
+              '<div class="cp-share"><button type="button" id="cpCopy">🔗 複製專頁連結</button><a id="cpShareWa" target="_blank" rel="noopener">💬 WhatsApp 分享</a></div>' +
               (c.bio ? '<p class="cp-bio">' + esc(c.bio) + "</p>" : "") +
               '<div class="cp-stats">' +
                 '<div class="cp-stat"><b>' + t.verified_teaching_hours + "</b><span>認證授課小時</span></div>" +
@@ -225,6 +228,18 @@
             book.href = "/explore.html";
             book.textContent = "📅 睇其他班次";
           }
+          var shareUrl = location.origin + "/c/" + encodeURIComponent(slug);
+          var cpCopy = document.getElementById("cpCopy");
+          if (cpCopy) cpCopy.onclick = function () {
+            var done = function () { cpCopy.textContent = "✅ 已複製連結"; setTimeout(function () { cpCopy.textContent = "🔗 複製專頁連結"; }, 2200); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(shareUrl).then(done).catch(function () { window.prompt("請手動複製此連結", shareUrl); });
+            } else {
+              window.prompt("請手動複製此連結", shareUrl);
+            }
+          };
+          var cpWa = document.getElementById("cpShareWa");
+          if (cpWa) cpWa.href = "https://wa.me/?text=" + encodeURIComponent("推薦你睇下 " + c.name + " 嘅 ZenPass 教練專頁：" + shareUrl);
           bar.hidden = false;
         })
         .catch(function () { empty("載入失敗，請稍後再試。"); });
