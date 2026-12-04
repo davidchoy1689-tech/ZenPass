@@ -227,7 +227,7 @@ a.chip:hover { background: var(--brand-100, #ffe9df); color: var(--brand-700); }
 }
 .bottomnav a {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; font-size: 11px; color: var(--text-muted);
+  gap: 2px; font-size: 13px; color: var(--text-muted);
 }
 .bottomnav a.active { color: var(--brand-600); font-weight: 700; }
 .bottomnav .ic { font-size: 20px; line-height: 1; }
@@ -652,7 +652,7 @@ html.zp-senior .tile { min-height: 52px; }
 html.zp-senior .btn { font-size: 1.02rem; }
 html.zp-senior .card .body { padding: 16px; }
 html.zp-senior .bottomnav { height: calc(var(--nav-h) + 10px + env(safe-area-inset-bottom, 0px)); }
-html.zp-senior .bottomnav a { font-size: 12.5px; }
+html.zp-senior .bottomnav a { font-size: 13.5px; }
 html.zp-senior .bottomnav .ic { font-size: 24px; }
 html.zp-senior .topbar .title { font-size: 19px; }
 html.zp-senior input,

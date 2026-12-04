@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>課堂詳情 · ZenPass 禪流</title>
-  <link rel="stylesheet" href="assets/v2.css?v=38" />
+  <meta name="description" content="ZenPass 禪流課堂詳情：查看樂齡及新興運動課程的上課日期、時間、地點、教練資歷、收費、剩餘名額與取消政策，支援信用卡、轉數快、PayMe、Credits 及通行卡付款。立即選擇班次，一鍵預約芬蘭木柱、地板冰壺、布袋球、穿雲箭、北歐式健走等課程，並取得電子入場 QR 與課前提示。" />
+  <link rel="stylesheet" href="assets/v2.css?v=39" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=6" />
   <link rel="stylesheet" href="assets/zenpass-motion.css?v=1" />
@@ -143,7 +144,7 @@
     .card-plan-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
     .plan-name { font-size: 15.5px; font-weight: 800; color: #0f172a; }
     .plan-badge-sub { font-size: 11.5px; color: #64748b; margin-top: 2px; }
-    .plan-badge-sub.green { color: #16a34a; font-weight: 700; }
+    .plan-badge-sub.green { color: #15803d; font-weight: 700; }
     .plan-price-row { display: flex; align-items: baseline; margin: 10px 0 8px; }
     .plan-price-row .currency { font-size: 13px; font-weight: 700; color: #334155; }
     .plan-price-row .amount { font-size: 30px; font-weight: 900; color: #0f172a; line-height: 1; }
@@ -151,7 +152,7 @@
     .plan-features { list-style: none; padding: 0; margin: 0 0 12px; flex: 1; }
     .plan-features li { font-size: 11.5px; color: #334155; line-height: 1.6; margin-bottom: 3px; }
     .btn-select-plan { width: 100%; min-height: 44px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; color: #0f172a; font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px 8px; }
-    .btn-select-plan.btn-featured { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 800; box-shadow: 0 4px 12px rgba(22,163,74,.2); }
+    .btn-select-plan.btn-featured { background: #15803d; border-color: #15803d; color: #fff; font-weight: 800; box-shadow: 0 4px 12px rgba(21,128,61,.2); }
 
     .dt-coach-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
     .dt-coach-stats .s { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 8px; text-align: center; }
@@ -163,7 +164,7 @@
     .dt-rev-summary .big { font-size: 30px; font-weight: 800; color: var(--brand-600); line-height: 1; }
     .dt-rev-summary .mid { flex: 1; }
     .dt-rev-summary .stars { color: #f59e0b; font-size: 13px; letter-spacing: 1px; }
-    .dt-rev-summary .cnt { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .dt-rev-summary .cnt { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
     .dt-rev-cards { display: grid; gap: 10px; }
     .dt-rev-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
     .dt-rev-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -205,7 +206,7 @@
     .dock-primary-price .price-currency{font-size:13px;font-weight:700}
     .dock-primary-price .price-amount{font-size:24px;font-weight:900;line-height:1}
     .dock-primary-price .price-period{font-size:12px;color:#64748B;margin-left:2px}
-    .dock-sub-perk{font-size:11px;color:#16A34A;font-weight:700;margin-top:2px;white-space:nowrap}
+    .dock-sub-perk{font-size:11px;color:#15803D;font-weight:700;margin-top:2px;white-space:nowrap}
     .dock-sub-perk .promo-tag{display:inline-block;font-size:10px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:999px;padding:1px 7px;margin-left:4px}
     .btn-dock-book{flex:1;min-width:0;height:48px;background:linear-gradient(135deg,#16A34A 0%,#15803D 100%);color:#FFFFFF;border:none;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(22,163,74,.25);touch-action:manipulation;font-family:inherit}
     .dock-seats-badge{background:#FF4D4F;color:#FFFFFF;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap}
@@ -1492,6 +1493,7 @@
     try {
       var cid = new URLSearchParams(location.search).get("id");
       if (!cid) return;
+      if (!api.isLoggedIn()) return; // 未登入唔呼叫會員 API，避免 401 console error
       var r = await api.get("/student/announcements?course_id=" + encodeURIComponent(cid));
       if (!r.ok) return;
       var a = ((r.data && r.data.announcements) || [])[0];
