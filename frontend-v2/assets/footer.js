@@ -32,6 +32,8 @@
     '@media(min-width:860px){.zp-footer-brandcol{grid-column:auto}}' +
     '.zp-footer-brand{color:#fff;font-weight:800;font-size:17px;margin-bottom:10px;letter-spacing:.01em}' +
     '.zp-footer-desc{font-size:14px;line-height:1.75;color:rgba(255,255,255,.8)}' +
+    '.zp-footer-addr{margin-top:10px;font-size:13px;line-height:1.6;color:rgba(255,255,255,.78)}' +
+    '.zp-footer-addr .en{display:block;margin-top:2px;font-size:13px;line-height:1.55;color:rgba(255,255,255,.6)}' +
     '.zp-footer-title{color:rgba(255,255,255,.72);font-size:13px;font-weight:800;letter-spacing:.08em;margin:18px 0 6px}' +
     '@media(min-width:860px){.zp-footer-title{margin-top:0}}' +
     '.zp-footer ul{list-style:none;padding:0;margin:0}' +
@@ -72,6 +74,7 @@
   var icoMail = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
   var icoTel = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h3l2 5-2.5 1.5a12 12 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>';
   var icoPin = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+  var icoGlobe = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
   var icoWa2 = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>';
 
   var html =
@@ -80,6 +83,7 @@
         '<div class="zp-footer-brandcol">' +
           '<div class="zp-footer-brand">🧘 ZenPass 禪流</div>' +
           '<div class="zp-footer-desc">一個Pass，通行全城運動體驗。<br>由 香港康樂及體育有限公司 營運<br>專注新興運動推廣・運動連結社區</div>' +
+          '<div class="zp-footer-addr">香港九龍觀塘鴻圖道 51 號 Two Sky Parc 28 樓 2806 室<span class="en">Units 2806, 28/F, Two Sky Parc, 51 Hung To Road, Kwun Tong, Kowloon, Hong Kong</span></div>' +
           '<div class="zp-footer-social">' +
             '<a class="wa" href="https://wa.me/85290335538" target="_blank" rel="noopener" title="WhatsApp 客服" aria-label="WhatsApp 客服">' + icoWa + '</a>' +
             '<a class="ig" href="https://www.instagram.com/zenpass_hk" target="_blank" rel="noopener" title="Instagram 專頁" aria-label="Instagram 專頁">' + icoIg + '</a>' +
@@ -121,8 +125,9 @@
           '<div class="zp-contact">' +
             '<a href="https://wa.me/85290335538" target="_blank" rel="noopener">' + icoWa2 + ' WhatsApp 9033 5538</a>' +
             '<a href="tel:+85223870724">' + icoTel + ' 2387 0724</a>' +
+            '<a href="mailto:info@hklfcl.com">' + icoMail + ' info@hklfcl.com</a>' +
             '<a href="mailto:support@zenpass.hk">' + icoMail + ' support@zenpass.hk</a>' +
-            '<a href="https://www.google.com/maps/search/?api=1&query=%E9%A6%99%E6%B8%AF%E4%B9%9D%E9%BE%8D%E8%A7%80%E5%A1%98" target="_blank" rel="noopener">' + icoPin + ' 香港九龍觀塘</a>' +
+            '<a href="https://www.hklfcl.com" target="_blank" rel="noopener">' + icoGlobe + ' www.hklfcl.com</a>' +
           '</div>' +
         '</div>' +
       '</div>' +

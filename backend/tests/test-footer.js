@@ -39,21 +39,24 @@ for (const must of ['/explore.html', '/explore-map.html', '/sport.html', '/coach
 // 6. 聯絡可撳
 ok('WhatsApp 可撳', src.includes('https://wa.me/85290335538'));
 ok('電話可撳', src.includes('href="tel:+85223870724"'));
-ok('電郵可撳', src.includes('href="mailto:support@zenpass.hk"'));
-ok('地圖可撳', src.includes('google.com/maps/search'));
+ok('公司電郵可撳', src.includes('href="mailto:info@hklfcl.com"'));
+ok('客服電郵可撳', src.includes('href="mailto:support@zenpass.hk"'));
+ok('網址可撳', src.includes('https://www.hklfcl.com'));
+ok('完整地址', src.includes('鴻圖道 51 號 Two Sky Parc 28 樓 2806 室') && src.includes('51 Hung To Road'));
+ok('英文地址顯示', src.includes('Units 2806, 28/F, Two Sky Parc'));
 
 // 7. 覆蓋率：主要公開頁面必須載入 footer
 const mustPages = ['index.html', 'explore.html', 'detail.html', 'class-detail.html', 'coaches.html', 'coach-profile.html', 'membership.html', 'partner.html', 'partner-apply.html', 'coach-apply.html', 'faq.html', 'about.html', 'privacy.html', 'terms.html', 'weather-policy.html', 'guides.html', 'school.html', 'venue-rentals.html', 'corporate.html', 'sport.html', 'explore-map.html', 'join.html', 'welcome.html', 'guest-booking.html', 'verify.html', 'family-members.html', 'adult-pass.html', 'buddy.html', 'credits.html', 'my-bookings.html', 'wallet.html', 'certificates.html', 'pass.html', 'referral.html', 'group.html', 'family.html'];
 for (const p of mustPages) {
   const f = path.join(root, p);
   ok('有檔案 ' + p, fs.existsSync(f));
-  if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=10'));
+  if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=11'));
 }
 
 // 8. 版本一致
 const htmls = fs.readdirSync(root).filter(f => f.endsWith('.html'));
-const stale = htmls.filter(f => /footer\.js\?v=(?!10)\d+/.test(fs.readFileSync(path.join(root, f), 'utf8')));
-ok('所有頁面用 v=10（舊版：' + stale.join(',') + '）', stale.length === 0);
+const stale = htmls.filter(f => /footer\.js\?v=(?!11)\d+/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+ok('所有頁面用 v=11（舊版：' + stale.join(',') + '）', stale.length === 0);
 
 // 9. sitemap 無死檔
 const sm = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
