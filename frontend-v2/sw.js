@@ -3,7 +3,7 @@
  * 靜態資源：cache-first
  * /api/：永不快取（確保資料即時）
  */
-const CACHE = "zenpass-v2-shell-v7";
+const CACHE = "zenpass-v2-shell-v8";
 const ASSETS = [
   "/",
   "/index.html",
@@ -43,6 +43,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return; // 永不快取 API
+  // sitemap / XML 一定要 network-only，避免舊 HTML fallback 被 cache-first 蓋住
+  if (url.pathname === "/sitemap.xml" || url.pathname.endsWith(".xml")) return;
 
   if (req.mode === "navigate") {
     e.respondWith(
