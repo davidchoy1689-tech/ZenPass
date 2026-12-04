@@ -1379,7 +1379,8 @@
       showGuestReturnBar();
       if (sidWanted) {
         const ss = sessions.find((s) => s.id === sidWanted);
-        if (ss && sel.has(sidWanted) && seatsLeft(ss) > 0) {
+        const sidLeft = ss && ss.remaining_seats != null ? Number(ss.remaining_seats) : (ss ? seatsLeft(ss) : 0);
+        if (ss && ss.status !== "full" && sel.has(sidWanted) && sidLeft > 0) {
           renderSummary();
           show("step2");
           setStep(2);
