@@ -87,11 +87,8 @@
     if (dur) metaParts.push("⏱ " + dur + " 分鐘");
     var meta = metaParts.join('<span class="dot">·</span>');
 
-    var coachSlug = item.coach_slug && !String(item.coach_slug).startsWith("demo-") ? item.coach_slug : "";
     var coach = item.coach_name
-      ? coachSlug
-        ? '<a class="zc-coach" href="/c/' + encodeURIComponent(coachSlug) + '" onclick="event.stopPropagation()"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</a>"
-        : '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
+      ? '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
       : "";
 
     var ctaText = expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
@@ -101,8 +98,8 @@
 
     var href = opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
     return (
-      '<article class="zc-card' + (expired ? " is-expired" : "") + (full || closed ? " is-full" : "") +
-      '" role="link" tabindex="0" data-href="' + esc(href) + '" aria-label="' + esc(item.title || "課程") + '">' +
+      '<a class="zc-card' + (expired ? " is-expired" : "") + (full || closed ? " is-full" : "") +
+      '" href="' + esc(href) + '">' +
       '<div class="zc-cover">' +
       '<img src="' + esc(cover(item)) + '" alt="' + esc(item.title || "") + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' +
       stateChip + starChip +
@@ -114,9 +111,8 @@
       (when ? '<p class="zc-when">📅 ' + esc(when) + "</p>" : "") +
       coach +
       '<div class="zc-foot">' +
-      '<span class="zc-tag">' + (expired ? "已完結" : closed ? "暫停預約" : full ? "可留名候補" : confirmed ? "確定開班" : "成團後確認") + "</span>" +
-      '<button class="zc-cta" type="button">' + ctaText + "</button>" +
-      "</div></div></article>"
+      '<span class="zc-cta">' + ctaText + "</span>" +
+      "</div></div></a>"
     );
   }
 

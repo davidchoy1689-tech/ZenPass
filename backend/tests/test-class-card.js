@@ -22,7 +22,7 @@ ok(/ZPClassCard/.test(js), "有 ZPClassCard 全域");
 ok(/function html\(/.test(js) && /function mount\(/.test(js), "html() + mount()");
 ok(/data-href/.test(js), "卡片可跳詳情");
 ok(/e\.target\.closest\("a,button"\)/.test(js), "教練連結／按鈕唔會誤跳");
-ok(/aria-label/.test(js), "有無障礙標籤");
+ok(/<a class="zc-card/.test(js) && !/role="link"/.test(js), "卡片用原生連結（無效 ARIA role）");
 ok(/loading="lazy"/.test(js), "圖片 lazy load");
 ok(/replace\(\/\[&<>"'\]\//.test(js) || /&amp;/.test(js), "有 HTML 轉義");
 ok(!/innerHTML\s*=\s*[^"'`]*(item\.title)/.test(js) || /esc\(item\.title/.test(js), "標題有轉義");

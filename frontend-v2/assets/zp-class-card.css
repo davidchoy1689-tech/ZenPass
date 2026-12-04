@@ -11,7 +11,7 @@
   box-shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px -18px rgba(15,23,42,.35);
   cursor:pointer; transition:transform .16s, box-shadow .16s, border-color .16s;
   font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC",sans-serif;
-  text-align:left;
+  text-align:left; color:inherit; text-decoration:none;
 }
 .zc-card:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(15,23,42,.05),0 18px 36px -22px rgba(15,23,42,.45);border-color:#cbd5e1}
 .zc-card:focus-visible{outline:3px solid rgba(13,148,136,.35);outline-offset:2px}
@@ -57,10 +57,11 @@
 .zc-when{margin:0;font-size:13px;font-weight:800;color:#0f766e;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zc-coach{margin:0;font-size:13px;color:#334155;font-weight:700;display:flex;align-items:center;gap:6px;text-decoration:none}
 .zc-avatar{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#99f6e4,#5eead4);color:#115e59;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex:none}
-.zc-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--zc-line)}
+.zc-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--zc-line)}
 .zc-cta{
   appearance:none;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:900;
   background:#0f766e;color:#fff;padding:11px 12px;border-radius:12px;white-space:nowrap;min-height:44px;
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
 }
 .zc-card:hover .zc-cta{background:#115e59}
 .zc-card.is-full .zc-cta,.zc-card.is-expired .zc-cta{background:#64748b}
