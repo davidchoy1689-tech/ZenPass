@@ -15,13 +15,13 @@ if (fs.existsSync(font)) {
   const kb = fs.statSync(font).size / 1024;
   ok("標題字體 90–130KB（" + Math.round(kb) + "KB）", kb >= 90 && kb <= 130);
 }
-ok("explore 載入 font-head.css", ex.includes("assets/font-head.css?v=1"));
-ok("detail 載入 font-head.css", dt.includes("assets/font-head.css?v=1"));
+ok("explore 載入 font-head.css", ex.includes("assets/font-head.css?v=2"));
+ok("detail 載入 font-head.css", dt.includes("assets/font-head.css?v=2"));
 ok("explore preload 標題字體", ex.includes('rel="preload" href="assets/fonts/NotoSansTC-head-v1.woff2"'));
 ok("detail preload 標題字體", dt.includes('rel="preload" href="assets/fonts/NotoSansTC-head-v1.woff2"'));
 ok("body --font 用系統 stack", /--font: -apple-system, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;/.test(css));
 ok("heading family 係 ZenPass Noto Head", /font-family: "ZenPass Noto Head"/.test(css));
-ok("標題包含 h1/h2/h3", /h1, h2, h3,/.test(css));
+ok("標題包含 h1/h2（卡標題留系統字體）", /h1, h2,/.test(css) && !/h1, h2, h3,/.test(css));
 ok("標題包含 topbar title", /\.topbar \.title/.test(css));
 ok("冇引用全量 v3 字體", !/NotoSansTC-subset-v3/.test(css));
 ok("建置腳本存在", fs.existsSync(path.resolve(__dirname, "../../scripts/build-font-subset-heading.py")));

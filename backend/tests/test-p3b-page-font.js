@@ -17,8 +17,8 @@ if (fs.existsSync(f)) {
 }
 ok("explore 保留 B 子集檔", fs.existsSync(path.join(root, "assets/fonts/NotoSansTC-ed-v1.woff2")));
 ok("detail 保留 B 子集檔", fs.existsSync(path.join(root, "assets/fonts/NotoSansTC-ed-v1.woff2")));
-ok("explore 已切換 D2 標題字體", ex.includes("assets/font-head.css?v=1"));
-ok("detail 已切換 D2 標題字體", dt.includes("assets/font-head.css?v=1"));
+ok("explore 已切換 D2 標題字體", ex.includes("assets/font-head.css?v=2"));
+ok("detail 已切換 D2 標題字體", dt.includes("assets/font-head.css?v=2"));
 ok("font-ed 用 Page family", /font-family: "ZenPass Noto Page"/.test(css));
 ok("font-ed --font 先 Page", /--font: "ZenPass Noto Page"/.test(css));
 ok("font-ed 唔包含全量 family（避免 fallback 下載 522KB）", !/--font:[^;]*"ZenPass Noto"/.test(css));
