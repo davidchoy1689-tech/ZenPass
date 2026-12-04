@@ -33,12 +33,12 @@ console.log("\n🧪 2. 子女安心時間軸");
   ok("三格時間軸樣式", /\.tl\{display:flex/.test(mb) && (mb.match(/class="st /g) || []).length >= 3);
   ok("已鎖定席位（綠）", /已鎖定席位/.test(mb));
   ok("簽到狀態：已簽到顯示時間", /已簽到/.test(mb) && /hktTime\(b\.checked_in_at\)/.test(mb));
-  ok("未簽到：待長者到達", /待長者到達/.test(mb));
+  ok("未簽到：待學員到達", /待學員到達/.test(mb));
   ok("過堂未簽到：待確認", /待確認簽到/.test(mb));
   ok("課後反饋格存在", /課後反饋/.test(mb));
   ok("取消／待付款唔顯示時間軸", /if \(b\.status === "cancelled" \|\| b\.status === "pending_payment"\) return ""/.test(mb));
   ok("長者大字版連結", /senior-view\.html\?id=/.test(mb));
-  ok("WhatsApp 提醒（含連結）", /傳提醒給父母/.test(mb) && /wa\.me\/\?text=/.test(mb));
+  ok("WhatsApp 提醒（含連結）", /傳提醒給家人/.test(mb) && /wa\.me\/\?text=/.test(mb));
 }
 
 console.log("\n🧪 3. 付款成功頁入口");

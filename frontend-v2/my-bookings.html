@@ -16,16 +16,16 @@
     .tabs button.on { color: var(--brand-600); border-color: var(--brand-500); }
     .bk-title { font-weight: 700; margin: 0 0 2px; }
     .actions { display: flex; gap: 8px; margin-top: 12px; }
-    .actions .btn { min-height: 40px; padding: 0 14px; font-size: 14px; flex: 1; }
+    .actions .btn { min-height: 46px; padding: 0 14px; font-size: 14px; flex: 1; }
     /* 🎫 入場憑證（機票風格） */
     .tk-overlay{position:fixed;inset:0;background:rgba(15,23,42,.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;opacity:0;pointer-events:none;transition:opacity .22s ease}
     .tk-overlay.active{opacity:1;pointer-events:auto}
     .tk-card{width:100%;max-width:360px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,.3);transform:translateY(18px) scale(.96);transition:transform .26s cubic-bezier(.34,1.56,.64,1);color:#0f172a}
     .tk-overlay.active .tk-card{transform:translateY(0) scale(1)}
     .tk-head{background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;padding:18px 20px;position:relative}
-    .tk-head .brand{font-size:11px;letter-spacing:1.5px;opacity:.9;font-weight:700}
+    .tk-head .brand{font-size:13px;letter-spacing:1.5px;opacity:.9;font-weight:700}
     .tk-head h3{margin:6px 0 0;font-size:19px;line-height:1.3}
-    .tk-head .st{display:inline-block;margin-top:8px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700}
+    .tk-head .st{display:inline-block;margin-top:8px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
     .tk-body{padding:16px 20px 10px}
     .tk-row{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:9px}
     .tk-row .k{color:#64748b;flex:none}
@@ -38,15 +38,15 @@
     .tk-foot{padding:8px 20px 20px;text-align:center;background:#fff}
     .tk-foot img{width:170px;height:170px;display:block;margin:0 auto 10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;box-sizing:border-box}
     .tk-code{font:800 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:5px;color:#0f172a;background:#f1f5f9;border-radius:8px;padding:7px 14px;display:inline-block;margin-bottom:8px}
-    .tk-tip{font-size:11.5px;color:#94a3b8;line-height:1.6}
-    .tk-people{font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:0 20px 10px;line-height:1.7;text-align:left}
+    .tk-tip{font-size:13px;color:#94a3b8;line-height:1.6}
+    .tk-people{font-size:13px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:0 20px 10px;line-height:1.7;text-align:left}
     .tk-actions{display:flex;gap:8px;padding:0 20px 20px}
-    .tk-actions .btn{flex:1;min-height:42px;font-size:13.5px}
+    .tk-actions .btn{flex:1;min-height:46px;font-size:13.5px}
 
     /* 安心時間軸 */
     .tl{display:flex;gap:0;margin:12px 0 2px;padding:0}
-    .tl .st{flex:1;position:relative;padding:0 4px;text-align:center;font-size:11px;color:#94a3b8;font-weight:700;line-height:1.35}
-    .tl .st:before{content:"";display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 5px;background:#e2e8f0;border:2px solid #fff;box-shadow:0 0 0 1px #e2e8f0;line-height:20px;font-size:12px;text-align:center}
+    .tl .st{flex:1;position:relative;padding:0 4px;text-align:center;font-size:13px;color:#94a3b8;font-weight:700;line-height:1.35}
+    .tl .st:before{content:"";display:block;width:22px;height:22px;border-radius:50%;margin:0 auto 5px;background:#e2e8f0;border:2px solid #fff;box-shadow:0 0 0 1px #e2e8f0;line-height:20px;font-size:13px;text-align:center}
     .tl .st.on{color:#047857}
     .tl .st.on:before{background:#10b981;box-shadow:0 0 0 1px #10b981;content:"✓";color:#fff}
     .tl .st.now{color:#b45309}
@@ -54,49 +54,49 @@
     .tl .st:after{content:"";position:absolute;top:11px;left:-50%;width:100%;height:2px;background:#e2e8f0;z-index:-1}
     .tl .st:first-child:after{display:none}
     .tl .st.on:after,.tl .st.now:after{background:#10b981}
-    .tl .st .d{display:block;font-size:10.5px;font-weight:600;color:#64748b;margin-top:2px}
+    .tl .st .d{display:block;font-size:13px;font-weight:600;color:#64748b;margin-top:2px}
     /* 🔄 自主改期 */
     .rs-list{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;margin:10px 0}
     .rs-opt{display:flex;align-items:center;gap:10px;border:1.5px solid var(--border);border-radius:12px;padding:11px 12px;cursor:pointer;background:var(--surface)}
     .rs-opt:has(input:checked){border-color:#16A34A;background:#F0FDF4;box-shadow:0 0 0 1px #16A34A inset}
     .rs-opt input{width:20px;height:20px;flex:0 0 auto}
     .rs-opt .rs-t{font-size:13.5px;font-weight:800}
-    .rs-opt .rs-s{font-size:11.5px;color:#64748B}
-    .rs-note{font-size:12px;color:#166534;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:10px;padding:8px 10px;line-height:1.45;margin-bottom:4px}
+    .rs-opt .rs-s{font-size:13px;color:#64748B}
+    .rs-note{font-size:13px;color:#166534;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:10px;padding:8px 10px;line-height:1.45;margin-bottom:4px}
     .rs-empty{font-size:13px;color:#64748B;padding:14px 4px;text-align:center}
     .btn-block{width:100%;margin-top:10px}
     /* 🧪 示範模式：深綠金通行卡 */
-    .demo-bar{background:#FEF3C7;border:1.5px dashed #F59E0B;color:#92400E;border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:700;margin:0 0 10px;line-height:1.45}
+    .demo-bar{background:#FEF3C7;border:1.5px dashed #F59E0B;color:#92400E;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:0 0 10px;line-height:1.45}
     .pass-wallet-card{background:linear-gradient(135deg,#1A5336 0%,#113824 100%);border-radius:18px;padding:16px;margin:0 0 14px;color:#fff;box-shadow:0 10px 24px rgba(17,56,36,.28);border:1px solid rgba(212,175,55,.45)}
     .pw2-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
     .pw2-title{font-size:15px;font-weight:900;color:#F5E6B8;letter-spacing:.3px}
-    .pw2-owner{background:rgba(212,175,55,.18);border:1px solid rgba(212,175,55,.55);color:#F5E6B8;font-size:11.5px;font-weight:800;border-radius:99px;padding:3px 9px}
+    .pw2-owner{background:rgba(212,175,55,.18);border:1px solid rgba(212,175,55,.55);color:#F5E6B8;font-size:13px;font-weight:800;border-radius:99px;padding:3px 9px}
     .pass-stamp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-    .pass-stamp{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 4px;text-align:center;font-size:10.5px;line-height:1.35;min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+    .pass-stamp{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 4px;text-align:center;font-size:13px;line-height:1.35;min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:2px}
     .pass-stamp .s-ic{font-size:16px}
     .pass-stamp.done{background:rgba(34,197,94,.18);border-color:rgba(34,197,94,.6);color:#DCFCE7}
     .pass-stamp.booked{background:rgba(250,204,21,.16);border-color:rgba(250,204,21,.65);color:#FEF9C3;font-weight:800}
     .pass-stamp.left{color:#CBD5E1;opacity:.85}
     .pw2-actions{display:flex;gap:8px;flex-wrap:wrap}
-    .pw2-actions a{flex:1;min-width:150px;text-align:center;text-decoration:none;font-size:13.5px;font-weight:900;border-radius:10px;padding:11px 12px}
+    .pw2-actions a{flex:1;min-width:150px;text-align:center;text-decoration:none;font-size:13.5px;font-weight:900;border-radius:10px;padding:11px 12px;min-height:46px;display:flex;align-items:center;justify-content:center}
     .pw2-book{background:#22C55E;color:#06281A}
     .pw2-renew{background:linear-gradient(135deg,#E8C766,#C9A227);color:#2B1D00}
     /* 🎫 4 堂通行證卡包（真實） */
     .pass-wallet{background:linear-gradient(135deg,#F0FDF4 0%,#DCFCE7 100%);border:2px solid #22C55E;border-radius:16px;padding:14px 16px;margin:0 0 12px;box-shadow:0 4px 12px rgba(34,197,94,.15)}
     .pw-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
     .pw-title{font-size:13px;font-weight:900;color:#166534}
-    .pw-exp{font-size:11.5px;font-weight:700;color:#15803D}
+    .pw-exp{font-size:13px;font-weight:700;color:#15803D}
     .pw-dots{display:flex;gap:10px;align-items:center;margin-bottom:8px}
     .pw-dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;flex:0 0 auto}
     .pw-dot.used{background:#16A34A;color:#fff;box-shadow:0 2px 6px rgba(22,163,74,.35)}
     .pw-dot.free{background:#fff;border:2px dashed #86EFAC;color:#16A34A}
-    .pw-meta{font-size:12px;color:#166534;line-height:1.6;margin-bottom:10px}
+    .pw-meta{font-size:13px;color:#166534;line-height:1.6;margin-bottom:10px}
     .pw-actions{display:flex;gap:8px;flex-wrap:wrap}
-    .pw-actions a{flex:1;min-width:140px;text-align:center;text-decoration:none;font-size:13px;font-weight:800;border-radius:10px;padding:10px 12px}
+    .pw-actions a{flex:1;min-width:140px;text-align:center;text-decoration:none;font-size:13px;font-weight:800;border-radius:10px;padding:10px 12px;min-height:46px;display:flex;align-items:center;justify-content:center}
     .pw-actions .pw-book{background:#15803D;color:#fff}
     .pw-actions .pw-renew{background:#fff;color:#15803D;border:1.5px solid #22C55E}
     .mini{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-    .mini a,.mini button{font:inherit;font-size:12px;font-weight:800;color:var(--brand-600);text-decoration:none;background:#f1f5f9;border:0;border-radius:99px;padding:6px 11px;cursor:pointer}
+    .mini a,.mini button{font:inherit;font-size:13px;font-weight:800;color:var(--brand-600);text-decoration:none;background:#f1f5f9;border:0;border-radius:99px;padding:6px 11px;cursor:pointer}
   
     /* 桌面寬屏（zp-wide）：手機不變，平板先放寬，桌面再放寬 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -107,7 +107,65 @@
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
       body.zp-wide .hero-top { max-width: 960px; }
     }
-</style>
+
+    /* ===== 我的預約 v2（2026-12-04）===== */
+    .bk2-hero{background:var(--surface);border:2px solid #059669;border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 8px 22px rgba(5,150,105,.12)}
+    .bk2-hero-top{display:flex;gap:12px;align-items:flex-start}
+    .bk2-date{flex:0 0 auto;width:58px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;text-align:center;padding:7px 4px}
+    .bk2-date .d{display:block;font-size:22px;font-weight:900;color:#047857;line-height:1.15}
+    .bk2-date .m{display:block;font-size:13px;font-weight:800;color:#047857}
+    .bk2-hero-main{flex:1;min-width:0}
+    .bk2-kicker{font-size:13px;font-weight:900;color:#047857;letter-spacing:.04em;margin:0 0 2px}
+    .bk2-hero h2{font-size:18px;line-height:1.35;margin:0 0 4px}
+    .bk2-meta{font-size:13.5px;line-height:1.6;color:var(--text-muted);margin:0}
+    .bk2-count{display:inline-block;margin-top:8px;background:#047857;color:#fff;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:800}
+    .bk2-hero-actions{display:flex;gap:8px;margin-top:12px}
+    .bk2-hero-actions .btn{flex:1;min-height:46px;font-size:14px}
+    .bk2-tools{display:flex;gap:8px;margin:0 -16px 10px;padding:0 16px}
+    .bk2-tools[hidden]{display:none}
+    .bk2-search{flex:1;position:relative}
+    .bk2-search input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--border);border-radius:12px;padding:0 12px 0 38px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
+    .bk2-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.55;pointer-events:none}
+    .bk2-filter{min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;padding:0 10px;max-width:44%}
+    .bk2-group{margin:14px 0 8px;font-size:13.5px;font-weight:900;color:var(--text-muted);letter-spacing:.03em}
+    .bk2-list{display:grid;gap:12px}
+    @media (min-width:1024px){.bk2-list{grid-template-columns:1fr 1fr;align-items:start}}
+    .bk2-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+    .bk2-card.is-cancelled{opacity:.92}
+    .bk2-card-top{display:flex;gap:10px;align-items:flex-start}
+    .bk2-card-date{flex:0 0 auto;width:52px;border-radius:10px;background:#f1f5f9;text-align:center;padding:6px 3px}
+    .bk2-card-date .d{display:block;font-size:19px;font-weight:900;line-height:1.2;color:#0f172a}
+    .bk2-card-date .m{display:block;font-size:13px;font-weight:700;color:#64748b}
+    .bk2-card-main{flex:1;min-width:0}
+    .bk2-card h3{font-size:16px;line-height:1.35;margin:0 0 3px}
+    .bk2-line{font-size:13.5px;line-height:1.55;color:var(--text-muted);margin:0}
+    .bk2-line b{color:var(--text);font-weight:700}
+    .bk2-badge{flex:0 0 auto}
+    .bk2-badge .badge{font-size:13px;line-height:1.4;padding:4px 9px;min-height:26px}
+    .bk2-actions{display:flex;gap:8px;margin-top:12px}
+    .bk2-actions .btn{flex:1;min-height:46px;font-size:14px;padding:0 10px}
+    .bk2-actions .btn-primary{flex:1.6}
+    .bk2-more{flex:0 0 auto;min-width:46px;min-height:46px;border:1px solid var(--border);background:var(--surface);border-radius:12px;font:inherit;font-size:22px;line-height:1;color:var(--text);cursor:pointer}
+    .bk2-more:active{background:#f1f5f9}
+    .bk2-note{font-size:13px;line-height:1.55;margin:8px 0 0;color:#b45309;font-weight:700}
+    .bk2-pending{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.6;color:#92400e}
+    .bk2-more-list{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+    .bk2-more-list .btn,.bk2-more-list a.btn{min-height:48px;width:100%;justify-content:flex-start;text-align:left;font-size:14px}
+    .bk2-more-sec{font-size:13px;font-weight:900;color:var(--text-muted);margin:10px 0 2px;letter-spacing:.04em}
+    .bk2-load{width:100%;min-height:48px;margin:14px 0 4px;font-size:14px}
+    .bk2-empty{text-align:center;padding:28px 16px}
+    .bk2-empty .ic{font-size:40px;line-height:1}
+    .bk2-empty p{font-size:14px;line-height:1.7;color:var(--text-muted);margin:8px auto 14px;max-width:34em}
+    .bk2-skel{height:92px;border-radius:16px;background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 37%,#f1f5f9 63%);background-size:400% 100%;animation:bk2sk 1.2s ease infinite}
+    @keyframes bk2sk{0%{background-position:100% 0}100%{background-position:0 0}}
+    .bk2-dialog{max-width:420px}
+    .bk2-dialog p{font-size:14px;line-height:1.65}
+    .bk2-dialog .btn{min-height:46px}
+    .bk2-dialog .btn-danger{background:#dc2626;color:#fff;border-color:#dc2626}
+    .rate-grid button{min-height:44px}
+    .bk2-toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font:800 14px/1.4 -apple-system,'PingFang HK',sans-serif;z-index:10001;box-shadow:0 8px 24px rgba(15,23,42,.3);max-width:calc(100% - 32px);text-align:center}
+    @media (min-width:768px){.bk2-toast{bottom:32px}}
+  </style>
   <!-- ⚡ Speculation Rules：hover / touch 200ms 背景預渲染，點擊後幾乎 0ms 直開 -->
   <script type="speculationrules">
   {
@@ -134,12 +192,26 @@
   <div class="wrap">
     <div id="demoBanner" class="demo-bar" hidden>🧪 示範模式：以下通行卡同預約只係本地模擬，唔會影響真實帳戶。</div>
     <div id="passWallet" hidden></div>
-    <div class="tabs" style="margin:0 -16px 12px">
-      <button class="on" data-tab="upcoming">即將</button>
-      <button data-tab="past">已完成</button>
-      <button data-tab="cancelled">已取消</button>
+    <div id="nextUp" hidden></div>
+    <div class="tabs" style="margin:0 -16px 12px" role="tablist" aria-label="預約狀態">
+      <button class="on" data-tab="upcoming" role="tab" aria-selected="true">即將</button>
+      <button data-tab="past" role="tab" aria-selected="false">已完成</button>
+      <button data-tab="cancelled" role="tab" aria-selected="false">已取消</button>
     </div>
-    <div class="stack" id="panels"><div class="card"><div class="body muted">載入中…</div></div></div>
+    <div class="bk2-tools">
+      <div class="bk2-search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="bkSearch" type="search" placeholder="搜尋課程／場地／教練" aria-label="搜尋預約" autocomplete="off" />
+      </div>
+      <select id="bkFilter" class="bk2-filter" aria-label="篩選狀態">
+        <option value="">全部狀態</option>
+        <option value="pending_payment">待付款</option>
+        <option value="review">待核實</option>
+        <option value="confirmed">已確認</option>
+      </select>
+    </div>
+    <div id="panels"><div class="bk2-list"><div class="bk2-skel"></div><div class="bk2-skel"></div></div></div>
+    <div id="loadMoreWrap" hidden><button class="btn btn-secondary bk2-load" id="loadMore" type="button">載入更多預約</button></div>
   </div>
 
   <nav class="bottomnav" aria-label="主導航">
@@ -156,6 +228,7 @@
     const DEMO_PASS = new URLSearchParams(location.search).get("demo_pass") === "1";
     let all = [];
     let cur = "upcoming";
+    let shown = 20;
     const badge = (s) => ({
       confirmed: '<span class="badge ok">已確認</span>',
       pending_payment: '<span class="badge warn">待付款</span>',
@@ -166,6 +239,103 @@
     // 已提交 FPS／PayMe 嘅單：唔再顯示「待付款／繼續付款」，否則客人可能重複轉帳
     const paymentSubmitted = (b) =>
       b.status === "pending_payment" && !!(b.fps_reference || b.payme_reference || b.payment_reported_at);
+
+    /* ===== 共用小工具（v2）===== */
+    function hkDate(t) {
+      const raw = String(t || "");
+      const iso = /Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "+08:00";
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? null : d;
+    }
+    const WD = ["日", "一", "二", "三", "四", "五", "六"];
+    function dateBits(t) {
+      const d = hkDate(t);
+      if (!d) return { d: "--", m: "--", full: String(t || "") };
+      return {
+        d: String(d.getDate()),
+        m: (d.getMonth() + 1) + "月",
+        full: d.toLocaleDateString("zh-HK", { month: "long", day: "numeric", weekday: "short", timeZone: "Asia/Hong_Kong" }),
+      };
+    }
+    function relDay(t) {
+      const d = hkDate(t);
+      if (!d) return "";
+      const now = new Date();
+      const a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const b = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      const days = Math.round((b - a) / 86400000);
+      if (days === 0) return "今日";
+      if (days === 1) return "明日";
+      return days > 1 ? days + " 日後" : "已開始";
+    }
+    // 只有未滿 18 歲（或系統標記為小童）才需要家長同意書
+    function isMinorBooking(b) {
+      const age = Number(b && b.child_age);
+      return String((b && b.attendee_type) || "") === "child"
+        || (Number.isFinite(age) && age > 0 && age < 18)
+        || !!((b && b.child_name) || "").trim();
+    }
+    function uiToast(msg, ms) {
+      const t = document.createElement("div");
+      t.className = "bk2-toast";
+      t.setAttribute("role", "status");
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), ms || 2800);
+    }
+    function bindDialog(o, close) {
+      const kd = (e) => {
+        if (!o.isConnected) { document.removeEventListener("keydown", kd); return; }
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+      };
+      document.addEventListener("keydown", kd);
+      const wrapped = () => { document.removeEventListener("keydown", kd); close(); };
+      setTimeout(() => { const btn = o.querySelector("button"); if (btn) btn.focus(); }, 40);
+      return wrapped;
+    }
+    function uiAlert(msg, title) {
+      return new Promise((resolve) => {
+        const o = document.createElement("div");
+        o.className = "modal-overlay";
+        o.innerHTML = `<div class="modal bk2-dialog" role="alertdialog" aria-modal="true" aria-label="${esc(title || "提示")}">
+          <h3>${esc(title || "提示")}</h3>
+          <p>${esc(msg)}</p>
+          <div class="actions"><button class="btn btn-primary" type="button" data-ok>知道</button></div>
+        </div>`;
+        document.body.appendChild(o);
+        let done = () => { o.remove(); resolve(true); };
+        done = bindDialog(o, done);
+        o.querySelector("[data-ok]").onclick = done;
+        o.onclick = (e) => { if (e.target === o) done(); };
+      });
+    }
+    function uiConfirm(opts) {
+      const o = document.createElement("div");
+      o.className = "modal-overlay";
+      o.innerHTML = `<div class="modal bk2-dialog" role="alertdialog" aria-modal="true" aria-label="${esc(opts.title || "請確認")}">
+        <h3>${esc(opts.title || "請確認")}</h3>
+        <div>${opts.html || ""}</div>
+        <div class="actions">
+          <button class="btn btn-secondary" type="button" data-no>${esc(opts.cancelText || "返回")}</button>
+          <button class="btn ${opts.danger ? "btn-danger" : "btn-primary"}" type="button" data-yes>${esc(opts.okText || "確認")}</button>
+        </div>
+      </div>`;
+      document.body.appendChild(o);
+      return new Promise((resolve) => {
+        let close = (v) => { o.remove(); resolve(v); };
+        close = bindDialog(o, close);
+        o.querySelector("[data-no]").onclick = () => close(false);
+        o.querySelector("[data-yes]").onclick = () => close(true);
+        o.onclick = (e) => { if (e.target === o) close(false); };
+      });
+    }
+    function holdLeft(b) {
+      if (!b || b.status !== "pending_payment" || !b.hold_until) return "";
+      const ms = hkDate(b.hold_until) ? hkDate(b.hold_until).getTime() - Date.now() : 0;
+      if (ms <= 0) return "鎖位已過期";
+      const m = Math.ceil(ms / 60000);
+      return m >= 60 ? Math.floor(m / 60) + " 小時 " + (m % 60) + " 分鐘" : m + " 分鐘";
+    }
 
     function hktTime(t) {
       const d = new Date(String(t || "").replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(t || "")) ? "" : "Z"));
@@ -183,7 +353,7 @@
       const step2 = checked
         ? { cls: "on", label: "已簽到", sub: hktTime(b.checked_in_at) + " 入場" }
         : started ? { cls: "now", label: "待確認簽到", sub: "如已到場請聯絡導師" }
-        : { cls: "", label: "待長者到達", sub: "當日簽到後更新" };
+        : { cls: "", label: "待學員到達", sub: "當日簽到後更新" };
       let tagged = [];
       try { tagged = b.coach_tags ? (typeof b.coach_tags === "string" ? JSON.parse(b.coach_tags) : b.coach_tags) : []; } catch (e) {}
       const step3 = (tagged && tagged.length)
@@ -198,50 +368,115 @@
       </div>`;
     }
     function row(b) {
-      let actions = "";
+      const bits = dateBits(b.start_time);
+      const minor = isMinorBooking(b);
+      const submitted = paymentSubmitted(b);
+      const isCancelled = b.status === "cancelled" || b.status === "no_show";
+      const h = hoursUntil(b.start_time);
+      let primary = "";
+      let secondary = "";
+      let more = isCancelled ? "" : `<button class="bk2-more" type="button" aria-label="更多操作" onclick="openMore('${esc(b.id)}')">⋯</button>`;
+      let note = "";
       if (b.status === "confirmed") {
-        const cancelBtn = b.payment_type === "pass"
-          ? (hoursUntil(b.start_time) >= 24
-              ? `<button class="btn btn-secondary" onclick="cancelBk('${esc(b.id)}',1)">🗓️ 取消預約（可退 1 堂）</button>`
-              : `<button class="btn btn-secondary" disabled title="開課前 24 小時內不可取消">🔒 已過取消時限（24 小時內）</button>`)
-          : `<button class="btn btn-secondary" onclick="cancelBk('${esc(b.id)}',0)">取消預約</button>`;
-        actions = `<button class="btn btn-primary" onclick="openPass('${esc(b.id)}')">🎫 入場（出示 QR）</button>${cancelBtn}` +
-        `<a class="btn btn-secondary" href="child-waiver.html?ref=${encodeURIComponent(b.booking_reference || "")}">🧒 家長同意書</a>`;
+        primary = `<button class="btn btn-primary" type="button" onclick="openPass('${esc(b.id)}')">🎫 入場 QR</button>`;
+        secondary = h >= 24
+          ? `<button class="btn btn-secondary" type="button" onclick="openReschedule('${esc(b.id)}')">🔄 改期</button>`
+          : `<button class="btn btn-secondary" type="button" disabled title="開課前 24 小時內不可改期">🔒 已過改期時限</button>`;
+      } else if (b.status === "pending_payment") {
+        if (submitted) {
+          primary = `<a class="btn btn-secondary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我已提交付款（預約編號：" + (b.booking_reference || b.id) + "），想確認核實進度，謝謝！")}">💬 WhatsApp 查詢</a>`;
+          note = `<div class="bk2-pending">⏳ 已提交付款，等待核實（一般 10–15 分鐘）。核實前唔好重複轉帳。</div>`;
+        } else {
+          primary = `<a class="btn btn-primary" href="booking.html?id=${encodeURIComponent(b.class_id)}&sid=${encodeURIComponent(b.schedule_id)}">💳 繼續付款</a>`;
+          const left = holdLeft(b);
+          if (left) note = `<div class="bk2-pending">⏳ 席位保留至 ${esc(fmtTime(b.hold_until))}（約 ${esc(left)}）</div>`;
+        }
+      } else if (b.status === "attended") {
+        primary = Number(b.reviewed_student)
+          ? `<button class="btn btn-secondary" type="button" disabled>✅ 已評教練</button>`
+          : `<button class="btn btn-primary" type="button" onclick="openRateCoach('${esc(b.id)}','${esc(b.coach_name || "")}')">⭐ 評教練</button>`;
+        secondary = `<a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(b.class_id)}">再預約</a>`;
       }
-      if (b.status === "confirmed") {
-        const h = hoursUntil(b.start_time);
-        actions += h >= 24
-          ? `<button class="btn btn-secondary btn-block" onclick="openReschedule('${esc(b.id)}')">🔄 更改上課時間（免手續費）</button>`
-          : `<button class="btn btn-secondary btn-block" disabled title="開課前 24 小時內不可改期">🔒 已過改期時限（開課前 24 小時）</button>`;
-      }
-      if (b.status === "pending_payment") {
-        actions = paymentSubmitted(b)
-          ? `<div class="muted" style="font-size:12.5px;font-weight:800;color:#b45309">⏳ 已提交付款，等待核實（一般 10–15 分鐘）</div>
-             <a class="btn btn-secondary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我已提交付款（預約編號：" + (b.booking_reference || b.id) + "），想確認核實進度，謝謝！")}">💬 WhatsApp 查詢</a>`
-          : `<a class="btn btn-primary" href="booking.html?id=${encodeURIComponent(b.class_id)}&sid=${encodeURIComponent(b.schedule_id)}">繼續付款</a>`;
-      }
-      if (b.status === "attended") actions = `<button class="btn btn-primary" onclick="openRateCoach('${esc(b.id)}','${esc(b.coach_name || "")}')">⭐ 評教練</button><button class="btn btn-secondary" onclick="openNps('${esc(b.id)}')">📋 課後問卷</button>${b.partner_venue_id ? `<button class="btn btn-secondary" onclick="openRateVenue('${esc(b.id)}','${esc(b.partner_venue_id)}','${esc(b.venue_name || "")}')">🏟️ 評場地</button>` : ""}<a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(b.class_id)}">再預約</a>`;
-      return `<div class="card"><div class="body">
-        <div style="display:flex;justify-content:space-between;align-items:start">
-          <div><p class="bk-title">${esc(b.title || "課程")}</p>
-            <p class="muted" style="margin:0;font-size:13px">${b.student_name && api.getUser() && b.user_id !== api.getUser().id ? "👨‍👩‍👧 " + esc(b.student_name) + " · " : ""}${fmtTime(b.start_time, b.end_time)}${b.venue_name ? " · " + esc(b.venue_name) : ""}</p></div>
-          ${paymentSubmitted(b) ? '<span class="badge warn">待核實</span>' : badge(b.status)}
+      const who = b.student_name && api.getUser() && b.user_id !== api.getUser().id ? "👨‍👩‍👧 " + esc(b.student_name) : "";
+      const ref = b.booking_reference ? " · 編號 " + esc(b.booking_reference) : "";
+      return `<article class="bk2-card${isCancelled ? " is-cancelled" : ""}">
+        <div class="bk2-card-top">
+          <div class="bk2-card-date" aria-hidden="true"><span class="d">${esc(bits.d)}</span><span class="m">${esc(bits.m)}</span></div>
+          <div class="bk2-card-main">
+            <h3>${esc(b.title || "課程")}</h3>
+            <p class="bk2-line"><b>${esc(fmtTime(b.start_time, b.end_time))}</b>${relDay(b.start_time) ? " · " + esc(relDay(b.start_time)) : ""}</p>
+            <p class="bk2-line">📍 ${esc(b.venue_name || "場地待定")}${b.venue_address ? " · " + esc(b.venue_address) : ""}</p>
+            <p class="bk2-line">${b.coach_name ? "🧑‍🏫 " + esc(b.coach_name) : ""}${who ? (b.coach_name ? " · " : "") + who : ""}${ref}</p>
+          </div>
+          <div class="bk2-badge">${submitted ? '<span class="badge warn">待核實</span>' : badge(b.status)}</div>
         </div>
         ${timeline(b)}
-        ${(() => { try { const t = b.coach_tags ? (typeof b.coach_tags === "string" ? JSON.parse(b.coach_tags) : b.coach_tags) : []; if (!t || !t.length) return ""; const map = { energetic: "😊 精神好", moves_well: "💪 動作跟到", tight: "⚠️ 筋膜偏緊" }; return `<div style="margin:8px 0 0;font-size:12.5px;font-weight:800;color:#334155">導師評語：${t.map(k => map[k] || k).join("　")}</div>`; } catch (e) { return ""; } })()}
-        ${actions ? `<div class="actions">${actions}</div>` : ""}
-        ${b.status !== "cancelled" ? `<div class="mini">
-          <a href="${seniorLink(b)}">📲 長者大字版</a>
-          <a href="adult-pass.html?id=${encodeURIComponent(b.id)}">🎫 電子票券頁</a>
-          <a href="print-card.html?id=${encodeURIComponent(b.id)}">🖨️ 隨身卡</a>
-          ${b.share ? `<button data-copy="senior-view.html" data-id="${b.id}" data-share="${b.share}">📋 複製大字版連結</button>` : ""}
-          ${b.share ? `<button data-copy="adult-pass.html" data-id="${b.id}" data-share="${b.share}">🎫 複製票券連結</button>` : ""}
-          <button data-onetime="${b.id}">🆔 一次性入場碼（防截圖）</button>
-          <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("提提你：" + (b.title || "課堂") + " " + fmtTime(b.start_time, b.end_time) + (b.venue_name ? "，" + b.venue_name : "") + "。到場出示 QR 就得：https://zenpass.hk/" + seniorLink(b))}">💬 傳提醒給父母</a>
-        </div>` : ""}
+        ${(() => { try { const t = b.coach_tags ? (typeof b.coach_tags === "string" ? JSON.parse(b.coach_tags) : b.coach_tags) : []; if (!t || !t.length) return ""; const map = { energetic: "😊 精神好", moves_well: "💪 動作跟到", tight: "⚠️ 筋膜偏緊" }; return `<div class="bk2-line" style="margin-top:8px;font-weight:800">導師評語：${t.map(k => map[k] || k).join("　")}</div>`; } catch (e) { return ""; } })()}
+        ${note}
+        ${minor && !b.waiver_at ? `<p class="bk2-note">🧒 未滿 18 歲：請先簽家長同意書（可按「⋯」開啟）</p>` : ""}
+        ${(primary || secondary || more) ? `<div class="bk2-actions">${primary}${secondary}${more}</div>` : ""}
         ${refundBox(b)}
-      </div></div>`;
+      </article>`;
     }
+
+    /* ⋯ 更多操作（把 7 個次要功能收埋，卡片保持清晰） */
+    window.openMore = (id) => {
+      const b = all.find((x) => String(x.id) === String(id));
+      if (!b) return;
+      const h = hoursUntil(b.start_time);
+      const minor = isMinorBooking(b);
+      const mapQ = b.latitude && b.longitude
+        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.latitude + "," + b.longitude)}`
+        : (b.venue_address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.venue_address)}` : "");
+      const item = (label, onclick, extra) => `<button class="btn btn-secondary" type="button" ${extra || ""} onclick="${onclick}">${label}</button>`;
+      const sec = (t) => `<div class="bk2-more-sec">${t}</div>`;
+      let html = "";
+      if (b.status === "confirmed") {
+        html += sec("管理預約");
+        html += h >= 24
+          ? item("🔄 更改上課時間（免手續費）", `closeModal(this);openReschedule('${esc(b.id)}')`)
+          : `<button class="btn btn-secondary" type="button" disabled>🔒 開課前 24 小時內不可改期</button>`;
+        if (b.payment_type === "pass" && h < 24) {
+          html += `<button class="btn btn-secondary" type="button" disabled>🔒 開課前 24 小時內不可取消</button>`;
+        } else {
+          html += item(b.payment_type === "pass" ? "🗓️ 取消預約（可退 1 堂）" : "🗓️ 取消預約", `closeModal(this);cancelBk('${esc(b.id)}',${b.payment_type === "pass" ? 1 : 0})`);
+        }
+      }
+      if (minor && (b.status === "confirmed" || b.status === "pending_payment")) {
+        html += `<a class="btn btn-secondary" href="child-waiver.html?ref=${encodeURIComponent(b.booking_reference || "")}">🧒 家長同意書（未滿 18 歲適用）</a>`;
+      }
+      if (b.status === "attended") {
+        html += sec("課後");
+        html += item("📋 課後問卷", `closeModal(this);openNps('${esc(b.id)}')`);
+        if (b.partner_venue_id) html += item("🏟️ 評價場地", `closeModal(this);openRateVenue('${esc(b.id)}','${esc(b.partner_venue_id)}','${esc(b.venue_name || "")}')`);
+      }
+      if (b.status === "confirmed" || b.status === "attended") {
+        html += sec("票券與分享");
+        html += `<a class="btn btn-secondary" href="${seniorLink(b)}">📲 大字版入場卡</a>`;
+        html += `<a class="btn btn-secondary" href="adult-pass.html?id=${encodeURIComponent(b.id)}">🎫 電子票券頁</a>`;
+        html += `<a class="btn btn-secondary" href="print-card.html?id=${encodeURIComponent(b.id)}">🖨️ 隨身卡</a>`;
+        if (b.share) {
+          html += `<button class="btn btn-secondary" type="button" data-copy="senior-view.html" data-id="${b.id}" data-share="${b.share}" onclick="closeModal(this)">📋 複製大字版連結</button>`;
+          html += `<button class="btn btn-secondary" type="button" data-copy="adult-pass.html" data-id="${b.id}" data-share="${b.share}" onclick="closeModal(this)">🎫 複製票券連結</button>`;
+        }
+        html += `<button class="btn btn-secondary" type="button" data-onetime="${b.id}" onclick="closeModal(this)">🆔 一次性入場碼（防截圖）</button>`;
+        html += `<a class="btn btn-secondary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("提提你：" + (b.title || "課堂") + " " + fmtTime(b.start_time, b.end_time) + (b.venue_name ? "，" + b.venue_name : "") + "。到場出示 QR 就得：https://zenpass.hk/" + seniorLink(b))}">💬 傳提醒給家人</a>`;
+        if (mapQ) html += `<a class="btn btn-secondary" target="_blank" rel="noopener" href="${mapQ}">🧭 地圖導航</a>`;
+      }
+      html += sec("需要協助？");
+      html += `<a class="btn btn-secondary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我想查詢預約（編號：" + (b.booking_reference || b.id) + "）")}">💬 WhatsApp 客服</a>`;
+      const o = document.createElement("div");
+      o.className = "modal-overlay";
+      o.innerHTML = `<div class="modal bk2-dialog" role="dialog" aria-modal="true" aria-label="更多操作">
+        <h3>${esc(b.title || "預約")}</h3>
+        <p class="bk2-line" style="margin-bottom:2px">${esc(fmtTime(b.start_time, b.end_time))}${b.venue_name ? " · " + esc(b.venue_name) : ""}</p>
+        <div class="bk2-more-list">${html}</div>
+        <div class="actions"><button class="btn btn-secondary" type="button" onclick="closeModal(this)">關閉</button></div>
+      </div>`;
+      document.body.appendChild(o);
+      const close = bindDialog(o, () => o.remove());
+      o.onclick = (e) => { if (e.target === o) close(); };
+    };
 
     /* 💸 課堂取消 → 退款登記（FPS） */
     function refundBox(b) {
@@ -251,7 +486,7 @@
         const when = b.refunded_at ? "（" + esc(String(b.refunded_at).slice(0, 10)) + "）" : "";
         return `<div style="margin-top:10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:10px 12px">
           <b style="font-size:13px;color:#047857">✅ 已全額退款 HK$${amtR}${when}</b>
-          <div class="muted" style="font-size:12px;margin-top:4px">${esc(b.cancel_reason || "課堂取消")}${b.refund_channel === "credit" ? "；款項已退回 Credits" : b.refund_channel === "pass" ? "；堂數已退回你嘅通行證" : "；款項已退回你原付款方式"}。</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">${esc(b.cancel_reason || "課堂取消")}${b.refund_channel === "credit" ? "；款項已退回 Credits" : b.refund_channel === "pass" ? "；堂數已退回你嘅通行證" : "；款項已退回你原付款方式"}。</div>
         </div>`;
       }
       if (b.payment_status === "partial_refund") {
@@ -263,7 +498,7 @@
         const isCreditCh = b.refund_channel === "credit";
         return `<div style="margin-top:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px">
           <b style="font-size:13px;color:#1d4ed8">✅ 已按取消政策退款 ${isCreditCh ? (Math.round(back / 10 * 10) / 10) + " Credits" : "HK$" + back.toFixed(2)}</b>
-          <div class="muted" style="font-size:12px;margin-top:4px">已扣取消費 ${isCreditCh ? (Math.round(fee / 10 * 10) / 10) + " Credits" : "HK$" + fee.toFixed(2)}${isCreditCh ? "；款項已退回 Credits。" : "；其餘款項已退回原付款方式。"}</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">已扣取消費 ${isCreditCh ? (Math.round(fee / 10 * 10) / 10) + " Credits" : "HK$" + fee.toFixed(2)}${isCreditCh ? "；款項已退回 Credits。" : "；其餘款項已退回原付款方式。"}</div>
         </div>`;
       }
       if (b.status !== "cancelled" || b.payment_status !== "paid") return "";
@@ -273,31 +508,31 @@
       if (st === "refunded") {
         return `<div style="margin-top:10px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:10px 12px">
           <b style="font-size:13px;color:#047857">✅ 已完成退款 HK$${amt}</b>
-          <div class="muted" style="font-size:12px;margin-top:4px">款項已經 FPS 退回你登記嘅戶口${b.refunded_at ? "（" + esc(String(b.refunded_at).slice(0,10)) + "）" : ""}。</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">款項已經 FPS 退回你登記嘅戶口${b.refunded_at ? "（" + esc(String(b.refunded_at).slice(0,10)) + "）" : ""}。</div>
         </div>`;
       }
       if (st === "requested" || st === "processing") {
         return `<div style="margin-top:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:10px 12px">
           <b style="font-size:13px;color:#b45309">⏳ 退款處理中 · HK$${amt}</b>
-          <div class="muted" style="font-size:12px;margin-top:4px">已登記 FPS：${esc(b.refund_fps_name || "")} / ${esc(b.refund_fps_id || "")}<br>款項將於 1–2 個工作天內轉入，完成後會再通知你。</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">已登記 FPS：${esc(b.refund_fps_name || "")} / ${esc(b.refund_fps_id || "")}<br>款項將於 1–2 個工作天內轉入，完成後會再通知你。</div>
         </div>`;
       }
       const pmCard = ["stripe", "card", "credit_card"].includes(String(b.payment_method || "").toLowerCase());
       if (pmCard) {
         return `<div style="margin-top:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px">
           <b style="font-size:13px;color:#1d4ed8">💳 信用卡退款會自動退回原卡 · HK$${amt}</b>
-          <div class="muted" style="font-size:12px;margin-top:4px">一般 1–5 個工作天到賬，毋須填 FPS。如超過 5 個工作天未收到，請 WhatsApp 9033 5538。</div>
+          <div class="muted" style="font-size:13px;margin-top:4px">一般 1–5 個工作天到賬，毋須填 FPS。如超過 5 個工作天未收到，請 WhatsApp 9033 5538。</div>
         </div>`;
       }
       return `<div style="margin-top:10px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px">
         <b style="font-size:13px;color:#c2410c">⚠️ 本課堂已取消（${esc(reason)}）· 可退 HK$${amt}</b>
-        <div class="muted" style="font-size:12px;margin:4px 0 8px">請填寫轉數快（FPS）收款資料，平台會人手轉賬，一般 1–2 個工作天完成。</div>
+        <div class="muted" style="font-size:13px;margin:4px 0 8px">請填寫轉數快（FPS）收款資料，平台會人手轉賬，一般 1–2 個工作天完成。</div>
         <input id="rfFps_${esc(b.id)}" placeholder="FPS 收款識別（手機號碼／電郵／FPS ID）" maxlength="64"
           style="width:100%;border:1px solid var(--border);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px;margin-bottom:6px" />
         <input id="rfName_${esc(b.id)}" placeholder="收款人姓名（需與銀行紀錄一致）" maxlength="64"
           style="width:100%;border:1px solid var(--border);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px;margin-bottom:8px" />
         <button class="btn btn-primary" type="button" onclick="submitRefund('${esc(b.id)}')">💸 提交退款登記</button>
-        <div class="muted" style="font-size:11px;margin-top:6px">已付款紀錄：HK$${amt} · 退款原因：${esc(reason)}<br>💡 FPS 可填 8 位手機號碼／電郵／FPS ID，系統會自動去除 +852 及空格。</div>
+        <div class="muted" style="font-size:13px;margin-top:6px">已付款紀錄：HK$${amt} · 退款原因：${esc(reason)}<br>💡 FPS 可填 8 位手機號碼／電郵／FPS ID，系統會自動去除 +852 及空格。</div>
       </div>`;
     }
 
@@ -315,14 +550,15 @@
     window.submitRefund = async (id) => {
       const fps = normalizeFps(document.getElementById("rfFps_" + id)?.value || "");
       const name = (document.getElementById("rfName_" + id)?.value || "").trim();
-      if (fps.length < 6) { alert("請填寫有效的 FPS 收款識別（8 位手機號碼／電郵／FPS ID）"); return; }
-      if (name.replace(/\s/g, "").length < 2) { alert("請填寫收款人姓名"); return; }
+      if (fps.length < 6) { uiAlert("請填寫有效的 FPS 收款識別（8 位手機號碼／電郵／FPS ID）"); return; }
+      if (name.replace(/\s/g, "").length < 2) { uiAlert("請填寫收款人姓名"); return; }
       const r = await api.post("/bookings/" + encodeURIComponent(id) + "/request-refund", { fps_id: fps, fps_name: name });
-      if (r.ok) { alert((r.data && r.data.message) || "✅ 已登記退款"); await load(); }
-      else { alert((r.data && r.data.error) || "提交失敗，請稍後再試"); }
+      if (r.ok) { uiToast((r.data && r.data.message) || "✅ 已登記退款"); await load(); }
+      else { uiAlert((r.data && r.data.error) || "提交失敗，請稍後再試"); }
     };
 
-    function render() {
+    function render(reset) {
+      if (reset !== false) shown = 20;
       const groups = {
         upcoming: all.filter(b => b.status === "confirmed" || b.status === "pending_payment"),
         past: all.filter(b => b.status === "attended"),
@@ -334,22 +570,113 @@
         const k = btn.dataset.tab;
         const n = (groups[k] || []).length;
         btn.textContent = (LABEL[k] || btn.textContent) + (n ? " (" + n + ")" : "");
+        btn.setAttribute("aria-selected", k === cur ? "true" : "false");
+        btn.classList.toggle("on", k === cur);
       });
-      const arr = groups[cur] || [];
-      const emptyMsg = cur === "upcoming"
-        ? "未有即將嘅課堂。如果你啱啱預約咗但見唔到，請撳上面「已取消」——班次可能因人數不足自動取消，款項會全額退回。"
-        : "呢度暫時冇預約。";
-      document.getElementById("panels").innerHTML = arr.length ? arr.map(row).join("")
-        : `<div class="card"><div class="body muted center">${emptyMsg}</div></div>`;
+      const q = String((document.getElementById("bkSearch") || {}).value || "").trim().toLowerCase();
+      const f = String((document.getElementById("bkFilter") || {}).value || "");
+      let arr = (groups[cur] || []).slice();
+      arr.sort((a, z) => {
+        const at = hkDate(a.start_time) ? hkDate(a.start_time).getTime() : 0;
+        const zt = hkDate(z.start_time) ? hkDate(z.start_time).getTime() : 0;
+        return cur === "upcoming" ? at - zt : zt - at;
+      });
+      if (f) arr = arr.filter((b) => f === "review" ? paymentSubmitted(b) : b.status === f);
+      if (q) {
+        arr = arr.filter((b) => [b.title, b.venue_name, b.coach_name, b.student_name, b.booking_reference]
+          .filter(Boolean).join(" ").toLowerCase().includes(q));
+      }
+      const tools = document.querySelector(".bk2-tools");
+      if (tools) tools.hidden = all.length === 0;
+      renderHero(groups.upcoming);
+
+      const total = arr.length;
+      const page = arr.slice(0, shown);
+      let html = "";
+      if (!page.length) {
+        const emptyMsg = q || f
+          ? "搵唔到符合嘅預約，試下清除搜尋或篩選。"
+          : cur === "upcoming"
+            ? "未有即將嘅課堂。如果啱啱預約咗但見唔到，請撳「已取消」睇下——班次可能因人數不足自動取消，款項會全額退回。"
+            : "呢度暫時冇預約。";
+        html = `<div class="bk2-empty"><div class="ic">📭</div><p>${emptyMsg}</p>${cur === "upcoming" ? '<a class="btn btn-primary" href="explore.html">探索課程</a>' : ""}</div>`;
+      } else {
+        const buckets = new Map();
+        page.forEach((b) => {
+          const key = bucketLabel(b, cur);
+          if (!buckets.has(key)) buckets.set(key, []);
+          buckets.get(key).push(b);
+        });
+        buckets.forEach((items, label) => {
+          html += `<div class="bk2-group">${esc(label)}（${items.length}）</div><div class="bk2-list">${items.map(row).join("")}</div>`;
+        });
+      }
+      document.getElementById("panels").innerHTML = html;
+      const wrap = document.getElementById("loadMoreWrap");
+      if (wrap) wrap.hidden = total <= shown;
+      const lm = document.getElementById("loadMore");
+      if (lm) lm.textContent = `載入更多預約（已顯示 ${Math.min(shown, total)} / ${total}）`;
+    }
+
+    function bucketLabel(b, tab) {
+      const d = hkDate(b.start_time);
+      if (!d) return "日期待定";
+      if (tab === "upcoming") {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        const diff = Math.round((day - today) / 86400000);
+        if (diff <= 0) return "今日";
+        if (diff < 7) return "本週";
+        return "之後";
+      }
+      return d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月";
+    }
+
+    function renderHero(list) {
+      const box = document.getElementById("nextUp");
+      if (!box) return;
+      if (cur !== "upcoming" || !list || !list.length) { box.hidden = true; box.innerHTML = ""; return; }
+      const now = Date.now();
+      const next = list.filter((b) => b.status === "confirmed" && hkDate(b.start_time) && hkDate(b.start_time).getTime() > now)
+        .sort((a, z) => hkDate(a.start_time) - hkDate(z.start_time))[0];
+      if (!next) { box.hidden = true; box.innerHTML = ""; return; }
+      const bits = dateBits(next.start_time);
+      const h = hoursUntil(next.start_time);
+      box.innerHTML = `<div class="bk2-hero">
+        <div class="bk2-hero-top">
+          <div class="bk2-date" aria-hidden="true"><span class="d">${esc(bits.d)}</span><span class="m">${esc(bits.m)}</span></div>
+          <div class="bk2-hero-main">
+            <p class="bk2-kicker">下一堂 · ${esc(relDay(next.start_time))}</p>
+            <h2>${esc(next.title || "課程")}</h2>
+            <p class="bk2-meta">${esc(fmtTime(next.start_time, next.end_time))}<br>📍 ${esc(next.venue_name || "場地待定")}${next.venue_address ? " · " + esc(next.venue_address) : ""}</p>
+            <span class="bk2-count">${esc(h < 2 ? "即將開始" : h < 24 ? "今日內" : relDay(next.start_time))}</span>
+          </div>
+        </div>
+        <div class="bk2-hero-actions">
+          <button class="btn btn-primary" type="button" onclick="openPass('${esc(next.id)}')">🎫 出示入場 QR</button>
+          <button class="btn btn-secondary" type="button" onclick="openMore('${esc(next.id)}')">更多</button>
+        </div>
+      </div>`;
+      box.hidden = false;
     }
 
     window.cancelBk = async (id, isPass) => {
-      const msg = isPass
-        ? "確定取消此預約？開課前 24 小時取消，1 堂通行 Pass 會即時退回錢包。"
-        : "確定取消呢個預約？";
-      if (!confirm(msg)) return;
+      const b = all.find((x) => String(x.id) === String(id)) || {};
+      const when = b.start_time ? fmtTime(b.start_time, b.end_time) : "";
+      const policy = isPass
+        ? "開課前 24 小時取消，1 堂通行 Pass 會即時退回錢包；24 小時內不可取消。"
+        : "退款按取消政策：開課前 72 小時全退、24–72 小時退 50%、24 小時內不退款。實際金額以系統計算為準。";
+      const ok = await uiConfirm({
+        title: "確定取消預約？",
+        html: `<p><b>${esc(b.title || "課堂")}</b><br>${esc(when)}${b.venue_name ? " · " + esc(b.venue_name) : ""}</p><p class="bk2-line">${esc(policy)}</p>`,
+        okText: "確認取消",
+        danger: true,
+      });
+      if (!ok) return;
       const r = await api.post("/bookings/" + encodeURIComponent(id) + "/cancel", {});
-      if (r.ok) { alert(r.data.message || "預約已取消"); await load(); } else { alert((r.data && r.data.error) || "取消失敗"); }
+      if (r.ok) { uiToast(r.data.message || "預約已取消"); await load(); }
+      else uiAlert((r.data && r.data.error) || "取消失敗", "取消唔到");
     };
 
     window.closeModal = (el) => { const o = el.closest(".modal-overlay"); if (o) o.remove(); };
@@ -371,7 +698,7 @@
       const b = all.find((x) => String(x.id) === String(id));
       if (!b) return;
       const r = await api.get("/classes/" + encodeURIComponent(b.class_id));
-      if (!r.ok) { alert((r.data && r.data.error) || "攞唔到班次資料"); return; }
+      if (!r.ok) { uiAlert((r.data && r.data.error) || "攞唔到班次資料"); return; }
       const now = Date.now();
       const opts = ((r.data && r.data.schedules) || []).filter((s) => {
         if (String(s.id) === String(b.schedule_id)) return false;
@@ -391,7 +718,7 @@
         ${opts.length ? `<div class="rs-list">${opts.map((s, i) => `<label class="rs-opt">
             <input type="radio" name="rsTarget" value="${esc(s.id)}" ${i === 0 ? "checked" : ""} />
             <span><span class="rs-t">${esc(fmtShort(s.start_time))}</span><br><span class="rs-s">${esc(s.notes || "常規班")} · 剩 ${Math.max(0, Number(s.max_participants) - Number(s.enrolled_count))} 席</span></span>
-          </label>`).join("")}</div>` : `<div class="rs-empty">暫時冇其他有空位嘅班次 😔<br><span style="font-size:12px">可以等新班次，或聯絡客服協助。</span></div>`}
+          </label>`).join("")}</div>` : `<div class="rs-empty">暫時冇其他有空位嘅班次 😔<br><span style="font-size:13px">可以等新班次，或聯絡客服協助。</span></div>`}
         <div class="actions" style="margin-top:6px">
           <button class="btn btn-secondary" onclick="closeModal(this)">取消</button>
           <button class="btn btn-primary" id="rsGo" ${opts.length ? "" : "disabled"}>確認改期</button>
@@ -411,12 +738,12 @@
           : await api.post("/student/bookings/" + encodeURIComponent(b.id) + "/reschedule", { new_session_id: sel.value });
         if (rr.ok && rr.data && rr.data.success !== false) {
           go.textContent = "✅ 已轉移";
-          alert("✅ 班次已成功轉移！已更新隨身卡與上課時間");
+          uiToast("✅ 班次已成功轉移");
           o.remove();
           await load();
         } else {
           go.dataset.busy = ""; go.disabled = false; go.textContent = "確認改期";
-          alert("⚠️ " + ((rr.data && rr.data.error) || "改期失敗，請稍後再試"));
+          uiAlert("⚠️ " + ((rr.data && rr.data.error) || "改期失敗，請稍後再試"));
         }
       };
     };
@@ -439,7 +766,7 @@
         }
       } catch (e) {}
       if (!d) { d = readCache(); offline = !!d; }
-      if (!d) { alert("暫時攞唔到入場憑證。請先在有網絡時打開一次，之後離線都用得。"); return; }
+      if (!d) { uiAlert("暫時攞唔到入場憑證。請先在有網絡時打開一次，之後離線都用得。"); return; }
 
       let people = "";
       if (Number(b.group_size) > 1) {
@@ -469,7 +796,7 @@
             <div class="tk-row"><span class="k">預約編號</span><span class="v">${esc(d.booking_reference || b.booking_reference || b.id)}</span></div>
             <div class="tk-row"><span class="k">開課時間</span><span class="v">${esc(b.start_time ? fmtTime(b.start_time, b.end_time) : "")}</span></div>
             <div class="tk-row"><span class="k">場地</span><span class="v">${esc(b.venue_name || "待定")}</span></div>
-            ${b.venue_address ? `<div class="tk-row"><span class="k">地址</span><span class="v" style="font-weight:500;font-size:12.5px">${esc(b.venue_address)}</span></div>` : ""}
+            ${b.venue_address ? `<div class="tk-row"><span class="k">地址</span><span class="v" style="font-weight:500;font-size:13px">${esc(b.venue_address)}</span></div>` : ""}
           </div>
           <div class="tk-div"><i></i></div>
           ${people}
@@ -508,7 +835,7 @@
         return x.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
       };
       const st = dt(b.start_time), en = dt(b.end_time);
-      if (!st) { alert("此預約未有確實時間，暫時加入唔到行事曆"); return; }
+      if (!st) { uiAlert("此預約未有確實時間，暫時加入唔到行事曆"); return; }
       const title = (b.title || "ZenPass 課堂") + " · ZenPass 禪流";
       const loc = [b.venue_name, b.venue_address].filter(Boolean).join(" ");
       const desc = ["預約編號：" + (d.booking_reference || b.booking_reference || ""), "驗證碼：" + (d.checkin_code || ""), "出示入場憑證 QR Code 簽到。"].join("\n");
@@ -543,16 +870,16 @@
         <div class="rate-grid" id="vrStars">${[1,2,3,4,5].map(v => `<button type="button" data-v="${v}">${v}</button>`).join("")}</div>
         <div class="lbl" style="font-size:13px;color:var(--text-muted);margin-top:10px">邊方面好／唔好？（可多選）</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px" id="vrTags">
-          ${TAGS.map((t, i) => `<label style="font-size:12.5px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-tag="${esc(t.replace(/^\S+\s/, ""))}" style="margin-right:4px">${esc(t)}</label>`).join("")}
+          ${TAGS.map((t, i) => `<label style="font-size:13px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-tag="${esc(t.replace(/^\S+\s/, ""))}" style="margin-right:4px">${esc(t)}</label>`).join("")}
         </div>
         <div id="vrReasonsWrap" style="display:none">
           <div class="lbl" style="font-size:13px;color:var(--text-muted);margin-top:10px">請揀原因（3 星或以下必須）</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px" id="vrReasons">
-            ${REASONS.map(t => `<label style="font-size:12.5px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-reason="${esc(t)}" style="margin-right:4px">${esc(t)}</label>`).join("")}
+            ${REASONS.map(t => `<label style="font-size:13px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-reason="${esc(t)}" style="margin-right:4px">${esc(t)}</label>`).join("")}
           </div>
         </div>
         <textarea rows="3" placeholder="其他意見（可選，7 日後先公開，全部匿名）" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:11px;font:inherit;background:var(--surface);color:var(--text);margin-top:10px"></textarea>
-        <div class="muted" style="font-size:12px;margin-top:6px">🔒 全部匿名：場地只會見到「學員」，見唔到你嘅姓名。</div>
+        <div class="muted" style="font-size:13px;margin-top:6px">🔒 全部匿名：場地只會見到「學員」，見唔到你嘅姓名。</div>
         <div class="actions"><button class="btn btn-secondary" onclick="closeModal(this)">取消</button><button class="btn btn-primary" id="vrSend">提交評分</button></div>
       </div>`;
       document.body.appendChild(o);
@@ -564,10 +891,10 @@
         o.querySelector("#vrReasonsWrap").style.display = val && val <= 3 ? "block" : "none";
       });
       o.querySelector("#vrSend").onclick = async () => {
-        if (!val) { alert("請揀 1-5 星"); return; }
+        if (!val) { uiAlert("請揀 1-5 星"); return; }
         const tags = [...o.querySelectorAll("#vrTags input:checked")].map(x => x.dataset.tag);
         const reasons = [...o.querySelectorAll("#vrReasons input:checked")].map(x => x.dataset.reason);
-        if (val <= 3 && !reasons.length) { alert("3 星或以下請揀原因"); return; }
+        if (val <= 3 && !reasons.length) { uiAlert("3 星或以下請揀原因"); return; }
         const btn = o.querySelector("#vrSend");
         btn.disabled = true; btn.textContent = "提交中…";
         const r = await api.post("/mutual-reviews/submit", {
@@ -576,15 +903,15 @@
           rating: val, tags, reasons, comment: o.querySelector("textarea").value.trim(),
         });
         btn.disabled = false; btn.textContent = "提交評分";
-        if (r.ok) { alert((r.data && r.data.message) || "多謝你嘅評分！"); o.remove(); }
-        else alert((r.data && r.data.error) || "提交失敗");
+        if (r.ok) { uiToast((r.data && r.data.message) || "多謝你嘅評分！"); o.remove(); }
+        else uiAlert((r.data && r.data.error) || "提交失敗");
       };
     };
 
     /* ⭐ 評教練（1-5 星；後端驗證：只限已出席、每預約一次、48 小時內可改） */
     window.openRateCoach = (id, coachName) => {
       const b = all.find(x => x.id === id) || {};
-      if (!b.coach_id) { alert("此預約缺少教練資料"); return; }
+      if (!b.coach_id) { uiAlert("此預約缺少教練資料"); return; }
       const o = document.createElement("div");
       o.className = "modal-overlay";
       o.innerHTML = `<div class="modal">
@@ -593,13 +920,13 @@
         <div class="muted" style="font-size:13px">今次堂嘅教練表現如何？</div>
         <div class="rate-grid" id="crStars">${[1,2,3,4,5].map(v => `<button type="button" data-v="${v}">${v}</button>`).join("")}</div>
         <div id="crReasonsWrap" style="display:none">
-          <div class="muted" style="font-size:12px;margin-top:10px">原因（3 星或以下必須）</div>
+          <div class="muted" style="font-size:13px;margin-top:10px">原因（3 星或以下必須）</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px" id="crReasons">
-            ${["遲到/早走","講解唔清楚","態度問題","安全意識不足","課程內容與描述不符"].map(t => `<label style="font-size:12.5px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-reason="${t}" style="margin-right:4px">${t}</label>`).join("")}
+            ${["遲到/早走","講解唔清楚","態度問題","安全意識不足","課程內容與描述不符"].map(t => `<label style="font-size:13px;border:1px solid var(--border);border-radius:999px;padding:5px 10px"><input type="checkbox" data-reason="${t}" style="margin-right:4px">${t}</label>`).join("")}
           </div>
         </div>
         <textarea rows="3" placeholder="有咩想同教練講？（可選，7 日後先公開，全部匿名）" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:11px;font:inherit;background:var(--surface);color:var(--text);margin-top:10px"></textarea>
-        <div class="muted" style="font-size:12px;margin-top:6px">🔒 匿名：教練見到「學員」，見唔到你嘅姓名。每張預約一次。</div>
+        <div class="muted" style="font-size:13px;margin-top:6px">🔒 匿名：教練見到「學員」，見唔到你嘅姓名。每張預約一次。</div>
         <div class="actions"><button class="btn btn-secondary" onclick="closeModal(this)">取消</button><button class="btn btn-primary" id="crSend">提交評分</button></div>
       </div>`;
       document.body.appendChild(o);
@@ -611,9 +938,9 @@
         o.querySelector("#crReasonsWrap").style.display = val && val <= 3 ? "block" : "none";
       });
       o.querySelector("#crSend").onclick = async () => {
-        if (!val) { alert("請揀 1-5 星"); return; }
+        if (!val) { uiAlert("請揀 1-5 星"); return; }
         const reasons = [...o.querySelectorAll("[data-reason]:checked")].map(x => x.dataset.reason);
-        if (val <= 3 && !reasons.length) { alert("3 星或以下請揀原因"); return; }
+        if (val <= 3 && !reasons.length) { uiAlert("3 星或以下請揀原因"); return; }
         const btn = o.querySelector("#crSend");
         btn.disabled = true; btn.textContent = "提交中…";
         const r = await api.post("/mutual-reviews/submit", {
@@ -623,8 +950,8 @@
           comment: o.querySelector("textarea").value.trim(),
         });
         btn.disabled = false; btn.textContent = "提交評分";
-        if (r.ok) { alert((r.data && r.data.message) || "多謝你嘅評分！"); o.remove(); }
-        else alert((r.data && r.data.error) || "提交失敗");
+        if (r.ok) { uiToast((r.data && r.data.message) || "多謝你嘅評分！"); o.remove(); }
+        else uiAlert((r.data && r.data.error) || "提交失敗");
       };
     };
 
@@ -649,20 +976,26 @@
         o.querySelectorAll(".rate-grid button").forEach(x => x.classList.toggle("on", x === btn));
       });
       o.querySelector("#npsSend").onclick = async () => {
-        if (!val) { alert("請揀 1-10 分"); return; }
+        if (!val) { uiAlert("請揀 1-10 分"); return; }
         const r = await api.post("/nps/submit", {
           booking_id: id, rating: val,
           comment: o.querySelector("textarea").value,
           would_recommend: o.querySelector("input[type=checkbox]").checked ? 1 : 0,
         });
-        if (r.ok) { alert((r.data && r.data.message) || "多謝你嘅評價！"); o.remove(); }
-        else alert((r.data && r.data.error) || "提交失敗");
+        if (r.ok) { uiToast((r.data && r.data.message) || "多謝你嘅評價！"); o.remove(); }
+        else uiAlert((r.data && r.data.error) || "提交失敗");
       };
     };
 
     async function load() {
-      const r = await api.get("/bookings/my?limit=50");
-      all = (r.data && r.data.bookings) || [];
+      let acc = [];
+      for (let page = 1; page <= 10; page++) {
+        const r = await api.get("/bookings/my?limit=100&page=" + page);
+        const list = (r.data && r.data.bookings) || [];
+        acc = acc.concat(list);
+        if (list.length < 100) break;
+      }
+      all = acc;
       render();
       if (DEMO_PASS) loadDemoWallet(); else loadPassWallet();
     }
@@ -746,6 +1079,16 @@
       document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on")); b.classList.add("on");
       cur = b.dataset.tab; render();
     });
+    let searchTimer = null;
+    const searchEl = document.getElementById("bkSearch");
+    if (searchEl) searchEl.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => render(), 160);
+    });
+    const filterEl = document.getElementById("bkFilter");
+    if (filterEl) filterEl.addEventListener("change", () => render());
+    const moreEl = document.getElementById("loadMore");
+    if (moreEl) moreEl.addEventListener("click", () => { shown += 20; render(false); });
 
     (async () => {
       // Stripe Checkout 返回：主動確認付款（webhook 可能未設定）
@@ -754,7 +1097,7 @@
         const r = await api.post("/payments/stripe/confirm-payment", {
           session_id: q.get("session_id"),
         });
-        if (!r.ok) alert((r.data && r.data.error) || "付款確認失敗，請聯絡客服");
+        if (!r.ok) uiAlert((r.data && r.data.error) || "付款確認失敗，請聯絡客服");
         history.replaceState(null, "", location.pathname);
       }
       if (DEMO_PASS) { load(); } else if (api.requireLogin("my-bookings.html")) load();
@@ -796,7 +1139,7 @@
       try {
         await navigator.clipboard.writeText(text);
         miniToast(isSenior
-          ? "✅ 已複製專屬長者大字版說明與連結，可直接貼到 WhatsApp 給家人！"
+          ? "✅ 已複製大字版入場卡連結，可直接貼到 WhatsApp 給家人！"
           : "✅ 已複製電子票券說明與連結，可直接貼到 WhatsApp 給家人！");
       } catch (err) {
         prompt("請手動複製以下訊息：", text);

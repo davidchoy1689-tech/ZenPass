@@ -35,7 +35,7 @@ console.log("\n🧪 2. 子女端分享文案包裝");
   ok("大字版含「爸爸/媽媽」引導句", /爸爸\/媽媽，呢個係你嘅專屬大字入場卡/.test(mb));
   ok("票券含友善說明", /這是您的專屬電子票券連結（含入場 QR Code 與日曆提醒）/.test(mb));
   ok("剪貼簿寫入完整訊息（唔再只係 URL）", /navigator\.clipboard\.writeText\(text\)/.test(mb));
-  ok("Toast 提示同步更新", /已複製專屬長者大字版說明與連結/.test(mb));
+  ok("Toast 提示同步更新", /已複製大字版入場卡連結/.test(mb));
   ok("剪貼簿失敗仍有手動複製 fallback", /prompt\("請手動複製以下訊息：", text\)/.test(mb));
 }
 
@@ -154,7 +154,7 @@ console.log("\n🧪 12. 通行證自助改期");
   ok("只可改同課程", /TARGET_CLASS_MISMATCH/.test(bkSvc));
   ok("拒絕跨用戶（IDOR）", /FORBIDDEN/.test(bkSvc) && /booking\.user_id !== userId/.test(bkSvc));
   ok("舊 DB 缺 updated_at 自動補", /updated_at"\)\) db\.exec\("ALTER TABLE bookings ADD COLUMN updated_at/.test(bkSvc));
-  ok("前端有改期按鈕 + 24h 鎖", /openReschedule/.test(mine) && /已過改期時限（開課前 24 小時）/.test(mine));
+  ok("前端有改期按鈕 + 24h 鎖", /openReschedule/.test(mine) && /已過改期時限/.test(mine) && /24 小時/.test(mine));
   ok("前端列替代班次並過濾", /enrolled_count\) < Number\(s\.max_participants\)/.test(mine));
   ok("前端防手震", /go\.dataset\.busy === "1"/.test(mine));
 }
