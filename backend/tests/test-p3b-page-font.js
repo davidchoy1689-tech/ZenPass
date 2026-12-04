@@ -15,10 +15,10 @@ if (fs.existsSync(f)) {
   const kb = fs.statSync(f).size / 1024;
   ok("子集大小 350–430KB（" + Math.round(kb) + "KB）", kb >= 350 && kb <= 430);
 }
-ok("explore 載入 font-ed.css", ex.includes("assets/font-ed.css?v=1"));
-ok("detail 載入 font-ed.css", dt.includes("assets/font-ed.css?v=1"));
-ok("explore preload 子集", ex.includes('rel="preload" href="assets/fonts/NotoSansTC-ed-v1.woff2"'));
-ok("detail preload 子集", dt.includes('rel="preload" href="assets/fonts/NotoSansTC-ed-v1.woff2"'));
+ok("explore 保留 B 子集檔", fs.existsSync(path.join(root, "assets/fonts/NotoSansTC-ed-v1.woff2")));
+ok("detail 保留 B 子集檔", fs.existsSync(path.join(root, "assets/fonts/NotoSansTC-ed-v1.woff2")));
+ok("explore 已切換 D2 標題字體", ex.includes("assets/font-head.css?v=1"));
+ok("detail 已切換 D2 標題字體", dt.includes("assets/font-head.css?v=1"));
 ok("font-ed 用 Page family", /font-family: "ZenPass Noto Page"/.test(css));
 ok("font-ed --font 先 Page", /--font: "ZenPass Noto Page"/.test(css));
 ok("font-ed 唔包含全量 family（避免 fallback 下載 522KB）", !/--font:[^;]*"ZenPass Noto"/.test(css));

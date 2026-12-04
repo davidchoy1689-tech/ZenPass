@@ -39,8 +39,8 @@ ok("molkky-400 比原圖細 80%+", fs.statSync(path.join(root, "assets/img/photo
 ok("v2.css v=40 全站", !fs.readdirSync(root).filter(f => f.endsWith(".html")).some(f => /assets\/v2\.css\?v=(?!42)\d+/.test(fs.readFileSync(path.join(root, f), "utf8"))));
 ok("zp-class-card v=4", /zp-class-card\.js\?v=4/.test(ex) && /zp-class-card\.css\?v=4/.test(ex));
 
-const preloadPages = fs.readdirSync(root).filter(f => f.endsWith(".html") && fs.readFileSync(path.join(root, f), "utf8").includes("NotoSansTC-ed-v1.woff2"));
-ok("只 explore/detail preload 頁面子集（" + preloadPages.length + "）", preloadPages.length === 2 && preloadPages.includes("explore.html") && preloadPages.includes("detail.html"));
+const preloadPages = fs.readdirSync(root).filter(f => f.endsWith(".html") && fs.readFileSync(path.join(root, f), "utf8").includes("NotoSansTC-head-v1.woff2"));
+ok("只 explore/detail preload 標題子集（" + preloadPages.length + "）", preloadPages.length === 2 && preloadPages.includes("explore.html") && preloadPages.includes("detail.html"));
 const fullPreload = fs.readdirSync(root).filter(f => f.endsWith(".html") && fs.readFileSync(path.join(root, f), "utf8").includes("NotoSansTC-subset-v3.woff2"));
 ok("冇頁面再 preload 全量字體", fullPreload.length === 0);
 

@@ -1,0 +1,21 @@
+/* P3-D2 pilot：explore / detail
+   body 中文用系統字體；標題用 ZenPass Noto Head 子集（204 字，約 105KB）。
+   其他頁完全不受影響。
+   重建：python3 scripts/build-font-subset-heading.py */
+@font-face {
+  font-family: "ZenPass Noto Head";
+  src: url("fonts/NotoSansTC-head-v1.woff2") format("woff2-variations"),
+    url("fonts/NotoSansTC-head-v1.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font: -apple-system, "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+}
+
+h1, h2, h3,
+.dt-title, .section-title, .plan-name, .pricing-section-title, .hero-title, .topbar .title {
+  font-family: "ZenPass Noto Head", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+}
