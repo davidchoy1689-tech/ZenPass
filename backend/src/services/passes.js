@@ -256,6 +256,12 @@ function listActiveForUser(db, user) {
     .all(user.id, phone, phone);
   return rows.map((r) => {
     const out = shape(r);
+    if (r.family_group_id) {
+      try {
+        const fg = db.prepare("SELECT name FROM family_groups WHERE id = ?").get(r.family_group_id);
+        out.family_group_name = (fg && fg.name) || "";
+      } catch (e) {}
+    }
     out.used_slots = db
       .prepare(
         `SELECT b.id AS booking_id, b.class_id, cs.start_time, c.venue_name, c.title
