@@ -24,6 +24,68 @@ const familyWallet = require("../services/family-wallet");
 const { audit } = require("../services/audit");
 
 const router = express.Router();
+const guestLookupHits = new Map(); // phone -> {count,resetAt}（PDPO：只存短期計數，不存姓名）
+
+// ===== POST /api/bookings/guest-lookup — 訪客免密碼查單（電話 + 姓名雙因子） =====
+router.post("/guest-lookup", (req, res) => {
+  try {
+    const body = req.body || {};
+    const phone = String(body.phone || "").replace(/\D/g, "").replace(/^852/, "").slice(-8);
+    const name = String(body.name || "").trim();
+    if (!/^[4-9]\d{7}$/.test(phone) || name.length < 2) {
+      return res.status(400).json({ success: false, code: "INVALID_INPUT", error: "請輸入 8 位香港手機號碼及登記姓名" });
+    }
+    const now = Date.now();
+    const rec = guestLookupHits.get(phone);
+    if (rec && rec.resetAt > now && rec.count >= 5) {
+      const wait = Math.ceil((rec.resetAt - now) / 1000);
+      res.set("Retry-After", String(wait));
+      return res.status(429).json({ success: false, code: "GUEST_LOOKUP_RATE_LIMIT", error: "查詢太頻繁，請稍後再試", retry_after_sec: wait });
+    }
+    if (!rec || rec.resetAt <= now) guestLookupHits.set(phone, { count: 1, resetAt: now + 3600e3 });
+    else rec.count += 1;
+    if (guestLookupHits.size > 2000) for (const [k, v] of guestLookupHits) if (v.resetAt <= now) guestLookupHits.delete(k);
+
+    const db = getDb();
+    const rows = db.prepare(
+      `SELECT b.id, b.status, b.booking_reference, b.attendee_type,
+              c.title AS class_title, c.venue_name, c.venue_address,
+              cs.start_time, cs.end_time, cs.status AS schedule_status,
+              u.phone AS user_phone
+         FROM bookings b
+         JOIN users u ON u.id = b.user_id
+         JOIN classes c ON c.id = b.class_id
+         JOIN class_schedules cs ON cs.id = b.schedule_id
+        WHERE u.phone = ?
+          AND lower(trim(u.name)) = lower(?)
+          AND b.status IN ('confirmed','pending_payment','pending_verification')
+          AND cs.status <> 'cancelled'
+          AND datetime(cs.start_time) >= datetime('now')
+          AND datetime(cs.start_time) <= datetime('now','+14 days')
+        ORDER BY datetime(cs.start_time) ASC
+        LIMIT 5`,
+    ).all(phone, name);
+    if (!rows.length) {
+      return res.status(404).json({ success: false, code: "NOT_FOUND", error: "找不到符合的預約，請確認電話及姓名" });
+    }
+    const bookings = rows.map((r) => ({
+      booking_id: r.id,
+      booking_reference: r.booking_reference,
+      class_title: r.class_title,
+      start_time: r.start_time,
+      end_time: r.end_time,
+      venue_name: r.venue_name,
+      venue_address: r.venue_address,
+      status: r.status,
+      checkin_code: String(r.user_phone || "").replace(/\D/g, "").slice(-4),
+      attendee_type: r.attendee_type || "self",
+    }));
+    res.json({ success: true, found: true, count: bookings.length, bookings });
+  } catch (e) {
+    console.error("[GUEST LOOKUP]", e.message);
+    res.status(500).json({ success: false, error: "查詢失敗，請稍後再試" });
+  }
+});
 
 // ===== POST /api/bookings/redeem-pass — 用 4 堂通行證扣堂（$0，即時確認） =====
 router.post(

@@ -47,13 +47,16 @@
 
       <div class="card my-lookup">
         <b style="font-size:14px">📱 查詢我的預約（免登入）</b>
-        <div class="muted" style="font-size:12.5px;margin:6px 0 12px;line-height:1.6">輸入預約時用嘅 WhatsApp 電話。基於私隱，只會顯示「有幾多堂」同最近一堂日期。</div>
+        <div class="muted" style="font-size:13px;margin:6px 0 12px;line-height:1.6">輸入預約時用嘅 WhatsApp 電話＋登記姓名。基於私隱，只顯示未來 14 日課堂、場地及尾 4 位簽到碼。</div>
         <label class="my-label" for="guestPhone">8 位手機號碼</label>
         <input class="my-input" id="guestPhone" type="tel" inputmode="numeric" maxlength="8" placeholder="例如 91234567" />
+        <label class="my-label" for="guestName" style="margin-top:10px">登記姓名</label>
+        <input class="my-input" id="guestName" type="text" maxlength="40" placeholder="預約時填寫的姓名" autocomplete="name" />
         <button class="btn btn-primary my-btn-block" id="btnGuestLookup" type="button">查詢</button>
         <div class="my-hint" id="guestLookupMsg" role="status" style="color:var(--muted)"></div>
         <a class="muted" id="guestWhatsApp" style="display:none;font-size:13px;margin-top:10px;text-decoration:underline;color:#047857" href="#">需要詳情？WhatsApp 客服核對 ›</a>
       </div>
+      <section id="guestNextCard" class="card" hidden style="margin:12px 0"></section>
 
       <div class="my-section-title">常用</div>
       <div class="card menu menu--flush">
@@ -221,23 +224,47 @@
         if (status >= 500) return { text: "服務暫時忙碌，請稍後再試" };
         return { text: "查詢失敗，請稍後再試" };
       }
+      function renderGuestNext(b) {
+        const box = document.getElementById("guestNextCard");
+        if (!box) return;
+        const when = window.zpTime ? window.zpTime(b.start_time, b.end_time) : (b.start_time || "");
+        const mapQ = encodeURIComponent(b.venue_address || b.venue_name || "香港");
+        box.hidden = false;
+        box.innerHTML =
+          '<div style="padding:16px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+              '<span style="background:#047857;color:#fff;font-size:13px;font-weight:800;padding:4px 10px;border-radius:999px">下一堂</span>' +
+              '<span class="muted" style="font-size:13px">' + esc(when) + "</span>" +
+            "</div>" +
+            '<div style="font-weight:800;font-size:18px;margin-bottom:4px">' + esc(b.class_title || "已預約課堂") + "</div>" +
+            '<div class="muted" style="font-size:14px;margin-bottom:10px">📍 ' + esc(b.venue_name || "場地待定") + (b.venue_address ? " · " + esc(b.venue_address) : "") + "</div>" +
+            '<div style="background:#fffbeb;border:2px solid #fcd34d;border-radius:14px;padding:14px;text-align:center;margin:14px 0">' +
+              '<div style="font-size:13px;font-weight:700;color:#92400e">到場向教練報出以下 4 位數字</div>' +
+              '<div style="font-family:ui-monospace,Menlo,monospace;font-size:36px;line-height:1.15;font-weight:900;letter-spacing:.18em;color:#0f172a;margin-top:6px">' + esc(b.checkin_code || "—") + "</div>" +
+              '<div style="font-size:13px;color:#92400e;margin-top:6px">開課前 15 分鐘至落堂後 60 分鐘 · 場地 100 米內</div>' +
+            "</div>" +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+              '<a class="btn btn-ghost" style="min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="guest-booking.html?token=' + encodeURIComponent((function(){try{return localStorage.getItem("zp_guest_token")||""}catch(e){return""}})()) + '">🎫 我的預約</a>' +
+              '<a class="btn btn-ghost" style="min-height:46px;display:flex;align-items:center;justify-content:center;text-decoration:none" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + mapQ + '">🗺️ 地圖導航</a>' +
+            "</div>" +
+          "</div>";
+      }
       async function submitGuestLookup() {
         const input = document.getElementById("guestPhone");
+        const nameInput = document.getElementById("guestName");
         const phone = normalizeHkPhone(input && input.value);
+        const name = String((nameInput && nameInput.value) || "").trim();
         const ok8 = /^\d{8}$/.test(phone);
         if (input) input.setAttribute("aria-invalid", ok8 ? "false" : "true");
         if (!ok8) { setLookupMsg("請輸入 8 位香港手機號碼", "error"); if (input) input.focus(); return; }
         if (!/^[4-9]/.test(phone)) { setLookupMsg("請輸入有效嘅香港手機號碼", "error"); if (input) input.focus(); return; }
+        if (name.length < 2) { setLookupMsg("請輸入預約時填寫的登記姓名", "error"); if (nameInput) nameInput.focus(); return; }
 
         let cooling = false;
         setLookupLoading(true);
         setLookupMsg("查詢中…", "");
         try {
-          const r = await api.get("/guest/lookup?phone=" + encodeURIComponent(phone), {
-            timeoutMs: 12000,
-            retry: { maxAttempts: 3, baseMs: 500, maxMs: 4000 },
-            onRetry: function (info) { setLookupMsg("正在重試（" + info.attempt + "/" + info.maxAttempts + "）…", ""); },
-          });
+          const r = await api.post("/bookings/guest-lookup", { phone: phone, name: name });
           if (!r || r.ok === false) {
             const m = mapLookupError(r);
             setLookupMsg(m.text, "error");
@@ -245,11 +272,12 @@
             return;
           }
           const d = r.data || {};
-          if (!d.found) { setLookupMsg("找不到可顯示的預約。請確認電話，或改用登入查看", "error"); return; }
-          setLookupMsg(
-            "✅ 搵到 " + d.count + " 堂即將上課" + (d.next_date ? "（最近 " + d.next_date + "）" : "") + (d.pending_payment ? " · 有待核實付款" : ""),
-            "ok"
-          );
+          if (!d.found || !Array.isArray(d.bookings) || !d.bookings.length) {
+            setLookupMsg("找不到可顯示的預約。請確認電話及姓名", "error");
+            return;
+          }
+          setLookupMsg("✅ 搵到 " + d.bookings.length + " 堂（只顯示未來 14 日）", "ok");
+          renderGuestNext(d.bookings[0]);
           const wa = document.getElementById("guestWhatsApp");
           if (wa) {
             wa.style.display = "inline-block";
@@ -296,6 +324,10 @@
 
       // 未登入：唔再硬跳 login，顯示訪客版「我的」
       if (!loggedIn) {
+        try {
+          localStorage.removeItem("zenpass_token");
+          localStorage.removeItem("zenpass_user");
+        } catch (e) {}
         showGuest();
         bindGuestLookup();
         return;
