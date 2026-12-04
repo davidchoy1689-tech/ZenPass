@@ -18,6 +18,9 @@ const svc = require("../services/coach-profile");
 const router = express.Router();
 const CACHE_DIR = path.join(__dirname, "../../data/og-coaches");
 const TTL_MS = 24 * 3600e3;
+const inflight = new Map(); // slug -> Promise（同 slug 併發只開一個 Chrome）
+let activeChrome = 0;
+const MAX_CHROME = 2; // 全局上限，避免爬蟲同時拉起多個 Chromium
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -91,6 +94,23 @@ function runChrome(args) {
   });
 }
 
+async function generate(slug, p, out) {
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  const htmlPath = path.join(os.tmpdir(), "zp-og-" + slug + "-" + Date.now() + ".html");
+  fs.writeFileSync(htmlPath, cardHtml(p), "utf8");
+  try {
+    await runChrome([
+      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
+      "--hide-scrollbars", "--no-first-run", "--force-device-scale-factor=1",
+      "--window-size=1200,630", "--virtual-time-budget=1200",
+      "--screenshot=" + out, pathToFileURL(htmlPath).href,
+    ]);
+  } finally {
+    try { fs.unlinkSync(htmlPath); } catch (e) {}
+  }
+  return fs.existsSync(out);
+}
+
 router.get("/coach/:slug.png", async (req, res) => {
   const slug = String(req.params.slug || "").replace(/\.png$/i, "");
   if (!/^[a-z0-9-]{1,64}$/i.test(slug)) return res.status(404).end();
@@ -103,17 +123,24 @@ router.get("/coach/:slug.png", async (req, res) => {
     const p = svc.getPublicProfile(getDb(), slug);
     if (!p) return res.redirect(302, "/assets/og/zenpass-og.jpg");
     if (p.redirect) return res.redirect(302, "/api/og/coach/" + encodeURIComponent(p.redirect) + ".png");
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    const htmlPath = path.join(os.tmpdir(), "zp-og-" + slug + "-" + Date.now() + ".html");
-    fs.writeFileSync(htmlPath, cardHtml(p), "utf8");
-    await runChrome([
-      "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage",
-      "--hide-scrollbars", "--no-first-run", "--force-device-scale-factor=1",
-      "--window-size=1200,630", "--virtual-time-budget=1200",
-      "--screenshot=" + out, pathToFileURL(htmlPath).href,
-    ]);
-    try { fs.unlinkSync(htmlPath); } catch (e) {}
-    if (!fs.existsSync(out)) throw new Error("no screenshot");
+    // 同 slug 併發：等現有生成完成，唔重複開 Chrome
+    if (inflight.has(slug)) {
+      await inflight.get(slug);
+      if (!fs.existsSync(out)) return res.redirect(302, "/assets/og/zenpass-og.jpg");
+      res.set("Cache-Control", "public, max-age=86400");
+      return res.sendFile(out);
+    }
+    // 全局併發上限：超過就先用泛用圖，唔好拉起無限 Chromium
+    if (activeChrome >= MAX_CHROME) return res.redirect(302, "/assets/og/zenpass-og.jpg");
+    activeChrome += 1;
+    const job = (async () => {
+      try { return await generate(slug, p, out); }
+      catch (e) { console.error("[OG COACH]", e.message); return false; }
+      finally { activeChrome -= 1; inflight.delete(slug); }
+    })();
+    inflight.set(slug, job);
+    const ok = await job;
+    if (!ok) return res.redirect(302, "/assets/og/zenpass-og.jpg");
     res.set("Cache-Control", "public, max-age=86400");
     return res.sendFile(out);
   } catch (e) {

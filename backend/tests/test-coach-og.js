@@ -14,5 +14,7 @@ ok("24h 快取",og.includes("TTL_MS = 24 * 3600e3")&&og.includes('"Cache-Control
 ok("slug 驗證",og.includes('/^[a-z0-9-]{1,64}$/i.test(slug)'));
 ok("fallback OG",og.includes("/assets/og/zenpass-og.jpg"));
 ok("Chrome headless",og.includes("--headless=new")&&og.includes("--screenshot="));
+ok("同 slug 併發保護",og.includes("inflight")&&og.includes("if (inflight.has(slug))"));
+ok("全局 Chromium 上限",og.includes("MAX_CHROME = 2")&&og.includes("activeChrome >= MAX_CHROME"));
 ok("不含學員資料",!og.includes("student_name")&&!og.includes("phone"));
 console.log(`\n${fail===0?"✅":"❌"} P2 OG：${pass} 通過，${fail} 失敗`);process.exit(fail?1:0);
