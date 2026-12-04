@@ -70,6 +70,11 @@
     .cp-faq summary { font-size: 15.5px; font-weight: 700; cursor: pointer; list-style: none; }
     .cp-faq summary::-webkit-details-marker { display: none; }
     .cp-faq p { margin: 8px 0 0; font-size: 15px; line-height: 1.7; color: #475569; }
+    .cp-cred { padding: 4px 16px; }
+    .cp-cred-row { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 11px 0; border-bottom: 1px solid #eef2f7; }
+    .cp-cred-row:last-child { border-bottom: 0; }
+    .cp-cred-row .k { font-size: 13px; color: #64748b; flex: 0 0 auto; }
+    .cp-cred-row .v { font-size: 14px; font-weight: 700; color: #0f172a; text-align: right; line-height: 1.45; }
     .cp-empty { padding: 22px 16px; text-align: center; color: #64748b; font-size: 15px; }
     .cp-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-top: 1px solid #e2e8f0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     .cp-bottom-in { max-width: var(--cp-max); margin: 0 auto; display: flex; gap: 10px; }
@@ -132,6 +137,19 @@
             .concat((p.credentials.sports || []).map(function (s) { return '<span class="cp-chip sport">' + esc(s.label) + "</span>"; }))
             .join("");
 
+          var cr = p.credentials || {};
+          var credRows = [];
+          if (cr.license_type) credRows.push(["專業認證", cr.license_type + (cr.license_masked ? " · " + cr.license_masked : "") + (cr.license_expiry ? "（有效至 " + cr.license_expiry + "）" : "")]);
+          if (cr.first_aid && cr.first_aid.type) credRows.push(["急救資格", cr.first_aid.type + (cr.first_aid.expiry ? "（有效至 " + cr.first_aid.expiry + "）" : "")]);
+          if ((p.badges || []).some(function (b) { return b.key === "pli"; })) credRows.push(["場地保險", "合作場地 PLI 已核驗"]);
+          if ((c.languages || []).length) credRows.push(["教學語言", c.languages.join("、")]);
+          if (c.years) credRows.push(["教學年資", c.years + " 年"]);
+          var credHtml = credRows.length
+            ? '<div class="cp-sec"><h2>資歷與安全</h2><div class="card cp-cred">' +
+              credRows.map(function (r) { return '<div class="cp-cred-row"><span class="k">' + esc(r[0]) + '</span><span class="v">' + esc(r[1]) + "</span></div>"; }).join("") +
+              "</div></div>"
+            : "";
+
           var slots = (p.upcoming || []).map(function (s) {
             var seatCls = s.seats_left != null && s.seats_left <= 3 ? " low" : " seat";
             var seatTxt = s.seats_left == null ? "名額待定" : s.seats_left === 0 ? "已滿" : "剩 " + s.seats_left + " 位";
@@ -178,6 +196,7 @@
               "</div>" +
             "</div>" +
             (chips ? '<div class="cp-sec"><h2>專長與服務</h2><div class="cp-chips">' + chips + "</div></div>" : "") +
+            credHtml +
             '<div class="cp-sec" id="upcoming"><h2>近期開課</h2><div class="card">' + slots + "</div></div>" +
             '<div class="cp-sec"><h2>學員評價</h2><div class="card">' + reviews + "</div></div>" +
             '<div class="cp-sec cp-faq"><h2>常見問題</h2><div class="card">' + faq + "</div></div>";
