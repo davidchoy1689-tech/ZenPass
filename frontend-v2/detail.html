@@ -24,7 +24,7 @@
     .dt-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.55); }
     .dt-dot.on { background: #fff; width: 16px; border-radius: 3px; }
     .dt-body { padding: 14px var(--dt-pad) 96px; }
-    .dt-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .dt-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; min-height: 32px; }
     .dt-tag { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #fff1ea; color: #b8421a; }
     .dt-tag.green { background: #e8f7ee; color: #15803d; }
     .dt-tag.blue { background: #e8f0fe; color: #1d4ed8; }
@@ -192,7 +192,7 @@
     @media (prefers-reduced-motion: reduce){.hero-target-banner .icon-pulse{animation:none}}
 
     /* 📐 4 格規格卡 */
-    .dt-params{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+    .dt-params{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;min-height:244px}
     .dt-param{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px}
     .dt-param .ic{font-size:16px;margin-bottom:2px}
     .dt-param .k{font-size:10.5px;color:var(--text-muted);margin-bottom:2px}
