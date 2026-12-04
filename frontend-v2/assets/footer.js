@@ -47,9 +47,8 @@
     '.zp-footer-social a.ig{background:#d6336c}' +
     '.zp-footer-social a.fb{background:#1877F2}' +
     '.zp-footer-social svg{display:block}' +
-    '.zp-contact{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:2px}' +
-    '@media(min-width:860px){.zp-contact{grid-template-columns:1fr}}' +
-    '.zp-contact a{display:flex;align-items:center;gap:9px;min-width:0;min-height:44px;overflow-wrap:anywhere;color:rgba(255,255,255,.9);text-decoration:none;font-size:14px}' +
+    '.zp-contact{display:grid;grid-template-columns:1fr;gap:4px;margin-top:2px}' +
+    '.zp-contact a{display:flex;align-items:center;gap:7px;min-width:0;min-height:44px;overflow-wrap:anywhere;color:rgba(255,255,255,.9);text-decoration:none;font-size:13.5px}' +
     '.zp-contact a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}' +
     '.zp-contact svg{flex:0 0 auto;opacity:.9}' +
     '.zp-pay{margin-top:26px}' +
@@ -107,7 +106,7 @@
             '<li><a class="zp-link" href="/family-members.html">家庭成員</a></li>' +
           '</ul>' +
         '</div>' +
-        '<div>' +
+        '<div class="zp-footer-col-partner">' +
           '<div class="zp-footer-title">合作</div>' +
           '<ul>' +
             '<li><a class="zp-link" href="/partner.html">教練／場地加盟</a></li>' +
@@ -117,7 +116,7 @@
             '<li><a class="zp-link" href="/corporate.html">企業／學校計劃</a></li>' +
           '</ul>' +
         '</div>' +
-        '<div>' +
+        '<div class="zp-footer-col-contact">' +
           '<div class="zp-footer-title">聯絡我們</div>' +
           '<div class="zp-contact">' +
             '<a href="https://wa.me/85290335538" target="_blank" rel="noopener">' + icoWa2 + ' WhatsApp 9033 5538</a>' +

@@ -47,13 +47,13 @@ const mustPages = ['index.html', 'explore.html', 'detail.html', 'class-detail.ht
 for (const p of mustPages) {
   const f = path.join(root, p);
   ok('有檔案 ' + p, fs.existsSync(f));
-  if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=9'));
+  if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=10'));
 }
 
 // 8. 版本一致
 const htmls = fs.readdirSync(root).filter(f => f.endsWith('.html'));
-const stale = htmls.filter(f => /footer\.js\?v=(?!9)\d+/.test(fs.readFileSync(path.join(root, f), 'utf8')));
-ok('所有頁面用 v=9（舊版：' + stale.join(',') + '）', stale.length === 0);
+const stale = htmls.filter(f => /footer\.js\?v=(?!10)\d+/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+ok('所有頁面用 v=10（舊版：' + stale.join(',') + '）', stale.length === 0);
 
 // 9. sitemap 無死檔
 const sm = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
