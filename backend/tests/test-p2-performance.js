@@ -36,7 +36,7 @@ for (const f of ["assets/img/covers/stretch-400.webp", "assets/img/covers/stretc
 ok("molkky-400 比原圖細 80%+", fs.statSync(path.join(root, "assets/img/photos/molkky-400.webp")).size < fs.statSync(path.join(root, "assets/img/photos/molkky.jpg")).size * 0.2);
 
 // 版本
-ok("v2.css v=40 全站", !fs.readdirSync(root).filter(f => f.endsWith(".html")).some(f => /assets\/v2\.css\?v=(?!40)\d+/.test(fs.readFileSync(path.join(root, f), "utf8"))));
+ok("v2.css v=40 全站", !fs.readdirSync(root).filter(f => f.endsWith(".html")).some(f => /assets\/v2\.css\?v=(?!41)\d+/.test(fs.readFileSync(path.join(root, f), "utf8"))));
 ok("zp-class-card v=4", /zp-class-card\.js\?v=4/.test(ex) && /zp-class-card\.css\?v=4/.test(ex));
 
 const preloadPages = fs.readdirSync(root).filter(f => f.endsWith(".html") && fs.readFileSync(path.join(root, f), "utf8").includes("NotoSansTC-subset-v3.woff2"));
