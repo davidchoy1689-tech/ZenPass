@@ -184,9 +184,10 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="my.html">‹</a><div class="title">我的預約</div></div>
+  <div class="topbar" data-zp-topbar data-title="我的預約" data-zp-back="my.html"></div>
 
   <div class="wrap">
     <div id="demoBanner" class="demo-bar" hidden>🧪 示範模式：以下通行卡同預約只係本地模擬，唔會影響真實帳戶。</div>
@@ -213,12 +214,7 @@
     <div id="loadMoreWrap" hidden><button class="btn btn-secondary bk2-load" id="loadMore" type="button">載入更多預約</button></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
 
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
@@ -1150,5 +1146,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

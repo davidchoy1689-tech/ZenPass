@@ -28,14 +28,12 @@
     .fm-add input, .fm-add select { flex:1 1 120px; min-width:0; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font:inherit; background:var(--surface); color:var(--text); }
     .fm-add button { flex:0 0 auto; }
   </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-editorial zp-wide">
   <a class="skip-link" href="#main">跳至主要內容</a>
 
-  <div class="topbar">
-    <a class="back" href="family.html">‹</a>
-    <div class="title">家庭成員管理</div>
-  </div>
+  <div class="topbar" data-zp-topbar data-title="家庭成員管理" data-zp-back="family.html"></div>
 
   <div class="wrap" id="main">
     <div class="section-title home-sec">我的家庭群組</div>
@@ -54,12 +52,7 @@
     <div class="spacer"></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
 
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
@@ -181,5 +174,6 @@
   <script src="assets/motion-controller.js?v=1" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
   <script src="assets/footer.js?v=11" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

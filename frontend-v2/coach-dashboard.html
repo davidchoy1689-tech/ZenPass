@@ -81,9 +81,10 @@
     .ob-h{color:#64748B;margin-top:2px;line-height:1.4}
     .ob-go{display:inline-block;margin-top:5px;font-weight:800;color:#047857;text-decoration:none}
 </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide coach-dash">
-  <div class="topbar"><a class="back" href="coach-hub.html">‹</a><div class="title">教練排班後台</div></div>
+  <div class="topbar" data-zp-topbar data-title="教練排班後台" data-zp-back="coach-hub.html"></div>
   <div class="wrap">
     <div id="guard"></div>
     <div id="app" hidden>
@@ -144,13 +145,7 @@
     <div class="spacer"></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a class="active" aria-current="page" href="coach-dashboard.html"><span class="ic">📅</span>課堂管理</a>
-    <a href="coach-schedule.html"><span class="ic">🗓️</span>我的更表</a>
-    <a href="coach-decisions.html"><span class="ic">🧭</span>開班決定</a>
-    <a href="coach-earnings.html"><span class="ic">💰</span>帳目</a>
-    <a href="coach-hub.html"><span class="ic">👤</span>中心</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="coach"></nav>
 
   <button class="cd-fab" id="fabQuick" title="快速開班" aria-label="快速開班" onclick="document.getElementById('btnQuick').click()">＋</button>
 
@@ -2122,5 +2117,6 @@ ${stamp}
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

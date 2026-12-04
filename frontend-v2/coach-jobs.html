@@ -30,20 +30,16 @@
     }
 </style>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="coach-dashboard.html">‹</a><div class="title">工作機會</div></div>
+  <div class="topbar" data-zp-topbar data-title="工作機會" data-zp-back="coach-dashboard.html"></div>
   <div class="wrap">
     <p class="muted" style="font-size:13px">管理員派發嘅工作，你可以接單或唔接。</p>
     <div id="list"><div class="card"><div class="body muted">載入中…</div></div></div>
     <div class="spacer"></div>
   </div>
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>
@@ -117,5 +113,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

@@ -122,9 +122,10 @@
     }
 </style>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="my.html">‹</a><div class="title">教練中心</div></div>
+  <div class="topbar" data-zp-topbar data-title="教練中心" data-zp-back="my.html"></div>
   <div class="wrap">
     <div id="guard"></div>
     <div id="app" hidden>
@@ -189,12 +190,7 @@
     <div class="b" id="shBody"></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a class="active" aria-current="page" href="coach.html"><span class="ic">🧑‍🏫</span>教練</a>
-    <a href="coach-dashboard.html"><span class="ic">📅</span>排班</a>
-    <a href="coach-console.html"><span class="ic">🛠️</span>開班</a>
-    <a href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="coach"></nav>
 
   <script src="assets/api.js?v=20"></script>
   <script src="assets/hk-time.js?v=1"></script>
@@ -628,5 +624,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

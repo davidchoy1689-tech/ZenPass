@@ -20,10 +20,11 @@
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 960px; }
     }
   </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
   <a class="skip-link" href="#main">跳至主要內容</a>
-  <div class="topbar"><a class="back" href="my.html">‹</a><div class="title">錢包</div></div>
+  <div class="topbar" data-zp-topbar data-title="錢包" data-zp-back="my.html"></div>
   <div class="wrap" id="main">
     <div class="card" style="background:linear-gradient(135deg,var(--brand-500),var(--brand-700));color:#fff;border:0">
       <div class="body">
@@ -43,12 +44,7 @@
     <div class="card" id="txs"><div class="body muted">載入中…</div></div>
     <div class="spacer"></div>
   </div>
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
 
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
@@ -97,5 +93,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

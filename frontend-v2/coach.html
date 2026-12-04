@@ -63,9 +63,10 @@
       body.zp-wide .hero-top { max-width: 1200px; }
     }
 </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="coach-dashboard.html">‹</a><div class="title">教練中心</div></div>
+  <div class="topbar" data-zp-topbar data-title="教練中心" data-zp-back="coach-dashboard.html"></div>
   <div class="wrap">
     <div id="guard"></div>
     <div id="app" hidden>
@@ -125,12 +126,7 @@
     <div class="spacer"></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a class="active" aria-current="page" href="coach-dashboard.html"><span class="ic">📅</span>課堂管理</a>
-    <a href="javascript:void(0)" role="button" id="navAdd"><span class="ic">➕</span>新增時段</a>
-    <a href="coach-dashboard.html"><span class="ic">💰</span>帳目</a>
-    <a href="coach-dashboard.html"><span class="ic">👤</span>中心</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="coach"></nav>
 
   <div class="sh" id="shMask"></div>
   <div class="sheet" id="shSheet">
@@ -1045,5 +1041,6 @@ ${stamp}
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

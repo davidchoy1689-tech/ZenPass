@@ -30,9 +30,10 @@
     }
 </style>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="my.html">‹</a><div class="title">成就徽章</div></div>
+  <div class="topbar" data-zp-topbar data-title="成就徽章" data-zp-back="my.html"></div>
   <div class="wrap">
     <div class="head">
       <div class="big" id="count">—</div>
@@ -41,12 +42,7 @@
     <div class="wall" id="wall"><div class="bd"><div class="ico">⏳</div><div class="nm">載入中…</div></div></div>
     <div class="spacer"></div>
   </div>
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
   <script>
@@ -67,5 +63,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

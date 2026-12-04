@@ -44,9 +44,10 @@
     }
 </style>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="my.html">‹</a><div class="title">租用場地</div></div>
+  <div class="topbar" data-zp-topbar data-title="租用場地" data-zp-back="my.html"></div>
   <div class="wrap">
     <div id="freqWrap" style="display:none">
       <div class="section-title" style="padding:6px 16px 0">⭐ 常用場地</div>
@@ -82,12 +83,7 @@
     <div class="spacer"></div>
   </div>
 
-  <nav class="bottomnav" aria-label="主導航">
-    <a href="index.html"><span class="ic">🏠</span>主頁</a>
-    <a href="explore.html"><span class="ic">🔍</span>探索</a>
-    <a href="booking.html"><span class="ic">📅</span>預約</a>
-    <a class="active" aria-current="page" href="my.html"><span class="ic">🎫</span>我的</a>
-  </nav>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
 
   <div class="modal" id="bookModal">
     <div class="modal-content">
@@ -334,5 +330,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

@@ -43,9 +43,10 @@
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 1240px; }
     }
 </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar"><a class="back" href="merchant-centre.html">‹</a><div class="title">場地管理</div></div>
+  <div class="topbar" data-zp-topbar data-title="場地管理" data-zp-back="merchant-centre.html"></div>
   <div class="wrap">
     <div id="guard"></div>
     <div id="app" hidden>
@@ -452,5 +453,6 @@ ${stamp}
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=1" defer></script>
 </body>
 </html>

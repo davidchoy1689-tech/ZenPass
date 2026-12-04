@@ -1,0 +1,6 @@
+/* ZenPass unified navigation accessibility — 2026-12-05 v1 */
+.topbar .back { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; margin-left: -8px; }
+.topbar .title { line-height: 1.3; }
+.bottomnav a { min-height: 44px; font-size: 13px; }
+html.zp-senior .topbar .back { min-width: 44px; min-height: 44px; }
+html.zp-senior .bottomnav a { font-size: 13.5px; }
