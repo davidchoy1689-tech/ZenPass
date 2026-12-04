@@ -18,7 +18,6 @@
     .dt-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-height: 244px; }
     .dt-carousel::-webkit-scrollbar { display: none; }
     .dt-slide { flex: 0 0 100%; scroll-snap-align: start; aspect-ratio: 16 / 10; max-height: 320px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; background: linear-gradient(145deg,#fff2ea,#ffdcc9); }
-    .dt-slide picture { display: block; width: 100%; height: 100%; }
     .dt-slide img { width: 100%; height: 100%; object-fit: cover; }
     .dt-slide img { width: 100%; height: 100%; object-fit: cover; }
     .dt-dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
@@ -411,9 +410,7 @@
   <div class="dt-wrap">
     <!-- 1. Hero -->
     <section class="dt-hero">
-      <div class="dt-carousel" id="carousel">
-        <div class="dt-slide"><picture><source type="image/webp" srcset="assets/img/covers/stretch-400.webp 400w, assets/img/covers/stretch-800.webp 800w" sizes="100vw"><img src="assets/img/covers/stretch.jpg?v=3" alt="" fetchpriority="high" decoding="async"></picture></div>
-      </div>
+      <div class="dt-carousel" id="carousel"></div>
       <div class="dt-dots" id="dots"></div>
     </section>
 
