@@ -486,6 +486,32 @@
       <div class="spacer"></div>
       <div class="section-title">確認預約</div>
       <div class="card" id="summary"></div>
+      <div class="card" id="planCard"><div class="body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <b style="font-size:13.5px">選擇方案</b>
+          <details style="font-size:11.5px;color:#047857;font-weight:700">
+            <summary style="cursor:pointer;list-style:none">點數 / 套票點計？ ▾</summary>
+            <div style="margin-top:6px;padding:9px 10px;background:#F0FDF4;border-radius:10px;color:#334155;font-weight:500;line-height:1.6">
+              • <b>1 credit = HK$10</b>：扣堂價 ÷ 10 就係堂數<br>
+              • <b>4 堂通行卡</b>：<span id="planExplainerPass">HK$—</span><br>
+              • <b>單堂</b>：即時付款、即時鎖位，毋須預購<br>
+              • FPS／PayMe 需人手核實（約 <span class="sla-min">15</span> 分鐘內），信用卡即時確認
+            </div>
+          </details>
+        </div>
+        <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px;margin-top:9px;cursor:pointer">
+          <input type="radio" name="checkout_tier" value="single" checked />
+          <span style="flex:1"><b style="font-size:13px">單堂體驗價</b><br><small style="color:#64748B">零負擔試玩一堂</small></span>
+          <b id="planSingle" style="white-space:nowrap">HK$—</b>
+        </label>
+        <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #A7F3D0;background:#F0FDF4;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer;position:relative">
+          <span id="planPassSave" style="position:absolute;top:-8px;right:10px;background:#F59E0B;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px">慳 HK$—</span>
+          <input type="radio" name="checkout_tier" value="pass_4" />
+          <span style="flex:1"><b style="font-size:13px">4 堂通行卡（含本堂）</b><br><small id="planPassUnit" style="color:#065F46">平均 $130/堂 · 60 日有效 · 24h 改期</small></span>
+          <b id="planPass" style="white-space:nowrap">HK$—</b>
+        </label>
+        <div id="planNote" style="font-size:11.5px;color:#64748B;margin-top:8px">單堂：即時確認，可扣通行卡。</div>
+      </div></div>
       <div class="spacer"></div>
       <div class="card guest-box hide" id="guestBox"><div class="body">
         <div class="guest-title">⚡ 快速預約（免註冊）</div>
@@ -642,32 +668,6 @@
       <div class="section-title">付款</div>
       <div class="card" id="paySummary"></div>
       <div class="spacer"></div>
-      <div class="card" id="planCard"><div class="body">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <b style="font-size:13.5px">選擇方案</b>
-          <details style="font-size:11.5px;color:#047857;font-weight:700">
-            <summary style="cursor:pointer;list-style:none">點數 / 套票點計？ ▾</summary>
-            <div style="margin-top:6px;padding:9px 10px;background:#F0FDF4;border-radius:10px;color:#334155;font-weight:500;line-height:1.6">
-              • <b>1 credit = HK$10</b>：扣堂價 ÷ 10 就係堂數<br>
-              • <b>4 堂通行卡</b>：<span id="planExplainerPass">HK$—</span><br>
-              • <b>單堂</b>：即時付款、即時鎖位，毋須預購<br>
-              • FPS／PayMe 需人手核實（約 <span class="sla-min">15</span> 分鐘內），信用卡即時確認
-            </div>
-          </details>
-        </div>
-        <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px;margin-top:9px;cursor:pointer">
-          <input type="radio" name="checkout_tier" value="single" checked />
-          <span style="flex:1"><b style="font-size:13px">單堂體驗價</b><br><small style="color:#64748B">零負擔試玩一堂</small></span>
-          <b id="planSingle" style="white-space:nowrap">HK$—</b>
-        </label>
-        <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #A7F3D0;background:#F0FDF4;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer;position:relative">
-          <span id="planPassSave" style="position:absolute;top:-8px;right:10px;background:#F59E0B;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px">慳 HK$—</span>
-          <input type="radio" name="checkout_tier" value="pass_4" />
-          <span style="flex:1"><b style="font-size:13px">4 堂通行卡（含本堂）</b><br><small id="planPassUnit" style="color:#065F46">平均 $130/堂 · 60 日有效 · 24h 改期</small></span>
-          <b id="planPass" style="white-space:nowrap">HK$—</b>
-        </label>
-        <div id="planNote" style="font-size:11.5px;color:#64748B;margin-top:8px">單堂：即時確認，可扣通行卡。</div>
-      </div></div>
       <div class="spacer"></div>
       <button class="btn btn-primary btn-block" id="payNow">立即確認預約</button>
       <div class="spacer"></div>
@@ -1047,6 +1047,19 @@
       }
       const pu = $("planPassUnit");
       if (pu) pu.textContent = "平均 $" + Math.round(planPassPrice() / 4) + "/堂 · 60 日有效 · 24h 改期";
+    }
+    function applyPlanMode() {
+      const pass = PLAN_TIER === "pass_4";
+      const list = $("pmList");
+      if (list) {
+        list.style.display = pass ? "none" : "";
+        const title = list.previousElementSibling;
+        if (title && title.classList && title.classList.contains("section-title")) title.style.display = pass ? "none" : "";
+      }
+      const note = $("planNote");
+      if (note) note.textContent = pass
+        ? "4 堂通行卡由客服確認付款後開卡（HK$" + planPassPrice() + "），本堂會同時預留；未開卡前唔會扣單堂費用。"
+        : "單堂：即時確認，可扣通行卡。";
     }
     let payIds = [], payRefs = [], payUnit = 0, payMethod = "fps", cdTimer = null, receiptUrl = "";
     let lastPaymentType = "single"; // 成功頁要用：credits 唔可以顯示「HK$」
@@ -1926,6 +1939,15 @@
       const pm = document.querySelector("input[name=pm]:checked").value;
       lastPaymentType = pm;
       const n = sel.size;
+      if (PLAN_TIER === "pass_4") {
+        $("paySummary").innerHTML = `<div class="row"><span class="k">方案</span><span class="v">4 堂通行卡（含本堂）</span></div>`
+          + `<div class="row"><span class="k">已選課堂</span><span class="v">${n} 堂</span></div>`
+          + `<div class="row"><span class="k">應付</span><span class="v" style="color:var(--brand-600)">${hkd(planPassPrice())}</span></div>`;
+        $("holdBanner").style.display = "none";
+        stopCountdown();
+        show("step3"); setStep(3); updateBar();
+        return;
+      }
       const promoTag = promoFinal ? " <small class='muted'>（已用優惠碼）</small>" : "";
       const gs = groupSize();
       const q = currentQty();
@@ -1951,13 +1973,11 @@
     document.querySelectorAll('input[name="checkout_tier"]').forEach((r) => {
       r.onchange = () => {
         PLAN_TIER = r.value;
-        const note = $("planNote");
-        if (note) note.textContent = PLAN_TIER === "pass_4"
-          ? "通行卡由職員確認收款後開卡（HK$" + planPassPrice() + "），本堂會同時為你預留；開卡後即可扣堂。"
-          : "單堂：即時確認，可扣通行卡。";
+        applyPlanMode();
         refreshPayBtn();
       };
     });
+    applyPlanMode();
     refreshPlanUI();
     $("applyPromo").onclick = async () => {
       const code = $("promo").value.trim(); const msg = $("promoMsg");
