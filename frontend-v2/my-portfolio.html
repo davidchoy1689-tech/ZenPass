@@ -117,9 +117,7 @@
 
     (async () => {
       if (!api.getUser()) {
-        $("guard").innerHTML = `<div class="card"><div class="body center" style="padding:24px 16px">
-          <div style="font-size:34px">🏆</div><b style="display:block;margin-top:6px">登入後查看學習履歷</b>
-          <div style="margin-top:14px"><a class="btn btn-primary" href="login.html?next=my-portfolio.html">🔑 登入</a></div></div></div>`;
+        location.replace("login.html?next=my-portfolio.html");
         return;
       }
       $("app").hidden = false;
