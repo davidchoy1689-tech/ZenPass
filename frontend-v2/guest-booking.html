@@ -2,7 +2,9 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="same-origin" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>我的預約（訪客）· ZenPass 禪流</title>
@@ -20,6 +22,28 @@
     .b-cancelled { background:#f1f5f9; color:#64748b; }
     .g-empty { text-align:center; padding:30px 10px; color:#64748b; font-size:13.5px; line-height:1.7; }
     .policy { font-size:11.5px; color:#64748b; line-height:1.6; background:#f8fafc; border-radius:12px; padding:10px 12px; margin-top:12px; }
+    .g-save{background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:16px;padding:14px 16px;margin:0 0 12px}
+    .g-save b{font-size:15px;color:#065f46;display:block;margin-bottom:4px}
+    .g-save p{font-size:13px;line-height:1.6;color:#334155;margin:0 0 10px}
+    .g-save-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .g-save-actions .btn,.g-save-actions a.btn{flex:1;min-width:140px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13.5px}
+    .g-resched{margin-top:8px}
+    .g-lock{margin-top:8px;font-size:13px;line-height:1.55;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 10px}
+    .g-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:flex-end;justify-content:center;padding:0}
+    .g-sheet{background:#fff;width:100%;max-width:560px;max-height:86vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
+    .g-sheet-head{padding:16px 16px 8px;border-bottom:1px solid #e2e8f0}
+    .g-sheet-head b{font-size:16px}
+    .g-sheet-head p{font-size:13px;color:#64748b;margin:4px 0 0}
+    .g-sheet-list{padding:10px 16px;overflow:auto;min-height:0}
+    .g-opt{width:100%;text-align:left;min-height:56px;border:1.5px solid #e2e8f0;background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 8px;font:inherit;cursor:pointer}
+    .g-opt .t{display:block;font-size:14px;font-weight:800;color:#0f172a}
+    .g-opt .s{display:block;font-size:13px;color:#64748b;margin-top:2px}
+    .g-opt.on{border-color:#059669;background:#ecfdf5}
+    .g-opt:disabled{opacity:.55;cursor:not-allowed}
+    .g-sheet-foot{padding:10px 16px 16px;border-top:1px solid #e2e8f0;display:flex;gap:8px}
+    .g-sheet-foot .btn{flex:1;min-height:46px}
+    .g-sheet-msg{font-size:13px;color:#b91c1c;font-weight:700;padding:0 16px 8px;min-height:0}
+    .g-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;font-weight:700;z-index:10000;max-width:calc(100% - 32px);text-align:center;box-shadow:0 8px 24px rgba(15,23,42,.3)}
   
     /* 桌面寬屏（zp-wide）：手機不變 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -34,6 +58,14 @@
 <body class="zp-wide">
   <div class="topbar"><a class="back" href="index.html">‹</a><div class="title">我的預約（免登入）</div></div>
   <div class="wrap" style="padding-bottom:40px">
+    <div class="g-save" id="saveCard" hidden>
+      <b>🔗 請保存此連結</b>
+      <p>用嚟查看／改期／取消預約。任何人取得此連結都可查看你的預約，請勿公開分享。</p>
+      <div class="g-save-actions">
+        <button class="btn btn-primary" id="copyLink" type="button">📋 複製連結</button>
+        <a class="btn btn-secondary" id="waSave" target="_blank" rel="noopener" href="https://wa.me/85290335538">💬 WhatsApp 查詢／改期</a>
+      </div>
+    </div>
     <div id="list"><div class="g-empty">載入中…</div></div>
     <div class="policy">
       <b>取消政策</b><br>
@@ -54,20 +86,52 @@
     if (qs.get("token")) { try { localStorage.setItem("zp_guest_token", qs.get("token")); } catch (e) {} }
     const STATUS = { pending_payment: ["待付款", "b-pending"], confirmed: ["已確認", "b-confirmed"], cancelled: ["已取消", "b-cancelled"], completed: ["已完成", "b-confirmed"], attended: ["已完成", "b-confirmed"] };
 
+    function hkMs(v) {
+      const raw = String(v || "").trim();
+      const iso = /Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "Z";
+      return new Date(iso).getTime();
+    }
+    const hoursUntil = (t) => (hkMs(t) - Date.now()) / 3600e3;
+    const linkForToken = () => location.origin + location.pathname + "?token=" + encodeURIComponent(TOKEN);
+    function gToast(msg) {
+      const t = document.createElement("div");
+      t.className = "g-toast";
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2600);
+    }
+    async function copyGuestLink() {
+      const url = linkForToken();
+      try {
+        await navigator.clipboard.writeText(url);
+        gToast("✅ 已複製連結，請保存好");
+      } catch (e) {
+        try { window.prompt("請手動複製此連結", url); } catch (err) {}
+      }
+    }
+
     $("waHelp").href = "https://wa.me/85290335538?text=" + encodeURIComponent("你好，我想查詢我嘅訪客預約");
 
     async function load() {
       if (!TOKEN) { $("list").innerHTML = `<div class="g-empty">搵唔到你嘅預約連結。<br>請喺預約成功頁撳「查看我的預約」，或 WhatsApp 我們。</div>`; return; }
       const r = await api.get("/guest/session?token=" + encodeURIComponent(TOKEN));
       if (!r.ok || !r.data || !r.data.success) {
-        $("list").innerHTML = `<div class="g-empty">連結已失效或過期。<br>請 WhatsApp 我們，我哋會幫你查返預約。</div>`;
+        $("saveCard").hidden = true;
+        $("list").innerHTML = `<div class="g-empty">連結已失效或過期。<br>為保障私隱，我哋唔會喺呢度顯示預約詳情。<br><br><a class="btn btn-primary btn-block" target="_blank" rel="noopener" style="text-decoration:none;min-height:46px;display:flex;align-items:center;justify-content:center" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我的訪客預約連結已失效，想查詢／改期，謝謝！")}">💬 WhatsApp 聯絡我們</a></div>`;
         return;
       }
       const list = r.data.bookings || [];
+      $("saveCard").hidden = false;
+      const refs = list.map((b) => b.booking_reference).filter(Boolean).join("、");
+      const waText = "你好，我想查詢／改期訪客預約（" + (refs || "未有編號") + "），謝謝！";
+      $("waSave").href = "https://wa.me/85290335538?text=" + encodeURIComponent(waText);
+      $("waHelp").href = "https://wa.me/85290335538?text=" + encodeURIComponent(waText);
       if (!list.length) { $("list").innerHTML = `<div class="g-empty">暫時未有預約紀錄。</div>`; return; }
       $("list").innerHTML = list.map((b) => {
         const st = STATUS[b.status] || [b.status, "b-pending"];
         const submitted = !!(b.fps_reference || b.payme_reference);
+        const h = hoursUntil(b.start_time);
+        const canResched = b.status === "confirmed" && h >= 24;
         // 已提交付款證明：唔可以自助取消（錢可能已轉），避免退款冇人跟
         const canCancel = b.status === "confirmed" || (b.status === "pending_payment" && !submitted);
         return `<div class="g-item">
@@ -83,7 +147,9 @@
           ${b.status === "pending_payment" ? (submitted
             ? `<div style="margin-top:8px"><a class="btn btn-block" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:#f1f5f9;color:#0f172a;border-radius:12px;padding:11px;font-weight:800" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我已提交付款（預約編號：" + (b.booking_reference || b.id) + "），想確認核實進度，謝謝！")}">💬 WhatsApp 查詢核實進度</a></div>`
             : `<div style="margin-top:8px"><a class="btn btn-block" style="display:block;text-align:center;text-decoration:none;background:#0f766e;color:#fff;border-radius:12px;padding:11px;font-weight:800" href="booking.html?id=${encodeURIComponent(b.class_id)}&sid=${encodeURIComponent(b.schedule_id)}">💳 前往付款</a></div>`) : ""}
-          ${b.status === "confirmed" ? `<div style="margin-top:8px;font-size:11.5px;color:#047857;background:#ecfdf5;border-radius:10px;padding:8px 10px">✅ 到場請出示此預約編號，教練會為你簽到</div>` : ""}
+          ${b.status === "confirmed" ? `<div style="margin-top:8px;font-size:13px;color:#047857;background:#ecfdf5;border-radius:10px;padding:8px 10px">✅ 到場請出示此預約編號，教練會為你簽到</div>` : ""}
+          ${b.status === "confirmed" && canResched ? `<div class="g-resched"><button class="btn btn-secondary btn-block" type="button" data-resched="${esc(b.id)}" style="min-height:46px">🔄 更改時段</button></div>` : ""}
+          ${b.status === "confirmed" && !canResched ? `<div class="g-lock">🔒 開課前 24 小時內不可改期；如需協助，請 WhatsApp 我們。</div>` : ""}
           ${b.status === "cancelled" ? `<div style="margin-top:8px;font-size:11.5px;color:#64748b;background:#f8fafc;border-radius:10px;padding:8px 10px">
             ${b.payment_status === "paid" || b.refund_state ? `💸 退款狀態：${b.refund_state === "completed" ? "已退款" : (b.refund_state === "pending" ? "處理中（人手轉賬）" : "未付款，毋須退款")}` : "此預約已取消"}
             ${b.cancel_reason ? `<br/>原因：${esc(b.cancel_reason)}` : ""}</div>` : ""}
@@ -93,6 +159,73 @@
       document.querySelectorAll("[data-cancel]").forEach((btn) => {
         btn.onclick = () => doCancel(btn.dataset.cancel, btn);
       });
+      document.querySelectorAll("[data-resched]").forEach((btn) => {
+        const b = list.find((x) => String(x.id) === String(btn.dataset.resched));
+        if (b) btn.onclick = () => openReschedule(b);
+      });
+    }
+
+    async function openReschedule(b) {
+      const ov = document.createElement("div");
+      ov.className = "g-overlay";
+      ov.innerHTML = `<div class="g-sheet" role="dialog" aria-modal="true" aria-label="更改時段">
+        <div class="g-sheet-head"><b>🔄 更改時段</b><p>${esc(b.class_title || "課堂")} · 目前：${esc(fmtTime(b.start_time, b.end_time))}</p></div>
+        <div class="g-sheet-list" id="gList"><div class="g-empty">載入時段中…</div></div>
+        <div class="g-sheet-msg" id="gMsg"></div>
+        <div class="g-sheet-foot"><button class="btn btn-secondary" type="button" id="gClose">取消</button><button class="btn btn-primary" type="button" id="gConfirm" disabled>確認改期</button></div>
+      </div>`;
+      document.body.appendChild(ov);
+      document.body.style.overflow = "hidden";
+      const close = () => { ov.remove(); document.body.style.overflow = ""; };
+      ov.onclick = (e) => { if (e.target === ov) close(); };
+      $("gClose").onclick = close;
+
+      let chosen = "";
+      try {
+        const r = await api.get("/classes/" + encodeURIComponent(b.class_id));
+        const need = Math.max(1, Number(b.group_size) || 1);
+        const sessions = ((r.data && r.data.schedules) || [])
+          .filter((s) => String(s.id) !== String(b.schedule_id) && String(s.status || "available") !== "cancelled")
+          .filter((s) => hkMs(s.start_time) > Date.now())
+          .filter((s) => (Number(s.max_participants || 0) - Number(s.enrolled_count || 0)) >= need)
+          .sort((x, y) => hkMs(x.start_time) - hkMs(y.start_time));
+        if (!sessions.length) {
+          $("gList").innerHTML = `<div class="g-empty">呢個課程暫時冇其他可選時段。<br>請 WhatsApp 我們協助安排。</div>`;
+          return;
+        }
+        $("gList").innerHTML = sessions.map((s) => {
+          const left = Math.max(0, Number(s.max_participants || 0) - Number(s.enrolled_count || 0));
+          return `<button class="g-opt" type="button" data-sid="${esc(s.id)}">
+            <span class="t">${esc(fmtTime(s.start_time, s.end_time))}</span>
+            <span class="s">剩餘 ${left} 位${need > 1 ? "（需要 " + need + " 位）" : ""}${s.notes ? " · " + esc(s.notes) : ""}</span>
+          </button>`;
+        }).join("");
+        document.querySelectorAll("#gList .g-opt").forEach((btn) => {
+          btn.onclick = () => {
+            chosen = btn.dataset.sid;
+            document.querySelectorAll("#gList .g-opt").forEach((x) => x.classList.toggle("on", x === btn));
+            $("gConfirm").disabled = false;
+            $("gMsg").textContent = "";
+          };
+        });
+      } catch (e) {
+        $("gList").innerHTML = `<div class="g-empty">載入時段失敗，請稍後再試或 WhatsApp 我們。</div>`;
+      }
+
+      $("gConfirm").onclick = async () => {
+        if (!chosen) return;
+        const btn = $("gConfirm");
+        btn.disabled = true; btn.textContent = "改期中…";
+        const r = await api.post("/guest/reschedule", { token: TOKEN, booking_id: b.id, new_schedule_id: chosen });
+        if (r.ok && r.data && r.data.success) {
+          close();
+          gToast("✅ 已成功改期");
+          load();
+          return;
+        }
+        $("gMsg").textContent = (r.data && (r.data.error || r.data.message)) || "改期失敗，請稍後再試";
+        btn.disabled = false; btn.textContent = "確認改期";
+      };
     }
 
     async function doCancel(id, btn) {
@@ -112,6 +245,7 @@
       }
     }
 
+    $("copyLink").onclick = copyGuestLink;
     load();
   </script>
   <script src="assets/senior-mode.js?v=4" defer></script>
