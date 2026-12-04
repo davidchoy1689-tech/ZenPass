@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+const fs=require("fs"),path=require("path");
+const page=fs.readFileSync(path.resolve(__dirname,"../../frontend-v2/my.html"),"utf8");
+const bk=fs.readFileSync(path.resolve(__dirname,"../src/routes/bookings.js"),"utf8");
+const ps=fs.readFileSync(path.resolve(__dirname,"../src/services/passes.js"),"utf8");
+let pass = 0;
+let fail = 0;
+const ok = (n,c)=>{if(c)pass++;else{fail++;console.log("❌ "+n)}};
+ok("booking 回 coach_slug",bk.includes("u.coach_slug as coach_slug"));
+ok("booking 回座位",bk.includes("cs.enrolled_count, cs.max_participants"));
+ok("14 日篩選",page.includes("14*864e5"));
+ok("下一堂 36px",page.includes("font-size:36px"));
+ok("教練 /c 連結",page.includes('href="/c/' ));
+ok("簽到按鈕 46px",page.includes('href="checkin.html"')&&page.includes("min-height:46px"));
+ok("pass 家庭名",ps.includes("family_group_name"));
+ok("家庭 badge 13px",page.includes("共享扣堂中")&&page.includes("font-size:13px"));
+ok("10 日預警",page.includes("<= 10")&&page.includes("立即預約用堂"));
+ok("2x2 四卡",page.includes('href="my-bookings.html"')&&page.includes('href="family.html"')&&page.includes('href="pass.html"')&&page.includes('href="explore.html"'));
+ok("Aa toggle",page.includes('id="aaToggle"')&&page.includes("localStorage"));
+ok("無訪客 cr 字",!/guestView[\s\S]{0,2000}\bcr\b/.test(page));
+console.log(`\n${fail===0?"✅":"❌"} M-02/03/04：${pass} 通過，${fail} 失敗`);process.exit(fail?1:0);
