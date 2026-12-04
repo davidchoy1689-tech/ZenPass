@@ -358,19 +358,18 @@
       const aaBtn = document.getElementById("aaToggle");
       if (aaBtn) {
         const syncAa = () => {
-          const on = document.documentElement.getAttribute("data-senior-font") === "1" || document.body.classList.contains("zp-senior");
+          const on = document.documentElement.classList.contains("zp-senior") || document.documentElement.getAttribute("data-senior-font") === "1";
           aaBtn.setAttribute("aria-pressed", on ? "true" : "false");
           aaBtn.textContent = on ? "Aa 標準字" : "Aa 特大字";
         };
         syncAa();
         aaBtn.onclick = () => {
           try {
-            if (window.ZenPassSenior && typeof window.ZenPassSenior.toggle === "function") window.ZenPassSenior.toggle();
-            else {
-              const on = document.documentElement.getAttribute("data-senior-font") === "1";
-              if (on) { document.documentElement.removeAttribute("data-senior-font"); localStorage.removeItem("zp_senior_font"); }
-              else { document.documentElement.setAttribute("data-senior-font", "1"); localStorage.setItem("zp_senior_font", "1"); }
-            }
+            const on = document.documentElement.classList.contains("zp-senior");
+            document.documentElement.classList.toggle("zp-senior", !on);
+            document.documentElement.setAttribute("data-senior-font", on ? "0" : "1");
+            localStorage.setItem("zp_senior_mode", on ? "0" : "1");
+            localStorage.setItem("zp_senior_font", on ? "0" : "1");
           } catch (e) {}
           setTimeout(syncAa, 60);
         };
