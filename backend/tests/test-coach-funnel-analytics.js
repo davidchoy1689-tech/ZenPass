@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+const fs=require("fs"),path=require("path");
+const route=fs.readFileSync(path.resolve(__dirname,"../src/routes/analytics-events.js"),"utf8");
+const page=fs.readFileSync(path.resolve(__dirname,"../../frontend-v2/coach-public.html"),"utf8");
+let pass = 0;
+let fail = 0;
+const ok = (n,c)=>{if(c)pass++;else{fail++;console.log("❌ "+n)}};
+ok("3 個 coach events 白名單",["coach_profile_view","coach_profile_book_click","coach_profile_share_click"].every(e=>route.includes('"'+e+'"')));
+ok("有 daily 聚合表",route.includes("coach_funnel_daily"));
+ok("UPSERT 累加",route.includes("ON CONFLICT(coach_slug,event,date_hk)")&&route.includes("count = count + 1"));
+ok("只存 date_hk",route.includes("date_hk")&&!route.includes("coach_slug TEXT, ip"));
+ok("180 天清理",route.includes("-180 days"));
+ok("GET 需要 auth",/router\.get\("\/analytics\/coach-funnel", authenticateToken/.test(route));
+ok("Admin 可查全部",route.includes("ADMIN_ROLES.includes"));
+ok("教練只查自己",route.includes('SELECT coach_slug FROM users WHERE id=?'));
+ok("days 上限 180",route.includes("Math.min(180"));
+ok("前端 beacon view",page.includes("sendBeacon")&&page.includes('track("coach_profile_view")'));
+ok("前端 book click",page.includes('track("coach_profile_book_click")'));
+ok("前端 share click",page.includes('track("coach_profile_share_click")'));
+console.log(`\n${fail===0?"✅":"❌"} P2 analytics：${pass} 通過，${fail} 失敗`);process.exit(fail?1:0);

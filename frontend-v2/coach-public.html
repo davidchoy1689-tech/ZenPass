@@ -289,5 +289,22 @@
   </script>
   <script src="/assets/senior-mode.js?v=4" defer></script>
   <script src="/assets/zp-back.js?v=2" defer></script>
+  <script>
+    (function () {
+      var slug = document.body.getAttribute("data-slug");
+      if (!slug) return;
+      function track(event) {
+        try {
+          var body = JSON.stringify({ event: event, meta: { coach_slug: slug } });
+          if (navigator.sendBeacon) navigator.sendBeacon("/api/analytics/event", new Blob([body], { type: "application/json" }));
+        } catch (e) {}
+      }
+      track("coach_profile_view");
+      document.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest('a[href*="booking.html"]')) track("coach_profile_book_click");
+        if (e.target.closest && e.target.closest("#cpCopy,#cpShareWa,[data-action='share-coach'],[data-action='copy-coach-link']")) track("coach_profile_share_click");
+      }, true);
+    })();
+  </script>
 </body>
 </html>
