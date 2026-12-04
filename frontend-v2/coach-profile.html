@@ -16,6 +16,11 @@
     .stat { text-align:center; flex:1; }
     .stat .big { font-weight:800; font-size:18px; }
     .stat .lbl { font-size:11px; color:var(--text-muted); }
+    .cp-cta { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    .cp-cta .btn { flex:1; min-width:150px; min-height:46px; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; font-size:13.5px; }
+    .cp-headline { font-size:13px; color:#334155; font-weight:600; margin-top:2px; line-height:1.5; }
+    .cp-tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .cp-tags span { font-size:13px; background:#ecfdf5; color:#065f46; border-radius:999px; padding:3px 9px; }
   
     /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 1200 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -47,24 +52,34 @@
       if (!id) { document.getElementById("prof").innerHTML = `<div class="card"><div class="body">教練不存在。</div></div>`; return; }
       const cl = await api.get("/coach/list?limit=200");
       const c = ((cl.data && cl.data.coaches) || []).find(x => String(x.id) === String(id)) || {};
+      const slug = String(c.coach_slug || "");
+      if (slug && !slug.startsWith("demo-")) { location.replace("/c/" + encodeURIComponent(slug)); return; }
       document.getElementById("prof").innerHTML = `<div class="card"><div class="body">
         <div style="display:flex;gap:14px;align-items:center">
           <div class="avi">${esc((c.name || "教").slice(0,1))}</div>
           <div><h2 style="margin:0;font-size:20px">${esc(c.name || "教練")}</h2>
+            ${c.coach_headline ? `<div class="cp-headline">${esc(c.coach_headline)}</div>` : ""}
             <div class="muted" style="font-size:13px">⭐ ${Number(c.rating) > 0 ? esc(c.rating) : "暫無評分"}</div></div>
         </div>
+        ${(c.specialties || []).length ? `<div class="cp-tags">${c.specialties.map(s => `<span>${esc(s)}</span>`).join("")}</div>` : ""}
         ${c.bio ? `<p class="muted" style="font-size:14px;margin:12px 0 0">${esc(c.bio)}</p>` : ""}
         <div style="display:flex;margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
           <div class="stat"><div class="big">${c.courses || 0}</div><div class="lbl">課程</div></div>
           <div class="stat"><div class="big">${c.students || 0}</div><div class="lbl">學生</div></div>
           <div class="stat"><div class="big">${Number(c.rating) > 0 ? esc(c.rating) : "—"}</div><div class="lbl">評分</div></div>
         </div>
+        <div class="cp-cta">
+          <a class="btn btn-primary" href="#classes">📅 查看可預約班次</a>
+          <a class="btn btn-secondary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅班次，謝謝！")}">💬 WhatsApp 查詢</a>
+        </div>
       </div></div>`;
 
       const cs = await api.get("/classes?coach_id=" + encodeURIComponent(id));
       const classes = (cs.data && cs.data.classes) || [];
+      const mainBook = document.querySelector(".cp-cta a.btn-primary");
+      if (mainBook && classes[0]) mainBook.href = "detail.html?id=" + encodeURIComponent(classes[0].id);
       document.getElementById("classes").innerHTML = classes.length ? classes.map(x =>
-        `<a class="row" href="class-detail.html?id=${encodeURIComponent(x.id)}"><span>${esc(x.title)}<span class="muted" style="font-size:12px"> · ${esc(x.category || "")}</span></span><span class="muted">${x.price_hkd ? hkd(x.price_hkd) : ""} ›</span></a>`).join("")
+        `<a class="row" href="detail.html?id=${encodeURIComponent(x.id)}"><span>${esc(x.title)}<span class="muted" style="font-size:13px"> · ${esc(x.category || "")}</span></span><span class="muted" style="font-size:13px">${x.price_hkd ? hkd(x.price_hkd) : ""} · 查看班次／預約 ›</span></a>`).join("")
         : `<div class="body muted">暫無課程。</div>`;
 
       const rr = await api.get("/ratings/coach/" + encodeURIComponent(id));
