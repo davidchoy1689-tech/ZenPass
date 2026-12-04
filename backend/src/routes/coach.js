@@ -170,6 +170,13 @@ router.get("/list", (req, res) => {
           WHERE c3.coach_id = u.id AND c3.status = 'active' AND c3.category IS NOT NULL AND c3.category <> ''), '') as specialties,
         COALESCE((SELECT GROUP_CONCAT(DISTINCT c4.district) FROM classes c4
           WHERE c4.coach_id = u.id AND c4.status = 'active' AND c4.district IS NOT NULL AND c4.district <> ''), '') as districts,
+        (SELECT MIN(cs.start_time)
+           FROM class_schedules cs
+           JOIN classes c5 ON c5.id = cs.class_id
+          WHERE c5.coach_id = u.id AND c5.status = 'active'
+            AND cs.status <> 'cancelled'
+            AND datetime(cs.start_time) > datetime('now')
+            AND COALESCE(cs.enrolled_count,0) < COALESCE(cs.max_participants,0)) as next_session_start,
         ${HAS_CC2 ? `(SELECT CASE WHEN cc.status='verified' AND COALESCE(cc.is_starred,0)=1
              AND (cc.license_expiry IS NULL OR cc.license_expiry = '' OR cc.license_expiry >= date('now'))
              THEN 1 ELSE 0 END FROM coach_credentials cc WHERE cc.user_id = u.id)` : "0"} as coach_starred,
@@ -197,6 +204,7 @@ router.get("/list", (req, res) => {
       ...c,
       specialties: c.specialties ? String(c.specialties).split(",").filter(Boolean) : [],
       districts: c.districts ? String(c.districts).split(",").filter(Boolean) : [],
+      has_upcoming: !!c.next_session_start,
     }));
     res.json({ success: true, coaches: withTags });
   } catch(e) {
