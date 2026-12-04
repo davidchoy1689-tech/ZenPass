@@ -353,6 +353,12 @@
     #bookingSkeleton .sk-card { height:88px; border-radius:16px; margin-bottom:10px; }
     @keyframes skShimmer { 0%{background-position:100% 0} 100%{background-position:0 0} }
     @media (prefers-reduced-motion: reduce) { #bookingSkeleton .sk-line, #bookingSkeleton .sk-card { animation:none; } }
+    /* P0-3：step 2 錯誤 summary + inline 紅字 */
+    .step2-errors{position:sticky;top:8px;z-index:6;background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:13.5px;line-height:1.6;box-shadow:0 4px 14px rgba(153,27,27,.08)}
+    .step2-errors b{display:block;margin-bottom:4px}
+    .step2-errors ul{margin:0;padding-left:18px}
+    .step2-errors li{margin:2px 0}
+    .step2-field-err{color:#B91C1C;font-size:13px;font-weight:700;line-height:1.45;margin:-2px 0 8px}
 </style>
   <!-- ⚡ Speculation Rules：hover / touch 200ms 背景預渲染，點擊後幾乎 0ms 直開 -->
   <script type="speculationrules">
@@ -430,6 +436,7 @@
     </section>
 
     <section id="step2" class="hide">
+      <div id="step2Errors" class="step2-errors" role="alert" tabindex="-1" hidden></div>
       <div class="card"><div class="body">
         <div class="muted" style="font-size:13px;font-weight:700;margin-bottom:8px">誰去上堂？</div>
         <div class="att-toggle" id="attToggle">
@@ -837,6 +844,81 @@
     inlineValidate($("gPhone"), (v) => /^[4-9]\d{7}$/.test(v), "請輸入正確 8 位香港電話號碼（4-9 開頭）");
     inlineValidate($("parentName"), (v) => v.length >= 2, "請輸入上課長者姓名");
     inlineValidate($("parentPhone"), (v) => /^[4-9]\d{7}$/.test(v), "請輸入長者 8 位電話（點名用）");
+
+    function clearStep2Field(el) {
+      if (!el) return;
+      el.style.borderColor = "";
+      el.style.outline = "";
+      el.removeAttribute("aria-invalid");
+      const h = document.querySelector('[data-step2-err="' + el.id + '"]');
+      if (h) h.remove();
+    }
+    function markStep2Field(el, msg) {
+      if (!el) return;
+      el.setAttribute("aria-invalid", "true");
+      if (el.type === "checkbox") el.style.outline = "3px solid #FCA5A5";
+      else el.style.borderColor = "#EF4444";
+      if (el.id && !el.dataset.step2Bound) {
+        el.dataset.step2Bound = "1";
+        const clear = () => clearStep2Field(el);
+        el.addEventListener("input", clear);
+        el.addEventListener("change", clear);
+      }
+      if (!el.id) return;
+      let hint = document.querySelector('[data-step2-err="' + el.id + '"]');
+      if (!hint) {
+        hint = document.createElement("div");
+        hint.className = "step2-field-err";
+        hint.dataset.step2Err = el.id;
+        const anchor = el.type === "checkbox" ? (el.closest("label") || el) : el;
+        anchor.insertAdjacentElement("afterend", hint);
+      }
+      hint.textContent = msg;
+    }
+    function validateStep2() {
+      const box = $("step2Errors");
+      const errs = [];
+      const add = (el, msg) => { errs.push({ el, msg }); markStep2Field(el, msg); };
+      {
+        if (box) { box.hidden = true; box.innerHTML = ""; }
+        ["waiverAgree", "parentName", "parentPhone", "childName", "childAge", "emergencyPhone", "guardianConsent", "guardianName", "guardianHkid", "gName", "gPhone"].forEach((id) => clearStep2Field($(id)));
+      }
+      const wv = $("waiverAgree");
+      if (wv && !wv.checked) add(wv, "請勾選同意《平台服務、健康安全及責任聲明》及《取消及缺席政策》");
+      if (ATT_TYPE === "parent") {
+        if ((($("parentName") || {}).value || "").trim().length < 2) add($("parentName"), "請填寫父母姓名");
+        const pp = ($("parentPhone") || {}).value || "";
+        if (!/^[4-9]\d{7}$/.test(pp.replace(/\D/g, "").replace(/^852/, ""))) add($("parentPhone"), "請填寫父母 8 位電話（點名用）");
+      } else if (ATT_TYPE === "child") {
+        if ((($("childName") || {}).value || "").trim().length < 1) add($("childName"), "請填寫子女姓名");
+        const age = Number(($("childAge") || {}).value);
+        if (!(age >= 3 && age <= 17)) add($("childAge"), "請填寫子女年齡（3–17 歲）");
+        const ep = (($("emergencyPhone") || {}).value || "").replace(/\D/g, "");
+        if (ep.length < 8) add($("emergencyPhone"), "請填寫第二緊急聯絡電話");
+        if (!($("guardianConsent") || {}).checked) add($("guardianConsent"), "請勾選監護人責任確認");
+        if ((($("guardianName") || {}).value || "").trim().length < 2) add($("guardianName"), "請填寫監護人全名");
+        if (!(($("guardianHkid") || {}).value || "").trim()) add($("guardianHkid"), "請填寫身份證前 4 位作存證");
+      }
+      if (isGuest) {
+        if ((($("gName") || {}).value || "").trim().length < 2) add($("gName"), "請填寫你的姓名（最少 2 字）");
+        const gp = (($("gPhone") || {}).value || "").replace(/\D/g, "").replace(/^852/, "").replace(/^0/, "");
+        if (!/^[4-9]\d{7}$/.test(gp)) add($("gPhone"), "請填寫有效 8 位 WhatsApp 電話");
+      }
+      if (!document.querySelector("input[name=pm]:checked")) add(document.querySelector('.pm-card'), "請選擇付款方式");
+      if (!errs.length) return true;
+      if (box) {
+        box.innerHTML = "<b>請完成以下 " + errs.length + " 項：</b><ul>" + errs.map((e) => "<li>" + esc(e.msg) + "</li>").join("") + "</ul>";
+        box.hidden = false;
+        try { box.scrollIntoView({ block: "start", behavior: "auto" }); } catch (e) { box.scrollIntoView(); }
+        try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+      }
+      const first = errs[0].el;
+      if (first) {
+        try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); }
+        try { first.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { first.scrollIntoView(); }
+      }
+      return false;
+    }
     const show = (x) => {
       if (x !== "done" && typeof stopRedirect === "function") stopRedirect();
       ["step1","step2","step3","pay","done"].forEach(s => $(s).classList.toggle("hide", s !== x));
@@ -1387,9 +1469,7 @@
     }
     function validGuest() {
       const { name, phone } = guestFormValues();
-      if (name.length < 2) { alert("請填寫姓名（最少 2 個字）"); return false; }
-      if (!/^[4-9]\d{7}$/.test(phone)) { alert("請填寫有效嘅香港手機號碼（8 位數字）"); return false; }
-      return true;
+      return name.length >= 2 && /^[4-9]\d{7}$/.test(phone);
     }
 
     function renderChips() {
@@ -1611,8 +1691,9 @@
     const passBtn = $("btn-pass-submit");
     if (passBtn) passBtn.onclick = async () => {
       if (passBusy || !activePass) return;
-      if (!sel.size) { alert("請揀最少一堂"); return; }
-      if (!$("consent").checked) { alert("請先閱讀並同意平台聲明及取消／缺席政策"); return; }
+      if (!sel.size) { toast("請揀最少一堂"); return; }
+      if (!validateStep2()) return;
+      if (!getAttendeePayload(true)) return;
       if (DEMO_PASS) {
         passBusy = true;
         const b2 = $("btn-pass-submit");
@@ -1707,7 +1788,7 @@
         + chosen.map(s => `<div class="row"><span class="k">${fmtTime(s.start_time, s.end_time)}</span><span class="v muted">${esc(s.notes||"")}</span></div>`).join("");
     }
     $("barNext").onclick = () => {
-      if (!sel.size) { alert("請揀最少一堂"); return; }
+      if (!sel.size) { toast("請揀最少一堂"); return; }
       renderSummary();
       show("step2"); setStep(2); updateBar();
     };
@@ -1825,9 +1906,8 @@
     }
 
     $("toStep3").onclick = () => {
-      if (!$("consent").checked) { alert("請先閱讀並同意平台聲明及取消／缺席政策"); return; }
-      if (!getAttendeePayload()) return; // 免責聲明／子女資料驗證
-      if (isGuest && !validGuest()) return;
+      if (!validateStep2()) return;
+      if (!getAttendeePayload(true)) return; // 正常情況 validateStep2 已擋；保留雙重防線
       const pm = document.querySelector("input[name=pm]:checked").value;
       lastPaymentType = pm;
       const n = sel.size;
@@ -1919,7 +1999,7 @@
 
     $("payNow").onclick = async () => {
       if (PLAN_TIER === "pass_4") {
-        if (!sel.size) { alert("請先揀最少一堂"); return; }
+        if (!sel.size) { toast("請先揀最少一堂"); return; }
         if (sel.size > 4) {
           alert("「4 堂通行卡」只包 4 堂，你而家揀咗 " + sel.size + " 堂。\n請先減少至 4 堂（或以下），或者改用單堂付款；唔想改嘅話可以直接 WhatsApp 我哋幫你安排。");
           return;
