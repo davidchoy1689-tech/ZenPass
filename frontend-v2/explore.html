@@ -7,17 +7,16 @@
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>探索課程 · ZenPass 禪流</title>
   <meta name="description" content="即時搜尋全港新興運動、樂齡伸展、瑜伽及 1對1 PT 課堂：按地區、日期、平日日間時段篩選，免註冊 20 秒完成預約。" />
-  <link rel="stylesheet" href="assets/v2.css?v=42" />
+  <link rel="stylesheet" href="assets/v2.css?v=43" />
   <link rel="stylesheet" href="assets/font-head.css?v=2" />
   <link rel="stylesheet" href="assets/editorial.css?v=1" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
-  <link rel="stylesheet" href="assets/ui-v3.css?v=6" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
   <link rel="stylesheet" href="assets/zenpass-motion.css?v=1" />
   <style>
     :root { color-scheme: light; }
-    body { color: #14181f; }
+    body { color: #14181f; background: #f6f8f7; }
     /* ===== explore.html 專屬樣式（2026-10-23 v3）===== */
-    body { background: #f6f8f7; }
     .wrap.ex-wrap { padding-top: 0; }
 
     /* ---- Sticky 搜尋 / Filter 工具列 ---- */
@@ -34,14 +33,6 @@
     .ex-search-ic {
       position: absolute; left: 14px; font-size: 14px; opacity: .55; pointer-events: none;
     }
-    .ex-search input {
-      width: 100%; font: inherit; font-size: 14px; color: #14181f;
-      background: #fff; border: 1px solid rgba(0, 0, 0, .06);
-      border-radius: 999px; padding: 12px 52px 12px 38px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
-      outline: none; transition: box-shadow .18s ease, border-color .18s ease;
-      -webkit-appearance: none;
-    }
     .ex-search input::placeholder { color: #9aa3ad; }
     .ex-search input:focus { border-color: rgba(16, 185, 129, .45); box-shadow: 0 4px 16px rgba(16, 185, 129, .16); }
     .ex-search-clear {
@@ -51,39 +42,21 @@
     }
     .ex-search-clear.show { display: flex; }
     .ex-search-clear:active { transform: scale(.92); }
-    .ex-acc-body a { display: inline-flex; align-items: center; gap: 6px; }
     .ex-acc-body a .sport-ic { flex: none; opacity: .9; }
-    .ex-qhint { font-size:13px; color: var(--text-muted); margin: 6px 2px 0; line-height: 1.5; }
     .ex-qhint b { color: var(--brand-600); }
     .ex-qhint button { border: 0; background: none; font: inherit; color: var(--brand-600); font-weight: 700; padding: 0 2px; }
-
-    .ex-chips { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .ex-chips::-webkit-scrollbar { display: none; }
-    .ex-chip {
-      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
-      font: inherit; font-size:13px; font-weight: 700; color: #0f172a;
-      background: #fff; border: 1px solid rgba(0, 0, 0, .07); border-radius: 999px;
-      padding: 8px 13px; cursor: pointer; white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
-      transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
-    }
     .ex-chip:active { transform: scale(.96); }
     .ex-chip.on {
       background: linear-gradient(135deg, #10b981, #059669); color: #fff; border-color: transparent;
       box-shadow: 0 4px 12px rgba(16, 185, 129, .32);
     }
-    .ex-chip .x { opacity: .7; font-size:13px; }
     .ex-chip-clear { color: #b91c1c; border-color: rgba(185, 28, 28, .18); background: #fff5f5; }
     .ex-chip-clear[hidden] { display: none; }
 
     /* ---- 已選篩選標籤列 ---- */
     .ex-active { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px 0 0; }
     .ex-active:empty { display: none; }
-    .ex-active .tag {
-      display: inline-flex; align-items: center; gap: 5px; font-size:13px; font-weight: 700;
-      color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 4px 10px;
-      cursor: pointer;
-    }
 
     /* ---- 課程卡格 ---- */
     /* 手機：每行兩個課程（2026-11-30 David 要求） */
@@ -112,9 +85,8 @@
       .ex-state { font-size:13px; }
       .ex-price b { font-size: 15px; }
       .ex-price s { font-size:13px; }
-      .ex-cta { font-size:13px; padding: 7px 12px; }
+      .ex-cta { font-size:13px; width: 100%; padding: 8px 10px; }
       .ex-foot { gap: 8px; padding-top: 2px; flex-direction: column; align-items: stretch; }
-      .ex-cta { width: 100%; padding: 8px 10px; }
     }
 
     .ex-card {
@@ -175,19 +147,8 @@
     }
     .ex-empty[hidden] { display: none; }
     .ex-empty-ic { font-size: 40px; line-height: 1; filter: drop-shadow(0 6px 14px rgba(16,185,129,.25)); }
-    .ex-empty h3 { margin: 12px 0 6px; font-size: 15.5px; font-weight: 800; color: #14181f; }
-    .ex-empty p { margin: 0 auto 14px; font-size:13px; color: #7b8794; line-height: 1.6; max-width: 300px; }
     .ex-empty-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
-    .ex-empty-chips button {
-      font: inherit; font-size:13px; font-weight: 700; color: #047857;
-      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
-    }
     .ex-empty-chips button:active { transform: scale(.96); }
-    .ex-empty .ex-clear-all {
-      font: inherit; font-size:13px; font-weight: 800; color: #fff; cursor: pointer;
-      background: linear-gradient(135deg, #10b981, #059669); border: 0; border-radius: 999px;
-      padding: 10px 20px; box-shadow: 0 4px 14px rgba(16, 185, 129, .32);
-    }
 
     /* ---- Accordion 分類 ---- */
     .ex-acc { display: flex; flex-direction: column; gap: 8px; }
@@ -197,21 +158,10 @@
       background: none; border: 0; padding: 14px 14px; cursor: pointer; color: #14181f;
     }
     .ex-acc-head .ic { font-size: 17px; }
-    .ex-acc-head b { font-size: 13.5px; font-weight: 800; flex: 1; }
-    .ex-acc-head .cnt { font-size: 13px; font-weight: 700; color: #7b8794; }
-    .ex-acc-head .cv { font-size:13px; color: #9aa3ad; transition: transform .2s ease; }
     .ex-acc-item.open .ex-acc-head .cv { transform: rotate(180deg); }
     .ex-acc-body { display: none; padding: 0 12px 12px; }
     .ex-acc-item.open .ex-acc-body { display: flex; flex-wrap: wrap; gap: 8px; }
-    .ex-acc-body a {
-      font-size:13px; font-weight: 600; color: #334155; text-decoration: none;
-      background: #f4f7f6; border: 1px solid rgba(0, 0, 0, .05); border-radius: 999px; padding: 6px 11px;
-    }
     .ex-acc-body a:active { transform: scale(.96); }
-    .ex-acc-more {
-      width: 100%; font: inherit; font-size:13px; font-weight: 800; color: #047857; cursor: pointer;
-      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 11px;
-    }
 
     /* ---- Bottom Sheet（篩選器）---- */
     .ex-sheet-mask {
@@ -246,29 +196,19 @@
 
     .sport-strip{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
     .sport-strip::-webkit-scrollbar{display:none}
-    .sport-strip a{flex:0 0 auto;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:9px 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);text-decoration:none}
     .sport-strip a span{font-size:15px}
     .live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px}
-    .live-head b{font-size:15px}
-    .live-head span{font-size:13px;color:#64748b}
     .live-strip{display:flex;gap:10px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
     .live-strip::-webkit-scrollbar{display:none}
     .live-card{flex:0 0 260px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:13px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
-    .live-card .lc-aud{display:inline-block;background:#ecfdf5;color:#047857;border-radius:999px;padding:2px 8px;font-size:13px;font-weight:800;margin-bottom:6px}
-    .live-card h4{margin:0 0 4px;font-size:14px;line-height:1.35}
-    .live-card .lc-meta{font-size:13px;color:#64748b;line-height:1.65}
     .live-card .lc-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px}
     .live-card .lc-aud + .lc-aud{margin-left:6px}
-    .live-card .lc-seats{font-size:13px;font-weight:800;color:#b45309}
     .live-card .lc-seats.low{color:#dc2626}
-    .live-card .lc-seats.full{color:#94a3b8}
     .live-card button:disabled{background:#cbd5e1;cursor:not-allowed}
     .live-card .lc-time{font-variant-numeric:tabular-nums}
     .live-card button,.live-card .lc-btn{border:0;background:#0f766e;color:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;display:inline-block}
     .live-card .lc-btn{background:#4338ca}
-    .live-empty{font-size:13px;color:#475569;padding:10px 0}
     .mode-toggle{display:flex;gap:6px;margin:12px 0 2px;background:#f1f5f9;padding:4px;border-radius:12px}
-    .mode-toggle button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 6px;font:inherit;font-size:13px;font-weight:800;color:#64748b;cursor:pointer}
     .mode-toggle button.on{background:#fff;color:#0f766e;box-shadow:0 1px 4px rgba(15,23,42,.12)}
     .bp-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-end;justify-content:center}
     .bp-mask[hidden]{display:none}
@@ -289,33 +229,54 @@
   <style>
     /* ===== P0 可讀性／觸控／對比（2026-12-04）===== */
     .skip-link { background: #065f46; }
-    .ex-search input { font-size: 16px; padding: 13px 42px 13px 40px; }
-    .ex-qhint { font-size: 13px; line-height: 1.6; }
-    .ex-chips { gap: 10px; }
-    .ex-chip { font-size: 13.5px; padding: 11px 15px; min-height: 44px; }
-    .ex-chip .x { font-size:13px; }
-    .ex-active .tag { font-size: 13px; padding: 8px 12px; min-height: 44px; }
-    .sport-strip a { font-size: 13.5px; padding: 11px 15px; min-height: 44px; display: inline-flex; align-items: center; }
-    .mode-toggle button { font-size: 13.5px; padding: 12px 6px; min-height: 46px; color: #475569; }
+    .ex-search input {
+      width: 100%; font: inherit; color: #14181f;
+      background: #fff; border: 1px solid rgba(0, 0, 0, .06);
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
+      outline: none; transition: box-shadow .18s ease, border-color .18s ease;
+      -webkit-appearance: none; font-size: 16px; padding: 13px 42px 13px 40px; }
+    .ex-qhint { color: var(--text-muted); margin: 6px 2px 0; font-size: 13px; line-height: 1.6; }
+    .ex-chips { display: flex; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; gap: 10px; }
+    .ex-chip {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+      font: inherit; font-weight: 700; color: #0f172a;
+      background: #fff; border: 1px solid rgba(0, 0, 0, .07); border-radius: 999px; cursor: pointer; white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+      transition: transform .15s ease, background .15s ease, box-shadow .15s ease; font-size: 13.5px; padding: 11px 15px; min-height: 44px; }
+    .ex-chip .x { opacity: .7; font-size:13px; }
+    .ex-active .tag {
+      display: inline-flex; align-items: center; gap: 5px; font-weight: 700;
+      color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px;
+      cursor: pointer; font-size: 13px; padding: 8px 12px; min-height: 44px; }
+    .sport-strip a { flex:0 0 auto; gap:6px; font-weight:700; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--text); text-decoration:none; font-size: 13.5px; padding: 11px 15px; min-height: 44px; display: inline-flex; align-items: center; }
+    .mode-toggle button { flex:1; border:0; background:transparent; border-radius:9px; font:inherit; font-weight:800; cursor:pointer; font-size: 13.5px; padding: 12px 6px; min-height: 46px; color: #475569; }
     a[href="explore-map.html"] { font-size: 13.5px !important; display: inline-flex; align-items: center; min-height: 44px; }
     .live-head b { font-size: 15.5px; }
     .live-head span { font-size: 13px; color: #5b6673; }
-    .live-card .lc-aud { font-size: 13px; padding: 4px 9px; }
-    .live-card h4 { font-size: 15.5px; }
-    .live-card .lc-meta { font-size: 13px; }
-    .live-card .lc-seats { font-size: 13px; }
+    .live-card .lc-aud { display:inline-block; background:#ecfdf5; color:#047857; border-radius:999px; font-weight:800; margin-bottom:6px; font-size: 13px; padding: 4px 9px; }
+    .live-card h4 { margin:0 0 4px; line-height:1.35; font-size: 15.5px; }
+    .live-card .lc-meta { color:#64748b; line-height:1.65; font-size: 13px; }
+    .live-card .lc-seats { font-weight:800; color:#b45309; font-size: 13px; }
     .live-card .lc-seats.full { color: #475569; }
     .live-card button, .live-card .lc-btn { font-size: 13px; padding: 11px 12px; min-height: 44px; }
-    .live-empty { font-size: 13.5px; }
-    .ex-empty h3 { font-size: 17px; }
-    .ex-empty p { font-size: 13.5px; color: #5b6673; }
-    .ex-empty-chips button { font-size: 13.5px; padding: 10px 15px; min-height: 44px; }
-    .ex-empty .ex-clear-all { font-size: 14px; min-height: 48px; padding: 12px 22px; }
-    .ex-acc-head b { font-size: 14.5px; }
-    .ex-acc-head .cnt { font-size: 13px; color: #5b6673; }
-    .ex-acc-head .cv { font-size: 13px; }
-    .ex-acc-body a { font-size: 13px; padding: 9px 13px; min-height: 40px; display: inline-flex; align-items: center; }
-    .ex-acc-more { font-size: 13.5px; min-height: 44px; }
+    .live-empty { color:#475569; padding:10px 0; font-size: 13.5px; }
+    .ex-empty h3 { margin: 12px 0 6px; font-weight: 800; color: #14181f; font-size: 17px; }
+    .ex-empty p { margin: 0 auto 14px; line-height: 1.6; max-width: 300px; font-size: 13.5px; color: #5b6673; }
+    .ex-empty-chips button {
+      font: inherit; font-weight: 700; color: #047857;
+      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 999px; cursor: pointer; font-size: 13.5px; padding: 10px 15px; min-height: 44px; }
+    .ex-empty .ex-clear-all {
+      font: inherit; font-weight: 800; color: #fff; cursor: pointer;
+      background: linear-gradient(135deg, #10b981, #059669); border: 0; border-radius: 999px; box-shadow: 0 4px 14px rgba(16, 185, 129, .32); font-size: 14px; min-height: 48px; padding: 12px 22px; }
+    .ex-acc-head b { font-weight: 800; flex: 1; font-size: 14.5px; }
+    .ex-acc-head .cnt { font-weight: 700; font-size: 13px; color: #5b6673; }
+    .ex-acc-head .cv { color: #9aa3ad; transition: transform .2s ease; font-size: 13px; }
+    .ex-acc-body a { gap: 6px; font-weight: 600; color: #334155; text-decoration: none;
+      background: #f4f7f6; border: 1px solid rgba(0, 0, 0, .05); border-radius: 999px; font-size: 13px; padding: 9px 13px; min-height: 40px; display: inline-flex; align-items: center; }
+    .ex-acc-more {
+      width: 100%; font: inherit; font-weight: 800; color: #047857; cursor: pointer;
+      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 11px; font-size: 13.5px; min-height: 44px; }
     #audienceBar button { font-size: 13.5px !important; padding: 11px 15px !important; min-height: 44px; }
   </style>
 </head>
