@@ -34,8 +34,11 @@
       <input class="field" id="name" placeholder="姓名" autocomplete="name" />
       <input class="field" id="email" placeholder="電郵" type="email" autocomplete="username" />
       <input class="field" id="phone" placeholder="電話（必填，8 位）" type="tel" inputmode="tel" autocomplete="tel" required />
-      <input class="field" id="pw" placeholder="密碼（至少 6 位）" type="password" autocomplete="new-password" />
+      <input class="field" id="pw" placeholder="密碼（至少 8 位，含英文字母及數字）" type="password" autocomplete="new-password" />
       <input class="field" id="pw2" placeholder="確認密碼" type="password" autocomplete="new-password" />
+      <label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:#475569;margin:-2px 0 2px;cursor:pointer">
+        <input type="checkbox" id="showPw" style="width:18px;height:18px" /> 顯示密碼
+      </label>
       <input class="field" id="invite" placeholder="邀請碼（測試期需要，如有）" autocomplete="off" />
       <details style="margin:2px 0 6px">
         <summary style="cursor:pointer;font-weight:700;font-size:13px;padding:4px 0">＋ 更多資料（選填）</summary>
@@ -107,6 +110,13 @@
       }
     }
     document.getElementById("go").onclick = doRegister;
+    (function () {
+      const cb = document.getElementById("showPw");
+      if (!cb) return;
+      cb.onchange = () => {
+        ["pw", "pw2"].forEach((id) => { const el = document.getElementById(id); if (el) el.type = cb.checked ? "text" : "password"; });
+      };
+    })();
     document.getElementById("pw2").addEventListener("keydown", e => { if (e.key === "Enter") doRegister(); });
   </script>
   <script src="assets/footer.js?v=11" defer></script>
