@@ -220,7 +220,7 @@
     }
     .ex-sheet-mask.show { opacity: 1; pointer-events: auto; }
     .ex-sheet {
-      width: 100%; max-width: 520px; max-height: 78vh; overflow: auto;
+      width: 100%; max-width: 520px; max-height: 78vh; display: flex; flex-direction: column; overflow: hidden;
       background: #fff; border-radius: 20px 20px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
       transform: translateY(16px); transition: transform .24s cubic-bezier(.4, 0, .2, 1);
       box-shadow: 0 -8px 40px rgba(0, 0, 0, .18);
@@ -228,7 +228,7 @@
     .ex-sheet-mask.show .ex-sheet { transform: none; }
     .ex-sheet .grab { width: 40px; height: 4px; border-radius: 99px; background: #e2e8f0; margin: 6px auto 12px; }
     .ex-sheet h3 { margin: 0 0 12px; font-size: 15px; font-weight: 800; }
-    .ex-sheet-opts { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+    .ex-sheet-opts { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; overflow-y: auto; min-height: 0; }
     .ex-sheet-opts button {
       font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer;
       background: #f7faf9; border: 1px solid rgba(0, 0, 0, .05); border-radius: 12px; padding: 12px 14px;
@@ -237,7 +237,7 @@
     .ex-sheet-opts button.on { background: #ecfdf5; border-color: #6ee7b7; color: #047857; font-weight: 800; }
     .ex-sheet-opts button .tick { color: #10b981; font-weight: 900; }
     .ex-sec-h { font-size: 13px; font-weight: 900; color: #64748b; letter-spacing: .04em; margin: 16px 0 7px; }
-    .ex-sheet-foot { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: 8px; padding: 12px 0 2px; background: #fff; border-top: 1px solid #e2e8f0; }
+    .ex-sheet-foot { display: flex; gap: 8px; margin-top: 8px; padding: 12px 0 2px; background: #fff; border-top: 1px solid #e2e8f0; flex: 0 0 auto; }
     .ex-sheet-foot[hidden] { display: none; }
     .ex-sheet-foot button { flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff; color: #14181f; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
     .ex-sheet-foot button.apply { background: #0f766e; border-color: #0f766e; color: #fff; }
