@@ -18,6 +18,7 @@ const { v4: uuidv4 } = require("uuid");
 const bcrypt = require("bcryptjs");
 const { getDb } = require("../services/database");
 const bookingService = require("../services/booking-service");
+const { rescheduleBooking } = require("../services/booking-reschedule");
 const { validatePromo, normalize } = require("../services/promo");
 const { recordAttribution } = require("../services/attribution");
 const bookingQr = require("../services/booking-qr");
@@ -34,6 +35,7 @@ const evlog = require("../services/event-log");
 const router = express.Router();
 
 const SESSION_DAYS = 30;
+const reschedHits = new Map(); // token -> { count, resetAt }（10 次/小時）
 // 訪客一次最多 6 個「位」（時段 × 同行人數），防惡意鎖位
 const MAX_GUEST_SEATS = 6;
 const MAX_GUEST_QTY = 4;
@@ -734,6 +736,48 @@ router.post("/cancel", bookLimiter, async (req, res) => {
   } catch (err) {
     console.error("guest cancel failed:", err);
     return res.status(500).json({ success: false, error: "取消失敗，請用 WhatsApp 聯絡我們" });
+  }
+});
+
+// ============ POST /api/guest/reschedule — 訪客自助改期 ============
+router.post("/reschedule", bookLimiter, (req, res) => {
+  try {
+    const db = getDb();
+    ensureSchema(db);
+    const body = req.body || {};
+    const token = String(req.headers["x-guest-token"] || body.token || "");
+    const sess = sessionUser(db, token);
+    if (!sess) return res.status(401).json({ success: false, code: "GUEST_SESSION_EXPIRED", error: "連結已失效，請用 WhatsApp 聯絡我們" });
+
+    const now = Date.now();
+    const hit = reschedHits.get(token);
+    if (hit && hit.resetAt > now && hit.count >= 10) {
+      const wait = Math.ceil((hit.resetAt - now) / 1000);
+      res.set("Retry-After", String(wait));
+      return res.status(429).json({ success: false, code: "RESCHEDULE_RATE_LIMIT", error: "改期次數太頻繁，請稍後再試", retry_after_sec: wait });
+    }
+    if (!hit || hit.resetAt <= now) reschedHits.set(token, { count: 1, resetAt: now + 3600e3 });
+    else hit.count += 1;
+    if (reschedHits.size > 2000) for (const [k, v] of reschedHits) if (v.resetAt <= now) reschedHits.delete(k);
+
+    const bookingId = String(body.booking_id || "").trim();
+    const newSessionId = String(body.new_schedule_id || body.new_session_id || "").trim();
+    if (!bookingId) return res.status(400).json({ success: false, code: "BOOKING_REQUIRED", error: "缺少預約編號" });
+
+    const result = rescheduleBooking({
+      db,
+      bookingId,
+      newSessionId,
+      userId: sess.id,
+      isAdmin: false,
+      actorType: "guest",
+      ip: req.ip,
+      userAgent: req.headers["user-agent"] || "",
+    });
+    return res.status(result.status).json(result.body);
+  } catch (e) {
+    console.error("[GUEST RESCHEDULE]", e.message);
+    return res.status(500).json({ success: false, error: "改期失敗，請用 WhatsApp 聯絡我們" });
   }
 });
 
