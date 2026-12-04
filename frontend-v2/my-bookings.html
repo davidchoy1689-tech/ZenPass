@@ -242,8 +242,10 @@
 
     /* ===== 共用小工具（v2）===== */
     function hkDate(t) {
+      // 同 api.js 一致：DB 無時區字串一律當 UTC，避免 ±8 小時偏差
+      if (window.zpParseTime) return window.zpParseTime(t);
       const raw = String(t || "");
-      const iso = /Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "+08:00";
+      const iso = /Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "Z";
       const d = new Date(iso);
       return isNaN(d.getTime()) ? null : d;
     }
@@ -398,7 +400,8 @@
         secondary = `<a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(b.class_id)}">再預約</a>`;
       }
       const who = b.student_name && api.getUser() && b.user_id !== api.getUser().id ? "👨‍👩‍👧 " + esc(b.student_name) : "";
-      const ref = b.booking_reference ? " · 編號 " + esc(b.booking_reference) : "";
+      const ref = b.booking_reference ? "編號 " + esc(b.booking_reference) : "";
+      const subline = [b.coach_name ? "🧑‍🏫 " + esc(b.coach_name) : "", who, ref].filter(Boolean).join(" · ");
       return `<article class="bk2-card${isCancelled ? " is-cancelled" : ""}">
         <div class="bk2-card-top">
           <div class="bk2-card-date" aria-hidden="true"><span class="d">${esc(bits.d)}</span><span class="m">${esc(bits.m)}</span></div>
@@ -406,7 +409,7 @@
             <h3>${esc(b.title || "課程")}</h3>
             <p class="bk2-line"><b>${esc(fmtTime(b.start_time, b.end_time))}</b>${relDay(b.start_time) ? " · " + esc(relDay(b.start_time)) : ""}</p>
             <p class="bk2-line">📍 ${esc(b.venue_name || "場地待定")}${b.venue_address ? " · " + esc(b.venue_address) : ""}</p>
-            <p class="bk2-line">${b.coach_name ? "🧑‍🏫 " + esc(b.coach_name) : ""}${who ? (b.coach_name ? " · " : "") + who : ""}${ref}</p>
+            ${subline ? `<p class="bk2-line">${subline}</p>` : ""}
           </div>
           <div class="bk2-badge">${submitted ? '<span class="badge warn">待核實</span>' : badge(b.status)}</div>
         </div>
@@ -682,14 +685,12 @@
     window.closeModal = (el) => { const o = el.closest(".modal-overlay"); if (o) o.remove(); };
 
     function hoursUntil(t) {
-      const raw = String(t || "");
-      const iso = /Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "+08:00";
-      const ms = new Date(iso).getTime();
-      return isNaN(ms) ? 0 : (ms - Date.now()) / 3600000;
+      const d = hkDate(t);
+      return d ? (d.getTime() - Date.now()) / 3600000 : 0;
     }
     function fmtShort(t) {
-      const d = new Date(String(t || "").replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(t || "")) ? "" : "+08:00"));
-      if (isNaN(d)) return String(t || "");
+      const d = hkDate(t);
+      if (!d) return String(t || "");
       return d.toLocaleString("zh-HK", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
     }
 
@@ -704,7 +705,8 @@
         if (String(s.id) === String(b.schedule_id)) return false;
         if (s.status === "cancelled") return false;
         const raw = String(s.start_time || "");
-        const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "+08:00").getTime();
+        const d = hkDate(s.start_time);
+        const t = d ? d.getTime() : NaN;
         if (isNaN(t) || t <= now) return false;
         return Number(s.enrolled_count) < Number(s.max_participants);
       }).sort((a, z) => String(a.start_time).localeCompare(String(z.start_time)));

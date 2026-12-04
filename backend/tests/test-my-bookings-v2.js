@@ -59,6 +59,7 @@ ok('主要按鈕 ≥44px', /\.bk2-actions \.btn\{[^}]*min-height:46px/.test(src)
 ok('更多按鈕 ≥44px', /\.bk2-more\{[^}]*min-height:46px/.test(src));
 ok('載入更多 ≥44px', /\.bk2-load\{[^}]*min-height:48px/.test(src));
 ok('桌面 2 欄', /grid-template-columns:1fr 1fr/.test(src));
+ok('時間一律 UTC→HKT', src.includes('window.zpParseTime') && !src.includes('+08:00'));
 
 // 8. 底部導航與頁腳
 ok('頁腳 v=11', src.includes('footer.js?v=11'));
