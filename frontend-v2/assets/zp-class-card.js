@@ -29,6 +29,20 @@
     return FALLBACK_IMG;
   }
 
+  // 已知大圖的 WebP 響應式版本（400/800w）；其他圖沿用原檔
+  var RESP = {
+    "assets/img/photos/molkky.jpg": ["assets/img/photos/molkky-400.webp", "assets/img/photos/molkky-800.webp"],
+    "assets/img/photos/floor-curling.jpg": ["assets/img/photos/floor-curling-400.webp", "assets/img/photos/floor-curling-800.webp"],
+    "assets/img/covers/stretch.jpg": ["assets/img/covers/stretch-400.webp", "assets/img/covers/stretch-800.webp"],
+  };
+  function coverHtml(url, title) {
+    var base = String(url || "").split("?")[0];
+    var r = RESP[base];
+    if (!r) return '<img src="' + esc(url) + '" alt="' + esc(title || "") + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">';
+    return '<picture><source type="image/webp" srcset="' + r[0] + ' 400w, ' + r[1] + ' 800w" sizes="(max-width:860px) 45vw, 300px">' +
+      '<img src="' + esc(url) + '" alt="' + esc(title || "") + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'"></picture>';
+  }
+
   function initials(name) {
     var s = String(name || "").trim();
     if (!s) return "?";
@@ -101,7 +115,7 @@
       '<a class="zc-card' + (expired ? " is-expired" : "") + (full || closed ? " is-full" : "") +
       '" href="' + esc(href) + '">' +
       '<div class="zc-cover">' +
-      '<img src="' + esc(cover(item)) + '" alt="' + esc(item.title || "") + '" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' +
+      coverHtml(cover(item), item.title) +
       stateChip + starChip +
       '<div class="zc-oncover">' + priceHtml + seatChip + "</div>" +
       "</div>" +

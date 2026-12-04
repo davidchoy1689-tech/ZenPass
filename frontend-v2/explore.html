@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>探索課程 · ZenPass 禪流</title>
   <meta name="description" content="即時搜尋全港新興運動、樂齡伸展、瑜伽及 1對1 PT 課堂：按地區、日期、平日日間時段篩選，免註冊 20 秒完成預約。" />
-  <link rel="stylesheet" href="assets/v2.css?v=39" />
+  <link rel="stylesheet" href="assets/v2.css?v=40" />
   <link rel="stylesheet" href="assets/editorial.css?v=1" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=6" />
@@ -161,7 +161,7 @@
     }
 
     /* 骨架屏 */
-    .ex-skel { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .ex-skel { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.05); min-height: 300px; }
     .ex-skel .s1 { aspect-ratio: 16 / 10; height: auto; background: linear-gradient(90deg,#eef2f1 25%,#f7faf9 37%,#eef2f1 63%); background-size: 400% 100%; animation: skShimmer 1.4s ease infinite; }
     .ex-skel .s2 { height: 13px; margin: 14px 14px 8px; border-radius: 6px; background: #eef2f1; }
     .ex-skel .s3 { height: 11px; margin: 0 14px 16px; width: 60%; border-radius: 6px; background: #f2f5f4; }
@@ -283,7 +283,8 @@
   </style>
 <link rel="preload" href="assets/fonts/NotoSansTC-subset-v3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <link rel="stylesheet" href="assets/zp-class-card.css?v=3" />
+  <link rel="preload" as="image" href="assets/img/covers/stretch-400.webp" fetchpriority="high" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=4" />
   <style>
     /* ===== P0 可讀性／觸控／對比（2026-12-04）===== */
     .skip-link { background: #065f46; }
@@ -410,7 +411,7 @@
   </nav>
 
   <script src="assets/covers.js?v=8"></script>
-  <script src="assets/zp-class-card.js?v=3"></script>
+  <script src="assets/zp-class-card.js?v=4"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=3"></script>
   <script src="assets/lifestyle-images.js?v=1"></script>

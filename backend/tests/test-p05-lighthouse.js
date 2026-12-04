@@ -30,8 +30,8 @@ ok("detail 評價數 13px", /\.dt-rev-summary \.cnt \{ font-size: 13px/.test(det
 
 // 全站 cache 版本
 const pages = fs.readdirSync(root).filter(f => f.endsWith(".html"));
-const stale = pages.filter(f => /v2\.css\?v=38/.test(fs.readFileSync(path.join(root, f), "utf8")));
-ok("全站 v2.css?v=39（舊版 " + stale.length + "）", stale.length === 0);
+const stale = pages.filter(f => /v2\.css\?v=(?:38|39)/.test(fs.readFileSync(path.join(root, f), "utf8")));
+ok("全站 v2.css?v=40（舊版 " + stale.length + "）", stale.length === 0);
 
 console.log(`\n${fail === 0 ? "✅" : "❌"} P0.5：${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

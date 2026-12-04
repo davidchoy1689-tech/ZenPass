@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>課堂詳情 · ZenPass 禪流</title>
   <meta name="description" content="ZenPass 禪流課堂詳情：查看樂齡及新興運動課程的上課日期、時間、地點、教練資歷、收費、剩餘名額與取消政策，支援信用卡、轉數快、PayMe、Credits 及通行卡付款。立即選擇班次，一鍵預約芬蘭木柱、地板冰壺、布袋球、穿雲箭、北歐式健走等課程，並取得電子入場 QR 與課前提示。" />
-  <link rel="stylesheet" href="assets/v2.css?v=39" />
+  <link rel="stylesheet" href="assets/v2.css?v=40" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=6" />
   <link rel="stylesheet" href="assets/zenpass-motion.css?v=1" />
@@ -15,7 +15,7 @@
     :root { --dt-pad: 16px; }
     body { padding-bottom: 96px; }
     .dt-hero { position: relative; }
-    .dt-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .dt-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-height: 244px; }
     .dt-carousel::-webkit-scrollbar { display: none; }
     .dt-slide { flex: 0 0 100%; scroll-snap-align: start; aspect-ratio: 16 / 10; max-height: 320px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; background: linear-gradient(145deg,#fff2ea,#ffdcc9); }
     .dt-slide img { width: 100%; height: 100%; object-fit: cover; }
@@ -300,6 +300,7 @@
     @media (min-width: 720px) {
       .dt-wrap { max-width: 760px; margin: 0 auto; }
       .dt-slide { height: 320px; }
+      .dt-carousel { min-height: 320px; }
       .dt-params { grid-template-columns: 1fr 1fr; }
       .dt-sticky { max-width: 760px; margin: 0 auto; border-radius: 16px 16px 0 0; }
     }
@@ -337,6 +338,9 @@
   </style>
 <link rel="preload" href="assets/fonts/NotoSansTC-subset-v3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preload" as="image" href="assets/img/covers/stretch-800.webp"
+        imagesrcset="assets/img/covers/stretch-400.webp 400w, assets/img/covers/stretch-800.webp 800w"
+        imagesizes="100vw" fetchpriority="high" />
   <style>
     /* ===== P0 可讀性／觸控／對比（2026-12-04）===== */
     .skip-link { background: #065f46; }
@@ -1015,6 +1019,18 @@
 
       // 封面輪播
       const imgs = [];
+      // 已知大圖：WebP 響應式 + 首張 high priority（改善 LCP）
+      var RESP_D = {
+        "assets/img/covers/stretch.jpg": ["assets/img/covers/stretch-400.webp", "assets/img/covers/stretch-800.webp"],
+        "assets/img/photos/molkky.jpg": ["assets/img/photos/molkky-400.webp", "assets/img/photos/molkky-800.webp"],
+        "assets/img/photos/floor-curling.jpg": ["assets/img/photos/floor-curling-400.webp", "assets/img/photos/floor-curling-800.webp"],
+      };
+      function respSlide(src, i) {
+        var r = RESP_D[String(src || "").split("?")[0]];
+        if (!r) return '<img src="' + esc(src) + '" alt=""' + (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + ">";
+        return '<picture><source type="image/webp" srcset="' + r[0] + ' 400w, ' + r[1] + ' 800w" sizes="100vw">' +
+          '<img src="' + esc(src) + '" alt="" ' + (i === 0 ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async"></picture>';
+      }
       if (c.image_url) imgs.push(c.image_url);
       if (Array.isArray(c.images)) imgs.push(...c.images);
       const pickImg = (typeof cardImage === "function") ? cardImage(c, "detail") : { url: "" };
@@ -1024,9 +1040,9 @@
         ? "linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.35)),url('" + slideFallback + "') center/cover no-repeat"
         : "linear-gradient(135deg,#ff6b35,#c94420)";
       const slides = imgs.length ? imgs.slice(0, 3) : [null, null, null];
-      $("carousel").innerHTML = slides.map((src) =>
+      $("carousel").innerHTML = slides.map((src, i) =>
         src
-          ? '<div class="dt-slide"><img src="' + esc(src) + '" alt=""></div>'
+          ? '<div class="dt-slide">' + respSlide(src, i) + "</div>"
           : '<div class="dt-slide" style="background:' + fallbackBg + '"></div>',
       ).join("");
       $("dots").innerHTML = slides.map((_, i) => '<span class="dt-dot' + (i === 0 ? " on" : "") + '"></span>').join("");

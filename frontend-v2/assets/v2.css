@@ -123,6 +123,7 @@ img { max-width: 100%; display: block; }
   position: sticky; top: 0; z-index: 20; background: var(--surface);
   border-bottom: 1px solid var(--border); padding: var(--s3) var(--s4);
   display: flex; align-items: center; gap: var(--s3);
+  min-height: 69px; box-sizing: border-box; /* 預留 zp-back 注入後高度，避免 CLS */
 }
 .topbar .title { font-weight: 700; font-size: 17px; }
 .topbar .back { font-size: 22px; line-height: 1; color: var(--text-muted); }

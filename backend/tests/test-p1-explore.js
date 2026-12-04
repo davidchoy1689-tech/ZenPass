@@ -24,7 +24,7 @@ ok("無 role=\"link\"", !/role="link"/.test(card));
 ok("無 aria-label 於卡片", !/aria-label="' \+ esc\(item\.title/.test(card));
 ok("移除重複狀態標籤", !/zc-tag/.test(card));
 ok("CTA 唔再係死 button", !/zc-cta" type="button"/.test(card));
-ok("圖片仍有 alt", /alt="' \+ esc\(item\.title/.test(card));
+ok("圖片仍有 alt", /alt="' \+ esc\(title/.test(card));
 
 // detail 教練連結
 ok("教練連結無誤導 aria-label", !/id="coachLink"[^>]*aria-label=/.test(detail));
