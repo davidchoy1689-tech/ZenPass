@@ -58,7 +58,8 @@ function buildMeta(p, base) {
   const focus = nicheFocus ? "芬蘭木柱／地板冰壺／團隊活動" : seniorFocus ? "長者伸展／防肌少症／1對1 PT" : "個人化運動訓練";
   const desc = `${area ? area : "全港"}${focus}。${bits.length ? bits.join("、") + "。" : ""}平日日間班招生中。`;
   const url = `${base}/c/${p.coach.slug}`;
-  const image = /^https?:\/\//.test(p.coach.avatar || "") ? p.coach.avatar : `${base}${DEFAULT_OG}`;
+  // P2：每位教練動態 OG 分享卡（首次生成後快取）
+  const image = `${base}/api/og/coach/${encodeURIComponent(p.coach.slug)}.png`;
   return { title, desc: desc.slice(0, 160), url, image };
 }
 

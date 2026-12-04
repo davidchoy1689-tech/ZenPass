@@ -166,6 +166,8 @@ app.use("/admin.html", (req, res, next) => {
 
 // 👤 教練公開專頁 /c/:slug — 必須喺靜態檔之前（動態注入 SEO meta）
 app.use("/c", coachPublicRoutes.pageRouter);
+// 教練專頁動態 OG 圖（Chrome headless 生成，24h 快取）
+app.use("/api/og", require("./routes/og-coach"));
 
 // 靜態檔案服務 - 直接 serve ZenPass 前台和管理後台
 // ⚠️ 2026-10-23：production web root 係 frontend-v2/，所以一定要優先 serve frontend-v2，
