@@ -19,7 +19,7 @@
       "coach-dashboard.html": ["coach-dashboard.html","coach-attendance.html","coach-students-v2.html","coach-console.html","coach-decisions.html"],
       "coach-schedule.html": ["coach-schedule.html"],
       "coach-earnings.html": ["coach-earnings.html"],
-      "coach-hub.html": ["coach-hub.html"]
+      "coach-hub.html": ["coach-hub.html","coach.html"]
     };
     var list = groups[target] || [];
     return list.indexOf(page) !== -1;
