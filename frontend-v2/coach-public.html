@@ -78,6 +78,16 @@
     .cp-share { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .cp-share button, .cp-share a { flex: 1; min-width: 150px; min-height: 44px; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #334155; font: inherit; font-size: 13.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; cursor: pointer; }
     .cp-empty { padding: 22px 16px; text-align: center; color: #64748b; font-size: 15px; }
+    .cp-empty .cp-empty-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+    .cp-empty .cp-empty-actions a { min-height: 44px; padding: 0 16px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 13.5px; font-weight: 800; }
+    .cp-empty .cp-empty-actions .primary { background: #0f766e; color: #fff; }
+    .cp-empty .cp-empty-actions .secondary { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; }
+    .cp-related-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .cp-related-grid { grid-template-columns: 1fr; } }
+    .cp-rel-card { display: block; background: #fff; border: 1px solid #e6edf5; border-radius: 14px; padding: 13px; text-decoration: none; color: inherit; }
+    .cp-rel-card b { display: block; font-size: 15px; color: #0f172a; }
+    .cp-rel-card span { display: block; font-size: 13px; color: #64748b; line-height: 1.45; margin-top: 3px; }
+    .cp-rel-card em { display: inline-block; margin-top: 8px; font-size: 13px; font-style: normal; font-weight: 800; color: #047857; }
     .cp-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-top: 1px solid #e2e8f0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     .cp-bottom-in { max-width: var(--cp-max); margin: 0 auto; display: flex; gap: 10px; }
     .cp-btn { flex: 1; min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
@@ -169,13 +179,13 @@
                 ? '<span class="cp-tag">已滿</span>'
                 : '<a class="cp-book" href="/booking.html?id=' + encodeURIComponent(s.class_id) + "&sid=" + encodeURIComponent(s.schedule_id) + '">立即預約</a>') +
               "</div></div>";
-          }).join("") || '<div class="cp-empty">暫無公開課堂，可 WhatsApp 查詢開班時間。</div>';
+          }).join("") || '<div class="cp-empty">本週暫無公開班次，可直接查詢加開時段或睇其他教練。<div class="cp-empty-actions"><a class="primary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=' + encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅加開班次／包班，謝謝！") + '">💬 WhatsApp 查詢加開</a><a class="secondary" href="/coaches.html">瀏覽其他教練</a></div></div>';
 
           var reviews = (p.reviews || []).map(function (r) {
             return '<div class="cp-review"><div class="who"><b>' + esc(r.user_label) + "</b><span>" + esc(r.created_at) + "</span></div>" +
               '<div style="color:#f59e0b;font-size:14px;margin-top:2px">' + stars(r.rating) + " " + Number(r.rating).toFixed(1) + "</div>" +
               "<p>" + esc(r.comment) + "</p></div>";
-          }).join("") || '<div class="cp-empty">暫無評價。</div>';
+          }).join("") || '<div class="cp-empty">暫未收到評價。<br>ZenPass 只開放完成課堂並核銷出席的學員留言，確保評價真實。<div class="cp-empty-actions"><a class="secondary" href="#upcoming">查看近期可預約班次</a></div></div>';
 
           var faq = (p.faq || []).map(function (f) {
             return "<details><summary>" + esc(f.q) + "</summary><p>" + esc(f.a) + "</p></details>";
@@ -208,7 +218,8 @@
               '<div class="cp-cred-row"><span class="k">身體狀況</span><span class="v">痛症、懷孕、手術後請先諮詢醫生意見，並預早通知教練</span></div>' +
             "</div></div>" +
             '<div class="cp-sec"><h2>學員評價</h2><div class="card">' + reviews + "</div></div>" +
-            '<div class="cp-sec cp-faq"><h2>常見問題</h2><div class="card">' + faq + "</div></div>";
+            '<div class="cp-sec cp-faq"><h2>常見問題</h2><div class="card">' + faq + "</div></div>" +
+            '<div id="related"></div>';
 
           var bar = document.getElementById("bottomBar");
           var wa = document.getElementById("waBtn");
@@ -241,6 +252,37 @@
           var cpWa = document.getElementById("cpShareWa");
           if (cpWa) cpWa.href = "https://wa.me/?text=" + encodeURIComponent("推薦你睇下 " + c.name + " 嘅 ZenPass 教練專頁：" + shareUrl);
           bar.hidden = false;
+
+          (function mountRelated() {
+            var box = document.getElementById("related");
+            if (!box) return;
+            var mySpecs = (p.positioning.service_types || []).map(function (x) { return x.label; });
+            var myDistricts = (p.positioning.districts || []).map(function (x) { return x.label; });
+            fetch("/api/coach/list?limit=100", { headers: { Accept: "application/json" } })
+              .then(function (r) { return r.json(); })
+              .then(function (j) {
+                var list = (j && j.coaches) || [];
+                var candidates = list.filter(function (x) { return String(x.coach_slug || "") !== String(slug); })
+                  .map(function (x) {
+                    var score = 0;
+                    if ((x.districts || []).some(function (d) { return myDistricts.indexOf(d) >= 0; })) score += 2;
+                    if ((x.specialties || []).some(function (s) { return mySpecs.indexOf(s) >= 0; })) score += 3;
+                    return { c: x, score: score };
+                  })
+                  .sort(function (a, b) { return b.score - a.score; })
+                  .slice(0, 3);
+                if (!candidates.length) return;
+                var cards = candidates.map(function (x) {
+                  var cc = x.c;
+                  var href = cc.coach_slug && String(cc.coach_slug).indexOf("demo-") !== 0
+                    ? "/c/" + encodeURIComponent(cc.coach_slug)
+                    : "coach-profile.html?id=" + encodeURIComponent(cc.id);
+                  var avail = cc.next_session_start ? "🟢 下一個可報" : "💬 可查詢開班";
+                  return '<a class="cp-rel-card" href="' + href + '"><b>' + esc(cc.name || "教練") + "</b><span>" + esc(cc.coach_headline || "ZenPass 認可教練") + "</span><em>" + avail + "</em></a>";
+                }).join("");
+                box.innerHTML = '<div class="cp-sec"><h2>同區／同專長教練</h2><div class="cp-related-grid">' + cards + "</div></div>";
+              }).catch(function () {});
+          })();
         })
         .catch(function () { empty("載入失敗，請稍後再試。"); });
     })();
