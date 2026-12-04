@@ -49,7 +49,7 @@
   <script>
     const id = new URLSearchParams(location.search).get("id");
     (async () => {
-      if (!id) { document.getElementById("prof").innerHTML = `<div class="card"><div class="body">教練不存在。</div></div>`; return; }
+      if (!id) { document.getElementById("prof").innerHTML = `<div class="card"><div class="body">教練不存在。</div></div>`; document.getElementById("classes").innerHTML = '<div class="body muted">請由教練列表選擇教練。</div>'; document.getElementById("revs").innerHTML = '<div class="body muted">暫無評價。</div>'; return; }
       const cl = await api.get("/coach/list?limit=200");
       const c = ((cl.data && cl.data.coaches) || []).find(x => String(x.id) === String(id)) || {};
       const slug = String(c.coach_slug || "");

@@ -96,10 +96,10 @@
     const wrap = document.getElementById("head");
     let firstSid = "";
     (async () => {
-      if (!id) { wrap.innerHTML = `<div class="card"><div class="body">課程不存在。</div></div>`; return; }
+      if (!id) { wrap.innerHTML = `<div class="card"><div class="body">課程不存在。</div></div>`; document.getElementById("scheds").innerHTML = '<div class="card"><div class="body muted">請由探索頁面選擇課程。</div></div>'; return; }
       const r = await api.get("/classes/" + encodeURIComponent(id));
       const c = r.data && r.data.class;
-      if (!c) { wrap.innerHTML = `<div class="card"><div class="body">搵唔到課程。</div></div>`; return; }
+      if (!c) { wrap.innerHTML = `<div class="card"><div class="body">搵唔到課程。</div></div>`; document.getElementById("scheds").innerHTML = '<div class="card"><div class="body muted">請由探索頁面重新選擇課程。</div></div>'; return; }
       document.title = c.title + " · ZenPass 禪流";
       var _slug = (typeof courseSlug === "function") ? courseSlug(c) : "";
       var _hi = _slug ? ("assets/icons/sports/" + _slug + ".svg") : "";

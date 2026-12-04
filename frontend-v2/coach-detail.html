@@ -58,14 +58,21 @@ const coachId = new URLSearchParams(location.search).get("id") || "";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function stars(n){return "★".repeat(Math.round(Number(n)||0)) + "☆".repeat(5-Math.round(Number(n)||0));}
 async function load(){
+  if (!coachId) {
+    $("cName").textContent = "缺少教練編號";
+    $("cHead").textContent = "請由課程頁或教練列表進入。";
+    $("cStars").textContent = "—";
+    return;
+  }
   const r = await fetch("/api/reviews/coach/" + encodeURIComponent(coachId));
   const d = await r.json().catch(()=>({}));
-  if (!d.success){ $("cName").textContent = d.error || "找不到教練"; return; }
+  if (!d.success || !d.coach){ $("cName").textContent = d.error || "找不到教練"; $("cHead").textContent = "請返回教練列表再試。"; return; }
+  const st = d.stats || {};
   $("cName").textContent = "⭐ " + d.coach.name;
   $("cHead").textContent = d.coach.headline || d.coach.tags || "";
-  $("cStars").textContent = stars(d.stats.avg_rating) + "  " + (d.stats.avg_rating || 0).toFixed(1) + " / 5.0";
-  $("cCount").textContent = d.stats.review_count + " 位真實出席學員";
-  $("cRelief").textContent = d.stats.pain_relief_rate == null ? "—" : d.stats.pain_relief_rate + "%";
+  $("cStars").textContent = stars(st.avg_rating) + "  " + (st.avg_rating || 0).toFixed(1) + " / 5.0";
+  $("cCount").textContent = (st.review_count || 0) + " 位真實出席學員";
+  $("cRelief").textContent = st.pain_relief_rate == null ? "—" : st.pain_relief_rate + "%";
   const box = $("cReviews");
   if (!d.reviews.length){ box.innerHTML = '<p class="muted">暫未有評價。</p>'; return; }
   box.innerHTML = d.reviews.map((rv)=>`

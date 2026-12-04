@@ -536,7 +536,7 @@
   };
 
   (async () => {
-    if (!SID) { $("list").innerHTML = '<div class="r-empty">缺少 schedule_id</div>'; return; }
+    if (!SID) { const _sub = $("sub"); if (_sub) _sub.textContent = "缺少班次資料"; $("list").innerHTML = '<div class="r-empty">缺少 schedule_id，請由教練後台重新開啟點名冊。</div>'; return; }
     if (!navigator.onLine) { await reloadRoster(); syncOffline(); return; }
     const me = await api.me();
     if (!me.ok) { location.href = "login.html?next=" + encodeURIComponent(location.pathname + location.search); return; }

@@ -98,7 +98,7 @@
   let STUDENTS = [], BOOKS = {};
 
   async function load() {
-    if (!SID) { $("list").innerHTML = '<div class="hb-empty">缺少 schedule_id</div>'; return; }
+    if (!SID) { const _sub = $("sub"); if (_sub) _sub.textContent = "缺少班次資料"; $("list").innerHTML = '<div class="hb-empty">缺少 schedule_id，請由教練後台重新開啟手冊。</div>'; return; }
     const me = await api.me();
     if (!me.ok) { location.href = "login.html?next=" + encodeURIComponent(location.pathname + location.search); return; }
     const r = await api.get("/coach/class-students?schedule_id=" + encodeURIComponent(SID));

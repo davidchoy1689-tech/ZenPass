@@ -39,6 +39,7 @@
     <div class="spacer"></div>
   </div>
   <script>
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const GUIDES = [
       { cat: "🧘 瑜伽", title: "瑜伽入門：5 個必學基礎動作", desc: "由下犬式、山式到戰士式，等你慢慢 build up 信心。", meta: "2026-06-15 · 5 分鐘閱讀" },
       { cat: "🤸 Pilates", title: "Pilates 同瑜伽有咩分別？", desc: "Pilates 注重核心力量同姿勢矯正，瑜伽則更強調柔韌度同心靈放鬆。", meta: "3 分鐘閱讀" },

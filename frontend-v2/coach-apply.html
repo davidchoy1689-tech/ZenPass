@@ -253,7 +253,8 @@
       document.getElementById("submit").onclick = submit;
 
       const loggedIn = await verifySession();
-      document.getElementById("backLink").href = loggedIn ? "my.html" : "partner.html";
+      const _back = document.getElementById("backLink");
+      if (_back) _back.href = loggedIn ? "my.html" : "partner.html";
 
       if (!loggedIn) {
         setGuestMode();
