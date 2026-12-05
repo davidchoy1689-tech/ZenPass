@@ -66,6 +66,7 @@
   .nav a .ic{display:block;font-size:19px;margin-bottom:2px}
   .nav a.on{color:var(--o-d)}
 </style>
+<link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body>
 <div class="wrap">
@@ -105,8 +106,10 @@
   </div>
 </div>
 
+<nav class="bottomnav" data-zp-bottomnav data-role="coach"></nav>
 <div class="toast" id="toast"></div>
 <script src="assets/api.js?v=20"></script>
+<script src="assets/nav.js?v=2"></script>
 <script>
 (function(){
   var state = { filter: "todo", data: [], pending: null };

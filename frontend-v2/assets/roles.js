@@ -164,6 +164,8 @@
       if (!isLoggedIn()) return;
       var nav = document.querySelector(".bottomnav");
       if (!nav || nav.querySelector("[data-inbox-tab]")) return;
+      // 教練底欄固定 4 項（首頁／更表／課堂／收入）；訊息改由首頁「更多」進入
+      if (nav.getAttribute("data-role") === "coach") return;
       var a = document.createElement("a");
       a.href = "inbox.html";
       a.setAttribute("data-inbox-tab", "1");

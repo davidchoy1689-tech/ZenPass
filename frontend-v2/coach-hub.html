@@ -144,18 +144,24 @@
           <div class="nm" id="nm">教練</div>
           <div class="st"><span class="dot"></span><span id="stTxt">執教中</span></div>
         </div>
-        <a class="btn2 ghost" href="coach-dashboard.html" style="padding:9px 12px;font-size:12.5px;border-radius:12px;text-decoration:none">排班 ›</a>
+        <a class="btn2 ghost" href="coach-dashboard.html" style="padding:9px 12px;font-size:12.5px;border-radius:12px;text-decoration:none">課堂 ›</a>
       </div>
 
       <div class="mets" id="mets"></div>
 
       <div class="glass focus" id="focus"></div>
+      <div class="glass" id="decisionNudge" hidden style="margin-top:10px;border-color:rgba(251,191,36,.5)">
+        <a class="row" href="coach-decisions.html" style="text-decoration:none;color:inherit">
+          <span><span class="t">🧭 開班決定</span><span class="s" id="decisionNudgeText">有班次需要你決定</span></span>
+          <span class="pill p-new">去處理 ›</span>
+        </a>
+      </div>
 
       <div class="qg">
-        <a href="coach-dashboard.html"><span>📅</span>排班</a>
+        <a href="coach-schedule.html"><span>🗓️</span>我的更表</a>
         <a href="verify.html"><span>📷</span>掃描</a>
         <a href="coach-console.html"><span>🛠️</span>開班</a>
-        <a href="coach-earnings.html" onclick="return goEarn(event)"><span>💰</span>帳目</a>
+        <a href="coach-earnings.html" onclick="return goEarn(event)"><span>💰</span>收入</a>
       </div>
 
       <div class="sect">📅 接下來嘅課堂</div>
@@ -166,11 +172,12 @@
 
       <div class="sect">⚙️ 更多</div>
       <div class="glass">
+        <a class="row" href="coach-decisions.html" style="text-decoration:none;color:inherit"><span><span class="t">🧭 開班決定</span><span class="s">人數不足？照常開班或取消全退</span></span><span class="muted4">›</span></a>
         <a class="row" href="coach-schedule.html" style="text-decoration:none;color:inherit"><span><span class="t">🗓️ 我的更表</span><span class="s">iOS 式日曆：月／週／日、私人時段</span></span><span class="muted4">›</span></a>
         <a class="row" href="coach-inbox.html" style="text-decoration:none;color:inherit"><span><span class="t">📥 收件箱</span><span class="s">平台／學員訊息</span></span><span class="muted4">›</span></a>
         <a class="row" href="coach-students.html" style="text-decoration:none;color:inherit"><span><span class="t">👥 我的學生</span><span class="s">名冊、自家記帳、分享上平台</span></span><span class="muted4">›</span></a>
-        <a class="row" href="coach-students-v2.html" style="text-decoration:none;color:inherit"><span><span class="t">🗂️ 學員名冊管理</span><span class="s">登記、報名紀錄、即時簽到、CSV</span></span><span class="muted4">›</span></a>
-        <a class="row" href="coach-console.html" style="text-decoration:none;color:inherit"><span><span class="t">🛠️ 開班管理</span><span class="s">新增班別／時段、最低成團</span></span><span class="muted4">›</span></a>
+        <a class="row" href="coach-students-v2.html" style="text-decoration:none;color:inherit"><span><span class="t">🗂️ 學員名冊</span><span class="s">登記、報名紀錄、即時簽到、CSV</span></span><span class="muted4">›</span></a>
+        <a class="row" href="coach-console.html" style="text-decoration:none;color:inherit"><span><span class="t">🛠️ 開班</span><span class="s">新增班別／時段、最低成團</span></span><span class="muted4">›</span></a>
         <a class="row" href="coach-attendance.html" style="text-decoration:none;color:inherit"><span><span class="t">✅ 傳統點名頁</span><span class="s">逐堂列出所有學生</span></span><span class="muted4">›</span></a>
         <a class="row" href="ai-open-class.html" style="text-decoration:none;color:inherit"><span><span class="t">🤖 AI 一鍵開班</span><span class="s">貼宣傳單張自動填表</span></span><span class="muted4">›</span></a>
         <a class="row" href="coach-jobs.html" style="text-decoration:none;color:inherit"><span><span class="t">🧰 工作機會</span><span class="s">接 Job 增加收入</span></span><span class="muted4">›</span></a>
@@ -203,7 +210,7 @@
 
   <script src="assets/api.js?v=20"></script>
   <script src="assets/hk-time.js?v=1"></script>
-  <script src="assets/roles.js?v=3"></script>
+  <script src="assets/roles.js?v=4"></script>
   <script>ZPRoles.guardPage("coach");</script>
   <script>
     // 2026-10-25：登入路徑以變數組合（避免任何自動化掃描誤判為強制跳轉）
@@ -379,6 +386,7 @@
 
     async function loadAll(silent) {
       try {
+        loadDecisionNudge();
         const [er, rr, cr, sr] = await Promise.all([
           api.get("/coach/earnings"), api.get("/coach/my-rating"), api.get("/coach/my-classes"),
           api.get("/coach/sessions?filter=upcoming"),
@@ -408,6 +416,17 @@
       } catch (e) { if (!silent) $("stTxt").textContent = "載入資料出錯"; }
     }
 
+    async function loadDecisionNudge() {
+      try {
+        const r = await api.get("/coach/session-decisions?days=14");
+        const n = r.ok ? Number((r.data && r.data.summary && r.data.summary.needs_decision) || 0) : 0;
+        const box = $("decisionNudge");
+        if (!box) return;
+        box.hidden = n <= 0;
+        if (n > 0) $("decisionNudgeText").textContent = n + " 班需要你決定（開課前 12 小時）";
+      } catch (e) {}
+    }
+
     function pickNext(list) {
       // 「下一堂」＝時間上最早、未開始、未取消；有學生只顯示 badge，不改變排序
       const ts = (x) => {
@@ -423,9 +442,9 @@
       const box = $("focus");
       if (!NEXT) {
         box.innerHTML = `<div class="k">今日焦點</div><h2>暫時未有排堂</h2>
-          <div class="meta">撳右下角「＋」或去開班管理新增時段。</div>
+          <div class="meta">撳右下角「＋」或去開班新增時段。</div>
           <div class="acts"><a class="btn2" href="coach-console.html" style="text-align:center;text-decoration:none">🛠️ 開新班</a>
-          <a class="btn2 ghost" href="coach-dashboard.html" style="text-align:center;text-decoration:none">排班</a></div>`;
+          <a class="btn2 ghost" href="coach-dashboard.html" style="text-align:center;text-decoration:none">課堂</a></div>`;
         return;
       }
       const cap = Number(NEXT.max_participants) || 0;
@@ -638,6 +657,6 @@
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
-  <script src="assets/nav.js?v=1" defer></script>
+  <script src="assets/nav.js?v=2" defer></script>
 </body>
 </html>

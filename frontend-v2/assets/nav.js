@@ -16,10 +16,10 @@
       "explore.html": ["explore.html","detail.html","coaches.html","coach-profile.html","class-detail.html","sport.html","explore-map.html"],
       "booking.html": ["booking.html","guest-booking.html"],
       "my.html": ["my.html","my-bookings.html","wallet.html","profile.html","family.html","family-members.html","points.html","referral.html","notifications.html","badges.html","certificates.html","wishlist.html","membership.html","pass.html","buy-credits.html","topup-auto.html","checkin.html","consultations.html","waiver.html","faq.html","terms.html","privacy.html","weather-policy.html","credits.html","my-portfolio.html"],
-      "coach-dashboard.html": ["coach-dashboard.html","coach-attendance.html","coach-students-v2.html","coach-console.html","coach-decisions.html"],
+      "coach-dashboard.html": ["coach-dashboard.html","coach-attendance.html","coach-students-v2.html","coach-console.html"],
       "coach-schedule.html": ["coach-schedule.html"],
       "coach-earnings.html": ["coach-earnings.html"],
-      "coach-hub.html": ["coach-hub.html","coach.html"]
+      "coach-hub.html": ["coach-hub.html","coach.html","coach-decisions.html"]
     };
     var list = groups[target] || [];
     return list.indexOf(page) !== -1;
@@ -56,11 +56,10 @@
   function renderBottom(el) {
     var role = el.getAttribute("data-role") === "coach" ? "coach" : "student";
     var items = role === "coach" ? [
-      ["coach-dashboard.html", "📅", "課堂管理"],
-      ["coach-schedule.html", "🗓️", "我的更表"],
-      ["coach-decisions.html", "🧭", "開班決定"],
-      ["coach-earnings.html", "💰", "帳目"],
-      ["coach-hub.html", "👤", "中心"]
+      ["coach-hub.html", "🏠", "首頁"],
+      ["coach-schedule.html", "🗓️", "更表"],
+      ["coach-dashboard.html", "📅", "課堂"],
+      ["coach-earnings.html", "💰", "收入"]
     ] : [
       ["index.html", "🏠", "主頁"],
       ["explore.html", "🔍", "探索"],

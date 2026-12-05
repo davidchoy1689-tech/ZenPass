@@ -91,13 +91,14 @@ ok(/qp\.get\("view"\)/.test(sched) && /qp\.get\("date"\)/.test(sched), "coach-sc
 ok(/href="coach-dashboard\.html"/.test(sched), "更表頁有返回教練後台入口");
 
 console.log("\n🧪 10. 導航打通（統一 nav.js 注入）");
-ok(/data-zp-bottomnav[\s\S]{0,80}data-role="coach"/.test(dash) && /\["coach-schedule\.html", "🗓️", "我的更表"\]/.test(nav), "儀錶板底欄有「🗓️ 我的更表」→ coach-schedule");
-ok(/\["coach-earnings\.html", "💰", "帳目"\]/.test(nav), "儀錶板底欄「帳目」→ coach-earnings（唔再指回自己）");
-ok(/\["coach-hub\.html", "👤", "中心"\]/.test(nav), "儀錶板底欄「中心」→ coach-hub");
+ok(/data-zp-bottomnav[\s\S]{0,80}data-role="coach"/.test(dash) && /\["coach-schedule\.html", "🗓️", "更表"\]/.test(nav), "教練底欄「更表」→ coach-schedule");
+ok(/\["coach-earnings\.html", "💰", "收入"\]/.test(nav), "教練底欄「收入」→ coach-earnings");
+ok(/\["coach-hub\.html", "🏠", "首頁"\]/.test(nav), "教練底欄「首頁」→ coach-hub");
 ok(/href="coach-schedule\.html"[^>]*>[\s\S]{0,120}我的更表/.test(hub), "教練中心「更多」有『我的更表』入口");
 ok(/CD_QP\.get\("view"\)/.test(dash) && /CD_QP\.get\("date"\)/.test(dash), "儀錶板支援 ?view/?date / #week 深層連結");
 ok(/class="bottomnav"[^>]*data-zp-bottomnav data-role="coach"/.test(sched), "我的更表頁用統一教練底欄（注入）");
-ok(/\["coach-dashboard\.html", "📅", "課堂管理"\]/.test(nav) && /\["coach-decisions\.html", "🧭", "開班決定"\]/.test(nav), "教練底欄含課堂管理／開班決定");
+ok(/\["coach-dashboard\.html", "📅", "課堂"\]/.test(nav) && !/\["coach-decisions\.html", "🧭", "開班決定"\]/.test(nav), "教練底欄 4 項：課堂（開班決定已移出）");
+ok(/href="coach-decisions\.html"/.test(hub) && /href="coach-decisions\.html"/.test(dash), "開班決定保留 Hub／Dashboard 入口");
 ok(/"coach-schedule\.html": \["coach-schedule\.html"\]/.test(nav) && /' class="active" aria-current="page"'/.test(nav), "我的更表底欄正確高亮自己");
 ok(/href="coach-schedule\.html"/.test(earn) && /href="coach-dashboard\.html"/.test(earn), "收入月結頁可返回課堂管理＋我的更表（原本冇路走）");
 

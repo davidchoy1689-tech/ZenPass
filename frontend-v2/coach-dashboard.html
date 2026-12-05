@@ -110,13 +110,13 @@
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px">
         <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-schedule.html">🗓️ 我的更表</a>
-        <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-earnings.html">💰 收入月結</a>
+        <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-earnings.html">💰 收入</a>
         <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-announcements.html">📢 公告</a>
         <a class="btn btn-secondary" style="flex:1;text-decoration:none;display:flex;align-items:center;justify-content:center" href="coach-reviews.html">⭐ 評價</a>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:10px">
         <div class="seg2" id="viewSeg" style="display:flex;gap:8px;flex:1">
-        <button class="on" data-v="cal" style="flex:1">📅 排班月曆</button>
+        <button class="on" data-v="cal" style="flex:1">📅 月曆</button>
         <button data-v="list" style="flex:1">📋 列表</button>
         </div>
         <div style="position:relative;flex:none">
@@ -124,6 +124,7 @@
           <button id="btnCsvTop" hidden>📊</button>
           <button id="btnIcs" hidden>📲</button>
           <div id="calSyncMenu" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.15);padding:6px;min-width:230px;z-index:1000">
+            <a class="btn btn-secondary" href="coach-decisions.html" style="width:100%;text-align:left;justify-content:flex-start;border:0;background:none;margin-bottom:4px;text-decoration:none">🧭 開班決定</a>
             <button class="btn btn-secondary" id="syncIcs" style="width:100%;text-align:left;justify-content:flex-start;border:0;background:none;margin-bottom:4px">🍏 Apple Calendar / Outlook (.ics)</button>
             <button class="btn btn-secondary" id="syncGcal" style="width:100%;text-align:left;justify-content:flex-start;border:0;background:none;margin-bottom:4px">🌐 Google Calendar</button>
             <button class="btn btn-secondary" id="syncCsv" style="width:100%;text-align:left;justify-content:flex-start;border:0;background:none;margin-bottom:4px">📊 本月課堂 CSV（記賬用）</button>
@@ -172,7 +173,7 @@
   <script src="assets/hk-time.js?v=1"></script>
   <script src="assets/coach-calendar.js?v=7"></script>
   <script src="assets/coach-recurrence.js?v=1"></script>
-  <script src="assets/roles.js?v=3"></script>
+  <script src="assets/roles.js?v=4"></script>
   <script>if(new URLSearchParams(location.search).get("demo")!=="1"){ZPRoles.guardPage("coach");}</script>
   <script src="assets/offline-queue.js?v=2"></script>
   <script src="assets/partner-agreement.js?v=1"></script>
@@ -2129,6 +2130,6 @@ ${stamp}
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
-  <script src="assets/nav.js?v=1" defer></script>
+  <script src="assets/nav.js?v=2" defer></script>
 </body>
 </html>
