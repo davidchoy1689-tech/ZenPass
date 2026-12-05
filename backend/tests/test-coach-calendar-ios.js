@@ -17,6 +17,7 @@ const root = path.join(__dirname, "../../frontend-v2");
 const cal = fs.readFileSync(path.join(root, "assets/coach-calendar.js"), "utf8");
 const css = fs.readFileSync(path.join(root, "assets/coach-calendar.css"), "utf8");
 const dash = fs.readFileSync(path.join(root, "coach-dashboard.html"), "utf8");
+const nav = fs.readFileSync(path.join(root, "assets/nav.js"), "utf8");
 const backendCoach = fs.readFileSync(path.join(__dirname, "../src/routes/coach.js"), "utf8");
 const sched = fs.readFileSync(path.join(root, "coach-schedule.html"), "utf8");
 const hub = fs.readFileSync(path.join(root, "coach-hub.html"), "utf8");
@@ -89,14 +90,15 @@ ok(/onViewChange:\(v\)=>|onViewChange:\s*\(v\)/.test(sched.replace(/\s+/g, "")),
 ok(/qp\.get\("view"\)/.test(sched) && /qp\.get\("date"\)/.test(sched), "coach-schedule 支援 ?view/?date 深層連結");
 ok(/href="coach-dashboard\.html"/.test(sched), "更表頁有返回教練後台入口");
 
-console.log("\n🧪 10. 導航打通");
-ok(/href="coach-schedule\.html"><span class="ic">🗓️<\/span>我的更表/.test(dash), "儀錶板底欄有「🗓️ 我的更表」→ coach-schedule");
-ok(/href="coach-earnings\.html"><span class="ic">💰<\/span>帳目/.test(dash), "儀錶板底欄「帳目」→ coach-earnings（唔再指回自己）");
-ok(/href="coach-hub\.html"><span class="ic">👤<\/span>中心/.test(dash), "儀錶板底欄「中心」→ coach-hub");
+console.log("\n🧪 10. 導航打通（統一 nav.js 注入）");
+ok(/data-zp-bottomnav[\s\S]{0,80}data-role="coach"/.test(dash) && /\["coach-schedule\.html", "🗓️", "我的更表"\]/.test(nav), "儀錶板底欄有「🗓️ 我的更表」→ coach-schedule");
+ok(/\["coach-earnings\.html", "💰", "帳目"\]/.test(nav), "儀錶板底欄「帳目」→ coach-earnings（唔再指回自己）");
+ok(/\["coach-hub\.html", "👤", "中心"\]/.test(nav), "儀錶板底欄「中心」→ coach-hub");
 ok(/href="coach-schedule\.html"[^>]*>[\s\S]{0,120}我的更表/.test(hub), "教練中心「更多」有『我的更表』入口");
 ok(/CD_QP\.get\("view"\)/.test(dash) && /CD_QP\.get\("date"\)/.test(dash), "儀錶板支援 ?view/?date / #week 深層連結");
-ok(/class="bottomnav"[\s\S]{0,900}coach-schedule\.html[\s\S]{0,200}我的更表/.test(sched), "我的更表頁有底欄（含課堂管理／開班決定／帳目／中心）");
-ok(/class="active"[^>]*href="coach-schedule\.html"/.test(sched), "我的更表底欄正確高亮自己");
+ok(/class="bottomnav"[^>]*data-zp-bottomnav data-role="coach"/.test(sched), "我的更表頁用統一教練底欄（注入）");
+ok(/\["coach-dashboard\.html", "📅", "課堂管理"\]/.test(nav) && /\["coach-decisions\.html", "🧭", "開班決定"\]/.test(nav), "教練底欄含課堂管理／開班決定");
+ok(/"coach-schedule\.html": \["coach-schedule\.html"\]/.test(nav) && /' class="active" aria-current="page"'/.test(nav), "我的更表底欄正確高亮自己");
 ok(/href="coach-schedule\.html"/.test(earn) && /href="coach-dashboard\.html"/.test(earn), "收入月結頁可返回課堂管理＋我的更表（原本冇路走）");
 
 console.log("\n🧪 11. 私人時段（🔒）");

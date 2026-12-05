@@ -170,13 +170,25 @@ router.get("/list", (req, res) => {
           WHERE c3.coach_id = u.id AND c3.status = 'active' AND c3.category IS NOT NULL AND c3.category <> ''), '') as specialties,
         COALESCE((SELECT GROUP_CONCAT(DISTINCT c4.district) FROM classes c4
           WHERE c4.coach_id = u.id AND c4.status = 'active' AND c4.district IS NOT NULL AND c4.district <> ''), '') as districts,
-        (SELECT MIN(cs.start_time)
+        (SELECT cs.start_time || char(31) || COALESCE(NULLIF(cs.title,''), c6.title, '') || char(31) || (COALESCE(cs.max_participants,0) - COALESCE(cs.enrolled_count,0))
            FROM class_schedules cs
-           JOIN classes c5 ON c5.id = cs.class_id
-          WHERE c5.coach_id = u.id AND c5.status = 'active'
+           JOIN classes c6 ON c6.id = cs.class_id
+          WHERE c6.coach_id = u.id AND c6.status = 'active'
+            AND COALESCE(c6.is_demo,0) = 0
             AND cs.status <> 'cancelled'
             AND datetime(cs.start_time) > datetime('now')
-            AND COALESCE(cs.enrolled_count,0) < COALESCE(cs.max_participants,0)) as next_session_start,
+            AND COALESCE(cs.enrolled_count,0) < COALESCE(cs.max_participants,0)
+            AND COALESCE(cs.booking_open, c6.booking_open, 1) = 1
+          ORDER BY cs.start_time
+          LIMIT 1) as next_open_raw,
+        (SELECT COUNT(*)
+           FROM class_schedules cs
+           JOIN classes c7 ON c7.id = cs.class_id
+          WHERE c7.coach_id = u.id AND c7.status = 'active'
+            AND COALESCE(c7.is_demo,0) = 0
+            AND cs.status <> 'cancelled'
+            AND datetime(cs.start_time) > datetime('now')
+            AND COALESCE(cs.booking_open, c7.booking_open, 1) = 1) as upcoming_count,
         ${HAS_CC2 ? `(SELECT CASE WHEN cc.status='verified' AND COALESCE(cc.is_starred,0)=1
              AND (cc.license_expiry IS NULL OR cc.license_expiry = '' OR cc.license_expiry >= date('now'))
              THEN 1 ELSE 0 END FROM coach_credentials cc WHERE cc.user_id = u.id)` : "0"} as coach_starred,
@@ -200,12 +212,28 @@ router.get("/list", (req, res) => {
       LIMIT ?
     `).all(parseInt(req.query.limit) || 50);
     // 專長／地區以逗號字串回傳，前端再 split（避免多一次 N+1 查詢）
-    const withTags = coaches.map((c) => ({
-      ...c,
-      specialties: c.specialties ? String(c.specialties).split(",").filter(Boolean) : [],
-      districts: c.districts ? String(c.districts).split(",").filter(Boolean) : [],
-      has_upcoming: !!c.next_session_start,
-    }));
+    // 可預約狀態：open（最近有位班次）> full（有未來班次但全滿）> none（冇未來班次）
+    const withTags = coaches.map((c) => {
+      const raw = c.next_open_raw ? String(c.next_open_raw).split("\u001f") : null;
+      const next_session = raw ? {
+        start_time: raw[0],
+        class_name: raw[1] || "",
+        seats_left: Math.max(0, parseInt(raw[2], 10) || 0),
+      } : null;
+      const upcoming_count = Number(c.upcoming_count) || 0;
+      const booking_status = next_session ? "open" : upcoming_count > 0 ? "full" : "none";
+      delete c.next_open_raw;
+      return {
+        ...c,
+        specialties: c.specialties ? String(c.specialties).split(",").filter(Boolean) : [],
+        districts: c.districts ? String(c.districts).split(",").filter(Boolean) : [],
+        next_session,
+        next_session_start: next_session ? next_session.start_time : null,
+        upcoming_count,
+        booking_status,
+        has_upcoming: booking_status === "open",
+      };
+    });
     res.json({ success: true, coaches: withTags });
   } catch(e) {
     console.error("Error fetching coaches:", e.message);
