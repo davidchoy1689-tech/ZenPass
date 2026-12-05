@@ -286,6 +286,13 @@ function runMigrations() {
   } catch (e) {
     console.warn("[migrate] idx_mutual_moderation skipped:", e.message);
   }
+
+  // 代課流程 v2（schema 由 service 統一管理，舊 DB 會補欄）
+  try {
+    require("./substitution").ensureSchema(db);
+  } catch (e) {
+    console.error("[migrate] substitution schema:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

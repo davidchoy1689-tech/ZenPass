@@ -34,8 +34,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS coach_substitution_requests (
   id TEXT PRIMARY KEY, session_id TEXT NOT NULL, from_coach_id TEXT NOT NULL, target_coach_id TEXT NOT NULL,
   reason TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')),
   reviewed_at TEXT, reviewed_by TEXT, review_note TEXT)`);
-db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,status) VALUES ('r1','s1','ca','cb','pending')").run();
-db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,status) VALUES ('r2','s2','ca','cb','pending')").run();
+db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,status) VALUES ('r1','s1','ca','cb','accepted')").run();
+db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,status) VALUES ('r2','s2','ca','cb','accepted')").run();
 try {
   db.prepare("INSERT INTO platform_settings (key,value) VALUES ('venue.pli_gate','enforce') ON CONFLICT(key) DO UPDATE SET value='enforce'").run();
 } catch (e) { db.exec("CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, value TEXT)"); db.prepare("INSERT OR REPLACE INTO platform_settings (key,value) VALUES ('venue.pli_gate','enforce')").run(); }

@@ -28,6 +28,19 @@ setInterval(sendBookingReminders, 15 * 60 * 1000);
 // Run day-before reminders every hour
 setInterval(sendDayBeforeReminders, 60 * 60 * 1000);
 
+// 代課邀請 24h 過期（每 10 分鐘）
+const { expireDue: expireSubstitutions } = require("../services/substitution");
+const runExpireSubstitutions = () => {
+  try {
+    const n = expireSubstitutions();
+    if (n) console.log(`[SUBSTITUTE] expired ${n}`);
+  } catch (e) {
+    console.error("[SUBSTITUTE] expire failed:", e.message);
+  }
+};
+runExpireSubstitutions();
+setInterval(runExpireSubstitutions, 10 * 60 * 1000);
+
 // Sync enrolled_count every 6 hours (fix data inconsistency from cancellations)
 const { syncEnrolledCount } = require("./sync-enrolled-count");
 syncEnrolledCount(); // Run on startup

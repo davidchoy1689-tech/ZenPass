@@ -15,12 +15,14 @@ const { getDb } = require("../services/database");
 const { authenticateToken, requireAdmin } = require("../middleware/auth");
 const { audit } = require("../services/audit");
 const { dbNotification } = require("../services/notification");
+const substitution = require("../services/substitution");
 
 const router = express.Router();
 
 const OPS_ROLES = ["super_admin", "platform_manager", "admin"];
 
 function ensureSchema(db) {
+  substitution.ensureSchema(db);
   const cols = db.prepare("PRAGMA table_info(class_schedules)").all().map((c) => c.name);
   if (!cols.includes("coach_override_id")) db.exec("ALTER TABLE class_schedules ADD COLUMN coach_override_id TEXT");
   const rcols = db.prepare("PRAGMA table_info(coach_substitution_requests)").all().map((c) => c.name);
@@ -99,12 +101,19 @@ router.get("/substitutes/pending", authenticateToken, requireAdmin, (req, res) =
   try {
     const db = getDb();
     ensureSchema(db);
+    substitution.expireDue(db);
+    substitution.expireDue(db);
+    substitution.expireDue(db);
     const ops = db.prepare("SELECT role FROM users WHERE id=?").get(req.user.id);
     if (!ops || !OPS_ROLES.includes(ops.role)) return res.status(403).json({ success: false, error: "需要營運管理員權限" });
 
+    const allowed = ["pending", "accepted", "declined", "expired", "withdrawn", "approved", "rejected", "superseded"];
+    const sf = String(req.query.status || "");
+    const statusFilter = sf === "all" ? "all" : allowed.includes(sf) ? sf : "";
     const rows = db
       .prepare(
         `SELECT r.id, r.session_id, r.from_coach_id, r.target_coach_id, r.reason, r.status, r.created_at,
+                r.expires_at, r.target_responded_at, r.withdraw_reason, r.superseded_by,
                 s.start_time, s.end_time, s.coach_override_id, s.class_id,
                 c.title, c.venue_name,
                 f.name AS from_name, t.name AS target_name, t.email AS target_email, t.phone AS target_phone
@@ -113,13 +122,22 @@ router.get("/substitutes/pending", authenticateToken, requireAdmin, (req, res) =
            JOIN classes c ON c.id=s.class_id
            LEFT JOIN users f ON f.id=r.from_coach_id
            LEFT JOIN users t ON t.id=r.target_coach_id
-          WHERE r.status='pending'
-          ORDER BY s.start_time`,
+          WHERE ${statusFilter === "all" ? "1=1" : statusFilter ? "r.status=?" : "r.status IN ('pending','accepted')"}
+          ORDER BY CASE r.status WHEN 'accepted' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, s.start_time
+          LIMIT 100`,
       )
-      .all();
+      .all(...(statusFilter && statusFilter !== "all" ? [statusFilter] : []));
     const items = rows.map((r) => {
       const e = checkEligibility(db, r.target_coach_id, r.class_id);
-      return { ...r, eligible: e.ok, blockers: e.blockers, warnings: e.warnings };
+      const leftMs = r.expires_at ? new Date(String(r.expires_at).replace(" ", "T") + "Z").getTime() - Date.now() : null;
+      return {
+        ...r,
+        eligible: e.ok,
+        blockers: e.blockers,
+        warnings: e.warnings,
+        minutes_left: leftMs == null ? null : Math.max(0, Math.round(leftMs / 60000)),
+        can_approve: r.status === "accepted" && e.ok,
+      };
     });
     res.json({ success: true, items, gate_mode: gateMode(db) });
   } catch (e) {
@@ -149,22 +167,56 @@ router.post("/substitutes/:id/approve", authenticateToken, requireAdmin, (req, r
 
     const r = loadRequest(db, req.params.id);
     if (!r) return res.status(404).json({ success: false, error: "找不到代堂申請" });
-    if (r.status !== "pending") return res.status(409).json({ success: false, error: "此申請已處理（" + r.status + "）" });
+    if (r.status === "pending") {
+      return res.status(409).json({
+        success: false,
+        code: "TARGET_NOT_RESPONDED",
+        error: "目標教練尚未接受邀請，未能核准（舊 pending 申請請先由代堂教練接受）。",
+      });
+    }
+    if (r.status !== "accepted") return res.status(409).json({ success: false, error: "此申請已處理（" + r.status + "）" });
+    if (r.expires_at && new Date(String(r.expires_at).replace(" ", "T") + "Z").getTime() <= Date.now()) {
+      substitution.expireDue(db);
+      return res.status(409).json({ success: false, error: "此邀請已過期，不可核准" });
+    }
 
     const e = checkEligibility(db, r.target_coach_id, r.class_id);
     if (!e.ok) return res.status(409).json({ success: false, error: e.blockers.join("；"), blockers: e.blockers });
+    const conflict = substitution.findConflict(db, r.target_coach_id, r.session_id, r.start_time, r.end_time);
+    if (conflict) {
+      return res.status(409).json({
+        success: false,
+        code: "COACH_CONFLICT",
+        error: `代堂教練同時段已有班：${conflict.title || conflict.id}`,
+      });
+    }
+    if (r.coach_override_id && String(r.coach_override_id) !== String(r.target_coach_id)) {
+      return res.status(409).json({ success: false, error: "此班次已由其他教練接手" });
+    }
 
+    const superseded = [];
     const tx = db.transaction(() => {
       const upd = db
-        .prepare("UPDATE class_schedules SET coach_override_id=? WHERE id=?")
-        .run(r.target_coach_id, r.session_id);
+        .prepare("UPDATE class_schedules SET coach_override_id=? WHERE id=? AND (coach_override_id IS NULL OR coach_override_id=?)")
+        .run(r.target_coach_id, r.session_id, r.target_coach_id);
       if (!upd.changes) throw new Error("班次更新失敗");
       const st = db
         .prepare(
-          "UPDATE coach_substitution_requests SET status='approved', reviewed_at=datetime('now'), reviewed_by=?, review_note=? WHERE id=? AND status='pending'",
+          "UPDATE coach_substitution_requests SET status='approved', reviewed_at=datetime('now'), reviewed_by=?, review_note=? WHERE id=? AND status='accepted'",
         )
         .run(req.user.id, String((req.body && req.body.note) || "").slice(0, 300), r.id);
       if (!st.changes) throw new Error("申請狀態已被其他人更新");
+      const others = db
+        .prepare(
+          "SELECT id, from_coach_id, target_coach_id FROM coach_substitution_requests WHERE session_id=? AND id<>? AND status IN ('pending','accepted')",
+        )
+        .all(r.session_id, r.id);
+      const sup = db.prepare(
+        "UPDATE coach_substitution_requests SET status='superseded', superseded_by=? WHERE id=? AND status IN ('pending','accepted')",
+      );
+      for (const o of others) {
+        if (sup.run(r.id, o.id).changes) superseded.push(o);
+      }
     });
     tx();
 
@@ -204,6 +256,34 @@ router.post("/substitutes/:id/approve", authenticateToken, requireAdmin, (req, r
       );
     } catch (err) {}
 
+    for (const o of superseded) {
+      try {
+        audit({
+          actionType: "coach.substitute_superseded",
+          entityType: "class_schedule",
+          entityId: r.session_id,
+          userId: req.user.id,
+          oldValues: { request_id: o.id },
+          newValues: { status: "superseded", superseded_by: r.id },
+          description: `其他代課申請已被取代（${r.title}）`,
+        });
+      } catch (e2) {}
+      substitution.notify(
+        o.from_coach_id,
+        "coach.substitute_superseded",
+        "↩️ 代課申請已由其他人接手",
+        `${r.title} — 管理員已核准其他代課教練，你嘅申請自動結束。`,
+        "coach-schedule.html",
+      );
+      substitution.notify(
+        o.target_coach_id,
+        "coach.substitute_superseded",
+        "↩️ 代課邀請已結束",
+        `${r.title} — 此班次已由其他教練接手。`,
+        "coach-schedule.html",
+      );
+    }
+
     res.json({
       success: true,
       status: "approved",
@@ -228,10 +308,10 @@ router.post("/substitutes/:id/reject", authenticateToken, requireAdmin, (req, re
     if (reason.length < 2) return res.status(400).json({ success: false, error: "請填寫駁回原因（最少 2 字）" });
     const r = loadRequest(db, req.params.id);
     if (!r) return res.status(404).json({ success: false, error: "找不到代堂申請" });
-    if (r.status !== "pending") return res.status(409).json({ success: false, error: "此申請已處理（" + r.status + "）" });
+    if (!["pending", "accepted"].includes(r.status)) return res.status(409).json({ success: false, error: "此申請已處理（" + r.status + "）" });
 
     db.prepare(
-      "UPDATE coach_substitution_requests SET status='rejected', reviewed_at=datetime('now'), reviewed_by=?, review_note=? WHERE id=? AND status='pending'",
+      "UPDATE coach_substitution_requests SET status='rejected', reviewed_at=datetime('now'), reviewed_by=?, review_note=? WHERE id=? AND status IN ('pending','accepted')",
     ).run(req.user.id, reason.slice(0, 300), r.id);
 
     audit({
@@ -242,15 +322,20 @@ router.post("/substitutes/:id/reject", authenticateToken, requireAdmin, (req, re
       newValues: { request_id: r.id, reason },
       description: `駁回代堂（${r.title}）`,
     });
-    try {
-      dbNotification(
-        r.from_coach_id,
-        "coach.substitute_rejected",
-        "❌ 代堂申請被駁回",
-        `${r.title} — 原因：${reason}`,
-        { link: "coach-schedule.html" },
-      );
-    } catch (err) {}
+    substitution.notify(
+      r.from_coach_id,
+      "coach.substitute_rejected",
+      "❌ 代堂申請被駁回",
+      `${r.title} — 原因：${reason}`,
+      "coach-schedule.html",
+    );
+    substitution.notify(
+      r.target_coach_id,
+      "coach.substitute_rejected",
+      "❌ 代課邀請已取消",
+      `${r.title} — 管理員已駁回此代課申請。`,
+      "coach-schedule.html",
+    );
 
     res.json({ success: true, status: "rejected" });
   } catch (err) {

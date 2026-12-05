@@ -156,6 +156,12 @@
           <span class="pill p-new">去處理 ›</span>
         </a>
       </div>
+      <div class="glass" id="subNudge" hidden style="margin-top:10px;border-color:rgba(59,130,246,.45)">
+        <a class="row" href="coach-schedule.html" style="text-decoration:none;color:inherit">
+          <span><span class="t">🔁 代課邀請</span><span class="s" id="subNudgeText">有代課邀請等待回覆</span></span>
+          <span class="pill p-new">去處理 ›</span>
+        </a>
+      </div>
 
       <div class="qg">
         <a href="coach-schedule.html"><span>🗓️</span>我的更表</a>
@@ -388,6 +394,7 @@
     async function loadAll(silent) {
       try {
         loadDecisionNudge();
+        loadSubNudge();
         const [er, rr, cr, sr] = await Promise.all([
           api.get("/coach/earnings"), api.get("/coach/my-rating"), api.get("/coach/my-classes"),
           api.get("/coach/sessions?filter=upcoming"),
@@ -425,6 +432,17 @@
         if (!box) return;
         box.hidden = n <= 0;
         if (n > 0) $("decisionNudgeText").textContent = n + " 班需要你決定（開課前 12 小時）";
+      } catch (e) {}
+    }
+
+    async function loadSubNudge() {
+      try {
+        const r = await api.get("/coach/substitutions");
+        const n = r.ok ? (r.data.incoming || []).filter((x) => x.status === "pending").length : 0;
+        const box = $("subNudge");
+        if (!box) return;
+        box.hidden = n <= 0;
+        if (n > 0) $("subNudgeText").textContent = n + " 個代課邀請等待你回覆";
       } catch (e) {}
     }
 

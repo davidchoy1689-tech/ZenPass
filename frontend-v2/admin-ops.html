@@ -363,6 +363,13 @@
         <div class="card"><div class="body">
           <b>🔁 代堂審批</b>
           <div class="muted" style="font-size:12px;margin:6px 0 10px">核准前會檢查代堂教練資質、保險／牌照有效期及場地 PLI；核准後該堂導師即時轉換，原教練不再計入該堂收入。</div>
+          <select id="subFilter" class="fld" style="min-height:44px;font-size:13px;max-width:220px;margin-bottom:10px">
+            <option value="">待回覆＋已接受</option>
+            <option value="accepted">已接受（可核准）</option>
+            <option value="pending">等待代堂回覆</option>
+            <option value="expired">已過期</option>
+            <option value="all">全部狀態</option>
+          </select>
           <div id="subList"><div class="muted" style="font-size:13px">載入中…</div></div>
           <button class="btn btn-secondary btn-block" id="subReload" style="margin-top:10px">🔄 重新整理</button>
         </div></div>
@@ -472,6 +479,7 @@
       $("ppoReload").onclick = () => loadPassOrders();
       $("pxeReload").onclick = () => loadExpiredPasses();
       $("subReload").onclick = () => loadSubs();
+      $("subFilter").onchange = () => loadSubs();
       $("lifeSave").onclick = saveLifecycle;
       $("lifeRun").onclick = runFinalize;
 
@@ -535,7 +543,8 @@
       async function loadSubs() {
         const box = $("subList");
         box.innerHTML = '<div class="muted" style="font-size:13px">載入中…</div>';
-        const r = await api.get("/admin/substitutes/pending").catch(() => null);
+        const sf = ($("subFilter") || {}).value || "";
+        const r = await api.get("/admin/substitutes/pending" + (sf ? "?status=" + encodeURIComponent(sf === "all" ? "all" : sf) : "")).catch(() => null);
         if (!r || !r.ok) {
           box.innerHTML = `<div class="muted" style="font-size:13px">${esc((r && r.data && r.data.error) || "讀取失敗")}</div>`;
           return;
@@ -549,12 +558,17 @@
           const d = new Date(String(t || "").replace(" ", "T"));
           return isNaN(d) ? String(t || "") : d.toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
         };
+        const SL = { pending: "🟡 等待代堂回覆", accepted: "🟢 已接受（待核准）", declined: "🔴 已拒絕", withdrawn: "⚪ 已撤回", expired: "⚪ 已過期", approved: "✅ 已核准", rejected: "❌ 已駁回", superseded: "⚪ 已由他人接手" };
         box.innerHTML = items.map((it) => `
           <div class="card" style="margin-bottom:10px" data-req="${esc(it.id)}">
             <div class="body">
-              <div style="font-weight:800;font-size:13.5px">${esc(it.title || "")}</div>
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+                <div style="font-weight:800;font-size:13.5px">${esc(it.title || "")}</div>
+                <span class="pill" style="font-size:12px;white-space:nowrap">${SL[it.status] || esc(it.status)}</span>
+              </div>
               <div class="muted" style="font-size:12px;margin:4px 0">${esc(fmt(it.start_time))} · ${esc(it.venue_name || "—")}</div>
               <div style="font-size:12.5px">原教練 <b>${esc(it.from_name || "—")}</b> → 代堂 <b>${esc(it.target_name || "—")}</b></div>
+              <div class="muted" style="font-size:12px;margin-top:3px">${it.status === "pending" || it.status === "accepted" ? "剩餘 " + (it.minutes_left == null ? "—" : it.minutes_left + " 分鐘") : "已結束"}</div>
               ${it.reason ? `<div class="muted" style="font-size:12px;margin-top:4px">原因：${esc(it.reason)}</div>` : ""}
               ${(it.blockers || []).map((b) => `<div style="background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700;margin-top:6px">⛔ ${esc(b)}</div>`).join("")}
               ${(it.warnings || []).map((b) => {
@@ -563,8 +577,12 @@
                 return `<div style="background:${bg};border:1px solid ${br};color:${fg};border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px">⚠️ ${esc(b)}</div>`;
               }).join("")}
               <div style="display:flex;gap:8px;margin-top:10px">
-                <button class="btn btn-primary" data-ok="${esc(it.id)}" style="flex:1" ${it.eligible ? "" : "disabled"}>✅ 核准代堂</button>
-                <button class="btn btn-secondary" data-no="${esc(it.id)}" style="flex:1">❌ 駁回</button>
+                ${it.status === "accepted"
+                  ? `<button class="btn btn-primary" data-ok="${esc(it.id)}" style="flex:1" ${it.eligible ? "" : "disabled"}>✅ 核准代堂</button>`
+                  : it.status === "pending"
+                    ? '<div class="muted" style="flex:1;font-size:13px;display:flex;align-items:center">等待代堂教練接受後才可核准</div>'
+                    : ""}
+                ${["pending", "accepted"].includes(it.status) ? `<button class="btn btn-secondary" data-no="${esc(it.id)}" style="flex:1">❌ 駁回</button>` : ""}
               </div>
             </div>
           </div>`).join("");

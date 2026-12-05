@@ -54,7 +54,7 @@ const call = (h, { body = {}, user = null, params = {}, query = {} }) => new Pro
   ok(dec.next_payout_date === "2027-01-07", "跨年 2026-12 → 2027-01-07", dec.next_payout_date);
 
   console.log("🧪 2. 代堂申請（pending，未改導師）");
-  db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,reason,status) VALUES ('r1','s1','ca','cb','身體不適','pending')").run();
+  db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,reason,status) VALUES ('r1','s1','ca','cb','身體不適','accepted')").run();
   const s0 = db.prepare("SELECT coach_override_id FROM class_schedules WHERE id='s1'").get();
   ok(!s0.coach_override_id, "申請階段導師維持原教練");
 
@@ -101,7 +101,7 @@ const call = (h, { body = {}, user = null, params = {}, query = {} }) => new Pro
   console.log("🧪 7. 合規阻擋（保險過期）");
   db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status) VALUES ('s3','cl1','2026-12-28 02:00:00','2026-12-28 03:30:00',10,0,'available')").run();
   db.prepare("INSERT INTO coach_credentials (id,user_id,license_type,license_expiry,insurance_expiry_date,status) VALUES ('cc2','cb','一級教練','2027-12-31','2024-01-01','verified')").run();
-  db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,reason,status) VALUES ('r2','s3','ca','cb','旅行','pending')").run();
+  db.prepare("INSERT INTO coach_substitution_requests (id,session_id,from_coach_id,target_coach_id,reason,status) VALUES ('r2','s3','ca','cb','旅行','accepted')").run();
   const bad2 = await call(approve, { user: { id: "admin1", role: "platform_manager" }, params: { id: "r2" } });
   ok(bad2.statusCode === 409 && /保險已過期/.test(bad2.body.error), "保險過期 → 409", bad2.body.error);
   const s3 = db.prepare("SELECT coach_override_id FROM class_schedules WHERE id='s3'").get();
