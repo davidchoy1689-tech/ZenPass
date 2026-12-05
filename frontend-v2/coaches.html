@@ -53,7 +53,7 @@
   <div class="topbar" data-zp-topbar data-title="星級教練" data-zp-back="explore.html"></div>
   <div class="wrap">
     <div class="zp-filters">
-      <input id="q" class="zp-q" type="search" placeholder="搜尋教練、專長或地區" autocomplete="off" />
+      <input id="q" class="zp-q" type="search" placeholder="搜尋教練姓名、專長或地區" aria-label="搜尋教練姓名、專長或地區" autocomplete="off" />
       <div class="zp-row">
         <div class="zp-chips" id="chips"></div>
         <select id="district" class="zp-sel" aria-label="地區"><option value="">全港</option></select>
@@ -127,12 +127,21 @@
         </a>`;
       }
 
+      // 搜尋比對：去掉空白（中文名／英文名有空格都可比對），涵蓋姓名、專長、地區、頭銜、語言、簡介
+      const norm = (s) => String(s || "").toLowerCase().replace(/[\s\u3000]+/g, "");
       function match(c) {
         if (state.sport && !(c.specialties || []).includes(state.sport)) return false;
         if (state.district && !(c.districts || []).includes(state.district)) return false;
         if (!state.q) return true;
-        const hay = [c.name, c.bio, ...(c.specialties || []), ...(c.districts || [])].join(" ").toLowerCase();
-        return hay.includes(state.q);
+        const hay = norm([
+          c.name,
+          c.coach_headline,
+          c.bio,
+          c.coach_languages,
+          ...(c.specialties || []),
+          ...(c.districts || []),
+        ].join(" "));
+        return hay.includes(norm(state.q));
       }
 
       function render() {
@@ -142,11 +151,22 @@
           : "";
         listEl.innerHTML = list.length
           ? list.map(card).join("")
-          : `<div class="body muted center" style="padding:28px 12px">暫時冇符合條件嘅教練，試下清除篩選。</div>`;
+          : `<div class="body muted center" style="padding:24px 12px">暫時冇符合條件嘅教練，試下清除篩選。<br><button class="zp-chip" id="resetFilters" type="button" style="margin-top:12px">清除篩選</button></div>`;
       }
 
-      qEl.addEventListener("input", () => { state.q = qEl.value.trim().toLowerCase(); render(); });
+      qEl.addEventListener("input", () => { state.q = qEl.value.trim(); render(); });
       selEl.addEventListener("change", () => { state.district = selEl.value; render(); });
+      function resetFilters() {
+        state.q = ""; state.sport = ""; state.district = "";
+        qEl.value = ""; selEl.value = "";
+        [...chipsEl.children].forEach((b) => b.classList.toggle("on", !b.dataset.sport));
+        render();
+        qEl.focus();
+      }
+      listEl.addEventListener("click", (e) => {
+        if (e.target.closest("#resetFilters")) resetFilters();
+      });
+
       chipsEl.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-sport]");
         if (!btn) return;
