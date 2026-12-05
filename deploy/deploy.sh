@@ -43,8 +43,14 @@ fi
 
 # Health check
 echo "🏥 Running health check..."
-sleep 2
-HEALTH=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/health)
+# PM2 restart 會先殺舊 process；新 process 完成 migration 前可能未監聽。
+# 用 retry 等真正新 process ready，避免誤判失敗而 rollback。
+HEALTH=000
+for i in $(seq 1 30); do
+  HEALTH=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/api/health)
+  [ "$HEALTH" = "200" ] && break
+  sleep 1
+done
 if [ "$HEALTH" != "200" ]; then
   echo "❌ 健康檢查失敗（HTTP $HEALTH）"
   exit 1
