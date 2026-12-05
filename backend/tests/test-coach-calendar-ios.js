@@ -142,6 +142,13 @@ ok(/\$\{Number\(d\.total_attended_students\) \|\| 0\}/.test(earn), "服務學員
 ok(/total_sessions: N\(src\.total_sessions\)/.test(earn) && /const N = \(v\) =>/.test(earn), "收入月結載入時正規化所有數字（預設 0）");
 ok(/class="cs-s">' \+ cnt \+ " 堂</.test(cal), "日曆收入摘要顯示堂數（0 堂都會顯示）");
 
+console.log("\n🧪 16. 更表控件尺寸");
+ok(/\.cal-seg button\{[^}]*min-height:44px/.test(css), "月／週／日 ≥44px");
+ok(/\.cal-today-btn\{[^}]*min-height:44px/.test(css) && /\.cal-today-btn\{[^}]*font-size:13px/.test(css), "今日 ≥44px／13px");
+ok(/\.cal-nav\{[^}]*width:44px;height:44px/.test(css), "前後月 44×44");
+ok(/\.cal-dow\{[^}]*font-size:13px/.test(css), "星期標籤 ≥13px");
+ok(/coach-calendar\.css\?v=8/.test(sched) && /coach-calendar\.css\?v=8/.test(dash), "日曆 CSS v8");
+
 console.log("\n🧪 15. 開通進度 C1–C5 CTA");
 ok(/\.ob-go\{[^}]*min-height:44px/.test(dash), "每步 CTA ≥44px");
 ok(/\.ob-next\{[^}]*min-height:52px/.test(dash), "下一步主按鈕 ≥44px（52px）");

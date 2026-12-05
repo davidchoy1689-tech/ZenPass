@@ -22,12 +22,13 @@
 }
 .cal-seg button{
   flex:1;border:0;background:transparent;font:inherit;font-size:13.5px;font-weight:800;
-  color:#475569;padding:7px 0;border-radius:9px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;
+  color:#475569;padding:10px 0;min-height:44px;border-radius:9px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s;
 }
 .cal-seg button.on{background:#fff;color:var(--cal-ink);box-shadow:0 1px 4px rgba(15,23,42,.14)}
 .cal-today-btn{
   border:0;background:var(--cal-brand-soft);color:var(--cal-brand);font:inherit;font-weight:900;
-  font-size:12.5px;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;flex:0 0 auto;
+  font-size:13px;padding:0 14px;min-height:44px;border-radius:999px;cursor:pointer;white-space:nowrap;flex:0 0 auto;
+  display:inline-flex;align-items:center;justify-content:center;
 }
 .cal-today-btn:active{transform:scale(.96)}
 
@@ -41,7 +42,7 @@
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .cal-nav{
-  width:40px;height:38px;flex:0 0 auto;border-radius:12px;border:1px solid var(--cal-line);
+  width:44px;height:44px;flex:0 0 auto;border-radius:12px;border:1px solid var(--cal-line);
   background:#fff;font-size:19px;font-weight:800;color:var(--cal-ink);cursor:pointer;
   display:grid;place-items:center;transition:transform .12s;
 }
@@ -49,7 +50,7 @@
 
 /* ── 月檢視 ─────────────────────────────────────── */
 .cal-dows{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:8px 8px 0}
-.cal-dow{text-align:center;font-size:11.5px;font-weight:900;color:var(--cal-muted);padding:6px 0;letter-spacing:.04em}
+.cal-dow{text-align:center;font-size:13px;font-weight:900;color:var(--cal-muted);padding:6px 0;letter-spacing:.02em}
 .cal-dow.sun{color:#ff3b30}
 .cal-dow.sat{color:#007aff}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:6px 8px 12px}
@@ -70,7 +71,7 @@
 @media(min-width:768px){.cal-daynum{font-size:15.5px}}
 .cal-cell.sun .cal-daynum{color:#ff3b30}
 .cal-cell.sat .cal-daynum{color:#007aff}
-.cal-cell.today .cal-daynum{color:#fff;background:var(--cal-brand);width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-size:12.5px}
+.cal-cell.today .cal-daynum{color:#fff;background:var(--cal-brand);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px}
 .cal-dots{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:auto;min-height:10px}
 .cal-dot{width:6.5px;height:6.5px;border-radius:50%;background:var(--cal-brand)}
 .cal-dot.c-ok{background:#059669}
@@ -88,7 +89,7 @@
 .cal-chip.c-cancel{background:#f4f4f5;color:#71717a;border-left-color:#a1a1aa;text-decoration:line-through}
 .cal-chip.c-lock{background:#eef2ff;color:#4338ca;border-left-color:#6366f1}
 @media(min-width:768px){.cal-chip{display:block;text-align:left;width:100%}.cal-dots{display:none}}
-.cal-legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:var(--cal-muted);padding:0 0 10px}
+.cal-legend{display:flex;gap:12px;justify-content:center;font-size:13px;color:var(--cal-muted);padding:0 0 10px;flex-wrap:wrap}
 .cal-legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
 
 /* ── 當日面板（月檢視）────────────────────────────── */
