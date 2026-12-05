@@ -1632,6 +1632,35 @@ function buildMonthlyBreakdown(db, coachId, month) {
     productCommissionCount = Number(pc.n) || 0;
     totalCents += productCommissionCents;
   } catch (e) {}
+
+  // 📅 未上堂預計：只計「未來、已付款」booking，用同一套教練估算公式（不寫帳）
+  let upcomingEstimateCents = 0;
+  let upcomingStudents = 0;
+  let upcomingSessions = 0;
+  try {
+    const toMs = (t) => {
+      const s = String(t || "");
+      const iso = s.includes("T") ? s : s.replace(" ", "T") + "Z";
+      const ms = new Date(iso).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+    const nowMs = Date.now();
+    const futureIds = scheds.filter((s) => toMs(s.start_time) > nowMs).map((s) => s.id);
+    if (futureIds.length) {
+      const est = require("../services/coach-estimate").estimateForSchedules(db, futureIds, coachId, {
+        paidOnly: true,
+      });
+      Object.keys(est).forEach((sid) => {
+        const v = est[sid];
+        if (!v || !v.seats) return;
+        upcomingSessions += 1;
+        upcomingStudents += Number(v.seats) || 0;
+        upcomingEstimateCents += Number(v.est_net_cents) || 0;
+      });
+    }
+  } catch (e) {
+    console.error("[EARNINGS] upcoming estimate:", e.message);
+  }
   const offsetCents = Math.max(0, cashCollectedCents - cashWalkinCents);
   const netPayoutCents = totalCents - offsetCents;
   paidCents = Math.min(paidCents, totalCents);
@@ -1700,6 +1729,10 @@ function buildMonthlyBreakdown(db, coachId, month) {
     payout_rule: require("../services/payout-calendar").RULE_TEXT,
     pending_payout: (totalCents - paidCents) / 100,
     paid_payout: paidCents / 100,
+    upcoming_estimate_cents: upcomingEstimateCents,
+    upcoming_estimate: upcomingEstimateCents / 100,
+    upcoming_students: upcomingStudents,
+    upcoming_sessions: upcomingSessions,
     commission_rate: rate,
     sessions_breakdown: rows,
   };

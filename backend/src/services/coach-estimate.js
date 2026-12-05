@@ -26,10 +26,12 @@ function toCents(v) {
  * @param {object} db better-sqlite3
  * @param {string[]} scheduleIds
  * @param {string} coachId 實際授課教練（cs.coach_override_id || c.coach_id）
+ * @param {{paidOnly?:boolean}} [opts] paidOnly：只計已付款 booking（用於「未上堂預計」）
  * @returns {Object<string,{seats:number,est_gross:number,est_net:number,est_gross_cents:number,est_net_cents:number}>}
  */
-function estimateForSchedules(db, scheduleIds, coachId) {
+function estimateForSchedules(db, scheduleIds, coachId, opts) {
   const out = {};
+  const paidOnly = !!(opts && opts.paidOnly);
   const ids = (scheduleIds || []).filter(Boolean).map(String);
   if (!ids.length) return out;
 
@@ -59,7 +61,8 @@ function estimateForSchedules(db, scheduleIds, coachId) {
          JOIN classes c ON c.id = s.class_id
          ${hasAff ? "LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status='active'" : ""}
         WHERE b.schedule_id IN (${placeholders})
-          AND b.status IN ('confirmed','attended','no_show')`,
+          AND b.status IN ('confirmed','attended','no_show')
+          ${paidOnly ? "AND b.payment_status='paid'" : ""}`,
     )
     .all(...ids);
 

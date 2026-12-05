@@ -191,6 +191,9 @@
       fps_count: N(src.fps_count),
       own_student_count: N(src.own_student_count),
       affiliate_students_count: N(src.affiliate_students_count),
+      upcoming_estimate: N(src.upcoming_estimate),
+      upcoming_students: N(src.upcoming_students),
+      upcoming_sessions: N(src.upcoming_sessions),
       sessions_breakdown: (src.sessions_breakdown || []).map((x) => Object.assign({}, x, {
         attended_count: N(x.attended_count),
         own_student_count: N(x.own_student_count),
@@ -346,17 +349,17 @@
     const d = DATA;
     $("monthLabel").textContent = d.month + " 班次明細 · " + (d.payout_rule || "每月 7 號 FPS 出糧");
     $("kpis").innerHTML = `
-      <div class="kpi hero"><div class="k">本月總預計發放</div><div class="v">${hkd(d.total_earned)}</div><div class="s">80% 底薪 + 20% 自有補足 · 以出席人次計</div></div>
-      <div class="kpi"><div class="k">💡 預計 FPS 自動入數</div><div class="v" style="color:#0F766E">${hkd(d.net_payout)}</div><div class="s">現場現金已由教練直接收取，平台唔再出糧 · 現金 ${Number(d.cash_count) || 0} 筆 / FPS ${Number(d.fps_count) || 0} 筆</div></div>
+      <div class="kpi hero"><div class="k">✅ 已結算（已出帳）</div><div class="v">${hkd(d.paid_payout)}</div><div class="s">已出席、平台已發放 · 本月已賺 ${hkd(d.total_earned)}</div></div>
+      <div class="kpi"><div class="k">🟡 待結算（已出席）</div><div class="v">${hkd(Math.max(0, d.total_earned - d.paid_payout))}</div><div class="s">下次發放日 ${esc(d.next_payout_label || "—")} · 淨出帳 ${hkd(d.net_payout)}</div></div>
+      <div class="kpi"><div class="k">📅 預計（未上堂）</div><div class="v">${hkd(d.upcoming_estimate)}</div><div class="s">${Number(d.upcoming_sessions) || 0} 堂 · ${Number(d.upcoming_students) || 0} 人次 · 只作參考，未計入總結算</div></div>
       <div class="kpi"><div class="k">💵 現場實收（教練已袋）</div><div class="v" style="color:#B45309">${hkd(d.cash_collected)}</div><div class="s">現金由教練直接收取（只作紀錄，不計平台出糧）</div></div>
       <div class="kpi"><div class="k">⏱️ 執教課堂數</div><div class="v">${Number(d.total_sessions) || 0}</div><div class="s">${Number(d.total_hours) || 0} 小時 · 有出席紀錄嘅班次</div></div>
       <div class="kpi"><div class="k">👥 服務學員人次</div><div class="v">${Number(d.total_attended_students) || 0}</div><div class="s">其中 👑 自有 ${Number(d.own_student_count) || 0} 人次</div></div>
-      <div class="kpi"><div class="k">🟢 下次發放日</div><div class="v" style="font-size:15px;line-height:1.35;word-break:break-word">${esc(d.next_payout_label || "—")}</div><div class="s">待出帳 ${hkd(d.pending_payout)} · 已出帳 ${hkd(d.paid_payout)}</div></div>
       <div class="kpi hero gold"><div class="k"><span class="sub-tag">終身鎖定</span>💎 跨界被動分佣 (5%)</div><div class="v">${hkd(d.affiliate_passive)}</div><div class="s">來自 ${Number(d.affiliate_students_count) || 0} 位已鎖定學員跨班消費 · 平台提撥零扣減</div></div>
     `;
     const rows = (d.sessions_breakdown || []).filter((x) => x.attended_count > 0);
     const aff = d.affiliate_recent || [];
-    if (!rows.length && !aff.length) { $("rows").innerHTML = '<div class="e-empty">本月暫時未有出席紀錄</div>'; return; }
+    if (!rows.length && !aff.length) { $("rows").innerHTML = '<div class="e-empty">本月暫時未有出席紀錄' + (d.upcoming_estimate > 0 ? '（未上堂預計見上方）' : '') + '</div>'; return; }
     $("rows").innerHTML = rows.map((r) => `
       <div class="e-row">
         <div class="top"><div><div class="t">${esc(r.course_title)}</div>
