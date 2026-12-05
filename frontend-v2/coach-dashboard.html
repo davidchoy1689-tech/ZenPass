@@ -896,7 +896,7 @@ ${stamp}
         ["🗓️ 本月已開堂數", thisMonth.length + " 堂"],
         ["👥 本月學員人次", people + " 人"],
         ["💰 本月預估結算", hkd(monthly)],
-        ["⭐ 學員評分", rating.count ? Number(rating.score).toFixed(2) : "—"],
+        ["⭐ 學員評分", Number(rating.count || 0) >= 10 ? Number(rating.score).toFixed(2) : "新教練"],
       ].map(([l, v]) => `<div class="metric"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
       const tags = [...new Set(MY_CLASSES.map((c) => c.category).filter(Boolean))].slice(0, 4);

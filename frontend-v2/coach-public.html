@@ -207,7 +207,8 @@
             return "<details><summary>" + esc(f.q) + "</summary><p>" + esc(f.a) + "</p></details>";
           }).join("");
 
-          var ratingTxt = t.rating.count ? t.rating.avg + "★" : "—";
+          var ratingVisible = Number(t.rating.count || 0) >= 10;
+          var ratingTxt = ratingVisible ? t.rating.avg + "★" : "—";
           root.innerHTML =
             '<div class="card cp-hero">' +
               '<div class="cp-id"><div class="cp-avi">' + avi + "</div><div>" +
@@ -221,7 +222,7 @@
                 '<div class="cp-stat"><b>' + t.verified_teaching_hours + "</b><span>認證授課小時</span></div>" +
                 '<div class="cp-stat"><b>' + t.certificates_issued + "</b><span>簽發證書</span></div>" +
                 '<div class="cp-stat"><b>' + t.students_taught + "</b><span>學員人數</span></div>" +
-                '<div class="cp-stat"><b>' + ratingTxt + "</b><span>" + (t.rating.count ? t.rating.count + " 則評價" : "未有評價") + "</span></div>" +
+                '<div class="cp-stat"><b>' + ratingTxt + "</b><span>" + (ratingVisible ? t.rating.count + " 則評價" : "新教練 · 暫未有足夠評價") + "</span></div>" +
               "</div>" +
             "</div>" +
             (chips ? '<div class="cp-sec"><h2>專長與服務</h2><div class="cp-chips">' + chips + "</div></div>" : "") +
