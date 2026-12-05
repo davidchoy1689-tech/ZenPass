@@ -56,6 +56,12 @@
     .mchip.price{background:#ECFDF5;border-color:#A7F3D0;color:#047857}
     .mchip.venue{background:#EFF6FF;border-color:#BFDBFE;color:#1D4ED8;max-width:100%;overflow:hidden;text-overflow:ellipsis}
     .cls-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .cls-more-wrap{margin-left:auto;position:relative}
+    .cls-more{width:44px;min-width:44px;padding:0!important;font-size:18px;font-weight:900}
+    .cls-menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-shadow:0 10px 24px rgba(15,23,42,.14);padding:4px;min-width:150px;z-index:30}
+    .cls-menu[hidden]{display:none}
+    .cls-menu-item{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:800;color:#0F172A;text-decoration:none;white-space:nowrap}
+    .cls-menu-item:hover{background:#F8FAFC}
 
     .sess-row{display:flex;gap:10px;align-items:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:13px;padding:9px 10px;margin-bottom:8px}
     .sess-date{flex:0 0 auto;width:52px;text-align:center;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:5px 0}
@@ -325,6 +331,10 @@
       $("addSlot").onclick = () => { if ($("slots").children.length < 8) addSlot(); };
       $("createBtn").onclick = createClass;
       if (window.zpRequirePartnerAgreement) zpRequirePartnerAgreement(() => location.reload());
+      document.addEventListener("click", () => {
+        document.querySelectorAll(".cls-menu").forEach((m) => (m.hidden = true));
+        document.querySelectorAll(".cls-more").forEach((b) => b.setAttribute("aria-expanded", "false"));
+      });
       loadClasses();
     })();
 
@@ -424,18 +434,32 @@
             <span class="mchip venue">📍 ${esc(c.venue_name || "場地待定")}${c.district ? " · " + esc(c.district) : ""}</span>
           </div>
           <div class="cls-actions">
-            <button class="btn btn-secondary" style="min-height:40px;padding:0 14px;font-size:13px" data-sess="${esc(c.id)}">📅 時段管理</button>
-            <a class="btn btn-secondary" style="min-height:40px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;text-decoration:none" href="detail.html?id=${encodeURIComponent(c.id)}">👁 預覽</a>
+            <button class="btn btn-secondary" style="min-height:44px;padding:0 14px;font-size:13px" data-sess="${esc(c.id)}">📅 管理時段</button>
+            <div class="cls-more-wrap">
+              <button class="btn btn-secondary cls-more" type="button" data-more="${esc(c.id)}" aria-label="更多操作" aria-haspopup="true" aria-expanded="false">⋯</button>
+              <div class="cls-menu" id="more-${esc(c.id)}" hidden>
+                <a class="cls-menu-item" href="detail.html?id=${encodeURIComponent(c.id)}">👁 預覽</a>
+              </div>
+            </div>
           </div>
           <div id="sess-${esc(c.id)}" style="margin-top:10px"></div>
         </div></div>`;
       }).join("");
       box.querySelectorAll("[data-sess]").forEach((b) => (b.onclick = () => toggleSessions(b.dataset.sess, b)));
+      box.querySelectorAll("[data-more]").forEach((b) => (b.onclick = (e) => {
+        e.stopPropagation();
+        const menu = $("more-" + b.dataset.more);
+        const willOpen = menu.hidden;
+        box.querySelectorAll(".cls-menu").forEach((m) => (m.hidden = true));
+        box.querySelectorAll(".cls-more").forEach((x) => x.setAttribute("aria-expanded", "false"));
+        menu.hidden = !willOpen;
+        b.setAttribute("aria-expanded", String(willOpen));
+      }));
     }
 
     async function toggleSessions(id, btn) {
       const box = $("sess-" + id);
-      if (box.dataset.on === "1") { box.innerHTML = ""; box.dataset.on = "0"; btn.textContent = "📅 時段管理"; return; }
+      if (box.dataset.on === "1") { box.innerHTML = ""; box.dataset.on = "0"; btn.textContent = "📅 管理時段"; return; }
       box.dataset.on = "1"; btn.textContent = "▲ 收起時段";
       box.innerHTML = '<div class="muted2">載入中…</div>';
       const r = await api.get("/coach/classes/" + encodeURIComponent(id) + "/sessions");
