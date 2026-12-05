@@ -142,5 +142,12 @@ ok(/\$\{Number\(d\.total_attended_students\) \|\| 0\}/.test(earn), "服務學員
 ok(/total_sessions: N\(src\.total_sessions\)/.test(earn) && /const N = \(v\) =>/.test(earn), "收入月結載入時正規化所有數字（預設 0）");
 ok(/class="cs-s">' \+ cnt \+ " 堂</.test(cal), "日曆收入摘要顯示堂數（0 堂都會顯示）");
 
+console.log("\n🧪 15. 開通進度 C1–C5 CTA");
+ok(/\.ob-go\{[^}]*min-height:44px/.test(dash), "每步 CTA ≥44px");
+ok(/\.ob-next\{[^}]*min-height:52px/.test(dash), "下一步主按鈕 ≥44px（52px）");
+ok(/const next = d\.steps\.find\(\(st\) => !st\.done && st\.cta\)/.test(dash), "下一步＝第一個未完成而有 CTA 的步驟");
+ok(dash.includes("下一步：") && dash.includes('class="ob-next"'), "有單一「下一步」主按鈕");
+ok((dash.match(/class="ob-next"/g) || []).length === 1, "主按鈕只有一個");
+
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed\n`);
 process.exit(bad === 0 ? 0 : 1);
