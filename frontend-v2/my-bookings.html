@@ -127,6 +127,9 @@
     .bk2-search input{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--border);border-radius:12px;padding:0 12px 0 38px;font:inherit;font-size:14px;background:var(--surface);color:var(--text)}
     .bk2-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.55;pointer-events:none}
     .bk2-filter{min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:13.5px;padding:0 10px;max-width:44%}
+    .bk2-nudge{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fffbeb;border:1.5px solid #fde68a;color:#92400e;border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:13.5px;font-weight:700;line-height:1.45}
+    .bk2-nudge[hidden]{display:none}
+    .bk2-nudge button{min-height:44px;flex:0 0 auto;border:0;border-radius:10px;background:#b45309;color:#fff;font:inherit;font-size:13px;font-weight:800;padding:0 12px;cursor:pointer}
     .bk2-group{margin:14px 0 8px;font-size:13.5px;font-weight:900;color:var(--text-muted);letter-spacing:.03em}
     .bk2-list{display:grid;gap:12px}
     @media (min-width:1024px){.bk2-list{grid-template-columns:1fr 1fr;align-items:start}}
@@ -207,9 +210,11 @@
         <option value="">全部狀態</option>
         <option value="pending_payment">待付款</option>
         <option value="review">待核實</option>
+        <option value="pending_review">⭐ 待評價</option>
         <option value="confirmed">已確認</option>
       </select>
     </div>
+    <div id="reviewNudge" class="bk2-nudge" hidden></div>
     <div id="panels"><div class="bk2-list"><div class="bk2-skel"></div><div class="bk2-skel"></div></div></div>
     <div id="loadMoreWrap" hidden><button class="btn btn-secondary bk2-load" id="loadMore" type="button">載入更多預約</button></div>
   </div>
@@ -564,6 +569,7 @@
       };
       // 分頁顯示數目：避免客人只睇「即將」以為預約消失
       const LABEL = { upcoming: "即將", past: "已完成", cancelled: "已取消" };
+      const pendingReview = (groups.past || []).filter((b) => !Number(b.reviewed_student)).length;
       document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
         const k = btn.dataset.tab;
         const n = (groups[k] || []).length;
@@ -571,6 +577,15 @@
         btn.setAttribute("aria-selected", k === cur ? "true" : "false");
         btn.classList.toggle("on", k === cur);
       });
+      const prOpt = document.querySelector('#bkFilter option[value="pending_review"]');
+      if (prOpt) prOpt.textContent = "⭐ 待評價" + (pendingReview ? " (" + pendingReview + ")" : "");
+      const nudge = document.getElementById("reviewNudge");
+      if (nudge) {
+        nudge.hidden = pendingReview === 0;
+        if (pendingReview) {
+          nudge.innerHTML = "<span>⭐ 你有 <b>" + pendingReview + "</b> 堂已完成但未評價</span><button type=\"button\" id=\"goPendingReview\">去評價</button>";
+        }
+      }
       const q = String((document.getElementById("bkSearch") || {}).value || "").trim().toLowerCase();
       const f = String((document.getElementById("bkFilter") || {}).value || "");
       let arr = (groups[cur] || []).slice();
@@ -579,7 +594,7 @@
         const zt = hkDate(z.start_time) ? hkDate(z.start_time).getTime() : 0;
         return cur === "upcoming" ? at - zt : zt - at;
       });
-      if (f) arr = arr.filter((b) => f === "review" ? paymentSubmitted(b) : b.status === f);
+      if (f) arr = arr.filter((b) => f === "review" ? paymentSubmitted(b) : f === "pending_review" ? (b.status === "attended" && !Number(b.reviewed_student)) : b.status === f);
       if (q) {
         arr = arr.filter((b) => [b.title, b.venue_name, b.coach_name, b.student_name, b.booking_reference]
           .filter(Boolean).join(" ").toLowerCase().includes(q));
@@ -1083,7 +1098,19 @@
       searchTimer = setTimeout(() => render(), 160);
     });
     const filterEl = document.getElementById("bkFilter");
-    if (filterEl) filterEl.addEventListener("change", () => render());
+    if (filterEl) filterEl.addEventListener("change", () => {
+      if (filterEl.value === "pending_review") cur = "past";
+      render();
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#goPendingReview")) return;
+      cur = "past";
+      const f = document.getElementById("bkFilter");
+      if (f) f.value = "pending_review";
+      render(true);
+      const el = document.getElementById("panels");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
     const moreEl = document.getElementById("loadMore");
     if (moreEl) moreEl.addEventListener("click", () => { shown += 20; render(false); });
 
