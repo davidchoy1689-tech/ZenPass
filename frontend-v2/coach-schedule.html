@@ -191,7 +191,9 @@
 
   function remaining(exp) {
     if (!exp) return "24 小時";
-    const ms = new Date(String(exp).replace(" ", "T") + "Z").getTime() - Date.now();
+    const raw = String(exp);
+    const iso = /(?:Z|[+-]\d\d:\d\d)$/.test(raw) ? raw : raw.replace(" ", "T") + "Z";
+    const ms = new Date(iso).getTime() - Date.now();
     if (!(ms > 0)) return "已過期";
     const h = Math.floor(ms / 3600000), m = Math.round((ms % 3600000) / 60000);
     return h > 0 ? `${h} 小時 ${m} 分` : `${m} 分鐘`;
