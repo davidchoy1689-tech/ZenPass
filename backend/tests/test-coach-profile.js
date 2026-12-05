@@ -130,9 +130,9 @@ function call(handler, { params = {}, headers = {}, query = {} } = {}) {
   );
   certInsert.run("cert-2", "ZP-2", "bk-2", "stu-1", "cls-1", "陳大文", 99, "coach-a", 1);
 
-  db.prepare("INSERT INTO coach_ratings (id,coach_id,booking_id,user_id,rating,comment,created_at) VALUES (?,?,?,?,?,?,datetime('now'))").run(
-    "rt-1", "coach-a", "bk-1", "stu-1", 5, "教練好細心，膝頭痛都跟到。",
-  );
+  db.prepare(
+    "INSERT INTO mutual_reviews (id,target_type,target_id,rater_role,rater_id,context_type,context_id,rating,comment,visible_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,datetime('now','-1 day'),datetime('now','-2 day'))",
+  ).run("rt-1", "coach", "coach-a", "student", "stu-1", "booking", "bk-1", 5, "教練好細心，膝頭痛都跟到。");
 
   console.log("🧪 教練公開專頁 tests");
 
@@ -164,6 +164,7 @@ function call(handler, { params = {}, headers = {}, query = {} } = {}) {
   ok(p.trust.certified_hours === 3, "證書時數排除 revoked");
   ok(p.trust.students_taught === 1, "學員人數 DISTINCT");
   ok(p.trust.rating.count === 1 && p.trust.rating.avg === 5, "評分聚合正確");
+  ok(p.trust.rating.public_visible === false, "少於 10 則 → 唔公開數字");
   ok(p.upcoming.length === 1, "只回未來可預約班次");
   ok(p.upcoming[0].seats_left === 4, "剩餘名額 = 6-2");
   ok(p.upcoming[0].intensity_level === "moderate", "intensity 預設 moderate");
@@ -174,7 +175,7 @@ function call(handler, { params = {}, headers = {}, query = {} } = {}) {
   ok(p.positioning.districts[0].label === "觀塘", "地區用中文值");
 
   console.log("── 私隱 ──");
-  ok(p.reviews[0].user_label === "陳**", "學員姓名脫敏（中文）");
+  ok(p.reviews[0].user_label === "匿名學員", "公開評價匿名");
   ok(!JSON.stringify(p.reviews).includes("陳大文"), "評價無全名洩漏");
   ok(p.credentials.license_masked === "AB****89", "牌照遮罩 AB****89");
   ok(p.contact.whatsapp === "85291234567", "WhatsApp 補 852");

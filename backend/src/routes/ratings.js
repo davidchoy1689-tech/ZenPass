@@ -20,6 +20,13 @@ const router = express.Router();
 
 // ===== POST /api/ratings — 提交教練評分 =====
 router.post("/", authenticateToken, (req, res) => {
+  // 2026-12-05：單一評價來源 = mutual_reviews（課後評價）。舊 coach_ratings 停寫、保留歷史。
+  return res.status(410).json({
+    success: false,
+    code: "RATING_LEGACY_READONLY",
+    error: "舊評分功能已停用，請由「我的預約 → 評教練」提交評價。",
+  });
+
   try {
     const { booking_id, coach_id, rating, comment } = req.body;
 

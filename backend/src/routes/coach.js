@@ -162,7 +162,7 @@ router.get("/list", (req, res) => {
     const coaches = db.prepare(`
       SELECT u.id, u.name, u.coach_slug, u.avatar_url as avatar,
         u.coach_headline, u.coach_years, u.coach_languages,
-        COALESCE(cr.avg_rating, 0) as rating,
+        CASE WHEN COALESCE(cr.total_students,0) >= 10 THEN COALESCE(cr.avg_rating, 0) ELSE 0 END as rating,
         COALESCE(cr.total_students, 0) as students,
         (SELECT COUNT(*) FROM classes c WHERE c.coach_id = u.id AND c.status = 'active') as courses,
         COALESCE((SELECT ca.bio FROM coach_applications ca WHERE ca.user_id = u.id ORDER BY ca.created_at DESC LIMIT 1), '') as bio,
@@ -196,11 +196,12 @@ router.get("/list", (req, res) => {
       FROM users u
       LEFT JOIN (
         SELECT
-          cr.coach_id,
+          cr.target_id AS coach_id,
           ROUND(AVG(cr.rating), 1) as avg_rating,
-          COUNT(DISTINCT cr.user_id) as total_students
-        FROM coach_ratings cr
-        GROUP BY cr.coach_id
+          COUNT(*) as total_students
+        FROM mutual_reviews cr
+        WHERE cr.target_type = 'coach' AND cr.rater_role = 'student'
+        GROUP BY cr.target_id
       ) cr ON cr.coach_id = u.id
       WHERE u.is_coach = 1
         AND COALESCE(u.is_active, 1) = 1
@@ -208,7 +209,7 @@ router.get("/list", (req, res) => {
         AND u.email NOT LIKE '%@zenpass.test'
         AND u.email NOT LIKE '%@test.hk'
         AND EXISTS (SELECT 1 FROM classes c2 WHERE c2.coach_id = u.id AND c2.status = 'active')
-      ORDER BY COALESCE(cr.avg_rating, 0) DESC
+      ORDER BY (CASE WHEN COALESCE(cr.total_students,0) >= 10 THEN COALESCE(cr.avg_rating, 0) ELSE 0 END) DESC, u.name
       LIMIT ?
     `).all(parseInt(req.query.limit) || 50);
     // 專長／地區以逗號字串回傳，前端再 split（避免多一次 N+1 查詢）
@@ -1305,10 +1306,13 @@ router.get("/my-rating", authenticateToken, (req, res) => {
     const { coachComposite, coachAggregate } = require("../services/mutual-review");
     const comp = coachComposite(req.user.id);
     const agg = coachAggregate(req.user.id);
+    const publicVisible = Number(agg.student_count || 0) >= 10;
     const summary = {
-      score: comp.student_rating !== null && comp.student_rating !== undefined ? comp.student_rating : 0,
+      // 公開門檻：<10 則不顯示數字（同 /c 專頁、列表一致）
+      score: publicVisible ? agg.student.raw_avg : null,
       raw_avg: agg.student.raw_avg,
       count: agg.student_count,
+      public_visible: publicVisible,
     };
 
     const dist = db
@@ -1323,6 +1327,7 @@ router.get("/my-rating", authenticateToken, (req, res) => {
       .prepare(
         `SELECT rating, comment, created_at FROM mutual_reviews
          WHERE target_type='coach' AND target_id=? AND rater_role='student' AND comment <> ''
+           AND datetime(COALESCE(visible_at, created_at)) <= datetime('now')
          ORDER BY created_at DESC LIMIT 10`,
       )
       .all(req.user.id)

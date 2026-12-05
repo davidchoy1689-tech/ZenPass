@@ -197,7 +197,11 @@ function getPublicProfile(db, slug) {
     .get(u.id);
 
   const rateRow = db
-    .prepare("SELECT COUNT(*) AS n, COALESCE(AVG(rating),0) AS avg FROM coach_ratings WHERE coach_id = ?")
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(AVG(rating),0) AS avg
+         FROM mutual_reviews
+        WHERE target_type='coach' AND target_id=? AND rater_role='student'`,
+    )
     .get(u.id);
 
   const upcoming = db
@@ -244,16 +248,18 @@ function getPublicProfile(db, slug) {
 
   const reviews = db
     .prepare(
-      `SELECT r.rating, r.comment, r.created_at, u.name AS student_name
-         FROM coach_ratings r LEFT JOIN users u ON u.id = r.user_id
-        WHERE r.coach_id = ? AND r.comment IS NOT NULL AND TRIM(r.comment) != ''
+      `SELECT r.rating, r.comment, r.created_at
+         FROM mutual_reviews r
+        WHERE r.target_type='coach' AND r.target_id=? AND r.rater_role='student'
+          AND r.comment IS NOT NULL AND TRIM(r.comment) != ''
+          AND datetime(COALESCE(r.visible_at, r.created_at)) <= datetime('now')
         ORDER BY datetime(r.created_at) DESC LIMIT 5`,
     )
     .all(u.id)
     .map((r) => ({
       rating: Number(r.rating) || 0,
       comment: r.comment,
-      user_label: maskName(r.student_name),
+      user_label: "匿名學員",
       created_at: String(r.created_at || "").slice(0, 10),
     }));
 
@@ -315,6 +321,7 @@ function getPublicProfile(db, slug) {
       rating: {
         avg: Math.round(Number(rateRow.avg || 0) * 10) / 10,
         count: Number(rateRow.n || 0),
+        public_visible: Number(rateRow.n || 0) >= 10,
       },
     },
     credentials: {
