@@ -84,10 +84,16 @@
     .cp-empty .cp-empty-actions .secondary { background: #fff; color: #334155; border: 1.5px solid #cbd5e1; }
     .cp-related-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 640px) { .cp-related-grid { grid-template-columns: 1fr; } }
-    .cp-rel-card { display: block; background: #fff; border: 1px solid #e6edf5; border-radius: 14px; padding: 13px; text-decoration: none; color: inherit; }
+    .cp-rel-card { display: flex; align-items: center; gap: 10px; min-height: 64px; background: #fff; border: 1px solid #e6edf5; border-radius: 14px; padding: 12px 13px; text-decoration: none; color: inherit; }
+    .cp-rel-avi { width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto; overflow: hidden; display: grid; place-items: center; background: linear-gradient(135deg,#0f766e,#0d9488); color: #fff; font-weight: 800; font-size: 17px; }
+    .cp-rel-avi img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cp-rel-body { flex: 1; min-width: 0; }
     .cp-rel-card b { display: block; font-size: 15px; color: #0f172a; }
     .cp-rel-card span { display: block; font-size: 13px; color: #64748b; line-height: 1.45; margin-top: 3px; }
-    .cp-rel-card em { display: inline-block; margin-top: 8px; font-size: 13px; font-style: normal; font-weight: 800; color: #047857; }
+    .cp-rel-card em { display: inline-block; margin-top: 5px; font-size: 13px; font-style: normal; font-weight: 800; border-radius: 999px; padding: 2px 9px; line-height: 1.4; }
+    .cp-rel-card em.on { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .cp-rel-card em.full { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .cp-rel-card em.off { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
     .cp-bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-top: 1px solid #e2e8f0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
     .cp-bottom-in { max-width: var(--cp-max); margin: 0 auto; display: flex; gap: 10px; }
     .cp-btn { flex: 1; min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
@@ -266,29 +272,52 @@
           (function mountRelated() {
             var box = document.getElementById("related");
             if (!box) return;
-            var mySpecs = (p.positioning.service_types || []).map(function (x) { return x.label; });
+            // 優先同區 → 同專長 → 可預約（open）；排除自己／demo／冇公開資料
             var myDistricts = (p.positioning.districts || []).map(function (x) { return x.label; });
+            var mySpecs = [];
             fetch("/api/coach/list?limit=100", { headers: { Accept: "application/json" } })
               .then(function (r) { return r.json(); })
               .then(function (j) {
                 var list = (j && j.coaches) || [];
-                var candidates = list.filter(function (x) { return String(x.coach_slug || "") !== String(slug); })
-                  .map(function (x) {
-                    var score = 0;
-                    if ((x.districts || []).some(function (d) { return myDistricts.indexOf(d) >= 0; })) score += 2;
-                    if ((x.specialties || []).some(function (s) { return mySpecs.indexOf(s) >= 0; })) score += 3;
-                    return { c: x, score: score };
-                  })
-                  .sort(function (a, b) { return b.score - a.score; })
-                  .slice(0, 3);
-                if (!candidates.length) return;
-                var cards = candidates.map(function (x) {
+                var self = list.find(function (x) { return String(x.coach_slug || "") === String(slug); });
+                if (self) {
+                  mySpecs = self.specialties || [];
+                  if (!myDistricts.length) myDistricts = self.districts || [];
+                }
+                if (!myDistricts.length) myDistricts = (p.positioning.districts || []).map(function (x) { return x.key || x.label; });
+                var specMatch = function (a, b) {
+                  a = String(a || ""); b = String(b || "");
+                  if (!a || !b) return false;
+                  if (a === b) return true;
+                  return a.length > 1 && b.length > 1 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0);
+                };
+                var picked = list.filter(function (x) {
+                  var s = String(x.coach_slug || "");
+                  if (!s || /^demo-/.test(s) || s === String(slug)) return false;
+                  if (!(x.specialties || []).length && !(x.districts || []).length) return false;
+                  return true;
+                }).map(function (x) {
+                  var district = (x.districts || []).some(function (d) { return myDistricts.indexOf(d) >= 0; });
+                  var spec = (x.specialties || []).some(function (a) { return mySpecs.some(function (b) { return specMatch(a, b); }); });
+                  var open = x.booking_status === "open";
+                  return { c: x, district: district, spec: spec, open: open, score: (district ? 4 : 0) + (spec ? 2 : 0) + (open ? 1 : 0) };
+                }).filter(function (x) { return x.district || x.spec; })
+                  .sort(function (a, b) { return b.score - a.score || Number(b.c.rating || 0) - Number(a.c.rating || 0); });
+                if (!picked.length) return;
+                var cards = picked.slice(0, 3).map(function (x) {
                   var cc = x.c;
-                  var href = cc.coach_slug && String(cc.coach_slug).indexOf("demo-") !== 0
-                    ? "/c/" + encodeURIComponent(cc.coach_slug)
-                    : "coach-profile.html?id=" + encodeURIComponent(cc.id);
-                  var avail = cc.next_session_start ? "🟢 下一個可報" : "💬 可查詢開班";
-                  return '<a class="cp-rel-card" href="' + href + '"><b>' + esc(cc.name || "教練") + "</b><span>" + esc(cc.coach_headline || "ZenPass 認可教練") + "</span><em>" + avail + "</em></a>";
+                  var href = "/c/" + encodeURIComponent(cc.coach_slug);
+                  var line = [(cc.districts || [])[0], (cc.specialties || [])[0]].filter(Boolean).join(" · ") || "ZenPass 認可教練";
+                  var st = cc.booking_status === "open" ? "on" : cc.booking_status === "full" ? "full" : "off";
+                  var stTxt = st === "on" ? "🟢 可預約" : st === "full" ? "🟡 近期班次已滿" : "⚪ 暫無公開班次";
+                  var avi = cc.avatar
+                    ? '<img src="' + esc(cc.avatar) + '" alt="">'
+                    : esc((cc.name || "教").slice(0, 1));
+                  return '<a class="cp-rel-card" href="' + href + '">' +
+                    '<div class="cp-rel-avi">' + avi + "</div>" +
+                    '<div class="cp-rel-body"><b>' + esc(cc.name || "教練") + "</b>" +
+                    '<span>' + esc(line) + "</span>" +
+                    '<em class="' + st + '">' + stTxt + "</em></div></a>";
                 }).join("");
                 box.innerHTML = '<div class="cp-sec"><h2>同區／同專長教練</h2><div class="cp-related-grid">' + cards + "</div></div>";
               }).catch(function () {});
