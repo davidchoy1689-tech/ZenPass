@@ -74,7 +74,8 @@
     .stu .l{display:flex;align-items:center;min-width:0}
     .stu .n{font-size:14px;font-weight:700}
     .stu .s{font-size:11px;color:#8aa0b8;margin-top:2px}
-    .tog{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dbe6f2;border-radius:12px;padding:9px 14px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap}
+    .stu .code{font-size:16px;font-weight:900;color:#e6edf5;letter-spacing:1px}
+    .tog{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dbe6f2;border-radius:12px;padding:9px 14px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
     .tog.on{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.45);color:#34d399}
     .fld4{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#e6edf5;border-radius:12px;padding:12px;font:inherit;font-size:15px;margin-bottom:10px}
     .lbl4{font-size:12px;font-weight:700;color:#8aa0b8;display:block;margin:0 0 5px 2px}
@@ -94,7 +95,7 @@
     .stl .hd .bdg{display:inline-block;background:rgba(255,255,255,.22);border-radius:99px;padding:3px 10px;font-size:11px;font-weight:800}
     .stl .hd h3{margin:8px 0 4px;font-size:17px;line-height:1.3}
     .stl .hd p{margin:0;font-size:12px;opacity:.92}
-    .stl .x{position:absolute;right:12px;top:12px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.24);color:#fff;font-size:13px}
+    .stl .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.24);color:#fff;font-size:16px}
     .stl .bd{padding:16px 18px 18px}
     .kpi3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
     .kpi3 div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:9px 6px;text-align:center}
@@ -472,7 +473,7 @@
       const done = list.filter((s) => s.booking_status === "attended").length;
       const waTxt = encodeURIComponent(`【ZenPass】課堂提醒：${sch.title || ""} — ${fmt(sch.start_time)}，地點：${sch.venue_name || ""}。請提早 10 分鐘到場。`);
       const head = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div class="muted4">${esc(sch.title || "")} · ${esc(hm(sch.start_time))} · <b style="color:#34d399" id="rDone">${done}</b>/${list.length} 已到</div>
+          <div class="muted4">${esc(sch.title || "")} · ${esc(hm(sch.start_time))} · 已到 <b style="color:#34d399" id="rDone">${done}</b>／${list.length} 人</div>
           <div style="display:flex;gap:8px">
             <a class="tog" href="https://wa.me/?text=${waTxt}" target="_blank" rel="noopener" style="text-decoration:none">💬 群發</a>
             <button class="btnend" data-settle="${esc(sid)}">🏁 下課結算</button>
@@ -490,7 +491,7 @@
         return `<div class="stu" data-row="${esc(s.id)}">
           <div class="l"><div class="av">${esc((s.name || "學").slice(0, 1))}</div>
             <div style="min-width:0"><div class="n">${esc(s.name || "學員")}${guests > 1 ? ` <span class="muted4">+${guests - 1}</span>` : ""}</div>
-              <div class="s">${s.phone ? "****" + esc(String(s.phone).slice(-4)) + " · " : ""}核銷碼 ${esc(s.checkin_code || "----")}</div></div></div>
+              <div class="s">${s.phone ? "****" + esc(String(s.phone).slice(-4)) + " · " : ""}核銷碼 <span class="code">${esc(s.checkin_code || "----")}</span></div></div></div>
           <button class="tog ${isOn ? "on" : ""}" data-att="${esc(s.id)}" ${isOn ? "disabled" : ""}>${isOn ? "✅ 已出席" : "○ 簽到"}</button>
         </div>`;
       }).join("");
