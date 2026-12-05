@@ -147,7 +147,8 @@ ok(/\.cal-seg button\{[^}]*min-height:44px/.test(css), "月／週／日 ≥44px"
 ok(/\.cal-today-btn\{[^}]*min-height:44px/.test(css) && /\.cal-today-btn\{[^}]*font-size:13px/.test(css), "今日 ≥44px／13px");
 ok(/\.cal-nav\{[^}]*width:44px;height:44px/.test(css), "前後月 44×44");
 ok(/\.cal-dow\{[^}]*font-size:13px/.test(css), "星期標籤 ≥13px");
-ok(/coach-calendar\.css\?v=8/.test(sched) && /coach-calendar\.css\?v=8/.test(dash), "日曆 CSS v8");
+ok(/\.tg-dow\{[^}]*font-size:13px/.test(css) && /\.s-dow\{[^}]*font-size:13px/.test(sched), "週／日檢視星期標籤 ≥13px");
+ok(/coach-calendar\.css\?v=9/.test(sched) && /coach-calendar\.css\?v=9/.test(dash), "日曆 CSS v9");
 
 console.log("\n🧪 15. 開通進度 C1–C5 CTA");
 ok(/\.ob-go\{[^}]*min-height:44px/.test(dash), "每步 CTA ≥44px");
