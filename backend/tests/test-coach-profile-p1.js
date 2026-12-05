@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 const fs=require("fs"),path=require("path");
 const src=fs.readFileSync(path.resolve(__dirname,"../../frontend-v2/coach-public.html"),"utf8");
+const list=fs.readFileSync(path.resolve(__dirname,"../../frontend-v2/coaches.html"),"utf8");
+const legacy=fs.readFileSync(path.resolve(__dirname,"../../frontend-v2/coach-profile.html"),"utf8");
 let pass = 0;
 let fail = 0;
 const ok = (n,c)=>{if(c)pass++;else{fail++;console.log("❌ "+n)}};
@@ -13,4 +15,8 @@ ok("載入 coach list",src.includes('fetch("/api/coach/list?limit=100"'));
 ok("同區／同專長標題",src.includes("同區／同專長教練"));
 ok("related 卡 13px",/\.cp-rel-card span \{[^}]*font-size: 13px/.test(src));
 ok("related CTA 44px",/\.cp-empty \.cp-empty-actions a \{[^}]*min-height: 44px/.test(src));
+ok("無班次＋無評價都可用 WhatsApp",src.includes("WhatsApp 查詢開班")&&src.includes("hasUpcoming"));
+ok("列表空狀態有 CTA",list.includes("zp-empty-actions")&&list.includes("重新載入")&&list.includes("瀏覽課程"));
+ok("舊專頁無課程 CTA",legacy.includes("WhatsApp 查詢開班")&&legacy.includes("暫無公開課程"));
+ok("舊專頁無評價 CTA",legacy.includes("暫無評價")&&legacy.includes("睇課程／班次"));
 console.log(`\n${fail===0?"✅":"❌"} P1-3/4：${pass} 通過，${fail} 失敗`);process.exit(fail?1:0);

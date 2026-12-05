@@ -162,6 +162,12 @@
               "</div></div>"
             : "";
 
+          // 空狀態 CTA：優先教練自己的 WhatsApp，冇就用平台熱線
+          var contactWa = (p.contact && p.contact.whatsapp)
+            ? "https://wa.me/" + p.contact.whatsapp + "?text=" + encodeURIComponent((p.contact && p.contact.prefill) || ("你好，我想查詢 " + (c.name || "教練") + " 嘅班次，謝謝！"))
+            : "https://wa.me/85290335538?text=" + encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅加開班次／包班，謝謝！");
+          var hasUpcoming = !!(p.upcoming && p.upcoming.length);
+
           var slots = (p.upcoming || []).map(function (s) {
             var seatCls = s.seats_left != null && s.seats_left <= 3 ? " low" : " seat";
             var seatTxt = s.seats_left == null ? "名額待定" : s.seats_left === 0 ? "已滿" : "剩 " + s.seats_left + " 位";
@@ -179,13 +185,17 @@
                 ? '<span class="cp-tag">已滿</span>'
                 : '<a class="cp-book" href="/booking.html?id=' + encodeURIComponent(s.class_id) + "&sid=" + encodeURIComponent(s.schedule_id) + '">立即預約</a>') +
               "</div></div>";
-          }).join("") || '<div class="cp-empty">本週暫無公開班次，可直接查詢加開時段或睇其他教練。<div class="cp-empty-actions"><a class="primary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=' + encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅加開班次／包班，謝謝！") + '">💬 WhatsApp 查詢加開</a><a class="secondary" href="/coaches.html">瀏覽其他教練</a></div></div>';
+          }).join("") || '<div class="cp-empty">本週暫無公開班次，可直接查詢加開時段或睇其他教練。<div class="cp-empty-actions"><a class="primary" target="_blank" rel="noopener noreferrer" href="' + esc(contactWa) + '">💬 WhatsApp 查詢加開</a><a class="secondary" href="/coaches.html">瀏覽其他教練</a></div></div>';
 
           var reviews = (p.reviews || []).map(function (r) {
             return '<div class="cp-review"><div class="who"><b>' + esc(r.user_label) + "</b><span>" + esc(r.created_at) + "</span></div>" +
               '<div style="color:#f59e0b;font-size:14px;margin-top:2px">' + stars(r.rating) + " " + Number(r.rating).toFixed(1) + "</div>" +
               "<p>" + esc(r.comment) + "</p></div>";
-          }).join("") || '<div class="cp-empty">暫未收到評價。<br>ZenPass 只開放完成課堂並核銷出席的學員留言，確保評價真實。<div class="cp-empty-actions"><a class="secondary" href="#upcoming">查看近期可預約班次</a></div></div>';
+          }).join("") || '<div class="cp-empty">暫未收到評價。<br>ZenPass 只開放完成課堂並核銷出席的學員留言，確保評價真實。<div class="cp-empty-actions">' +
+            (hasUpcoming
+              ? '<a class="primary" href="#upcoming">📅 查看近期可預約班次</a><a class="secondary" target="_blank" rel="noopener noreferrer" href="' + esc(contactWa) + '">💬 WhatsApp 查詢</a>'
+              : '<a class="primary" target="_blank" rel="noopener noreferrer" href="' + esc(contactWa) + '">💬 WhatsApp 查詢開班</a><a class="secondary" href="/coaches.html">瀏覽其他教練</a>') +
+            "</div></div>";
 
           var faq = (p.faq || []).map(function (f) {
             return "<details><summary>" + esc(f.q) + "</summary><p>" + esc(f.a) + "</p></details>";

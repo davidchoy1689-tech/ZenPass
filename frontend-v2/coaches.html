@@ -37,6 +37,10 @@
     .zp-avail.full{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
     .zp-avail.off{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0}
     .zp-avail-sub{font-size:13px;color:#475569;font-weight:600;margin-top:4px;line-height:1.4}
+    .zp-empty-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+    .zp-empty-actions a,.zp-empty-actions button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;border-radius:999px;font:inherit;font-size:13.5px;font-weight:800;text-decoration:none;cursor:pointer}
+    .zp-empty-actions .primary{background:#059669;color:#fff;border:1.5px solid #059669}
+    .zp-empty-actions .secondary{background:#fff;color:#334155;border:1.5px solid #CBD5E1}
   
     /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 960 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -174,9 +178,13 @@
         cntEl.textContent = ALL.length
           ? `共 ${list.length} 位教練` + (list.length !== ALL.length ? `（全站 ${ALL.length} 位）` : "")
           : "";
-        listEl.innerHTML = list.length
-          ? list.map(card).join("")
-          : `<div class="body muted center" style="padding:24px 12px">暫時冇符合條件嘅教練，試下清除篩選。<br><button class="zp-chip" id="resetFilters" type="button" style="margin-top:12px">清除篩選</button></div>`;
+        if (!list.length) {
+          listEl.innerHTML = ALL.length
+            ? `<div class="body muted center" style="padding:24px 12px">暫時冇符合條件嘅教練，試下清除篩選。<br><button class="zp-chip" id="resetFilters" type="button" style="margin-top:12px">清除篩選</button></div>`
+            : `<div class="body muted center" style="padding:24px 12px">暫時未能載入教練資料，請稍後再試。<div class="zp-empty-actions"><button class="primary" type="button" id="retryList">重新載入</button><a class="secondary" href="explore.html">瀏覽課程</a></div></div>`;
+          return;
+        }
+        listEl.innerHTML = list.map(card).join("");
       }
 
       qEl.addEventListener("input", () => { state.q = qEl.value.trim(); render(); });
@@ -190,6 +198,7 @@
       }
       listEl.addEventListener("click", (e) => {
         if (e.target.closest("#resetFilters")) resetFilters();
+        if (e.target.closest("#retryList")) location.reload();
       });
 
       chipsEl.addEventListener("click", (e) => {
