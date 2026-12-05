@@ -25,7 +25,7 @@
     .lbl{font-size:12.5px;font-weight:700;color:var(--text-muted);display:block;margin:0 0 5px 2px}
     .toast6{position:fixed;right:16px;top:16px;background:rgba(15,23,42,.95);color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;font-weight:700;z-index:99999;box-shadow:0 8px 24px rgba(15,23,42,.22);animation:toastIn .18s ease-out}@keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
     .tabsx{display:flex;gap:8px;overflow-x:auto;margin:4px 0 12px}
-    .tabsx button{white-space:nowrap;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--text-muted)}
+    .tabsx button{white-space:nowrap;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--text-muted);min-height:44px}
     .tabsx button.on{background:var(--brand-500);border-color:var(--brand-500);color:#fff}
     /* 預約管理 */
     .bk-row{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
@@ -113,6 +113,7 @@
         <button data-t="pending">⏳ 待開通新班</button>
         <button data-t="refund">💸 待退款</button>
         <button data-t="book">📅 預約管理</button>
+        <button data-t="reviews">⭐ 評價審核</button>
         <button data-t="cancel">⚠️ 取消課堂</button>
         <button data-t="alert">🚨 天氣警報</button>
         <button data-t="student">👥 學員檔案</button>
@@ -293,6 +294,29 @@
         </div></div>
       </div>
 
+      <div id="paneReviews" hidden>
+        <div class="card"><div class="body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>⭐ 評價審核</b>
+            <button class="btn btn-secondary" id="rvReload" style="min-height:44px;flex:none">更新</button>
+          </div>
+          <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap">
+            <select id="rvStatus" class="fld" style="min-height:44px;font-size:13px;max-width:180px">
+              <option value="all">全部狀態</option>
+              <option value="visible">顯示中</option>
+              <option value="hidden">已隱藏</option>
+            </select>
+            <select id="rvType" class="fld" style="min-height:44px;font-size:13px;max-width:180px">
+              <option value="coach">教練評價</option>
+              <option value="venue">場地評價</option>
+              <option value="all">全部類型</option>
+            </select>
+          </div>
+          <div class="muted" style="font-size:13px;margin-bottom:8px">隱藏後即時從公開頁／列表／評分數移除；還原即恢復。所有操作寫入審計紀錄，不刪除評價。</div>
+          <div id="rvList"><div class="muted" style="font-size:13px">載入中…</div></div>
+        </div></div>
+      </div>
+
       <div id="paneLeads" hidden>
         <div class="card" style="margin-bottom:10px"><div class="body"><b>👨‍🏫 教練申請</b><div id="leadCoach" style="margin-top:8px"></div></div></div>
         <div class="card" style="margin-bottom:10px"><div class="body"><b>🏫 學校查詢</b><div id="leadSchool" style="margin-top:8px"></div></div></div>
@@ -423,10 +447,11 @@
         const b = e.target.closest("button"); if (!b) return;
         if (b.dataset.nav) { location.href = b.dataset.nav; return; }
         [...$("tabs").children].forEach((x) => x.classList.toggle("on", x === b));
-        ["fin", "pay", "leads", "ops", "settle", "cred", "sub", "agr", "pending", "refund", "book", "cancel", "alert", "student", "venue", "pass", "sec", "life"].forEach((k) => ($("pane" + k[0].toUpperCase() + k.slice(1))).hidden = b.dataset.t !== k);
+        ["fin", "pay", "leads", "ops", "settle", "cred", "sub", "agr", "pending", "refund", "book", "reviews", "cancel", "alert", "student", "venue", "pass", "sec", "life"].forEach((k) => ($("pane" + k[0].toUpperCase() + k.slice(1))).hidden = b.dataset.t !== k);
         if (b.dataset.t === "sub") loadSubs();
         if (b.dataset.t === "pass") { loadPassOrders(); loadExpiredPasses(); }
         if (b.dataset.t === "life") loadLifecycle();
+        if (b.dataset.t === "reviews") loadReviews();
       };
       $("pliEnforce").onclick = () => setPliGate("enforce");
       $("pliWarn").onclick = () => setPliGate("warn");
@@ -435,6 +460,9 @@
       $("rsGo").onclick = () => searchRestore();
       $("rsQ").addEventListener("keydown", (e) => { if (e.key === "Enter") searchRestore(); });
       $("bkReload").onclick = () => loadBookings();
+      $("rvReload").onclick = () => loadReviews();
+      $("rvStatus").onchange = () => loadReviews();
+      $("rvType").onchange = () => loadReviews();
       $("bkModal").onclick = (e) => { if (e.target.id === "bkModal") closeBkModal(); };
       $("stuSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") loadStudents(); });
       $("bsGo").onclick = batchSettle;
@@ -1557,6 +1585,55 @@
       } catch (e) { return String(v || ""); }
     };
     const closeBkModal = () => { $("bkModal").hidden = true; $("bkModalCard").innerHTML = ""; };
+
+    async function loadReviews() {
+      const box = $("rvList");
+      const st = ($("rvStatus") || {}).value || "all";
+      const ty = ($("rvType") || {}).value || "coach";
+      box.innerHTML = '<div class="muted" style="font-size:13px">載入中…</div>';
+      const r = await api.get("/admin/reviews?status=" + encodeURIComponent(st) + "&type=" + encodeURIComponent(ty) + "&limit=50");
+      if (!r.ok) {
+        box.innerHTML = '<div class="muted" style="font-size:13px;color:#b91c1c">' + esc((r.data && r.data.error) || "讀取失敗") + "</div>";
+        return;
+      }
+      const rows = (r.data && r.data.reviews) || [];
+      if (!rows.length) {
+        box.innerHTML = '<div class="muted" style="font-size:13px">目前冇符合條件嘅評價。</div>';
+        return;
+      }
+      box.innerHTML = rows.map((x) => {
+        const hidden = x.moderation_status === "hidden";
+        const tags = (x.tags || []).concat(x.reasons || []);
+        return '<div style="border:1px solid #e2e8f0;border-radius:14px;padding:12px;margin-bottom:9px;background:#fff">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">' +
+            "<div><b style=\"font-size:15px\">" + "★".repeat(Number(x.rating) || 0) + " " + (Number(x.rating) || 0) + " · " + esc(x.coach_name || "教練") + "</b>" +
+            '<div class="muted" style="font-size:13px;margin-top:2px">' + esc(x.class_title || "未關聯課程") + " · " + esc(x.booking_reference || "") + " · " + esc(x.student || "學員") + " · " + esc(String(x.created_at || "").slice(0, 16)) + "</div></div>" +
+            '<span class="pill ' + (hidden ? "pending" : "paid") + '" style="font-size:13px">' + (hidden ? "已隱藏" : "顯示中") + "</span>" +
+          "</div>" +
+          (x.comment ? '<div style="font-size:14px;line-height:1.6;margin-top:8px;color:#334155">' + esc(x.comment) + "</div>" : "") +
+          (tags.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + tags.map((t) => '<span style="font-size:13px;background:#f1f5f9;color:#475569;border-radius:999px;padding:3px 9px">' + esc(t) + "</span>").join("") + "</div>" : "") +
+          (x.coach_reply ? '<div style="font-size:13px;line-height:1.55;margin-top:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px;color:#14532d"><b>教練回覆：</b>' + esc(x.coach_reply) + "</div>" : "") +
+          (hidden ? '<div class="muted" style="font-size:13px;color:#92400e;margin-top:8px">原因：' + esc(x.hidden_reason || "—") + "</div>" : "") +
+          '<div style="display:flex;gap:8px;margin-top:10px">' +
+            (hidden
+              ? '<button class="btn btn-secondary" type="button" data-restore="' + esc(x.id) + '">還原顯示</button>'
+              : '<button class="btn btn-secondary" type="button" data-hide="' + esc(x.id) + '">隱藏評價</button>') +
+          "</div></div>";
+      }).join("");
+      box.querySelectorAll("[data-hide]").forEach((b) => (b.onclick = () => moderateReview(b.dataset.hide, "hide")));
+      box.querySelectorAll("[data-restore]").forEach((b) => (b.onclick = () => moderateReview(b.dataset.restore, "restore")));
+    }
+
+    async function moderateReview(id, action) {
+      let reason = "";
+      if (action === "hide") {
+        reason = prompt("隱藏原因（至少 4 字，會寫入審計）：") || "";
+        if (reason.trim().length < 4) { toast("請填寫至少 4 字原因"); return; }
+      } else if (!confirm("確定還原此評價？會即時重新計入公開評分。")) return;
+      const r = await api.post("/admin/reviews/" + encodeURIComponent(id) + "/" + action, action === "hide" ? { reason: reason.trim() } : {});
+      if (!r.ok) { toast((r.data && r.data.error) || "操作失敗"); return; }
+      await loadReviews();
+    }
 
     async function loadBookings() {
       const r = await api.get("/admin/ops/bookings?days=14");

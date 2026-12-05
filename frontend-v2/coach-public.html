@@ -65,6 +65,8 @@
     .cp-review:last-child { border-bottom: 0; }
     .cp-review .who { display: flex; justify-content: space-between; font-size: 13.5px; color: #64748b; }
     .cp-review p { margin: 6px 0 0; font-size: 15px; line-height: 1.65; color: #334155; }
+    .cp-reply { margin-top: 8px; padding: 9px 10px; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-size: 13px; line-height: 1.55; }
+    .cp-reply b { color: #047857; }
     .cp-faq details { padding: 14px 16px; border-bottom: 1px solid #eef2f7; }
     .cp-faq details:last-child { border-bottom: 0; }
     .cp-faq summary { font-size: 15.5px; font-weight: 700; cursor: pointer; list-style: none; }
@@ -196,7 +198,9 @@
           var reviews = (p.reviews || []).map(function (r) {
             return '<div class="cp-review"><div class="who"><b>' + esc(r.user_label) + "</b><span>" + esc(r.created_at) + "</span></div>" +
               '<div style="color:#f59e0b;font-size:14px;margin-top:2px">' + stars(r.rating) + " " + Number(r.rating).toFixed(1) + "</div>" +
-              "<p>" + esc(r.comment) + "</p></div>";
+              "<p>" + esc(r.comment) + "</p>" +
+              (r.coach_reply ? '<div class="cp-reply"><b>💬 教練回覆</b>' + (r.coach_replied_at ? " · " + esc(r.coach_replied_at) : "") + "<br>" + esc(r.coach_reply) + "</div>" : "") +
+              "</div>";
           }).join("") || '<div class="cp-empty">暫未收到評價。<br>ZenPass 只開放完成課堂並核銷出席的學員留言，確保評價真實。<div class="cp-empty-actions">' +
             (hasUpcoming
               ? '<a class="primary" href="#upcoming">📅 查看近期可預約班次</a><a class="secondary" target="_blank" rel="noopener noreferrer" href="' + esc(contactWa) + '">💬 WhatsApp 查詢</a>'
