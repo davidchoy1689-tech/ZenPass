@@ -69,7 +69,7 @@ ok(/\.tg-line/.test(css) && /\.tg-hour/.test(css), "小時格線＋時間刻度"
 ok(/overscroll-behavior:contain/.test(css), "時間格內滾動唔會連鎖滾動整頁");
 
 console.log("\n🧪 7. 儀錶板接線");
-ok(/assets\/coach-calendar\.css\?v=[3-9]/.test(dash) && /assets\/coach-calendar\.js\?v=[3-9]/.test(dash), "資源版本已 bump（v>=3，避免舊 cache）");
+ok(/assets\/coach-calendar\.css\?v=(?:[3-9]|[1-9]\d+)/.test(dash) && /assets\/coach-calendar\.js\?v=(?:[3-9]|[1-9]\d+)/.test(dash), "資源版本已 bump（v>=3，避免舊 cache）");
 ok(/ends_at:\s*x\.end_time/.test(dash), "有傳 ends_at 給日曆");
 ok(/local_end_time:\s*x\.local_end_time/.test(dash), "有傳 local_end_time 給日曆");
 ok(/onViewChange:\s*\(v\)/.test(dash), "儀錶板接咗 onViewChange（週／日收起 agenda）");
@@ -81,8 +81,8 @@ ok(/local_end_time:\s*le\.time/.test(backendCoach), "/coach/sessions 回傳 loca
 ok(/const de = parseDbTime\(r\.end_time\)/.test(backendCoach), "用 end_time 計業務時區結束時間");
 
 console.log("\n🧪 9. 「我的更表」入口（coach-schedule）已改用同一日曆");
-ok(/assets\/coach-calendar\.js\?v=[3-9]/.test(sched), "coach-schedule 引入 coach-calendar v3+");
-ok(/assets\/coach-calendar\.css\?v=[3-9]/.test(sched), "coach-schedule 引入 coach-calendar.css");
+ok(/assets\/coach-calendar\.js\?v=(?:[3-9]|[1-9]\d+)/.test(sched), "coach-schedule 引入 coach-calendar v3+");
+ok(/assets\/coach-calendar\.css\?v=(?:[3-9]|[1-9]\d+)/.test(sched), "coach-schedule 引入 coach-calendar.css");
 ok(/CoachCalendar\.mount\("#calRoot"/.test(sched), "coach-schedule 用同一組件掛載 #calRoot");
 ok(!/function renderTable\(/.test(sched), "舊週表（timetable）已移除，避免兩套更表");
 ok(/locked:\s*true/.test(sched), "私人時段會以 locked 事件顯示");
@@ -148,7 +148,7 @@ ok(/\.cal-today-btn\{[^}]*min-height:44px/.test(css) && /\.cal-today-btn\{[^}]*f
 ok(/\.cal-nav\{[^}]*width:44px;height:44px/.test(css), "前後月 44×44");
 ok(/\.cal-dow\{[^}]*font-size:13px/.test(css), "星期標籤 ≥13px");
 ok(/\.tg-dow\{[^}]*font-size:13px/.test(css) && /\.s-dow\{[^}]*font-size:13px/.test(sched), "週／日檢視星期標籤 ≥13px");
-ok(/coach-calendar\.css\?v=9/.test(sched) && /coach-calendar\.css\?v=9/.test(dash), "日曆 CSS v9");
+ok(/coach-calendar\.css\?v=10/.test(sched) && /coach-calendar\.css\?v=10/.test(dash), "日曆 CSS v9");
 
 console.log("\n🧪 15. 開通進度 C1–C5 CTA");
 ok(/\.ob-go\{[^}]*min-height:44px/.test(dash), "每步 CTA ≥44px");

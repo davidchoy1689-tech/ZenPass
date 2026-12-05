@@ -80,7 +80,7 @@
 .cal-dot.c-cancel{background:#a1a1aa}
 .cal-dot.c-lock{background:#6366f1}
 .cal-chip{
-  display:none;font-size:9px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  display:none;font-size:13px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;background:var(--cal-brand-soft);color:#047857;border-radius:5px;padding:2px 4px;line-height:1.2;
   border-left:2.5px solid #059669;
 }
