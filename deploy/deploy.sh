@@ -43,6 +43,8 @@ fi
 
 # Health check
 echo "🏥 Running health check..."
+# 等新 process 真正接手（PM2 restart 會先返回，舊 process 仍可能短暫回應）
+sleep 6
 # PM2 restart 會先殺舊 process；新 process 完成 migration 前可能未監聽。
 # 用 retry 等真正新 process ready，避免誤判失敗而 rollback。
 HEALTH=000

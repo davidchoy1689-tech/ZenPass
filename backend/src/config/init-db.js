@@ -1823,7 +1823,6 @@ CREATE TABLE IF NOT EXISTS users (
     CREATE UNIQUE INDEX IF NOT EXISTS idx_mutual_unique
       ON mutual_reviews(target_type, target_id, rater_id, context_id);
     CREATE INDEX IF NOT EXISTS idx_mutual_target ON mutual_reviews(target_type, target_id);
-    CREATE INDEX IF NOT EXISTS idx_mutual_moderation ON mutual_reviews(target_type, target_id, moderation_status);
 
     CREATE TABLE IF NOT EXISTS coach_ratings (
       id TEXT PRIMARY KEY,

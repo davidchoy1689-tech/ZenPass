@@ -9,6 +9,7 @@ const initDatabase = require("../src/config/init-db");
 const updateDatabase = require("../src/config/update-db");
 initDatabase();
 updateDatabase();
+require("../src/services/migrate-schema").runMigrations();
 const { getDb } = require("../src/services/database");
 const db = getDb();
 let pass = 0, bad = 0;
