@@ -400,10 +400,14 @@
     }
 
     function pickNext(list) {
-      if (!list.length) return null;
-      const today = new Date().toISOString().slice(0, 10);
-      const score = (x) => (String(x.start_time).slice(0, 10) === today ? 100 : 0) + (Number(x.booked) > 0 ? 50 : 0);
-      return list.slice().sort((a, b) => score(b) - score(a))[0];
+      // 「下一堂」＝時間上最早、未開始、未取消；有學生只顯示 badge，不改變排序
+      const ts = (x) => {
+        const t = new Date(x.start_time).getTime();
+        return isNaN(t) ? Infinity : t;
+      };
+      const rows = (list || []).filter((x) => x && x.status !== "cancelled");
+      if (!rows.length) return null;
+      return rows.slice().sort((a, b) => ts(a) - ts(b))[0];
     }
 
     function renderFocus() {
@@ -419,7 +423,7 @@
       const booked = Number(NEXT.booked) || 0;
       const pct = cap ? Math.min(100, Math.round((booked / cap) * 100)) : 0;
       box.innerHTML = `
-        <div class="k">今日焦點 · 下一堂</div>
+        <div class="k">今日焦點 · 下一堂${booked > 0 ? ` <span class="pill p-new" style="margin-left:6px">${booked} 位已報</span>` : ""}</div>
         <h2>${esc(NEXT.title)}</h2>
         <div class="meta">🕒 ${esc(hm(NEXT.start_time))}–${esc(hm(NEXT.end_time))} ｜ 📍 ${esc(NEXT.venue_name || "場地待定")}${NEXT.district ? " · " + esc(NEXT.district) : ""}</div>
         <div class="pbar"><i id="fp" style="width:0%"></i></div>
