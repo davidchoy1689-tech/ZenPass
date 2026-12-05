@@ -171,7 +171,10 @@
       a.setAttribute("data-inbox-tab", "1");
       a.innerHTML = '<span class="ic">📥</span>訊息<span class="zp-inbox-badge" style="display:none;position:absolute;transform:translate(14px,-8px);background:#f59e0b;color:#111827;border-radius:999px;padding:0 5px;font-size:10px;font-weight:900"></span>';
       nav.appendChild(a);
-      fetch("/api/inbox", { credentials: "include" })
+      var tk = "";
+      try { tk = localStorage.getItem("zenpass_token") || ""; } catch (e) {}
+      var headers = tk ? { Authorization: "Bearer " + tk } : {};
+      fetch("/api/inbox", { credentials: "include", headers: headers })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           var n = Number((d && d.unread) || 0);

@@ -56,7 +56,7 @@ console.log("\n🧪 5. 前端使用單一來源");
 const my = fs.readFileSync(path.join(FE, "my.html"), "utf8");
 ok(my.includes("ZPRoles.menuFor"), "我的頁用 roles.js MENU");
 ok(!my.includes("const COMMON = ["), "已移除重複定義");
-ok(/roles\.js\?v=4/.test(my), "roles.js 已升 v=4");
+ok(/roles.js\?v=5/.test(my), "roles.js 已升 v=5");
 
 console.log(`\n${bad === 0 ? "✅" : "❌"} ${pass} passed, ${bad} failed`);
 process.exit(bad === 0 ? 0 : 1);
