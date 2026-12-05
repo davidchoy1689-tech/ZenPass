@@ -38,6 +38,7 @@ const PERMISSIONS = {
   "content.class.write": "課程內容（含 AI 開班）",
   "content.marketing.write": "優惠碼／推廣／NPS",
   "content.system.write": "系統內容／遷移工具",
+  "reviews.moderate": "審核／隱藏評價",
 
   // 用戶
   "users.view": "查看用戶",
@@ -82,6 +83,7 @@ const ROLE_PERMISSIONS = {
     "finance.refund.view", "finance.refund.complete",
     "finance.payout.view", "finance.pricing.view",
     "content.class.write", "content.marketing.write",
+    "reviews.moderate",
     "users.view", "users.edit", "users.merge",
     "system.audit.view",
   ],

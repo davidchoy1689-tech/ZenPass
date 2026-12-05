@@ -1812,11 +1812,18 @@ CREATE TABLE IF NOT EXISTS users (
       reasons TEXT DEFAULT '',
       comment TEXT DEFAULT '',
       visible_at TEXT DEFAULT (datetime('now','+7 days')),
-      created_at TEXT DEFAULT (datetime('now'))
+      created_at TEXT DEFAULT (datetime('now')),
+      coach_reply TEXT DEFAULT '',
+      coach_replied_at TEXT,
+      moderation_status TEXT DEFAULT 'visible',
+      hidden_reason TEXT,
+      hidden_by TEXT,
+      hidden_at TEXT
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_mutual_unique
       ON mutual_reviews(target_type, target_id, rater_id, context_id);
     CREATE INDEX IF NOT EXISTS idx_mutual_target ON mutual_reviews(target_type, target_id);
+    CREATE INDEX IF NOT EXISTS idx_mutual_moderation ON mutual_reviews(target_type, target_id, moderation_status);
 
     CREATE TABLE IF NOT EXISTS coach_ratings (
       id TEXT PRIMARY KEY,

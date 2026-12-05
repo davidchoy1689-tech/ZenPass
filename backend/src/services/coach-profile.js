@@ -200,7 +200,8 @@ function getPublicProfile(db, slug) {
     .prepare(
       `SELECT COUNT(*) AS n, COALESCE(AVG(rating),0) AS avg
          FROM mutual_reviews
-        WHERE target_type='coach' AND target_id=? AND rater_role='student'`,
+        WHERE target_type='coach' AND target_id=? AND rater_role='student'
+          AND COALESCE(moderation_status,'visible')='visible'`,
     )
     .get(u.id);
 
@@ -248,9 +249,10 @@ function getPublicProfile(db, slug) {
 
   const reviews = db
     .prepare(
-      `SELECT r.rating, r.comment, r.created_at
+      `SELECT r.rating, r.comment, r.created_at, r.coach_reply, r.coach_replied_at
          FROM mutual_reviews r
         WHERE r.target_type='coach' AND r.target_id=? AND r.rater_role='student'
+          AND COALESCE(r.moderation_status,'visible')='visible'
           AND r.comment IS NOT NULL AND TRIM(r.comment) != ''
           AND datetime(COALESCE(r.visible_at, r.created_at)) <= datetime('now')
         ORDER BY datetime(r.created_at) DESC LIMIT 5`,
@@ -261,6 +263,8 @@ function getPublicProfile(db, slug) {
       comment: r.comment,
       user_label: "匿名學員",
       created_at: String(r.created_at || "").slice(0, 10),
+      coach_reply: r.coach_reply || "",
+      coach_replied_at: r.coach_replied_at ? String(r.coach_replied_at).slice(0, 10) : "",
     }));
 
   const serviceTypes = parseJsonList(u.service_types).filter((k) => SERVICE_LABELS[k]);

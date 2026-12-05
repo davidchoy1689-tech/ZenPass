@@ -368,7 +368,7 @@ function requirePermission(perm) {
   return function (req, res, next) {
     if (!req.user) return res.status(401).json({ success: false, error: "需要登入認證" });
     // 🛡️ 預覽身份（impersonation）＝唯讀：唔可以進行金錢／權限／系統操作
-    if (req.user.imp && /^(finance\.|users\.|system\.)/.test(String(perm))) {
+    if (req.user.imp && /^(finance\.|users\.|system\.|reviews\.)/.test(String(perm))) {
       return res.status(403).json({
         success: false,
         code: "IMPERSONATION_READONLY",

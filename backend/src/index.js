@@ -398,6 +398,7 @@ app.use("/api/payments", express.json(), paymentsRouter);
 app.use("/api", require("./routes/coach-checkin"));
 app.use("/api/coach", require("./routes/coach-earnings"));
 app.use("/api/admin/settings", require("./routes/admin-settings"));
+app.use("/api/admin", require("./routes/admin-reviews"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/admin/ops", require("./routes/admin-ops"));
 app.use("/api/admin/coach-profiles", require("./routes/admin-coach-profile"));

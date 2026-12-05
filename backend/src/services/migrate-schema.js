@@ -271,6 +271,21 @@ function runMigrations() {
   } catch (e) {
     console.error("[MIGRATE] ux_wallet_earning_once skipped:", e.message);
   }
+
+  // 2026-12-05：評價 P1 — 教練回覆／管理員隱藏（只加 metadata，不改評分）
+  addColumnIfMissing(db, "mutual_reviews", "coach_reply", "TEXT DEFAULT ''");
+  addColumnIfMissing(db, "mutual_reviews", "coach_replied_at", "TEXT");
+  addColumnIfMissing(db, "mutual_reviews", "moderation_status", "TEXT DEFAULT 'visible'");
+  addColumnIfMissing(db, "mutual_reviews", "hidden_reason", "TEXT");
+  addColumnIfMissing(db, "mutual_reviews", "hidden_by", "TEXT");
+  addColumnIfMissing(db, "mutual_reviews", "hidden_at", "TEXT");
+  try {
+    db.exec(
+      "CREATE INDEX IF NOT EXISTS idx_mutual_moderation ON mutual_reviews(target_type, target_id, moderation_status)",
+    );
+  } catch (e) {
+    console.warn("[migrate] idx_mutual_moderation skipped:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

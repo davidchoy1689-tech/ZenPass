@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>我的評價 · 教練中心 · ZenPass</title>
+<link rel="stylesheet" href="assets/v2.css?v=43" />
+<link rel="stylesheet" href="assets/nav.css?v=1" />
+<style>
+  .rv-wrap{max-width:860px;margin:0 auto;padding:14px 16px 40px}
+  .rv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .rv-head h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .rv-head a{min-height:44px;display:inline-flex;align-items:center;font-size:13px;font-weight:800;color:#334155;text-decoration:none;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 14px;background:#fff}
+  .rv-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+  .rv-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:10px;text-align:center}
+  .rv-kpi b{display:block;font-size:20px;color:#0f172a}
+  .rv-kpi span{font-size:13px;color:#64748b;font-weight:700}
+  .rv-note{background:#fffbeb;border:1.5px solid #fde68a;color:#92400e;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;font-weight:700;margin-bottom:12px}
+  .rv-card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:10px}
+  .rv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .rv-stars{color:#f59e0b;font-size:15px;font-weight:800;line-height:1.3}
+  .rv-date{font-size:13px;color:#64748b}
+  .rv-title{font-size:14px;color:#334155;font-weight:800;margin-top:4px}
+  .rv-text{font-size:15px;line-height:1.65;color:#334155;margin:8px 0 0}
+  .rv-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .rv-tag{font-size:13px;background:#f1f5f9;color:#475569;border-radius:999px;padding:3px 9px;font-weight:700}
+  .rv-hidden{display:inline-block;margin-top:8px;font-size:13px;font-weight:800;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:999px;padding:3px 9px}
+  .rv-reply{margin-top:10px;padding:10px;border-radius:12px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px;line-height:1.55;color:#14532d}
+  .rv-reply b{color:#047857}
+  .rv-btn{min-height:44px;border:0;border-radius:11px;background:#047857;color:#fff;font:inherit;font-size:13.5px;font-weight:800;padding:0 16px;cursor:pointer;margin-top:10px}
+  .rv-empty{background:#fff;border:1px dashed #cbd5e1;border-radius:16px;padding:28px 14px;text-align:center;color:#64748b;font-size:14px;line-height:1.7}
+  .rv-empty a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:0 16px;border-radius:10px;background:#047857;color:#fff;text-decoration:none;font-weight:800;font-size:13.5px}
+  .rv-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-end;justify-content:center;z-index:90;padding:12px}
+  .rv-modal.on{display:flex}
+  .rv-sheet{background:#fff;border-radius:18px;width:100%;max-width:560px;padding:16px}
+  .rv-sheet h3{margin:0 0 8px;font-size:17px}
+  .rv-sheet p{margin:0 0 10px;font-size:13px;color:#64748b;line-height:1.5}
+  .rv-sheet textarea{width:100%;box-sizing:border-box;min-height:110px;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px;font:inherit;font-size:15px;color:#0f172a}
+  .rv-sheet .cnt{font-size:13px;color:#64748b;text-align:right;margin-top:4px}
+  .rv-actions{display:flex;gap:8px;margin-top:10px}
+  .rv-actions button{flex:1;min-height:44px;border-radius:11px;font:inherit;font-size:13.5px;font-weight:800;cursor:pointer}
+  .rv-actions .ghost{background:#fff;border:1.5px solid #cbd5e1;color:#334155}
+  .rv-actions .go{background:#047857;border:1.5px solid #047857;color:#fff}
+  .rv-msg{font-size:13px;color:#b91c1c;margin-top:8px;min-height:18px}
+  @media(min-width:768px){.rv-wrap{padding-top:22px}.rv-sum{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="topbar" data-zp-topbar data-title="我的評價" data-zp-back="coach-hub.html"></div>
+<main class="rv-wrap">
+  <div class="rv-head"><h1>⭐ 我的評價</h1><a href="coach-hub.html">‹ 返回中心</a></div>
+  <div class="rv-sum" id="sum"></div>
+  <div id="notice"></div>
+  <div id="list"><div class="rv-empty">載入中…</div></div>
+</main>
+<div class="rv-modal" id="modal">
+  <div class="rv-sheet">
+    <h3>回覆學員評價</h3>
+    <p>回覆會公開顯示於你的教練專頁；每則評價只可回覆一次，提交後不可修改。</p>
+    <textarea id="replyText" maxlength="600" placeholder="多謝你嘅意見…（2–600 字）"></textarea>
+    <div class="cnt"><span id="cnt">0</span>/600</div>
+    <div class="rv-msg" id="msg"></div>
+    <div class="rv-actions"><button class="ghost" type="button" id="cancel">取消</button><button class="go" type="button" id="send">提交回覆</button></div>
+  </div>
+</div>
+<nav class="bottomnav" data-zp-bottomnav data-role="coach"></nav>
+<script src="assets/api.js?v=20"></script>
+<script src="assets/roles.js?v=3"></script>
+<script src="assets/nav.js?v=1"></script>
+<script src="assets/zp-back.js?v=2" defer></script>
+<script>
+  ZPRoles.guardPage("coach");
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const stars = (n) => "★★★★★".slice(0, n) + "☆☆☆☆☆".slice(0, 5 - n);
+  const fmt = (v) => String(v || "").slice(0, 10);
+  let DATA = [];
+  let replyId = null;
+
+  function render() {
+    const visible = DATA.filter((r) => r.moderation_status !== "hidden");
+    const count = visible.length;
+    const avg = count ? visible.reduce((s, r) => s + Number(r.rating || 0), 0) / count : 0;
+    const replied = visible.filter((r) => r.coach_reply).length;
+    $("sum").innerHTML =
+      '<div class="rv-kpi"><b>' + (count >= 10 ? avg.toFixed(1) + "★" : "新教練") + "</b><span>公開評分</span></div>" +
+      '<div class="rv-kpi"><b>' + count + "</b><span>公開評價</span></div>" +
+      '<div class="rv-kpi"><b>' + replied + "</b><span>已回覆</span></div>";
+    $("notice").innerHTML = count < 10
+      ? '<div class="rv-note">累積 10 則真實評價後，評分才會公開顯示。你現時有 ' + count + " 則。</div>"
+      : "";
+    if (!DATA.length) {
+      $("list").innerHTML = '<div class="rv-empty">暫時未有評價。<br>學員完成課堂並核銷出席後，就可以評價你。<a href="coach-hub.html">返回教練中心</a></div>';
+      return;
+    }
+    $("list").innerHTML = DATA.map((r) => {
+      const hidden = r.moderation_status === "hidden";
+      return '<article class="rv-card">' +
+        '<div class="rv-top"><div><div class="rv-stars">' + stars(Number(r.rating) || 0) + " " + (Number(r.rating) || 0) + "</div>" +
+        (r.class_title ? '<div class="rv-title">' + esc(r.class_title) + "</div>" : "") +
+        '</div><div class="rv-date">' + esc(fmt(r.created_at)) + "</div></div>" +
+        (r.comment ? '<p class="rv-text">' + esc(r.comment) + "</p>" : '<p class="rv-text" style="color:#94a3b8">（無文字評語）</p>') +
+        ((r.tags && r.tags.length) ? '<div class="rv-tags">' + r.tags.map((t) => '<span class="rv-tag">' + esc(t) + "</span>").join("") + "</div>" : "") +
+        (hidden ? '<div class="rv-hidden">已被平台隱藏 · 不計公開分</div>' : "") +
+        (r.coach_reply
+          ? '<div class="rv-reply"><b>💬 你的回覆</b>' + (r.coach_replied_at ? " · " + esc(fmt(r.coach_replied_at)) : "") + "<br>" + esc(r.coach_reply) + "</div>"
+          : (hidden ? "" : '<button class="rv-btn" type="button" data-reply="' + esc(r.id) + '">回覆這則評價</button>')) +
+        "</article>";
+    }).join("");
+    document.querySelectorAll("[data-reply]").forEach((b) => (b.onclick = () => openReply(b.dataset.reply)));
+  }
+
+  function openReply(id) {
+    const r = DATA.find((x) => x.id === id);
+    if (!r || r.coach_reply || r.moderation_status === "hidden") return;
+    replyId = id;
+    $("replyText").value = "";
+    $("cnt").textContent = "0";
+    $("msg").textContent = "";
+    $("modal").classList.add("on");
+    setTimeout(() => $("replyText").focus(), 50);
+  }
+  function closeReply() { $("modal").classList.remove("on"); replyId = null; }
+
+  async function load() {
+    const res = await api.get("/coach/reviews?limit=50");
+    if (!res.ok) {
+      $("list").innerHTML = '<div class="rv-empty">' + esc((res.data && res.data.error) || "讀取失敗") + "</div>";
+      return;
+    }
+    DATA = res.data.reviews || [];
+    render();
+  }
+
+  $("replyText").addEventListener("input", () => { $("cnt").textContent = String($("replyText").value.length); });
+  $("cancel").onclick = closeReply;
+  $("modal").onclick = (e) => { if (e.target === $("modal")) closeReply(); };
+  $("send").onclick = async () => {
+    const txt = $("replyText").value.trim();
+    if (txt.length < 2) { $("msg").textContent = "請輸入至少 2 個字"; return; }
+    const btn = $("send"); btn.disabled = true; btn.textContent = "提交中…";
+    const res = await api.post("/mutual-reviews/" + encodeURIComponent(replyId) + "/reply", { reply: txt });
+    btn.disabled = false; btn.textContent = "提交回覆";
+    if (!res.ok) { $("msg").textContent = (res.data && res.data.error) || "提交失敗"; return; }
+    closeReply();
+    await load();
+  };
+  load();
+</script>
+</body>
+</html>

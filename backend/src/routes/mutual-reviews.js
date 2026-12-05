@@ -95,4 +95,49 @@ router.get("/mine", authenticateToken, (req, res) => {
   }
 });
 
+// ===== POST /api/mutual-reviews/:id/reply — 教練回覆（每則一次、不可改） =====
+router.post("/:id/reply", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    const body = String((req.body && (req.body.reply || req.body.coach_reply)) || "").trim();
+    if (body.length < 2 || body.length > 600) {
+      return res.status(400).json({ success: false, error: "回覆內容需 2–600 字" });
+    }
+    const review = db.prepare("SELECT * FROM mutual_reviews WHERE id=?").get(req.params.id);
+    if (!review) return res.status(404).json({ success: false, error: "評價不存在" });
+    if (review.target_type !== "coach") {
+      return res.status(400).json({ success: false, error: "此評價不支援教練回覆" });
+    }
+    if (String(review.target_id) !== String(req.user.id)) {
+      return res.status(403).json({ success: false, error: "只限該教練回覆" });
+    }
+    if (review.coach_reply) {
+      return res.status(409).json({ success: false, code: "ALREADY_REPLIED", error: "此評價已回覆，不可修改" });
+    }
+    if (String(review.moderation_status || "visible") === "hidden") {
+      return res.status(409).json({ success: false, code: "REVIEW_HIDDEN", error: "此評價已被隱藏，暫不可回覆" });
+    }
+    db.prepare(
+      "UPDATE mutual_reviews SET coach_reply=?, coach_replied_at=datetime('now') WHERE id=? AND COALESCE(coach_reply,'')=''",
+    ).run(body, review.id);
+    try {
+      require("../services/audit").audit({
+        actionType: "review.coach_replied",
+        entityType: "mutual_review",
+        entityId: review.id,
+        userId: req.user.id,
+        newValues: { reply: body },
+        description: "教練回覆評價",
+        ipAddress: req.ip,
+      });
+    } catch (e) {
+      console.error("⚠️ audit review.coach_replied failed:", e.message);
+    }
+    return res.json({ success: true, reply: body });
+  } catch (e) {
+    console.error("mutual-reviews/reply error:", e.message);
+    return res.status(500).json({ success: false, error: "回覆失敗" });
+  }
+});
+
 module.exports = router;

@@ -42,7 +42,7 @@ const ok = (n, c, x) => { c ? (passed++, console.log("  ✅", n)) : (failed++, c
   console.log("\n🧪 1. API");
   ok("200", res.status === 200, String(res.status));
   ok("有 13 個角色", (d.roles || []).length === 13, String((d.roles || []).length));
-  ok("有 31 個權限碼", (d.permissions || []).length === 31, String((d.permissions || []).length));
+  ok("有 32 個權限碼（含 reviews.moderate）", (d.permissions || []).length === 32 && (d.permissions || []).some((x) => x.code === "reviews.moderate"), String((d.permissions || []).length));
 
   const role = (k) => (d.roles || []).find((x) => x.key === k) || { permissions: [], pages: [] };
   ok("教練只有 2 個權限", role("coach").permissions.length === 2, JSON.stringify(role("coach").permissions));

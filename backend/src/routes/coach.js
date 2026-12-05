@@ -201,6 +201,7 @@ router.get("/list", (req, res) => {
           COUNT(*) as total_students
         FROM mutual_reviews cr
         WHERE cr.target_type = 'coach' AND cr.rater_role = 'student'
+          AND COALESCE(cr.moderation_status,'visible') = 'visible'
         GROUP BY cr.target_id
       ) cr ON cr.coach_id = u.id
       WHERE u.is_coach = 1
@@ -1319,6 +1320,7 @@ router.get("/my-rating", authenticateToken, (req, res) => {
       .prepare(
         `SELECT rating, COUNT(*) c FROM mutual_reviews
          WHERE target_type='coach' AND target_id=? AND rater_role='student'
+           AND COALESCE(moderation_status,'visible')='visible'
          GROUP BY rating ORDER BY rating DESC`,
       )
       .all(req.user.id);
@@ -1327,6 +1329,7 @@ router.get("/my-rating", authenticateToken, (req, res) => {
       .prepare(
         `SELECT rating, comment, created_at FROM mutual_reviews
          WHERE target_type='coach' AND target_id=? AND rater_role='student' AND comment <> ''
+           AND COALESCE(moderation_status,'visible')='visible'
            AND datetime(COALESCE(visible_at, created_at)) <= datetime('now')
          ORDER BY created_at DESC LIMIT 10`,
       )
@@ -1352,6 +1355,61 @@ router.get("/my-rating", authenticateToken, (req, res) => {
   } catch (err) {
     console.error("coach/my-rating error:", err.message);
     res.status(500).json({ success: false, error: "無法讀取評分" });
+  }
+});
+
+// ===== GET /api/coach/reviews — 教練自己的評價（含回覆狀態；隱藏只標示不刪） =====
+router.get("/reviews", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    const me = db.prepare("SELECT is_coach, role FROM users WHERE id=?").get(req.user.id);
+    if (!me || (!me.is_coach && me.role !== "coach")) {
+      return res.status(403).json({ success: false, error: "只限教練" });
+    }
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const offset = (page - 1) * limit;
+    const rows = db
+      .prepare(
+        `SELECT r.id, r.rating, r.comment, r.tags, r.reasons, r.created_at, r.visible_at,
+                r.coach_reply, r.coach_replied_at, r.moderation_status,
+                r.context_id AS booking_id, c.title AS class_title
+           FROM mutual_reviews r
+           LEFT JOIN bookings b ON b.id = r.context_id AND r.context_type = 'booking'
+           LEFT JOIN classes c ON c.id = b.class_id
+          WHERE r.target_type='coach' AND r.target_id=? AND r.rater_role='student'
+          ORDER BY datetime(r.created_at) DESC LIMIT ? OFFSET ?`,
+      )
+      .all(req.user.id, limit, offset);
+    const total = db
+      .prepare(
+        "SELECT COUNT(*) n FROM mutual_reviews WHERE target_type='coach' AND target_id=? AND rater_role='student'",
+      )
+      .get(req.user.id).n;
+    res.json({
+      success: true,
+      reviews: rows.map((r) => ({
+        id: r.id,
+        rating: Number(r.rating) || 0,
+        comment: r.comment || "",
+        tags: r.tags ? String(r.tags).split(",").filter(Boolean) : [],
+        reasons: r.reasons ? String(r.reasons).split(",").filter(Boolean) : [],
+        created_at: r.created_at,
+        visible_at: r.visible_at,
+        student: "匿名學員",
+        booking_id: r.booking_id,
+        class_title: r.class_title || "",
+        coach_reply: r.coach_reply || "",
+        coach_replied_at: r.coach_replied_at || null,
+        moderation_status: r.moderation_status || "visible",
+      })),
+      total: Number(total) || 0,
+      page,
+      limit,
+    });
+  } catch (e) {
+    console.error("[COACH] reviews:", e.message);
+    res.status(500).json({ success: false, error: "讀取評價失敗" });
   }
 });
 

@@ -132,21 +132,23 @@ function submitReview({ raterId, raterRole, targetType, targetId, contextType, c
 function summary(targetType, targetId) {
   const db = getDb();
   const agg = db
-    .prepare("SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type = ? AND target_id = ?")
+    .prepare(
+      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type = ? AND target_id = ? AND COALESCE(moderation_status,'visible')='visible'",
+    )
     .get(targetType, targetId);
   const base = smooth(agg.c, agg.s);
 
   const byRole = db
     .prepare(
       `SELECT rater_role AS role, COUNT(*) c, ROUND(AVG(rating),1) avg
-       FROM mutual_reviews WHERE target_type = ? AND target_id = ? GROUP BY rater_role`,
+       FROM mutual_reviews WHERE target_type = ? AND target_id = ? AND COALESCE(moderation_status,'visible')='visible' GROUP BY rater_role`,
     )
     .all(targetType, targetId)
     .map((x) => ({ role: x.role, label: ROLE_LABEL[x.role] || x.role, count: x.c, avg: x.avg }));
 
   const dist = db
     .prepare(
-      "SELECT rating, COUNT(*) c FROM mutual_reviews WHERE target_type = ? AND target_id = ? GROUP BY rating ORDER BY rating DESC",
+      "SELECT rating, COUNT(*) c FROM mutual_reviews WHERE target_type = ? AND target_id = ? AND COALESCE(moderation_status,'visible')='visible' GROUP BY rating ORDER BY rating DESC",
     )
     .all(targetType, targetId);
 
@@ -155,6 +157,7 @@ function summary(targetType, targetId) {
     .prepare(
       `SELECT rater_role, rating, comment, tags, created_at FROM mutual_reviews
        WHERE target_type = ? AND target_id = ? AND comment <> ''
+         AND COALESCE(moderation_status,'visible')='visible'
          AND (visible_at IS NULL OR visible_at <= datetime('now'))
        ORDER BY created_at DESC LIMIT 10`,
     )
@@ -175,12 +178,12 @@ function venueComposite(venueId, fulfillmentScore) {
   const db = getDb();
   const coach = db
     .prepare(
-      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='venue' AND target_id=? AND rater_role='coach'",
+      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='venue' AND target_id=? AND rater_role='coach' AND COALESCE(moderation_status,'visible')='visible'",
     )
     .get(venueId);
   const student = db
     .prepare(
-      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='venue' AND target_id=? AND rater_role='student'",
+      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='venue' AND target_id=? AND rater_role='student' AND COALESCE(moderation_status,'visible')='visible'",
     )
     .get(venueId);
 
@@ -205,12 +208,12 @@ function coachAggregate(coachId) {
   const db = getDb();
   const student = db
     .prepare(
-      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='coach' AND target_id=? AND rater_role='student'",
+      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='coach' AND target_id=? AND rater_role='student' AND COALESCE(moderation_status,'visible')='visible'",
     )
     .get(coachId);
   const venue = db
     .prepare(
-      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='coach' AND target_id=? AND rater_role='venue'",
+      "SELECT COUNT(*) c, COALESCE(SUM(rating),0) s FROM mutual_reviews WHERE target_type='coach' AND target_id=? AND rater_role='venue' AND COALESCE(moderation_status,'visible')='visible'",
     )
     .get(coachId);
   return {
