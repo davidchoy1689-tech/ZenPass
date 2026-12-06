@@ -427,7 +427,7 @@
           "</div>" +
           '<div style="font-weight:800;font-size:18px;margin-bottom:4px">' + esc2(b.title || "已預約課堂") + "</div>" +
           '<div class="muted" style="font-size:14px;margin-bottom:6px">📍 ' + esc2(addr || "—") + "</div>" +
-          (b.coach_name ? '<div style="font-size:13px;margin-bottom:6px">🧑‍🏫 ' + (b.coach_slug && String(b.coach_slug).indexOf("demo-") !== 0 ? '<a href="/c/' + encodeURIComponent(b.coach_slug) + '" style="color:#047857;font-weight:700">' + esc2(b.coach_name) + "</a>" : esc2(b.coach_name)) + "</div>" : "") +
+          (b.coach_name ? '<div style="font-size:13px;margin-bottom:6px">🧑‍🏫 ' + (b.coach_slug && String(b.coach_slug).indexOf("demo-") !== 0 ? '<a href="/c/' + encodeURIComponent(b.coach_slug) + '" style="color:#047857;font-weight:700;display:inline-flex;align-items:center;min-height:44px;padding:0 2px">' + esc2(b.coach_name) + "</a>" : esc2(b.coach_name)) + "</div>" : "") +
           (b.max_participants ? '<div class="muted" style="font-size:13px;margin-bottom:10px">🪑 剩餘 ' + Math.max(0, Number(b.max_participants)-Number(b.enrolled_count||0)) + " 位" + "</div>" : "") +
           (l4
             ? '<div style="background:#fffbeb;border:2px solid #fcd34d;border-radius:14px;padding:12px;text-align:center;margin-bottom:10px">' +
@@ -528,8 +528,8 @@
             <div style="display:flex;gap:6px;margin-top:8px">
               <input id="verifyCode" inputmode="numeric" maxlength="6" placeholder="6 位驗證碼"
                 style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;padding:8px 10px;font:inherit;background:var(--surface)" />
-              <button class="btn btn-primary" id="verifyNow" style="padding:6px 10px;font-size:12px">驗證</button>
-              <button class="btn btn-secondary" id="resendVerify" style="padding:6px 10px;font-size:12px">重發</button>
+              <button class="btn btn-primary" id="verifyNow" style="padding:10px;font-size:13px;min-height:44px">驗證</button>
+              <button class="btn btn-secondary" id="resendVerify" style="padding:10px;font-size:13px;min-height:44px">重發</button>
             </div>
           </div>`;
           document.getElementById("resendVerify").onclick = async (e) => {

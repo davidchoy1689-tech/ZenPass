@@ -237,8 +237,8 @@ const tx = db.transaction(() => {
 
   try {
     db.prepare(
-      `INSERT INTO audit_log (id, action_type, entity_type, description, new_values, created_at)
-       VALUES (?, 'demo.purge', 'demo_data', ?, ?, datetime('now'))`,
+      `INSERT INTO audit_log (id, action_type, entity_type, entity_id, description, new_values, created_at)
+       VALUES (?, 'demo.purge', 'demo_data', 'demo-data', ?, ?, datetime('now'))`,
     ).run(
       crypto.randomUUID(),
       `軟下架示範資料：classes ${demoClasses.length}、schedules ${cancelledSchedules}、coaches ${deactivatedCoaches}`,
