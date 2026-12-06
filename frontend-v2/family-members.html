@@ -20,12 +20,12 @@
     .fm-row:last-child { border-bottom:0; }
     .fm-av { width:38px; height:38px; border-radius:999px; background:#d1fae5; color:#065f46; font-weight:800; display:flex; align-items:center; justify-content:center; flex:0 0 38px; }
     .fm-name { font-weight:800; color:#0f172a; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-    .fm-rel { font-size:11.5px; background:#f1f5f9; color:#475569; padding:1px 8px; border-radius:6px; }
-    .fm-phone { font-size:12.5px; color:#64748b; margin-top:2px; }
-    .fm-chip { font-size:11.5px; font-weight:800; padding:4px 10px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
-    .fm-del { font-size:11.5px; font-weight:800; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:999px; padding:4px 10px; cursor:pointer; }
+    .fm-rel { font-size:13px; background:#f1f5f9; color:#475569; padding:1px 8px; border-radius:6px; }
+    .fm-phone { font-size:13px; color:#64748b; margin-top:2px; }
+    .fm-chip { font-size:13px; font-weight:800; padding:4px 10px; border-radius:999px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; }
+    .fm-del { min-height:44px; display:inline-flex; align-items:center; font-size:13px; font-weight:800; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:999px; padding:4px 12px; cursor:pointer; }
     .fm-add { display:flex; gap:8px; padding:14px 16px; border-top:1px solid var(--border); flex-wrap:wrap; }
-    .fm-add input, .fm-add select { flex:1 1 120px; min-width:0; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font:inherit; background:var(--surface); color:var(--text); }
+    .fm-add input, .fm-add select { flex:1 1 120px; min-width:0; min-height:44px; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font:inherit; background:var(--surface); color:var(--text); }
     .fm-add button { flex:0 0 auto; }
   </style>
   <link rel="stylesheet" href="assets/nav.css?v=1" />
@@ -42,12 +42,12 @@
     <div class="spacer"></div>
     <div class="card" style="padding:14px 16px">
       <b style="font-size:13.5px">ℹ️ 家庭共享規則</b>
-      <div class="muted" style="font-size:12.5px;line-height:1.6;margin-top:6px">
+      <div class="muted" style="font-size:13px;line-height:1.6;margin-top:6px">
         · 只有家庭 Pass 的<b>付款人</b>可以新增或移除成員。<br/>
         · 成員上課可報電話尾 4 位核銷，扣家庭 Pass 堂數。<br/>
         · 移除後可隨時重新加入，已扣嘅堂數唔會退回。
       </div>
-      <a class="muted" style="display:inline-block;margin-top:10px;font-size:12.5px;color:#047857;text-decoration:underline" href="family.html">← 返回家庭共享錢包</a>
+      <a class="muted" style="display:inline-flex;align-items:center;margin-top:10px;min-height:44px;font-size:13px;color:#047857;text-decoration:underline" href="family.html">← 返回家庭共享錢包</a>
     </div>
     <div class="spacer"></div>
   </div>
@@ -121,12 +121,12 @@
                 "</select>" +
                 '<button class="btn btn-primary" type="button" data-add="' + esc(g.id) + '" style="min-height:44px;padding:0 16px;font-size:13px">＋ 加入</button>' +
               "</div>"
-            : '<div class="fm-add"><div class="muted" style="font-size:12.5px">只有付款人可以先增減成員。</div></div>';
+            : '<div class="fm-add"><div class="muted" style="font-size:13px">只有付款人可以先增減成員。</div></div>';
 
           return '<div class="card fm-group">' +
             '<div class="fm-row" style="border-bottom:1px solid var(--border)">' +
               '<div><b>' + esc(g.group_name || "家庭群組") + "</b></div>" +
-              '<div class="muted" style="font-size:12.5px">' + (g.member_count != null ? g.member_count : members.length) + " 人</div>" +
+              '<div class="muted" style="font-size:13px">' + (g.member_count != null ? g.member_count : members.length) + " 人</div>" +
             "</div>" +
             (rows || '<div class="fm-row"><div class="muted" style="font-size:13px">未加入家人</div></div>') +
             addForm +

@@ -14,15 +14,16 @@
     .fcard h3 { margin:0 0 4px; font-size:16px; }
     .mrow { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px dashed var(--border); font-size:14px; }
     .mrow:last-child { border-bottom:0; }
-    .pill { display:inline-block; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; border-radius:999px; padding:3px 9px; font-size:12px; font-weight:800; }
+    .pill { display:inline-flex; align-items:center; min-height:28px; background:#ECFDF5; color:#047857; border:1px solid #A7F3D0; border-radius:999px; padding:3px 9px; font-size:13px; font-weight:800; }
     .field { margin-bottom:10px; }
-    .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; font-weight:700; }
+    .field label { display:block; font-size:13px; color:var(--muted); margin-bottom:5px; font-weight:700; }
     .field input, .field select { width:100%; box-sizing:border-box; border:1px solid var(--border); border-radius:10px; padding:11px 12px; font-size:15px; background:#fff; }
-    .hint { font-size:12px; color:var(--muted); line-height:1.6; }
+    .hint { font-size:13px; color:var(--muted); line-height:1.6; }
     .passrow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px dashed var(--border); }
     .passrow:last-child { border-bottom:0; }
     .empty { color:var(--muted); font-size:13px; padding:6px 0; }
-    .zp-mark-link{margin-left:auto;display:inline-flex}
+    .zp-mark-link{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+    .btn.mini{min-height:44px !important;font-size:13px !important;display:inline-flex;align-items:center;justify-content:center}
     .zp-mark{width:24px;height:24px;display:block}
   
     /* 桌面寬屏（zp-wide）：手機不變 */
@@ -158,14 +159,14 @@
                   <div style="min-width:0">
                     <div style="font-weight:800;color:#0f172a;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                       <span>${esc(m.name || "家人")}</span>
-                      <span style="font-size:11.5px;background:#f1f5f9;color:#475569;padding:1px 8px;border-radius:6px">${esc(rel)}</span>
+                      <span style="font-size:13px;background:#f1f5f9;color:#475569;padding:1px 8px;border-radius:6px">${esc(rel)}</span>
                     </div>
-                    <div style="font-size:12.5px;color:#64748b;margin-top:2px">電話：${last4 ? "**** " + esc(last4) : esc(m.phone_masked || "—")}</div>
+                    <div style="font-size:13px;color:#64748b;margin-top:2px">電話：${last4 ? "**** " + esc(last4) : esc(m.phone_masked || "—")}</div>
                   </div>
                 </div>
                 <span style="display:flex;align-items:center;gap:6px;white-space:nowrap">
-                  <span style="font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;${canUse ? "background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" : "background:#f8fafc;color:#94a3b8;border:1px solid #e2e8f0"}">${isOwner ? "● 擁有者 / 扣堂" : canUse ? "● 共享扣堂中" : "○ 僅瀏覽"}</span>
-                  ${!isOwner ? `<button type="button" onclick="removeMember('${esc(g.id)}','${esc(m.member_user_id || m.id)}','${esc(m.name || "家人")}')" style="font-size:11.5px;font-weight:800;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:4px 10px;cursor:pointer">移除</button>` : ""}
+                  <span style="font-size:13px;font-weight:800;padding:4px 10px;border-radius:999px;${canUse ? "background:#ecfdf5;color:#047857;border:1px solid #a7f3d0" : "background:#f8fafc;color:#94a3b8;border:1px solid #e2e8f0"}">${isOwner ? "● 擁有者 / 扣堂" : canUse ? "● 共享扣堂中" : "○ 僅瀏覽"}</span>
+                  ${!isOwner ? `<button type="button" onclick="removeMember('${esc(g.id)}','${esc(m.member_user_id || m.id)}','${esc(m.name || "家人")}')" style="min-height:44px;display:inline-flex;align-items:center;font-size:13px;font-weight:800;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:999px;padding:4px 12px;cursor:pointer">移除</button>` : ""}
                 </span>
               </div>`;
             })
@@ -175,15 +176,15 @@
             .map((p) => `<div class="mrow"><span>🎟️ 家庭 Pass</span><span><b>餘 ${Number(p.remaining_credits)} 堂</b> <span class="hint">/ ${Number(p.total_credits)}</span></span></div>`)
             .join("");
           const shareLine = passes
-            ? `<div style="font-size:12px;color:#64748b;margin-top:6px;line-height:1.5">ℹ️ 此 Pass 現由 ${shareCount} 位家庭成員共享中 · 長者上課可報電話尾 4 位核銷</div>`
+            ? `<div style="font-size:13px;color:#64748b;margin-top:6px;line-height:1.5">ℹ️ 此 Pass 現由 ${shareCount} 位家庭成員共享中 · 長者上課可報電話尾 4 位核銷</div>`
             : "";
           return `<div style="margin-bottom:14px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <div><b>${esc(g.group_name)}</b> <span class="pill">${g.member_count || 0} 人</span></div>
-              <button class="btn btn-secondary mini" type="button" onclick="addMember('${esc(g.id)}')" style="min-height:32px;padding:0 10px;font-size:12px">＋家人</button>
+              <button class="btn btn-secondary mini" type="button" onclick="addMember('${esc(g.id)}')" style="min-height:44px;padding:0 12px;font-size:13px">＋家人</button>
             </div>
             <div style="margin-top:6px">${members || '<div class="empty">未加入家人</div>'}</div>
-            ${passes ? `<div style="margin-top:4px">${passes}${shareLine}</div>` : `<div class="empty">尚未有家庭 Pass · <a href="pass.html?group=${esc(g.id)}" style="font-weight:800">⚡ 購買 4 堂 Pass（HK$520）</a></div>`}
+            ${passes ? `<div style="margin-top:4px">${passes}${shareLine}</div>` : `<div class="empty">尚未有家庭 Pass · <a href="pass.html?group=${esc(g.id)}" style="font-weight:800;display:inline-flex;align-items:center;min-height:44px">⚡ 購買 4 堂 Pass（HK$520）</a></div>`}
           </div>`;
         })
         .join("");
@@ -202,7 +203,7 @@
           const action = attached
             ? `<span class="pill">已加入 ${esc(group ? group.group_name : "家庭")}</span>`
             : groups.length
-              ? `<button class="btn btn-primary mini" type="button" onclick="attachPass('${esc(p.id)}')" style="min-height:32px;padding:0 10px;font-size:12px">加入家庭</button>`
+              ? `<button class="btn btn-primary mini" type="button" onclick="attachPass('${esc(p.id)}')" style="min-height:44px;padding:0 12px;font-size:13px">加入家庭</button>`
               : `<span class="hint">先建立家庭群組</span>`;
           return `<div class="passrow"><div><b>${Number(p.remaining_credits)} 堂</b> <span class="hint">/ ${Number(p.total_credits)} 堂 · 到期 ${esc(String(p.expires_at || "").slice(0, 10))}</span></div><div>${action}</div></div>`;
         })
