@@ -190,6 +190,7 @@ async function sendNotification(type, payload) {
   const results = {};
 
   const { recipient, data } = payload;
+  const allowPush = payload.push !== false;
 
   // 決定通知內容
   let title, message, html;
@@ -307,6 +308,16 @@ async function sendNotification(type, payload) {
       title = "⏰ 一小時後上堂";
       message = `你嘅課堂一小時後開始！\n課程：${data?.class_title || "—"}\n時間：${data?.date || ""} ${data?.time || ""}\n場地：${data?.venue || "—"}`;
       html = `<h2>⏰ 一小時後上堂</h2><p><b>課程：</b>${data?.class_title || "—"}<br><b>時間：</b>${data?.date || ""} ${data?.time || ""}<br><b>場地：</b>${data?.venue || "—"}</p>`;
+      break;
+    case "coach.reminder_1d":
+      title = "📅 明日有堂（教練提醒）";
+      message = `你明日有班要教！\n課程：${data?.class_title || "—"}\n日期：${data?.date || "—"} ${data?.time || "—"}\n場地：${data?.venue || "—"}\n已報名：${data?.booked ?? 0} 人\n記得準備點名表及器材。`;
+      html = `<h2>📅 明日有堂（教練提醒）</h2><p><b>課程：</b>${data?.class_title || "—"}<br><b>日期：</b>${data?.date || "—"} ${data?.time || "—"}<br><b>場地：</b>${data?.venue || "—"}<br><b>已報名：</b>${data?.booked ?? 0} 人</p><p>記得準備點名表及器材。</p>`;
+      break;
+    case "coach.reminder_1h":
+      title = "⏰ 一小時後開課（教練提醒）";
+      message = `你嘅課堂一小時後開始！\n課程：${data?.class_title || "—"}\n時間：${data?.date || ""} ${data?.time || ""}\n場地：${data?.venue || "—"}\n已報名：${data?.booked ?? 0} 人\n學生好快到，請準備點名。`;
+      html = `<h2>⏰ 一小時後開課（教練提醒）</h2><p><b>課程：</b>${data?.class_title || "—"}<br><b>時間：</b>${data?.date || ""} ${data?.time || ""}<br><b>場地：</b>${data?.venue || "—"}<br><b>已報名：</b>${data?.booked ?? 0} 人</p><p>學生好快到，請準備點名。</p>`;
       break;
     case "coach.approved":
       title = "✅ 教練申請已獲批";
@@ -509,8 +520,11 @@ ${data?.body || ""}`;
           results.db = dbNotification(recipient, type, title, message, data);
         }
         // Also send push notification
-        if (results.db !== false) {
-          sendPushNotification(recipient, title, message, { url: data?.url || "/my.html" });
+        if (results.db !== false && allowPush) {
+          // 2026-12-06：await 回傳結果，發送失敗可以重試／記錄（唔再 fire-and-forget）
+          results.push = await sendPushNotification(recipient, title, message, {
+            url: data?.url || "/my.html",
+          });
         }
         break;
       case "telegram":

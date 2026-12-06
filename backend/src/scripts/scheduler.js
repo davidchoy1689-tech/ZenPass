@@ -11,6 +11,7 @@ const { autoBackup } = require("./auto-backup");
 // Run booking reminders every 15 minutes
 const { sendBookingReminders } = require("./booking-reminder");
 const { sendDayBeforeReminders } = require("./booking-reminder");
+const { sendCoachReminders } = require("./booking-reminder");
 
 console.log("⏰ ZenPass 排程器啟動");
 
@@ -18,6 +19,7 @@ console.log("⏰ ZenPass 排程器啟動");
 autoBackup();
 sendBookingReminders();
 sendDayBeforeReminders();
+sendCoachReminders().catch((e) => console.error("[COACH REMINDER]", e.message));
 
 // Run backup every 24 hours
 setInterval(autoBackup, 24 * 60 * 60 * 1000);
@@ -27,6 +29,11 @@ setInterval(sendBookingReminders, 15 * 60 * 1000);
 
 // Run day-before reminders every hour
 setInterval(sendDayBeforeReminders, 60 * 60 * 1000);
+
+// 教練課前提醒（1 日／1 小時）— 每 15 分鐘
+setInterval(() => {
+  sendCoachReminders().catch((e) => console.error("[COACH REMINDER]", e.message));
+}, 15 * 60 * 1000);
 
 // 代課邀請 24h 過期（每 10 分鐘）
 const { expireDue: expireSubstitutions } = require("../services/substitution");

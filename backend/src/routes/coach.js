@@ -1886,6 +1886,83 @@ router.post("/sessions/:id/reschedule", authenticateToken, (req, res) => {
   }
 });
 
+// ===== #6 教練課前提醒設定（2026-12-06）=====
+function ensureCoachReminderSchema(db) {
+  try {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS coach_reminder_prefs (
+        coach_id TEXT PRIMARY KEY,
+        push_enabled INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT DEFAULT (datetime('now'))
+      );
+    `);
+  } catch (e) {
+    console.error("[coach] ensureCoachReminderSchema:", e.message);
+  }
+}
+
+function isCoachUser(db, userId) {
+  const u = db
+    .prepare("SELECT role, is_coach FROM users WHERE id = ?")
+    .get(userId);
+  if (!u) return false;
+  return (
+    Number(u.is_coach) === 1 ||
+    ["coach", "admin", "super_admin", "platform_manager"].includes(u.role)
+  );
+}
+
+// GET /api/coach/reminder-settings
+router.get("/reminder-settings", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    ensureCoachReminderSchema(db);
+    if (!isCoachUser(db, req.user.id)) {
+      return res.status(403).json({ success: false, error: "只限教練帳號" });
+    }
+    const pref = db
+      .prepare("SELECT push_enabled FROM coach_reminder_prefs WHERE coach_id = ?")
+      .get(req.user.id);
+    const subs = db
+      .prepare("SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?")
+      .get(req.user.id);
+    res.json({
+      success: true,
+      push_enabled: !pref || Number(pref.push_enabled) !== 0,
+      subscription_count: Number(subs && subs.n) || 0,
+    });
+  } catch (err) {
+    console.error("[coach] reminder-settings GET:", err.message);
+    res.status(500).json({ success: false, error: "讀取提醒設定失敗" });
+  }
+});
+
+// PUT /api/coach/reminder-settings  { push_enabled: true|false }
+router.put("/reminder-settings", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    ensureCoachReminderSchema(db);
+    if (!isCoachUser(db, req.user.id)) {
+      return res.status(403).json({ success: false, error: "只限教練帳號" });
+    }
+    const raw = req.body ? req.body.push_enabled : undefined;
+    if (raw === undefined) {
+      return res.status(400).json({ success: false, error: "缺少 push_enabled" });
+    }
+    const enabled = raw === false || raw === 0 || raw === "0" ? 0 : 1;
+    db.prepare(
+      `INSERT INTO coach_reminder_prefs (coach_id, push_enabled, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(coach_id) DO UPDATE SET push_enabled = excluded.push_enabled,
+         updated_at = datetime('now')`,
+    ).run(req.user.id, enabled);
+    res.json({ success: true, push_enabled: !!enabled });
+  } catch (err) {
+    console.error("[coach] reminder-settings PUT:", err.message);
+    res.status(500).json({ success: false, error: "儲存提醒設定失敗" });
+  }
+});
+
 module.exports = router;
 
 // ===== GET /api/coach/class-students — 查看課程學生名單 =====

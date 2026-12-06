@@ -293,6 +293,47 @@ function runMigrations() {
   } catch (e) {
     console.error("[migrate] substitution schema:", e.message);
   }
+
+  // ===== 2026-12-06：#6 教練課前提醒 =====
+  addColumnIfMissing(db, "classes", "is_demo", "INTEGER DEFAULT 0");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coach_class_reminders (
+      id TEXT PRIMARY KEY,
+      schedule_id TEXT NOT NULL,
+      coach_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('1d','1h')),
+      scheduled_for TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sending' CHECK(status IN ('sending','sent','failed','skipped')),
+      attempts INTEGER DEFAULT 1,
+      sent_at TEXT,
+      channels TEXT,
+      booking_count INTEGER DEFAULT 0,
+      last_error TEXT,
+      claimed_at TEXT DEFAULT (datetime('now')),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (schedule_id, coach_id, kind)
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_reminders_status
+      ON coach_class_reminders(status, scheduled_for);
+
+    CREATE TABLE IF NOT EXISTS coach_reminder_prefs (
+      coach_id TEXT PRIMARY KEY,
+      push_enabled INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // 教練提醒 kill switch（管理員可改 0 停用）
+  try {
+    db.prepare(
+      "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('coach.reminder_1d_enabled', '1')",
+    ).run();
+    db.prepare(
+      "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('coach.reminder_1h_enabled', '1')",
+    ).run();
+  } catch (e) {
+    console.error("[migrate] coach reminder settings seed skipped:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

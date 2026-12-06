@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS users (
       image_url TEXT,
       booking_open INTEGER DEFAULT 1,
       status TEXT DEFAULT 'active' CHECK(status IN ('active','inactive','deleted')),
+      is_demo INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (coach_id) REFERENCES users(id)
@@ -582,6 +583,34 @@ CREATE TABLE IF NOT EXISTS users (
       processed_at TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (coach_id) REFERENCES users(id)
+    );
+  `);
+
+  // ===== 教練課前提醒（#6）=====
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coach_class_reminders (
+      id TEXT PRIMARY KEY,
+      schedule_id TEXT NOT NULL,
+      coach_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('1d','1h')),
+      scheduled_for TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sending' CHECK(status IN ('sending','sent','failed','skipped')),
+      attempts INTEGER DEFAULT 1,
+      sent_at TEXT,
+      channels TEXT,
+      booking_count INTEGER DEFAULT 0,
+      last_error TEXT,
+      claimed_at TEXT DEFAULT (datetime('now')),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE (schedule_id, coach_id, kind)
+    );
+    CREATE INDEX IF NOT EXISTS idx_coach_reminders_status
+      ON coach_class_reminders(status, scheduled_for);
+
+    CREATE TABLE IF NOT EXISTS coach_reminder_prefs (
+      coach_id TEXT PRIMARY KEY,
+      push_enabled INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT DEFAULT (datetime('now'))
     );
   `);
 
