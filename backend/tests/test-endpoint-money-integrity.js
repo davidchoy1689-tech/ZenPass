@@ -100,7 +100,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   // ===== 4. venue-rentals/book 租金由伺服器計 =====
   const vr = require("../src/routes/venue-rentals");
   const bookHandler = pick(vr, "/book");
-  const start = new Date(Date.now() + 3 * 86400000); start.setMinutes(0, 0, 0);
+  const start = new Date(Date.now() + 3 * 86400000); start.setUTCHours(2, 0, 0, 0); // 10:00 HKT，符合預設營業時間
   const end = new Date(start.getTime() + 2 * 3600000);
   const book1 = await call(bookHandler, { id: "coach1", role: "coach" }, {
     venue_id: "v1", start_time: start.toISOString(), end_time: end.toISOString(), price_hkd: 1,
@@ -127,7 +127,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(good.statusCode === 200 && db.prepare("SELECT rental_price_per_hour FROM partner_venues WHERE id='v1'").get().rental_price_per_hour === 550, "商戶改租金 → DB 更新為 550");
 
   // 改價後新預約用新價（2 小時 = 1100）
-  const start2 = new Date(Date.now() + 4 * 86400000); start2.setMinutes(0, 0, 0);
+  const start2 = new Date(Date.now() + 4 * 86400000); start2.setUTCHours(2, 0, 0, 0);
   const end2 = new Date(start2.getTime() + 2 * 3600000);
   const book3 = await call(bookHandler, { id: "coach1", role: "coach" }, {
     venue_id: "v1", start_time: start2.toISOString(), end_time: end2.toISOString(),
@@ -168,7 +168,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   const rePutOther = await call(putVenue, { id: "coach1" }, { rental_price_per_hour: 7000 });
   ok(rePutOther.statusCode === 400, "未批核嘅超範圍價 → 400");
 
-  const book4start = new Date(Date.now() + 5 * 86400000); book4start.setMinutes(0, 0, 0);
+  const book4start = new Date(Date.now() + 5 * 86400000); book4start.setUTCHours(2, 0, 0, 0);
   const book4end = new Date(book4start.getTime() + 3600000);
   const book4 = await call(bookHandler, { id: "coach1", role: "coach" }, {
     venue_id: "v1", start_time: book4start.toISOString(), end_time: book4end.toISOString(),

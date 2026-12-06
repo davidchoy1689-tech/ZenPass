@@ -5,6 +5,19 @@
 
 const express = require("express");
 const { v4: uuidv4 } = require("uuid");
+const {
+  businessHours,
+  findVenueConflict,
+  venueBlockedSlots,
+} = require("../services/venue-availability");
+
+function hasColumn(db, table, column) {
+  try {
+    return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  } catch (e) {
+    return false;
+  }
+}
 const { getDb } = require("../services/database");
 const { computeVenueRating } = require("../services/venue-rating");
 const { authenticateToken, requireAdmin, requireOwnInstitution } = require("../middleware/auth");
@@ -25,9 +38,10 @@ router.get("/available", (req, res) => {
     const db = getDb();
 
     // Get active venues with their info
+    const HAS_BH = hasColumn(db, "partner_venues", "business_hours");
     let sql = `SELECT v.id, v.name, v.description, v.category, v.district, 
                v.address, v.logo_url, v.facilities, v.commission_plan,
-               v.commission_rate, v.rental_price_per_hour
+               v.commission_rate, v.rental_price_per_hour${HAS_BH ? ", v.business_hours" : ""}
               FROM partner_venues v 
               WHERE v.status = 'active'`;
     let params = [];
@@ -76,12 +90,22 @@ router.get("/available", (req, res) => {
         .all(v.id);
 
       v.rented_slots = rentals;
+      // 同一套衝突規則：classes / blackouts / rentals（未來 30 日）
+      const fromIso = new Date().toISOString();
+      const toIso = new Date(Date.now() + 30 * 864e5).toISOString();
+      const blocked = venueBlockedSlots(db, v.id, fromIso, toIso);
+      v.blocked_slots = blocked;
+      v.class_slots = blocked.classes;
+      v.blackout_slots = blocked.blackouts;
       v.facilities = JSON.parse(v.facilities || "[]");
 
       // Suggest available hours (for display)
+      const hours = businessHours(v);
+      const fmt = (mins) =>
+        `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
       v.suggested_hours = {
-        open: "09:00",
-        close: "22:00",
+        open: fmt(hours.default.open),
+        close: fmt(hours.default.close),
         price_per_hour: hourlyRateForVenue(v),
       };
     }
@@ -175,16 +199,9 @@ router.post("/book", authenticateToken, (req, res) => {
 
     // 🔒 查撞期＋寫入要同一個 IMMEDIATE transaction，否則兩個教練同時預約會雙重佔用同一時段
     const created = db.transaction(() => {
-      const conflict = db
-        .prepare(
-          `
-        SELECT id FROM venue_rentals
-        WHERE venue_id = ? AND status IN ('confirmed','pending')
-        AND start_time < ? AND end_time > ?
-      `,
-        )
-        .get(venue_id, end_time, start_time);
-      if (conflict) return { conflict: true };
+      // 同一個 IMMEDIATE transaction 內檢查 rental／class／blackout／business hours
+      const conflict = findVenueConflict(db, venue_id, start_time, end_time);
+      if (conflict) return { conflict };
       db.prepare(
         `
         INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status)
@@ -195,7 +212,12 @@ router.post("/book", authenticateToken, (req, res) => {
     }).immediate();
 
     if (created.conflict) {
-      return res.status(409).json({ success: false, error: "該時段已被預約" });
+      return res.status(409).json({
+        success: false,
+        code: created.conflict.code,
+        error: created.conflict.reason,
+        conflict: created.conflict,
+      });
     }
 
     res.json({
