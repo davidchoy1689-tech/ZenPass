@@ -109,8 +109,7 @@ function _businessHoursForClient(raw) {
     try { d = JSON.parse(d || "{}"); } catch (e) { d = {}; }
   }
   if (!d || typeof d !== "object") d = {};
-  const hasCustom = d.mode === "custom" || d.open != null || d.from != null || d.days != null;
-  if (!hasCustom) {
+  if (d.mode === "24h" || !(d.mode === "custom" || d.open != null || d.from != null || d.days != null)) {
     return { mode: "24h", open: "00:00", close: "24:00", days: [0, 1, 2, 3, 4, 5, 6] };
   }
   return {
