@@ -100,6 +100,10 @@ ok("custom 18:00–02:00 通宵可租", () => {
   );
   assert.strictEqual(findVenueConflict(db, "v1", "2026-12-10T15:00:00Z", "2026-12-10T17:00:00Z"), null); // 23–01 HKT
 });
+ok("custom 18:00–02:00 03:00 被擋", () => {
+  const c = findVenueConflict(db, "v1", "2026-12-10T19:00:00Z", "2026-12-10T20:00:00Z"); // 03–04 HKT
+  assert.strictEqual(c && c.code, "OUTSIDE_BUSINESS_HOURS");
+});
 ok("blocked slots 回傳 classes/blackouts/rentals", () => {
   const b = venueBlockedSlots(db, "v1", "2026-12-10T00:00:00Z", "2026-12-11T00:00:00Z");
   assert.ok(b.classes.length >= 1);
