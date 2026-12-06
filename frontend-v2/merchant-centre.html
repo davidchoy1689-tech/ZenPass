@@ -131,10 +131,29 @@
         </div>
       </div></div>
 
+      <div class="section-title">🕒 可租時段</div>
+      <div class="card" style="margin-bottom:10px"><div class="body">
+        <b style="font-size:14px">營業時間</b>
+        <div class="muted" style="font-size:13px;margin:4px 0 8px">呢個時段決定教練可以租用你場地嘅時間；未設定＝24 小時營業。</div>
+        <label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13.5px"><input type="radio" name="bhMode" value="24h"> 24 小時營業（00:00–24:00）</label>
+        <label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13.5px"><input type="radio" name="bhMode" value="custom"> 指定時間</label>
+        <div id="bhCustom" style="display:none;margin-top:6px">
+          <div class="lbl2">接受租場日</div>
+          <div class="rdays" id="bhDays"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <div style="flex:1"><div class="lbl2">開門</div><input class="fld full" id="bhOpen" type="time" value="09:00"></div>
+            <div style="flex:1"><div class="lbl2">收門</div><input class="fld full" id="bhClose" type="time" value="22:00"></div>
+          </div>
+          <div class="muted" style="font-size:13px;margin-top:6px">收門早過開門會視為通宵，例如 18:00–02:00。</div>
+        </div>
+        <button class="btn btn-secondary btn-block mini" id="bhSave" style="margin-top:8px">儲存營業時間</button>
+        <div class="muted" id="bhMsg" style="font-size:13px;margin-top:6px"></div>
+      </div></div>
+
       <div class="section-title">🏟️ 租場管理</div>
       <div class="card" style="margin-bottom:10px"><div class="body">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-          <div><b style="font-size:14px">自動接受租場</b><div class="muted" style="font-size:12px">開啟後，符合規則嘅租場即時確認，其餘仍要你手動批准</div></div>
+          <div><b style="font-size:14px">自動接受租場</b><div class="muted" style="font-size:13px">開啟後，符合規則嘅租場即時確認，其餘仍要你手動批准。<b>自動接單時段 ≠ 可租時段</b>；可租時段由上方「可租時段」決定。</div></div>
           <label class="switch"><input type="checkbox" id="raEnabled"><span></span></label>
         </div>
         <div id="raRules" style="display:none;margin-top:10px">
@@ -372,12 +391,58 @@
     /* ===== 🏟️ 租場管理 ===== */
     const RA_DAYS = [["1","一"],["2","二"],["3","三"],["4","四"],["5","五"],["6","六"],["0","日"]];
 
+    /* ===== 🕒 可租時段 ===== */
+    function renderBhDays(selected) {
+      const set = new Set((selected || [0,1,2,3,4,5,6]).map(Number));
+      $("bhDays").innerHTML = RA_DAYS.map(function (x) {
+        const d = Number(x[0]);
+        return '<label><input type="checkbox" data-bh-day="' + d + '"' + (set.has(d) ? " checked" : "") + '> ' + x[1] + "</label>";
+      }).join("");
+    }
+    function renderBusinessHours(bh) {
+      const custom = bh && bh.mode === "custom";
+      document.querySelectorAll('input[name="bhMode"]').forEach(function (el) { el.checked = el.value === (custom ? "custom" : "24h"); });
+      $("bhCustom").style.display = custom ? "block" : "none";
+      renderBhDays(custom ? bh.days : [0,1,2,3,4,5,6]);
+      $("bhOpen").value = (custom && bh.open) || "09:00";
+      $("bhClose").value = (custom && bh.close) || "22:00";
+    }
+    async function saveBusinessHours() {
+      const modeEl = document.querySelector('input[name="bhMode"]:checked');
+      const mode = modeEl ? modeEl.value : "24h";
+      const payload = { mode: mode };
+      if (mode === "custom") {
+        const days = [...document.querySelectorAll("[data-bh-day]:checked")].map(function (x) { return Number(x.dataset.bhDay); });
+        payload.days = days;
+        payload.open = $("bhOpen").value;
+        payload.close = $("bhClose").value;
+      }
+      const btn = $("bhSave"); btn.disabled = true; btn.textContent = "儲存中…";
+      try {
+        const r = await api.put("/partner/venue/business-hours", payload);
+        if (r.ok) {
+          $("bhMsg").textContent = "✅ 已儲存營業時間";
+          renderBusinessHours(r.data && r.data.business_hours);
+        } else {
+          $("bhMsg").textContent = (r.data && r.data.error) || "儲存失敗";
+        }
+      } catch (e) {
+        $("bhMsg").textContent = "儲存失敗，請再試";
+      }
+      btn.disabled = false; btn.textContent = "儲存營業時間";
+    }
+    document.querySelectorAll('input[name="bhMode"]').forEach(function (el) {
+      el.addEventListener("change", function () { $("bhCustom").style.display = el.value === "custom" ? "block" : "none"; });
+    });
+    $("bhSave").addEventListener("click", saveBusinessHours);
+
     /* ===== 💰 租場收費 ===== */
     async function loadRentalPrice() {
       const r = await api.get("/partner/venue");
       if (!r.ok || !r.data || !r.data.data) return;
       const v = r.data.data;
       $("rentalPrice").value = v.rental_price_per_hour || 300;
+      renderBusinessHours(v.business_hours);
       loadPriceRequests();
     }
     async function loadPriceRequests() {
