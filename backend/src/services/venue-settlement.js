@@ -38,6 +38,31 @@ function _ensureTables(db) {
   ).run();
 }
 
+/** 從 partner_venues.payout_details 取銀行／FPS 顯示資料（舊 DB 冇 bank_name 欄） */
+function _payoutInfo(venue) {
+  let d = {};
+  try {
+    d = typeof venue.payout_details === "string"
+      ? JSON.parse(venue.payout_details || "{}")
+      : venue.payout_details || {};
+  } catch (e) {
+    d = {};
+  }
+  if (!d || typeof d !== "object") d = {};
+  return {
+    bank_name:
+      d.bank_name || d.bankName || d.bank || venue.bank_name || "",
+    bank_account:
+      d.bank_account ||
+      d.bank_account_no ||
+      d.bankAccount ||
+      d.account_no ||
+      venue.bank_account ||
+      "",
+    fps_id: d.fps_id || d.fps || "",
+  };
+}
+
 /**
  * 計算某場地某月結算（不寫入）
  */
@@ -45,7 +70,18 @@ function computeSettlement(venueId, month) {
   const db = getDb();
   _ensureTables(db);
 
-  const venue = db.prepare("SELECT id, name, bank_name, bank_account FROM partner_venues WHERE id = ?").get(venueId) || { id: venueId, name: "" };
+  // ⚠️ 唔可以 SELECT bank_name／bank_account：production schema 冇呢兩欄。
+  // 只讀實際存在嘅欄位，銀行資料由 payout_details 解析。
+  const cols = new Set(
+    db.prepare("PRAGMA table_info(partner_venues)").all().map((c) => c.name),
+  );
+  const select = ["id", "name"];
+  if (cols.has("payout_method")) select.push("payout_method");
+  if (cols.has("payout_details")) select.push("payout_details");
+  const raw = db
+    .prepare(`SELECT ${select.join(", ")} FROM partner_venues WHERE id = ?`)
+    .get(venueId) || { id: venueId, name: "" };
+  const venue = { ...raw, ..._payoutInfo(raw) };
 
   const rows = db
     .prepare(

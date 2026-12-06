@@ -11,11 +11,11 @@ process.env.DB_PATH = tmp;
 
 const db = new Database(tmp);
 db.exec(`
-CREATE TABLE partner_venues (id TEXT PRIMARY KEY, name TEXT, address TEXT, district TEXT, category TEXT, commission_rate REAL, commission_plan TEXT, email TEXT, status TEXT, bank_name TEXT, bank_account TEXT);
+CREATE TABLE partner_venues (id TEXT PRIMARY KEY, name TEXT, address TEXT, district TEXT, category TEXT, commission_rate REAL, commission_plan TEXT, email TEXT, status TEXT, payout_method TEXT, payout_details TEXT);
 CREATE TABLE venue_rentals (id TEXT PRIMARY KEY, venue_id TEXT, coach_id TEXT, start_time TEXT, end_time TEXT, price_hkd REAL, status TEXT, created_at TEXT, commission_rate REAL, commission_amount REAL, venue_earned REAL, payment_status TEXT, paid_at TEXT, payment_method TEXT);
 CREATE TABLE venue_penalties (id TEXT PRIMARY KEY, rental_id TEXT, venue_id TEXT, coach_id TEXT, type TEXT, amount_hkd REAL, status TEXT, note TEXT, created_at TEXT);
 `);
-db.prepare("INSERT INTO partner_venues VALUES (?,?,?,?,?,?,?,?,?,?,?)").run("v1", "康樂中心", "1 號街", "沙田", "運動場", 0.15, "basic", "v@x.com", "active", "HSBC", "123-456");
+db.prepare("INSERT INTO partner_venues VALUES (?,?,?,?,?,?,?,?,?,?,?)").run("v1", "康樂中心", "1 號街", "沙田", "運動場", 0.15, "basic", "v@x.com", "active", "bank", JSON.stringify({ bank_name: "HSBC", bank_account_no: "123-456" }));
 const ins = db.prepare("INSERT INTO venue_rentals VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
 // 2 completed+paid in Oct
 ins.run("r1", "v1", "c1", "2026-10-05T02:00:00Z", "2026-10-05T04:00:00Z", 400, "completed", "x", 0.15, 0, 0, "paid", "x", "wallet");
@@ -41,6 +41,8 @@ eq(s.penalties_hkd, 100, "penalties 100");
 eq(s.net_hkd, 410, "net 600-90-100 = 410");
 eq(s.payout_date, "2026-11-15", "payout 15 Nov");
 eq(s.status, "pending", "status pending");
+eq(s.venue.bank_name, "HSBC", "bank_name 由 payout_details 解析");
+eq(s.venue.bank_account, "123-456", "bank_account 由 payout_details 解析");
 
 const run = vs.runMonth("2026-10");
 eq(run.created, 1, "runMonth created 1");
