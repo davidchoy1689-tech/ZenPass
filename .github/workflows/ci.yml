@@ -199,7 +199,9 @@ jobs:
           chmod 600 /tmp/deploy_key
 
       - name: Deploy to VPS (full — backend changed)
-        if: steps.scope.outputs.mode == 'full'
+        # 2026-12-06 Production Freeze：預設唔自動部署；要部署時在 repo variable
+        # ALLOW_PROD_DEPLOY 設為 true，再手動重跑 workflow。
+        if: ${{ steps.scope.outputs.mode == 'full' && vars.ALLOW_PROD_DEPLOY == 'true' }}
         run: |
           ssh -o StrictHostKeyChecking=no -i /tmp/deploy_key root@47.242.246.2 "
             cd /var/www/zenpass
@@ -209,7 +211,7 @@ jobs:
           "
 
       - name: Deploy to VPS (static only — no pm2 restart)
-        if: steps.scope.outputs.mode == 'static'
+        if: ${{ steps.scope.outputs.mode == 'static' && vars.ALLOW_PROD_DEPLOY == 'true' }}
         run: |
           ssh -o StrictHostKeyChecking=no -i /tmp/deploy_key root@47.242.246.2 "
             set -e
