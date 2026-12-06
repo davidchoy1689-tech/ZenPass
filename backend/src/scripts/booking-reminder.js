@@ -165,6 +165,7 @@ async function sendCoachReminders(opts = {}) {
         .all(...COACH_ACTIVE_STATUSES, minIso, maxIso, COACH_REMINDER_MAX_PER_RUN);
 
       const kindStats = { checked: due.length, sent: 0, failed: 0 };
+      summary.checked += due.length;
       if (due.length > 0) {
         console.log(`[${ts}] 🔔 教練 ${kind} 提醒：${due.length} 班待處理`);
       }
