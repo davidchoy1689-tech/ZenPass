@@ -4,6 +4,7 @@ process.env.JWT_SECRET = "***".repeat(48);
 const os = require("os"), path = require("path");
 process.env.DB_PATH = path.join(os.tmpdir(), "zenpass-emg-" + Date.now() + ".db");
 delete process.env.NODE_ENV;
+process.env.PAYOUT_FREEZE_TEST_NOW = "2026-12-05T04:00:00.000Z"; // 非凍結日（6–7 號）
 const initDatabase = require("../src/config/init-db"), updateDatabase = require("../src/config/update-db");
 initDatabase(); updateDatabase();
 

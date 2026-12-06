@@ -101,7 +101,12 @@ function maskAccount(v) {
 }
 
 /** 出糧凍結窗：6 號 18:00 至 7 號 23:59（HKT） */
-function inFreezeWindow(now = new Date()) {
+function inFreezeWindow(now) {
+  // 測試專用：只影響「冇傳日期」嘅呼叫，明確日期斷言不受影響
+  if (now === undefined && process.env.PAYOUT_FREEZE_TEST_NOW) {
+    now = new Date(process.env.PAYOUT_FREEZE_TEST_NOW);
+  }
+  if (!now) now = new Date();
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Hong_Kong",
     year: "numeric",

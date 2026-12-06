@@ -4,6 +4,11 @@ process.env.JWT_SECRET = "***".repeat(48);
 const os = require("os"), path = require("path");
 process.env.DB_PATH = path.join(os.tmpdir(), "zenpass-ps-" + Date.now() + ".db");
 delete process.env.NODE_ENV;
+
+// 2026-12-06：凍結窗係每月 6–7 號（HKT），測試用真實日期會每個月假失敗。
+// 只固定「冇傳日期」嘅 freeze 判斷為 5 號（非凍結日）；明確日期斷言不受影響。
+process.env.PAYOUT_FREEZE_TEST_NOW = "2026-12-05T04:00:00.000Z";
+
 const initDatabase = require("../src/config/init-db"), updateDatabase = require("../src/config/update-db");
 initDatabase(); updateDatabase();
 
