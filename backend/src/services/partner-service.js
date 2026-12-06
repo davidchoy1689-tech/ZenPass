@@ -94,6 +94,15 @@ function _getUserVenue(userId) {
   }
 }
 
+function _platformSetting(db, key, fallback) {
+  try {
+    const row = db.prepare("SELECT value FROM platform_settings WHERE key = ?").get(key);
+    return row && row.value != null ? String(row.value) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
 // ==================== Venue Application ====================
 
 function applyPartner(req) {
@@ -120,20 +129,28 @@ function applyPartner(req) {
 
   const id = uuidv4();
   const refNumber = generatePartnerReference();
+  // 預設 pending：管理員批准後才 active；可用平台設定切回舊 auto-active 行為
+  const autoApprove = _platformSetting(db, "partner.auto_approve", "0") === "1";
+  try {
+    db.prepare(
+      "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('partner.auto_approve', '0')",
+    ).run();
+  } catch (e) {}
+  const initialStatus = autoApprove ? "active" : "pending";
 
   db.prepare(
     `INSERT INTO partner_venues (id, partner_type, name, description, address, phone, email,
        contact_person, category, district, logo_url, website, facilities,
        commission_plan, commission_rate, partner_reference, status, created_at, updated_at,
        insurance_declared, insurance_doc_url, insurance_expiry, photos_gallery)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'), datetime('now'), ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, ?)`
   ).run(
     id, req.body.partner_type || "full", name, description || "", address || "", phone, email,
     contact_person || "", category, district || "",
     Array.isArray(req.body.photos) && req.body.photos.length ? req.body.photos[0]
       : (Array.isArray(logo_urls) ? logo_urls[0] : logo_urls || null),
     website || "", JSON.stringify(Array.isArray(facilities) ? facilities : []),
-    planKey, plan.commission_rate, refNumber,
+    planKey, plan.commission_rate, refNumber, initialStatus,
     insurance_declared ? 1 : 0, insurance_doc_url || null, insurance_expiry || null,
     Array.isArray(req.body.photos) && req.body.photos.length ? JSON.stringify(req.body.photos.slice(0, 5)) : null,
   );
@@ -158,7 +175,7 @@ function applyPartner(req) {
         req.user.id,
         id,
       );
-      db.prepare("UPDATE users SET partner_id = ? WHERE id = ?").run(id, req.user.id);
+      // partner_id 留待 admin 批准時才綁定，避免 pending 期間有商戶權限
     } catch (e) {
       console.error("⚠️ link partner venue to user failed:", e.message);
     }
@@ -169,9 +186,11 @@ function applyPartner(req) {
     body: {
       id, reference: refNumber,
       commission_plan: planKey, commission_rate: plan.commission_rate,
-      status: "active",
+      status: initialStatus,
       dashboard_url: "/partner.html",
-      message: "🎉 登記成功！你嘅場地已自動啟用，而家可以開始加入課程",
+      message: autoApprove
+        ? "🎉 登記成功！你嘅場地已自動啟用，而家可以開始加入課程"
+        : "✅ 申請已提交，管理員批核後會通知你開通。",
     },
   };
 }
@@ -1183,6 +1202,20 @@ function adminApprovePartner(body, reqUser) {
       `UPDATE partner_venues SET status = 'active', commission_plan = ?, commission_rate = ?,
        partner_reference = COALESCE(partner_reference, ?), updated_at = ? WHERE id = ?`
     ).run(finalPlan, finalRate, partnerRef, now, venue_id);
+
+    // 批准時才綁定負責人（申請時只記 user_id/owner_id，唔會預先有商戶權限）
+    try {
+      let ownerId = venue.owner_id || venue.user_id || null;
+      if (!ownerId && venue.email) {
+        const byEmail = db
+          .prepare("SELECT id FROM users WHERE lower(email) = lower(?) LIMIT 1")
+          .get(venue.email);
+        ownerId = byEmail ? byEmail.id : null;
+      }
+      if (ownerId) adminSetPartnerOwner(venue_id, ownerId, reqUser && reqUser.id);
+    } catch (e) {
+      console.error("⚠️ approve partner owner bind failed:", e.message);
+    }
 
     partnerBlockchainHash({
       venueId: venue_id, reference: partnerRef, action: "approved",

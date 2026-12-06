@@ -331,6 +331,9 @@ function runMigrations() {
     db.prepare(
       "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('coach.reminder_1h_enabled', '1')",
     ).run();
+    db.prepare(
+      "INSERT OR IGNORE INTO platform_settings (key, value) VALUES ('partner.auto_approve', '0')",
+    ).run();
   } catch (e) {
     console.error("[migrate] coach reminder settings seed skipped:", e.message);
   }
