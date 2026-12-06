@@ -25,6 +25,29 @@ const { audit } = require("../services/audit");
 
 const router = express.Router();
 const guestLookupHits = new Map(); // phone -> {count,resetAt}（PDPO：只存短期計數，不存姓名）
+const guestLookupIpHits = new Map(); // ip -> {count,resetAt}（同一 NAT 共用 IP 亦有上限）
+
+function lookupLimit(map, key, limit, windowMs, now) {
+  const rec = map.get(key);
+  if (rec && rec.resetAt > now) {
+    if (rec.count >= limit) {
+      return { limited: true, retry: Math.ceil((rec.resetAt - now) / 1000) };
+    }
+    rec.count += 1;
+    return { limited: false };
+  }
+  map.set(key, { count: 1, resetAt: now + windowMs });
+  return { limited: false };
+}
+
+/** ISO / SQLite UTC → 香港本地時間（YYYY-MM-DD HH:mm，唔含秒） */
+function hkLocalMinute(value) {
+  if (!value) return null;
+  const raw = String(value);
+  const d = new Date(raw.includes("T") ? raw : raw.replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " ");
+}
 
 // ===== POST /api/bookings/guest-lookup — 訪客免密碼查單（電話 + 姓名雙因子） =====
 router.post("/guest-lookup", (req, res) => {
@@ -36,15 +59,20 @@ router.post("/guest-lookup", (req, res) => {
       return res.status(400).json({ success: false, code: "INVALID_INPUT", error: "請輸入 8 位香港手機號碼及登記姓名" });
     }
     const now = Date.now();
-    const rec = guestLookupHits.get(phone);
-    if (rec && rec.resetAt > now && rec.count >= 5) {
-      const wait = Math.ceil((rec.resetAt - now) / 1000);
-      res.set("Retry-After", String(wait));
-      return res.status(429).json({ success: false, code: "GUEST_LOOKUP_RATE_LIMIT", error: "查詢太頻繁，請稍後再試", retry_after_sec: wait });
+    const ip = String(req.ip || (req.headers["x-forwarded-for"] || "").split(",")[0] || "unknown").trim();
+    // 電話：每小時 5 次；IP：每小時 20 次（雙重限流）
+    const phoneHit = lookupLimit(guestLookupHits, phone, 5, 3600e3, now);
+    if (phoneHit.limited) {
+      res.set("Retry-After", String(phoneHit.retry));
+      return res.status(429).json({ success: false, code: "GUEST_LOOKUP_RATE_LIMIT", error: "查詢太頻繁，請稍後再試", retry_after_sec: phoneHit.retry });
     }
-    if (!rec || rec.resetAt <= now) guestLookupHits.set(phone, { count: 1, resetAt: now + 3600e3 });
-    else rec.count += 1;
+    const ipHit = lookupLimit(guestLookupIpHits, ip, 20, 3600e3, now);
+    if (ipHit.limited) {
+      res.set("Retry-After", String(ipHit.retry));
+      return res.status(429).json({ success: false, code: "GUEST_LOOKUP_RATE_LIMIT", error: "查詢太頻繁，請稍後再試", retry_after_sec: ipHit.retry });
+    }
     if (guestLookupHits.size > 2000) for (const [k, v] of guestLookupHits) if (v.resetAt <= now) guestLookupHits.delete(k);
+    if (guestLookupIpHits.size > 2000) for (const [k, v] of guestLookupIpHits) if (v.resetAt <= now) guestLookupIpHits.delete(k);
 
     const db = getDb();
     const rows = db.prepare(
@@ -74,6 +102,8 @@ router.post("/guest-lookup", (req, res) => {
       class_title: r.class_title,
       start_time: r.start_time,
       end_time: r.end_time,
+      start_time_hkt: hkLocalMinute(r.start_time),
+      end_time_hkt: hkLocalMinute(r.end_time),
       venue_name: r.venue_name,
       venue_address: r.venue_address,
       status: r.status,

@@ -57,6 +57,11 @@
         <div class="my-hint" id="guestLookupMsg" role="status" style="color:var(--muted)"></div>
         <a class="muted" id="guestWhatsApp" style="display:none;font-size:13px;margin-top:10px;text-decoration:underline;color:#047857" href="https://wa.me/85290335538" target="_blank" rel="noopener">需要詳情？WhatsApp 客服核對 ›</a>
       </div>
+      <div class="card" id="guestCacheCard" hidden style="margin-top:12px">
+        <b style="font-size:14px">📌 你之前用快速預約</b>
+        <div class="muted" style="font-size:13px;margin:6px 0 10px">我哋仲記得你部機嘅預約連結，可以直接查看或改期。</div>
+        <a class="btn btn-ghost my-btn-block" id="guestCacheLink" href="guest-booking.html">查看我的快速預約 ›</a>
+      </div>
       <section id="guestNextCard" class="card" hidden style="margin:12px 0"></section>
 
       <div class="my-section-title">常用</div>
@@ -310,6 +315,16 @@
       function bindGuestLookup() {
         const input = document.getElementById("guestPhone");
         const btn = document.getElementById("btnGuestLookup");
+        // 回顯本機 guest booking 快取（只顯示連結，唔會自動載入個資）
+        try {
+          const token = localStorage.getItem("zp_guest_token");
+          if (token) {
+            const card = document.getElementById("guestCacheCard");
+            const link = document.getElementById("guestCacheLink");
+            if (card) card.hidden = false;
+            if (link) link.href = "guest-booking.html?token=" + encodeURIComponent(token);
+          }
+        } catch (e) {}
         if (input) {
           try {
             const saved = sessionStorage.getItem("zp_guest_phone");
@@ -330,20 +345,23 @@
 
       // 未登入：唔再硬跳 login，顯示訪客版「我的」
       let loggedIn = false;
+      let authStatus = null;
       try {
-        loggedIn = !!(api.isLoggedIn && api.isLoggedIn());
-        if (!loggedIn) {
-          const probe = await api.get("/users/me").catch(() => null);
-          loggedIn = !!(probe && probe.ok);
-        }
+        // 規格：每次載入都用 /api/auth/me 驗真登入；401 即清 stale token
+        const probe = await api.get("/auth/me").catch(() => null);
+        loggedIn = !!(probe && probe.ok);
+        authStatus = probe ? probe.status : 0;
       } catch (e) { loggedIn = false; }
 
       // 未登入：唔再硬跳 login，顯示訪客版「我的」
       if (!loggedIn) {
-        try {
-          localStorage.removeItem("zenpass_token");
-          localStorage.removeItem("zenpass_user");
-        } catch (e) {}
+        // 只有真係 401/403（token 過期）才清；網絡錯誤保留 token 等下次
+        if (authStatus === 401 || authStatus === 403) {
+          try {
+            localStorage.removeItem("zenpass_token");
+            localStorage.removeItem("zenpass_user");
+          } catch (e) {}
+        }
         showGuest();
         bindGuestLookup();
         return;
@@ -390,7 +408,8 @@
         const up = (list || [])
           .filter(function (b) {
             const t = window.zpParseTime ? window.zpParseTime(b.start_time) : new Date(b.start_time);
-            return t && t.getTime() > now && t.getTime() <= now + 14*864e5 && b.status !== "cancelled";
+            const validStatus = b.status === "confirmed" || b.status === "attended";
+            return t && t.getTime() > now && t.getTime() <= now + 14*864e5 && validStatus;
           })
           .sort(function (a, b) { return String(a.start_time).localeCompare(String(b.start_time)); });
         if (!up.length) { box.hidden = true; return; }
@@ -430,8 +449,9 @@
         const total = Math.max(1, Number(act.total_credits) || 1);
         const rem = Math.max(0, Number(act.remaining_credits) || 0);
         const pct = Math.round((rem / total) * 100);
-        const days = Number(act.days_left);
-        const soon = isFinite(days) && days <= 10;
+        const days = act.days_left == null || act.days_left === "" ? null : Number(act.days_left);
+        const hasDays = days != null && isFinite(days);
+        const soon = hasDays && days <= 10;
         const color = soon ? "#f59e0b" : "#059669";
         box.hidden = false;
         body.innerHTML =
@@ -441,7 +461,7 @@
                 ? '<div style="font-size:13px;font-weight:800;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:999px;padding:3px 9px;display:inline-block;margin-bottom:4px">🟢 共享扣堂中 · ' + esc2(act.family_group_name || "家庭群組") + "</div>"
                 : "") +
               '<div style="font-weight:800;font-size:15px">' + (act.family_group_id ? "家庭通票" : "我的通票") + "</div>" +
-              '<div class="muted" style="font-size:13px;margin-top:2px">' + (isFinite(days) ? "尚餘 " + days + " 日" : "") + (soon ? " · 即將到期，記得安排家人上堂" : "") + "</div>" +
+              '<div class="muted" style="font-size:13px;margin-top:2px">' + (hasDays ? "尚餘 " + days + " 日" : "") + (soon ? " · 即將到期，記得安排家人上堂" : "") + "</div>" +
             "</div>" +
             '<div style="text-align:right;white-space:nowrap"><span style="font-size:22px;font-weight:900;color:' + color + '">' + rem + '</span><span class="muted" style="font-size:13px"> / ' + total + " 堂</span></div>" +
           "</div>" +
