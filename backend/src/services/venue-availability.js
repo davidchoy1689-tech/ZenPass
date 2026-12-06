@@ -6,8 +6,9 @@
  * 注意：唔改租金、佣金、退款或分賬公式；呢層只負責「呢個時段用唔用得」。
  */
 
-const DEFAULT_OPEN = "09:00";
-const DEFAULT_CLOSE = "22:00";
+// 2026-12-07 David 拍板：未設定 business_hours = 24 小時營業
+const DEFAULT_OPEN = "00:00";
+const DEFAULT_CLOSE = "24:00";
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 function parseDate(value) {
@@ -68,8 +69,8 @@ function businessHours(venue) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) raw = {};
 
   const fallback = {
-    open: parseClock(DEFAULT_OPEN, 540),
-    close: parseClock(DEFAULT_CLOSE, 1320),
+    open: parseClock(DEFAULT_OPEN, 0),
+    close: parseClock(DEFAULT_CLOSE, 1440),
     closed: false,
   };
   const flat = windowFrom(raw);
@@ -88,19 +89,44 @@ function insideBusinessHours(venue, start, end) {
   const hours = businessHours(venue);
   const s = hkParts(start);
   const e = hkParts(end);
-  // 跨日租場唔接受（第一版；如要 overnight 另外加）
-  if (s.date !== e.date) {
-    return { ok: false, reason: "租場時段不可跨日，請分開預約" };
+  const startAbs = s.day * 1440 + s.minutes;
+  const startDate = new Date(s.date + "T00:00:00Z");
+  const endDate = new Date(e.date + "T00:00:00Z");
+  const dayDiff = Math.round((endDate - startDate) / 86400000);
+  const endAbs = (s.day + dayDiff) * 1440 + e.minutes;
+  if (!(endAbs > startAbs)) {
+    return { ok: false, reason: "租場結束時間必須遲過開始時間" };
   }
+
+  // 建立未來兩週的營業區間（容許跨午夜；close <= open 視為通宵）
+  const intervals = [];
+  for (let week = 0; week < 2; week++) {
+    for (let day = 0; day < 7; day++) {
+      const win = hours.days[day] || hours.default;
+      if (win.closed) continue;
+      const base = (week * 7 + day) * 1440;
+      const startAt = base + win.open;
+      let endAt = base + win.close;
+      if (win.close <= win.open) endAt += 1440; // 18:00–02:00 等通宵
+      intervals.push({ start: startAt, end: endAt });
+    }
+  }
+  intervals.sort((a, b) => a.start - b.start);
+  const merged = [];
+  for (const it of intervals) {
+    const last = merged[merged.length - 1];
+    if (last && it.start <= last.end) last.end = Math.max(last.end, it.end);
+    else merged.push({ ...it });
+  }
+  const covered = merged.some((it) => it.start <= startAbs && it.end >= endAbs);
+  if (covered) return { ok: true };
+
   const win = hours.days[s.day] || hours.default;
   if (win.closed) return { ok: false, reason: "場地當日休息" };
-  if (s.minutes < win.open || e.minutes > win.close) {
-    return {
-      ok: false,
-      reason: `場地開放時間為 ${String(Math.floor(win.open / 60)).padStart(2, "0")}:${String(win.open % 60).padStart(2, "0")}–${String(Math.floor(win.close / 60)).padStart(2, "0")}:${String(win.close % 60).padStart(2, "0")}`,
-    };
-  }
-  return { ok: true };
+  return {
+    ok: false,
+    reason: `場地開放時間為 ${String(Math.floor(win.open / 60)).padStart(2, "0")}:${String(win.open % 60).padStart(2, "0")}–${String(Math.floor(win.close / 60)).padStart(2, "0")}:${String(win.close % 60).padStart(2, "0")}`,
+  };
 }
 
 function hasTable(db, name) {

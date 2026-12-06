@@ -103,6 +103,24 @@ function _platformSetting(db, key, fallback) {
   }
 }
 
+function _businessHoursForClient(raw) {
+  let d = raw;
+  if (typeof d === "string") {
+    try { d = JSON.parse(d || "{}"); } catch (e) { d = {}; }
+  }
+  if (!d || typeof d !== "object") d = {};
+  const hasCustom = d.mode === "custom" || d.open != null || d.from != null || d.days != null;
+  if (!hasCustom) {
+    return { mode: "24h", open: "00:00", close: "24:00", days: [0, 1, 2, 3, 4, 5, 6] };
+  }
+  return {
+    mode: "custom",
+    open: d.open || d.from || "00:00",
+    close: d.close || d.to || "24:00",
+    days: Array.isArray(d.days) ? d.days.map(Number).filter((x) => x >= 0 && x <= 6) : [0, 1, 2, 3, 4, 5, 6],
+  };
+}
+
 // ==================== Venue Application ====================
 
 function applyPartner(req) {
@@ -324,6 +342,7 @@ function getOwnVenue(userId) {
         description: venue.description,
         rental_price_per_hour: hourlyRateForVenue(venue),
         default_rental_price_per_hour: DEFAULT_RENTAL_PRICE_PER_HOUR,
+        business_hours: _businessHoursForClient(venue.business_hours),
       },
     },
   };

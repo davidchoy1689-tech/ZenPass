@@ -41,18 +41,30 @@ function ok(name, fn) {
 }
 
 console.log("🧪 場地可用性 tests");
-ok("預設 business_hours = 09:00–22:00", () => {
+ok("空值 business_hours = 24 小時", () => {
   const h = businessHours({ business_hours: "{}" });
-  assert.strictEqual(h.default.open, 540);
-  assert.strictEqual(h.default.close, 1320);
+  assert.strictEqual(h.default.open, 0);
+  assert.strictEqual(h.default.close, 1440);
 });
 ok("空閒時段可租", () => {
   assert.strictEqual(findVenueConflict(db, "v1", "2026-12-10T03:00:00Z", "2026-12-10T04:00:00Z"), null);
 });
+ok("空值時凌晨 02:00–03:00 可租", () => {
+  assert.strictEqual(findVenueConflict(db, "v1", "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z"), null);
+});
+ok("空值時跨午夜 23:00–01:00 可租", () => {
+  assert.strictEqual(findVenueConflict(db, "v1", "2026-12-10T15:00:00Z", "2026-12-10T17:00:00Z"), null);
+});
+db.prepare("UPDATE partner_venues SET business_hours=? WHERE id='v1'").run(JSON.stringify({ open: "09:00", close: "22:00" }));
 ok("營業時間外 → OUTSIDE_BUSINESS_HOURS", () => {
   const c = findVenueConflict(db, "v1", "2026-12-10T00:00:00Z", "2026-12-10T01:00:00Z");
   assert.strictEqual(c && c.code, "OUTSIDE_BUSINESS_HOURS");
 });
+ok("明確 09:00–22:00 擋凌晨", () => {
+  const c = findVenueConflict(db, "v1", "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z");
+  assert.strictEqual(c && c.code, "OUTSIDE_BUSINESS_HOURS");
+});
+db.prepare("UPDATE partner_venues SET business_hours=? WHERE id='v1'").run("{}");
 ok("Blackout → VENUE_BLACKOUT", () => {
   const c = findVenueConflict(db, "v1", "2026-12-10T06:30:00Z", "2026-12-10T07:30:00Z");
   assert.strictEqual(c && c.code, "VENUE_BLACKOUT");
@@ -81,6 +93,12 @@ ok("指定星期一 10:00–18:00", () => {
   assert.strictEqual(findVenueConflict(db, "v1", "2026-12-14T02:00:00Z", "2026-12-14T03:00:00Z"), null); // 10–11 HKT
   const c = findVenueConflict(db, "v1", "2026-12-14T01:00:00Z", "2026-12-14T02:00:00Z"); // 09–10 HKT
   assert.strictEqual(c && c.code, "OUTSIDE_BUSINESS_HOURS");
+});
+ok("custom 18:00–02:00 通宵可租", () => {
+  db.prepare("UPDATE partner_venues SET business_hours=? WHERE id='v1'").run(
+    JSON.stringify({ open: "18:00", close: "02:00", days: [0, 1, 2, 3, 4, 5, 6] }),
+  );
+  assert.strictEqual(findVenueConflict(db, "v1", "2026-12-10T15:00:00Z", "2026-12-10T17:00:00Z"), null); // 23–01 HKT
 });
 ok("blocked slots 回傳 classes/blackouts/rentals", () => {
   const b = venueBlockedSlots(db, "v1", "2026-12-10T00:00:00Z", "2026-12-11T00:00:00Z");

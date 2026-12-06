@@ -86,6 +86,55 @@ router.put("/venue", authenticateToken, requireOwnInstitution, (req, res) => {
   }
 });
 
+// ===== PUT /api/partner/venue/business-hours — 場地可租時段（owner）=====
+// 2026-12-07：空值＝24h；自訂 open/close；close < open 視為通宵。
+router.put("/venue/business-hours", authenticateToken, requireOwnInstitution, (req, res) => {
+  try {
+    const canEdit = ["partner_owner", "admin", "super_admin", "platform_manager"].includes(
+      String(req.user.role || ""),
+    );
+    if (!canEdit) {
+      return res.status(403).json({ success: false, error: "只限場地負責人設定營業時間" });
+    }
+    const db = getDb();
+    const venue = myVenue(db, req.user.id);
+    if (!venue) {
+      return res.status(403).json({ success: false, error: "你未有已開通嘅場地" });
+    }
+    const body = req.body || {};
+    const mode = body.mode === "custom" ? "custom" : "24h";
+    let normalized;
+    if (mode === "24h") {
+      normalized = { mode: "24h", open: "00:00", close: "24:00", days: [0, 1, 2, 3, 4, 5, 6] };
+    } else {
+      const clock = /^([01]\d|2[0-3]):([0-5]\d)$/;
+      const open = String(body.open || "");
+      const close = String(body.close || "");
+      const openOk = clock.test(open);
+      const closeOk = close === "24:00" || clock.test(close);
+      if (!openOk || !closeOk) {
+        return res.status(400).json({ success: false, error: "請填有效開／收時間（HH:MM）" });
+      }
+      if (open === close) {
+        return res.status(400).json({ success: false, error: "開門同收門時間不可相同" });
+      }
+      const days = Array.isArray(body.days)
+        ? [...new Set(body.days.map(Number).filter((d) => d >= 0 && d <= 6))]
+        : [0, 1, 2, 3, 4, 5, 6];
+      if (!days.length) {
+        return res.status(400).json({ success: false, error: "請最少選擇一日" });
+      }
+      normalized = { mode: "custom", open, close, days };
+    }
+    db.prepare("UPDATE partner_venues SET business_hours = ?, updated_at = datetime('now') WHERE id = ?")
+      .run(JSON.stringify(normalized), venue.id);
+    res.json({ success: true, business_hours: normalized });
+  } catch (err) {
+    console.error("partner/venue/business-hours error:", err.message);
+    return serverError(res, "更新營業時間失敗");
+  }
+});
+
 // ===== 超出範圍租金：商戶提交申請 =====
 router.post("/venue/price-request", authenticateToken, requireOwnInstitution, (req, res) => {
   try {
