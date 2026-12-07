@@ -21,14 +21,18 @@
   .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
   .top h1{font-size:22px;margin:0 0 3px}
   .top p{margin:0;color:var(--muted);font-size:13px}
+  .lede{margin:0 0 14px;padding:12px 14px;border:1px solid #d1fae5;background:#f0fdf4;border-radius:12px;font-size:13.5px;line-height:1.6;color:#065f46}
+  .lede b{font-weight:900}
   .month{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:800;color:#334155}
-  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px}
   .kpi .l{font-size:12px;color:var(--muted);display:flex;gap:5px;align-items:center}
-  .kpi .v{font-size:27px;font-weight:900;margin:7px 0 2px;color:#0f766e;letter-spacing:-.4px}
+  .kpi .v{font-size:32px;font-weight:900;margin:7px 0 2px;color:#0f766e;letter-spacing:-.6px}
   .kpi .s{font-size:11.5px;color:var(--muted)}
   .kpi .mini{height:6px;border-radius:6px;background:#e2e8f0;overflow:hidden;margin-top:9px}
   .kpi .mini i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#047857)}
+  .poolstrip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:14px;font-size:13px}
+  .poolstrip b{color:#0f766e}
   .grid2{display:grid;grid-template-columns:1.05fr .95fr;gap:12px;margin-bottom:12px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;min-width:0}
   .card h2{font-size:14.5px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
@@ -37,6 +41,16 @@
   .item:last-child{border-bottom:0}
   .item b{display:block;font-size:13.5px}
   .item .m{color:var(--muted);font-size:12px;margin-top:2px}
+  .ucard{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #f1f5f9}
+  .ucard:last-child{border-bottom:0}
+  .datechip{flex:0 0 52px;background:#ecfdf5;color:#047857;border-radius:12px;padding:7px 4px;text-align:center;font-weight:900;line-height:1.15}
+  .datechip small{display:block;font-size:10.5px;font-weight:700;opacity:.8}
+  .datechip b{font-size:18px}
+  .rank{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+  .rank:last-child{border-bottom:0}
+  .rank .no{font-weight:900;color:#94a3b8}
+  .rank .bar2{height:7px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:5px}
+  .rank .bar2 i{display:block;height:100%;background:#10b981}
   .pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;background:#ecfdf5;color:#047857;white-space:nowrap}
   .pill.warn{background:#fff7ed;color:#9a3412}
   .pill.off{background:#f1f5f9;color:#475569}
@@ -74,13 +88,13 @@
     <div class="brand">ZenPass<small>FOR BUSINESS</small></div>
     <div class="co" id="coName">載入中…</div>
     <nav class="nav" id="sideNav">
-      <a class="on" href="#overview">▦ Overview</a>
-      <a href="#employees">👥 Employees</a>
-      <a href="#bookings">🗓 Bookings</a>
-      <a href="#credits">🎫 Credits</a>
-      <a href="#reports">🧾 Reports</a>
+      <a class="on" href="#overview">▦ 本月概況</a>
+      <a href="#employees">👥 員工</a>
+      <a href="#bookings">🗓 預約</a>
+      <a href="#credits">🎫 額度／預付款</a>
+      <a href="#reports">🧾 報表</a>
       <a href="corporate-home.html">🏢 員工版</a>
-      <a href="inbox.html">💬 Help &amp; Support</a>
+      <a href="inbox.html">💬 支援</a>
     </nav>
     <div class="foot">ZenPass for Business<br>香港康樂及體育有限公司</div>
   </aside>
@@ -88,7 +102,7 @@
   <main class="main" id="overview">
     <div class="top">
       <div>
-        <h1>Overview</h1>
+        <h1>本月概況</h1>
         <p id="welcome">歡迎回來。以下係你公司嘅員工健康福利狀況。</p>
       </div>
       <div class="month" id="monthLabel">—</div>
@@ -96,36 +110,43 @@
 
     <div id="loadError" class="empty" hidden></div>
 
+    <p class="lede" id="lede">本月公司堂數使用情况一眼睇清：<b id="ledeText">—</b></p>
+
     <section class="kpis" id="kpis">
       <div class="kpi"><div class="l">本月公司堂數</div><div class="v" id="kAlloc">—</div><div class="s">已分配給 <span id="kEmp">—</span> 位員工</div></div>
       <div class="kpi"><div class="l">本月已用</div><div class="v" id="kUsed">—</div><div class="s" id="kUsedPct">—</div><div class="mini"><i id="kBar" style="width:0%"></i></div></div>
       <div class="kpi"><div class="l">本月剩餘</div><div class="v" id="kLeft">—</div><div class="s">未用堂數 · <span id="kReset">—</span> 重置</div></div>
-      <div class="kpi"><div class="l">企業預付款池 <span title="用於公司堂成本結算">ⓘ</span></div><div class="v" id="kPool">—</div><div class="s">本月消耗 <span id="kSpend">—</span></div></div>
     </section>
+
+    <div class="poolstrip">
+      <div>企業預付款池：<b id="kPool">—</b></div>
+      <div>本月消耗：<b id="kSpend">—</b></div>
+      <div>活躍員工：<b id="kActive">—</b></div>
+    </div>
 
     <div class="grid2">
       <div class="card">
-        <h2>Upcoming Classes <a href="explore.html">查看全部 ›</a></h2>
+        <h2>即將開班 <a href="explore.html">查看全部 ›</a></h2>
         <div id="upcomingBox" class="empty">暫無即將開班課堂</div>
       </div>
       <div class="card" id="bookings">
-        <h2>Top 5 Popular Classes <a href="#reports">報表 ›</a></h2>
+        <h2>熱門課堂 Top 5 <a href="#reports">報表 ›</a></h2>
         <div id="topBox" class="empty">本月暫無數據</div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Recent Employee Bookings <a href="my-bookings.html">我的預約 ›</a></h2>
+      <h2>最近員工預約 <a href="my-bookings.html">我的預約 ›</a></h2>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Employee</th><th>Class</th><th>Date &amp; Time</th><th>Status</th></tr></thead>
+          <thead><tr><th>員工</th><th>課堂</th><th>日期／時間</th><th>狀態</th></tr></thead>
           <tbody id="recentBody"><tr><td colspan="4" class="muted">暫無預約</td></tr></tbody>
         </table>
       </div>
     </div>
 
     <div class="card" id="employees">
-      <h2>Employees</h2>
+      <h2>員工</h2>
       <div class="grid2" style="margin-bottom:0">
         <div>
           <div class="muted">已驗證員工</div>
@@ -142,7 +163,7 @@
 
     <div class="grid2">
       <div class="card" id="credits">
-        <h2>Credits／預付款</h2>
+        <h2>額度／預付款</h2>
         <p class="muted" style="margin-top:0">企業預付款池用於公司堂成本；每月配額按員工分配，未用於每月 1 號重置。</p>
         <div class="item"><div><b>預付款池餘額</b><div class="m">可追溯至每筆訂單</div></div><div><b id="pool2">—</b></div></div>
         <div class="item"><div><b>本月消耗</b><div class="m" id="spendMeta">—</div></div><div><b id="spend2">—</b></div></div>
@@ -160,7 +181,7 @@
       </div>
 
       <div class="card" id="reports">
-        <h2>Reports</h2>
+        <h2>報表</h2>
         <p class="muted" style="margin-top:0">按月下載企業增值發票（對應預付款池扣減）；CSV 可交 HR／會計。</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <a class="btn alt" id="pdfLink" href="javascript:void(0)">下載 PDF</a>
@@ -185,6 +206,15 @@ const fmt = (t) => {
   const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z");
   if (Number.isNaN(d.getTime())) return String(t).slice(0, 16).replace("T", " ");
   return d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+};
+const dateParts = (t) => {
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return { d: "--", m: "--", w: "" };
+  return {
+    d: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", day: "2-digit" }),
+    m: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short" }),
+    w: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", weekday: "short" }),
+  };
 };
 const month = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
 
@@ -215,6 +245,8 @@ async function load() {
   $("kReset").textContent = d.reset_date ? String(d.reset_date).slice(5).replace("-", "/") : "下月 1 號";
   $("kPool").textContent = hkd(pool);
   $("kSpend").textContent = hkd(d.month_spend_cents) + " · " + Number(d.month_bookings || 0) + " 堂";
+  $("kActive").textContent = Number(d.active_employees || 0) + " / " + Number(d.employees || 0);
+  $("ledeText").textContent = used + " / " + alloc + " 堂已用，" + (left > 0 ? "仲有 " + left + " 堂可用" : "本月已用完") + "；" + Number(d.active_employees || 0) + " 位員工本月有預約。";
   $("pool2").textContent = hkd(pool);
   $("spend2").textContent = hkd(d.month_spend_cents);
   $("spendMeta").textContent = Number(d.month_bookings || 0) + " 堂 · " + (d.month || month);
@@ -227,15 +259,17 @@ async function load() {
   const up = d.upcoming_classes || [];
   $("upcomingBox").className = up.length ? "" : "empty";
   $("upcomingBox").innerHTML = up.length ? up.map((x) => `
-    <div class="item">
-      <div><b>${esc(x.title)}</b><div class="m">${esc(fmt(x.start_time))}<br>${esc(x.venue_name || "")}${x.coach_name ? " · " + esc(x.coach_name) : ""}</div></div>
+    <div class="ucard">
+      <div class="datechip"><b>${esc(dateParts(x.start_time).d)}</b><small>${esc(dateParts(x.start_time).m)} · ${esc(dateParts(x.start_time).w)}</small></div>
+      <div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="m">${esc(fmt(x.start_time).split(" ").slice(1).join(" "))}<br>${esc(x.venue_name || "")}${x.coach_name ? " · " + esc(x.coach_name) : ""}</div></div>
       <div style="text-align:right"><span class="pill ${Number(x.remaining_seats) <= 0 ? "off" : ""}">${Number(x.remaining_seats) <= 0 ? "已滿" : "剩 " + Number(x.remaining_seats) + " 位"}</span></div>
     </div>`).join("") : "暫無即將開班課堂";
 
   const top = d.top_classes || [];
+  const maxBook = Math.max.apply(null, top.map((x) => Number(x.bookings || 0)).concat([1]));
   $("topBox").className = top.length ? "" : "empty";
   $("topBox").innerHTML = top.length ? top.map((x, i) => `
-    <div class="item"><div><b>${i + 1}. ${esc(x.title)}</b><div class="m">${Number(x.bookings || 0)} 堂</div></div><div><span class="pill">${hkd(x.amount_cents)}</span></div></div>`).join("") : "本月暫無數據";
+    <div class="rank"><div class="no">${i + 1}</div><div><b>${esc(x.title)}</b><div class="bar2"><i style="width:${Math.round((Number(x.bookings || 0) / maxBook) * 100)}%"></i></div></div><div style="text-align:right"><b>${Number(x.bookings || 0)} 堂</b><div class="m">${hkd(x.amount_cents)}</div></div></div>`).join("") : "本月暫無數據";
 
   const rec = d.recent_bookings || [];
   $("recentBody").innerHTML = rec.length ? rec.map((x) => {
