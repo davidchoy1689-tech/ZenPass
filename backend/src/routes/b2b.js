@@ -47,6 +47,27 @@ function isCorporateAdmin(db, userId, clientId) {
   return !!emp && ["admin", "owner", "hr"].includes(String(emp.role || "").toLowerCase());
 }
 
+function hashInviteToken(raw) {
+  return crypto.createHash("sha256").update(String(raw || "")).digest("hex");
+}
+
+function getInvite(db, rawToken) {
+  const t = String(rawToken || "").trim();
+  if (!t) return { error: "INVITE_REQUIRED" };
+  const inv = db.prepare("SELECT * FROM corporate_invites WHERE token_hash=?").get(hashInviteToken(t));
+  if (!inv) return { error: "INVITE_INVALID" };
+  if (inv.status !== "pending") return { error: "INVITE_" + String(inv.status).toUpperCase() };
+  if (new Date(String(inv.expires_at).replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(inv.expires_at)) ? "" : "Z")).getTime() < Date.now()) {
+    db.prepare("UPDATE corporate_invites SET status='expired' WHERE id=? AND status='pending'").run(inv.id);
+    return { error: "INVITE_EXPIRED" };
+  }
+  return { invite: inv };
+}
+
+function publicBaseUrl() {
+  return String(process.env.APP_URL || process.env.PUBLIC_BASE_URL || "https://zenpass.hk").replace(/\/+$/, "");
+}
+
 function rateLimitOtp(db, workEmail) {
   const row = db.prepare("SELECT created_at FROM corporate_email_otps WHERE work_email=? ORDER BY created_at DESC LIMIT 1").get(workEmail);
   if (!row) return null;
@@ -65,6 +86,17 @@ router.post("/b2b/employee/verify", authenticateToken, async (req, res) => {
 
     const client = b2b.findClientByEmail(db, workEmail);
     if (!client) return fail(res, 403, "DOMAIN_NOT_ELIGIBLE", "此電郵域名未屬於任何合作企業。請聯絡 HR 或 ZenPass 企業團隊。");
+
+    let invite = null;
+    if (req.body?.invite_token) {
+      const iv = getInvite(db, req.body.invite_token);
+      if (iv.error) return fail(res, 400, iv.error, "邀請連結無效或已過期，請聯絡 HR 重新邀請");
+      if (String(iv.invite.work_email).toLowerCase() !== workEmail) {
+        return fail(res, 400, "INVITE_EMAIL_MISMATCH", "此邀請唔屬於呢個工作電郵");
+      }
+      if (iv.invite.corporate_id !== client.id) return fail(res, 400, "INVITE_COMPANY_MISMATCH", "邀請企業不符");
+      invite = iv.invite;
+    }
 
     const linked = db.prepare("SELECT user_id FROM corporate_employees WHERE work_email=?").get(workEmail);
     if (linked && linked.user_id !== req.user.id) return fail(res, 409, "EMAIL_ALREADY_LINKED", "此工作電郵已綁定其他帳戶，請聯絡企業管理員");
@@ -122,6 +154,17 @@ router.post("/b2b/employee/verify/confirm", authenticateToken, (req, res) => {
     const client = b2b.findClientByEmail(db, workEmail);
     if (!client) return fail(res, 403, "DOMAIN_NOT_ELIGIBLE", "此電郵域名未屬於任何合作企業");
 
+    let invite = null;
+    if (req.body?.invite_token) {
+      const iv = getInvite(db, req.body.invite_token);
+      if (iv.error) return fail(res, 400, iv.error, "邀請連結無效或已過期，請聯絡 HR 重新邀請");
+      if (String(iv.invite.work_email).toLowerCase() !== workEmail) {
+        return fail(res, 400, "INVITE_EMAIL_MISMATCH", "此邀請唔屬於呢個工作電郵");
+      }
+      if (iv.invite.corporate_id !== client.id) return fail(res, 400, "INVITE_COMPANY_MISMATCH", "邀請企業不符");
+      invite = iv.invite;
+    }
+
     const otp = db
       .prepare("SELECT * FROM corporate_email_otps WHERE work_email=? AND consumed=0 ORDER BY created_at DESC LIMIT 1")
       .get(workEmail);
@@ -138,11 +181,26 @@ router.post("/b2b/employee/verify/confirm", authenticateToken, (req, res) => {
     inTx = true;
     db.prepare("UPDATE corporate_email_otps SET consumed=1 WHERE id=?").run(otp.id);
 
-    const linked = b2b.linkEmployee(db, { client, userId: req.user.id, workEmail });
+    const linked = b2b.linkEmployee(db, {
+      client,
+      userId: req.user.id,
+      workEmail,
+      quotaUnits: invite ? invite.quota_units : undefined,
+    });
     if (linked.error) {
       db.exec("ROLLBACK");
       inTx = false;
       return fail(res, 409, linked.error, "此工作電郵已綁定其他帳戶");
+    }
+    if (invite) {
+      const used = db.prepare(
+        "UPDATE corporate_invites SET status='accepted', accepted_user_id=?, accepted_at=datetime('now') WHERE id=? AND status='pending'",
+      ).run(req.user.id, invite.id);
+      if (used.changes !== 1) {
+        db.exec("ROLLBACK");
+        inTx = false;
+        return fail(res, 409, "INVITE_ALREADY_USED", "此邀請已被使用");
+      }
     }
     db.exec("COMMIT");
     inTx = false;
@@ -559,6 +617,136 @@ router.get("/b2b/bookings", authenticateToken, (req, res) => {
   } catch (e) {
     console.error("[B2B] bookings:", e.message);
     fail(res, 500, "SERVER_ERROR", "讀取企業預約失敗");
+  }
+});
+
+// ===== 5d. HR：邀請員工 =====
+router.post("/b2b/employees/invite", authenticateToken, async (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    const workEmail = String(req.body?.work_email || req.body?.workEmail || "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(workEmail)) return fail(res, 400, "WORK_EMAIL_INVALID", "請輸入有效嘅公司工作電郵");
+
+    let clientId = String(req.body?.corporate_id || req.query.corporate_id || "");
+    if (!clientId) {
+      const emp = db.prepare("SELECT corporate_id FROM corporate_employees WHERE user_id=? AND status='verified' LIMIT 1").get(req.user.id);
+      clientId = emp?.corporate_id || "";
+    }
+    const client = clientId ? db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(clientId) : null;
+    if (!client || client.status !== "active") return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+
+    const domains = b2b.parseDomains(client);
+    if (!domains.includes(b2b.emailDomain(workEmail))) {
+      return fail(res, 400, "DOMAIN_NOT_ALLOWED", "此電郵域名不在公司允許名單");
+    }
+    if (db.prepare("SELECT id FROM corporate_employees WHERE work_email=?").get(workEmail)) {
+      return fail(res, 409, "ALREADY_EMPLOYEE", "此電郵已經是企業員工");
+    }
+    if (db.prepare("SELECT id FROM corporate_invites WHERE corporate_id=? AND work_email=? AND status='pending'").get(clientId, workEmail)) {
+      return fail(res, 409, "INVITE_PENDING", "此電郵已有待接受邀請");
+    }
+    const recent = db.prepare(
+      "SELECT COUNT(*) c FROM corporate_invites WHERE corporate_id=? AND datetime(created_at) >= datetime('now','-1 hour')",
+    ).get(clientId).c;
+    if (recent >= 10) return fail(res, 429, "INVITE_RATE_LIMITED", "每小時最多發送 10 個邀請，請稍後再試");
+
+    const token = crypto.randomBytes(32).toString("base64url");
+    const id = "cinv_" + crypto.randomBytes(8).toString("hex");
+    const expires = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+    const quota = req.body?.quota_units != null ? Math.max(1, Math.min(20, Number(req.body.quota_units) || 4)) : null;
+    db.prepare(
+      `INSERT INTO corporate_invites (id, corporate_id, work_email, token_hash, invited_by_user_id, quota_units, status, expires_at)
+       VALUES (?,?,?,?,?,?,'pending',?)`,
+    ).run(id, clientId, workEmail, hashInviteToken(token), req.user.id, quota, expires);
+
+    const link = `${publicBaseUrl()}/corporate.html?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(workEmail)}`;
+    const html = `
+      <div style="font-family:system-ui,-apple-system,'Noto Sans TC',sans-serif;max-width:560px;margin:auto">
+        <h2 style="color:#0f766e">${client.company_name} · ZenPass 企業福利邀請</h2>
+        <p>你獲邀請使用公司健康福利。請用公司工作電郵完成一次驗證：</p>
+        <p style="margin:22px 0"><a href="${link}" style="background:#047857;color:#fff;padding:13px 20px;border-radius:10px;text-decoration:none;font-weight:700">接受邀請</a></p>
+        <p style="color:#64748b;font-size:12.5px">連結 7 日內有效，只可使用一次。若你唔係此公司員工，請忽略此電郵。</p>
+      </div>`;
+    const mail = await sendEmail(workEmail, `${client.company_name} 邀請你使用 ZenPass 企業福利`, html).catch(() => ({ sent: false }));
+    audit({
+      actionType: "corporate.employee_invited",
+      entityType: "corporate_invite",
+      entityId: id,
+      userId: req.user.id,
+      newValues: { corporate_id: clientId, work_email: b2b.maskEmail(workEmail), quota_units: quota, email_sent: !!mail.sent },
+      description: `邀請企業員工：${client.company_name}`,
+    });
+    res.status(201).json({
+      success: true,
+      invite: { id, work_email_masked: b2b.maskEmail(workEmail), expires_at: expires, quota_units: quota },
+      email_sent: !!mail.sent,
+      invite_token: process.env.B2B_INVITE_DEBUG === "1" ? token : undefined,
+      message: mail.sent ? "邀請已寄出" : "邀請已建立，但電郵發送失敗，請重試或檢查 SMTP",
+    });
+  } catch (e) {
+    console.error("[B2B] invite:", e.message);
+    fail(res, 500, "SERVER_ERROR", "建立邀請失敗");
+  }
+});
+
+router.get("/b2b/employees/invites", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    let clientId = String(req.query.corporate_id || "");
+    if (!clientId) {
+      const emp = db.prepare("SELECT corporate_id FROM corporate_employees WHERE user_id=? AND status='verified' LIMIT 1").get(req.user.id);
+      clientId = emp?.corporate_id || "";
+    }
+    if (!clientId) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+    db.prepare("UPDATE corporate_invites SET status='expired' WHERE corporate_id=? AND status='pending' AND datetime(expires_at) < datetime('now')").run(clientId);
+    const rows = db.prepare(
+      `SELECT id, work_email, status, quota_units, expires_at, accepted_at, created_at
+         FROM corporate_invites WHERE corporate_id=? ORDER BY datetime(created_at) DESC LIMIT 50`,
+    ).all(clientId);
+    res.json({
+      success: true,
+      invites: rows.map((x) => ({
+        id: x.id,
+        work_email: x.work_email,
+        status: x.status,
+        quota_units: x.quota_units == null ? null : Number(x.quota_units),
+        expires_at: x.expires_at,
+        accepted_at: x.accepted_at,
+        created_at: x.created_at,
+      })),
+    });
+  } catch (e) {
+    console.error("[B2B] invites:", e.message);
+    fail(res, 500, "SERVER_ERROR", "讀取邀請失敗");
+  }
+});
+
+router.post("/b2b/employees/invites/:id/revoke", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    const inv = db.prepare("SELECT * FROM corporate_invites WHERE id=?").get(String(req.params.id));
+    if (!inv) return fail(res, 404, "INVITE_NOT_FOUND", "找不到邀請");
+    if (!isCorporateAdmin(db, req.user.id, inv.corporate_id)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+    if (inv.status !== "pending") return fail(res, 409, "INVITE_NOT_PENDING", "此邀請唔可以撤銷");
+    const up = db.prepare("UPDATE corporate_invites SET status='revoked' WHERE id=? AND status='pending'").run(inv.id);
+    if (up.changes !== 1) return fail(res, 409, "INVITE_NOT_PENDING", "此邀請已被處理");
+    audit({
+      actionType: "corporate.employee_invite_revoked",
+      entityType: "corporate_invite",
+      entityId: inv.id,
+      userId: req.user.id,
+      newValues: { corporate_id: inv.corporate_id, work_email: b2b.maskEmail(inv.work_email) },
+      description: "撤銷企業員工邀請",
+    });
+    res.json({ success: true });
+  } catch (e) {
+    console.error("[B2B] invite revoke:", e.message);
+    fail(res, 500, "SERVER_ERROR", "撤銷邀請失敗");
   }
 });
 

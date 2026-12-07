@@ -202,6 +202,33 @@ const server = app.listen(0, async () => {
   const inv = await fetch(base + "/api/b2b/invoice?month=" + b2b.hktMonthKey(), { headers: auth(token("emp1")) });
   ok(inv.status === 200 && String(inv.headers.get("content-type")).includes("text/html"), "發票 HTML 可下載", inv.status);
 
+  // 2026-12-07：員工邀請流程（HR only；accept 仍需 OTP）
+  process.env.B2B_INVITE_DEBUG = "1";
+  process.env.B2B_OTP_DEBUG = "1";
+  r = await post("/api/b2b/employees/invite", { work_email: "emp2@t.hk" }, token("emp1"));
+  ok(r.status === 400 && r.body.code === "DOMAIN_NOT_ALLOWED", "非企業域名不可邀請", r.status);
+  r = await post("/api/b2b/employees/invite", { work_email: "new.hire@ms.com", quota_units: 6 }, token("emp1"));
+  ok(r.status === 201 && r.body.invite_token, "HR 可發邀請並取得測試 token", r.status);
+  const inviteToken = r.body.invite_token;
+  r = await post("/api/b2b/employees/invite", { work_email: "new.hire@ms.com" }, token("emp1"));
+  ok(r.status === 409 && r.body.code === "INVITE_PENDING", "重複 pending 邀請 409", r.body.code);
+  r = await get("/api/b2b/employees/invites", token("emp1"));
+  ok(r.status === 200 && r.body.invites.some((x) => x.work_email === "new.hire@ms.com" && x.status === "pending"), "邀請列表可讀");
+  r = await post("/api/b2b/employees/invite", { work_email: "revoke.me@ms.com" }, token("emp1"));
+  const revokeId = r.body.invite && r.body.invite.id;
+  r = await post("/api/b2b/employees/invites/" + revokeId + "/revoke", {}, token("emp1"));
+  ok(r.status === 200, "可撤銷 pending 邀請", r.status);
+  let iv = await post("/api/b2b/employee/verify", { work_email: "new.hire@ms.com", invite_token: inviteToken }, token("emp3"));
+  ok(iv.status === 200 && iv.body.dev_code, "邀請對象可要求 OTP", iv.status);
+  iv = await post("/api/b2b/employee/verify/confirm", { work_email: "new.hire@ms.com", code: iv.body.dev_code, invite_token: inviteToken }, token("emp3"));
+  ok(iv.status === 200, "接受邀請並開通企業福利", iv.status);
+  const invitedEmp = db.prepare("SELECT * FROM corporate_employees WHERE work_email='new.hire@ms.com'").get();
+  ok(!!invitedEmp && Number(invitedEmp.monthly_quota_units) === 6, "邀請 quota 套用到員工", invitedEmp && invitedEmp.monthly_quota_units);
+  r = await get("/api/b2b/employees/invites", token("emp1"));
+  ok(r.status === 200 && r.body.invites.some((x) => x.work_email === "new.hire@ms.com" && x.status === "accepted"), "邀請狀態轉 accepted");
+  delete process.env.B2B_INVITE_DEBUG;
+  delete process.env.B2B_OTP_DEBUG;
+
   // 認證 emp2 後測企業池不足
   process.env.B2B_OTP_DEBUG = "1";
   let v = await post("/api/b2b/employee/verify", { work_email: "mary.lee@ms.com" }, token("emp2"));

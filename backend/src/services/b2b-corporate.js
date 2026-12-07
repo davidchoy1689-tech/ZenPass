@@ -54,6 +54,23 @@ function ensureSchema(db) {
       UNIQUE(corporate_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_corp_emp_user ON corporate_employees(user_id);
+    CREATE TABLE IF NOT EXISTS corporate_invites (
+      id TEXT PRIMARY KEY,
+      corporate_id TEXT NOT NULL,
+      work_email TEXT NOT NULL,
+      token_hash TEXT UNIQUE NOT NULL,
+      invited_by_user_id TEXT,
+      quota_units INTEGER,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending','accepted','revoked','expired')),
+      expires_at TEXT NOT NULL,
+      accepted_user_id TEXT,
+      accepted_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_corp_invites_company ON corporate_invites(corporate_id, status, created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_corp_invite_pending
+      ON corporate_invites(corporate_id, work_email) WHERE status='pending';
     CREATE TABLE IF NOT EXISTS corporate_email_otps (
       id TEXT PRIMARY KEY,
       work_email TEXT NOT NULL,
@@ -208,7 +225,7 @@ function syncPass(db, emp, client) {
   return id;
 }
 
-function linkEmployee(db, { client, userId, workEmail }) {
+function linkEmployee(db, { client, userId, workEmail, quotaUnits }) {
   let emp = db.prepare("SELECT * FROM corporate_employees WHERE work_email=?").get(workEmail.toLowerCase());
   if (emp && emp.user_id !== userId) {
     return { error: "EMAIL_ALREADY_LINKED" };
@@ -218,7 +235,7 @@ function linkEmployee(db, { client, userId, workEmail }) {
     db.prepare(
       `INSERT INTO corporate_employees (id, corporate_id, user_id, work_email, monthly_quota_units, consumed_units_this_month, quota_month, status)
        VALUES (?,?,?,?,?,0,?, 'verified')`,
-    ).run(id, client.id, userId, workEmail.toLowerCase(), Number(client.monthly_quota_units || 4), hktMonthKey());
+    ).run(id, client.id, userId, workEmail.toLowerCase(), Number(quotaUnits || client.monthly_quota_units || 4), hktMonthKey());
     emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(id);
   } else if (emp.status !== "verified") {
     db.prepare("UPDATE corporate_employees SET status='verified', verified_at=datetime('now') WHERE id=?").run(emp.id);

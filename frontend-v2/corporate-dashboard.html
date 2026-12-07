@@ -68,6 +68,11 @@
   .empty{padding:14px;border-radius:10px;background:#f8fafc;color:var(--muted);font-size:13px}
   .bar{height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden}
   .bar i{display:block;height:100%;background:#0d9488}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+  .modal.show{display:flex}
+  .modal .box{background:#fff;border-radius:16px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(15,23,42,.25)}
+  .modal h3{margin:0 0 4px;font-size:17px}
+  .modal .close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#64748b}
   @media (max-width:900px){
     .app{grid-template-columns:1fr}
     .side{position:static;height:auto;padding:14px 14px 10px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
@@ -141,7 +146,8 @@
     <!-- EMPLOYEES -->
     <section class="page" id="page-employees">
       <button class="back" data-page="overview">← 返回總覽</button>
-      <div class="card"><h2>員工</h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>工作電郵</th><th>本月已用</th><th>狀態</th></tr></thead><tbody id="empBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
+      <div class="card"><h2>員工 <button class="btn" id="inviteBtn" type="button">＋ 邀請員工</button></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>工作電郵</th><th>本月已用</th><th>狀態</th></tr></thead><tbody id="empBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
+      <div class="card"><h2>邀請紀錄</h2><div class="table-wrap"><table><thead><tr><th>工作電郵</th><th>狀態</th><th>到期／接受</th><th>操作</th></tr></thead><tbody id="inviteBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
       <div class="card"><h2>活躍率</h2><div class="bar"><i id="empBar" style="width:0%"></i></div><p class="muted" id="empHint">—</p></div>
     </section>
 
@@ -182,6 +188,20 @@
   </main>
 </div>
 
+<div class="modal" id="inviteModal">
+  <div class="box">
+    <button class="close" id="inviteClose" type="button">×</button>
+    <h3>邀請員工</h3>
+    <p class="muted">對方會收到一次性電郵連結，需用公司工作電郵完成驗證。</p>
+    <div class="form">
+      <input id="inviteEmail" type="email" placeholder="employee@company.com" autocomplete="email">
+      <input id="inviteQuota" type="number" min="1" max="20" placeholder="每月堂數（留空用公司預設）">
+      <button class="btn" id="inviteGo" type="button">寄出邀請</button>
+      <div id="inviteMsg" class="muted" style="min-height:18px"></div>
+    </div>
+  </div>
+</div>
+
 <script src="/assets/api.js?v=20"></script>
 <script src="/assets/roles.js?v=6"></script>
 <script>ZPRoles.guardPage("org");</script>
@@ -212,7 +232,7 @@ function showPage(id) {
   const titles = { overview: "本月概況", employees: "員工", bookings: "預約紀錄", credits: "公司額度", reports: "報表" };
   $("pageTitle").textContent = titles[id] || "本月概況";
   $("welcome").textContent = id === "overview" ? "歡迎回來。以下係你公司嘅員工健康福利狀況。" : "公司層級資料 · 只限 HR 管理員";
-  if (id === "employees") loadEmployees();
+  if (id === "employees") { loadEmployees(); loadInvites(); }
   if (id === "bookings") loadBookings();
   if (id === "credits") loadFunds();
   window.scrollTo(0, 0);
@@ -267,6 +287,46 @@ async function loadEmployees() {
   box.innerHTML = list.length ? list.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.role || "member")}</div></td><td>${esc(x.work_email || "")}</td><td>${Number(x.used || 0)} / ${Number(x.quota || 0)}</td><td><span class="pill ${x.status === "verified" ? "" : "off"}">${x.status === "verified" ? "已啟用" : esc(x.status)}</span></td></tr>`).join("") : `<tr><td colspan="4" class="muted">暫無員工</td></tr>`;
 }
 
+async function loadInvites() {
+  const r = await api.get("/b2b/employees/invites");
+  const box = $("inviteBody");
+  if (!r.ok) { box.innerHTML = `<tr><td colspan="4" class="muted">${esc((r.data && r.data.error) || "讀取失敗")}</td></tr>`; return; }
+  const list = (r.data && r.data.invites) || [];
+  const label = { pending: "待接受", accepted: "已接受", revoked: "已撤銷", expired: "已過期" };
+  box.innerHTML = list.length ? list.map((x) => {
+    const meta = x.status === "accepted" ? fmt(x.accepted_at) : "到期 " + fmt(x.expires_at);
+    return `<tr><td>${esc(x.work_email)}</td><td><span class="pill ${x.status === "pending" ? "" : "off"}">${label[x.status] || esc(x.status)}</span></td><td>${esc(meta)}</td><td>${x.status === "pending" ? `<button class="btn alt" style="min-height:34px;padding:0 10px;font-size:12px" data-revoke="${esc(x.id)}">撤銷</button>` : "—"}</td></tr>`;
+  }).join("") : `<tr><td colspan="4" class="muted">未有任何邀請</td></tr>`;
+}
+
+function openInvite() {
+  $("inviteMsg").textContent = "";
+  $("inviteEmail").value = "";
+  $("inviteQuota").value = "";
+  $("inviteModal").classList.add("show");
+  setTimeout(() => $("inviteEmail").focus(), 80);
+}
+function closeInvite() { $("inviteModal").classList.remove("show"); }
+
+async function sendInvite() {
+  const email = String($("inviteEmail").value || "").trim();
+  const quota = Number($("inviteQuota").value || 0);
+  const msg = $("inviteMsg");
+  if (!email) return (msg.textContent = "請輸入工作電郵");
+  $("inviteGo").disabled = true;
+  const r = await api.post("/b2b/employees/invite", { work_email: email, quota_units: quota || undefined });
+  $("inviteGo").disabled = false;
+  if (!r.ok) return (msg.textContent = (r.data && r.data.error) || "邀請失敗");
+  if (r.data && r.data.email_sent === false) {
+    msg.textContent = "⚠️ 邀請已建立，但電郵發送失敗，請重試或檢查 SMTP。";
+  } else {
+    msg.textContent = "✅ 邀請已寄出（7 日內有效）";
+    $("inviteEmail").value = "";
+    $("inviteQuota").value = "";
+  }
+  loadInvites();
+}
+
 async function loadBookings() {
   const r = await api.get("/b2b/bookings?limit=50");
   const box = $("bkBody");
@@ -302,6 +362,24 @@ document.addEventListener("click", (e) => {
   if (a && a.dataset.page !== undefined) { e.preventDefault(); showPage(a.dataset.page); }
 });
 document.addEventListener("DOMContentLoaded", () => {
+  const ib = $("inviteBtn");
+  if (ib) ib.onclick = openInvite;
+  const ic = $("inviteClose");
+  if (ic) ic.onclick = closeInvite;
+  const ig = $("inviteGo");
+  if (ig) ig.onclick = sendInvite;
+  const im = $("inviteModal");
+  if (im) im.addEventListener("click", (e) => { if (e.target === im) closeInvite(); });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-revoke]");
+    if (!b) return;
+    if (!confirm("確定撤銷此邀請？")) return;
+    b.disabled = true;
+    const r = await api.post("/b2b/employees/invites/" + encodeURIComponent(b.dataset.revoke) + "/revoke", {});
+    b.disabled = false;
+    if (!r.ok) return alert((r.data && r.data.error) || "撤銷失敗");
+    loadInvites();
+  });
   const btn = $("frGo");
   if (btn) btn.onclick = async () => {
     const msg = $("frMsg"), amount = Number($("frAmount").value);
