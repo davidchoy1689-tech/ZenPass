@@ -1607,7 +1607,7 @@
           return `
           <label class="sess"${full ? ' style="opacity:.7"' : ''}><input type="radio" name="singleSlot" data-sid="${esc(s.id)}" ${sel.has(s.id) ? "checked" : ""} ${full ? "disabled" : ""} />
             <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 3 ? " low" : ""}">${full
-              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
+              ? `已滿・<a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
               : `剩 ${seatsLeft(s)}/${Number(s.max_participants || 0)} 位`}</span></small>
               ${seatUrgencyHtml(s)}
             </span>
@@ -1625,7 +1625,7 @@
           return `
           <label class="sess"${full ? ' style="opacity:.7"' : ''}><input type="checkbox" data-sid="${esc(s.id)}" ${sel.has(s.id)?"checked":""} ${full?"disabled":""} />
             <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 3 ? " low" : ""}">${full
-              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
+              ? `已滿・<a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
               : `剩 ${seatsLeft(s)}/${Number(s.max_participants || 0)} 位`}</span></small>
               ${seatUrgencyHtml(s)}
             </span>
