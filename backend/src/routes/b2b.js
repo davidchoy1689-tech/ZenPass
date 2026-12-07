@@ -327,6 +327,58 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
         WHERE b.corporate_id=? AND strftime('%Y-%m', b.created_at)=? GROUP BY c.category ORDER BY n DESC LIMIT 5`,
     ).all(clientId, month);
 
+    // 2026-12-07：HR dashboard v2 需要的公司層級數據
+    const quotaAgg = db.prepare(
+      `SELECT COALESCE(SUM(monthly_quota_units),0) allocated,
+              COUNT(*) employees
+         FROM corporate_employees WHERE corporate_id=? AND status='verified'`,
+    ).get(clientId);
+    const usedUnitsRow = db.prepare(
+      `SELECT COUNT(*) n FROM bookings
+        WHERE corporate_id=? AND status IN ('confirmed','attended')
+          AND strftime('%Y-%m', created_at, '+8 hours')=?`,
+    ).get(clientId, month);
+    const upcoming = db.prepare(
+      `SELECT s.id schedule_id, c.id class_id, c.title, s.start_time, s.end_time,
+              COALESCE(c.venue_name,'') venue_name, COALESCE(u.name,'') coach_name,
+              COALESCE(s.max_participants,c.max_participants,20) - COALESCE(s.enrolled_count,0) remaining_seats
+         FROM class_schedules s JOIN classes c ON c.id=s.class_id
+         LEFT JOIN users u ON u.id=COALESCE(s.coach_override_id,c.coach_id)
+        WHERE COALESCE(c.status,'active')='active'
+          AND COALESCE(c.is_private,0)=0
+          AND COALESCE(s.booking_open,c.booking_open,1)=1
+          AND COALESCE(s.status,'scheduled') NOT IN ('cancelled','completed')
+          AND datetime(s.start_time) > datetime('now')
+        ORDER BY datetime(s.start_time) ASC LIMIT 4`,
+    ).all();
+    const topClasses = db.prepare(
+      `SELECT c.title, COUNT(*) bookings, COALESCE(SUM(b.amount_cents),0) amount_cents
+         FROM bookings b JOIN classes c ON c.id=b.class_id
+        WHERE b.corporate_id=? AND b.status IN ('confirmed','attended')
+          AND strftime('%Y-%m', b.created_at, '+8 hours')=?
+        GROUP BY c.id, c.title ORDER BY bookings DESC LIMIT 5`,
+    ).all(clientId, month);
+    const recent = db.prepare(
+      `SELECT b.id, b.status, b.created_at, b.amount_cents,
+              COALESCE(u.name,'員工') name, COALESCE(u.email,'') email,
+              COALESCE(c.title,'課堂') title, s.start_time
+         FROM bookings b
+         LEFT JOIN users u ON u.id=b.user_id
+         LEFT JOIN classes c ON c.id=b.class_id
+         LEFT JOIN class_schedules s ON s.id=b.schedule_id
+        WHERE b.corporate_id=?
+        ORDER BY datetime(b.created_at) DESC LIMIT 5`,
+    ).all(clientId);
+    const maskName = (n) => {
+      const s = String(n || "員工").trim();
+      return s.length <= 1 ? s : s.slice(0, 1) + "**";
+    };
+    const nextMonth = (() => {
+      const now = new Date();
+      const hkt = new Date(now.getTime() + 8 * 3600000);
+      return new Date(Date.UTC(hkt.getUTCFullYear(), hkt.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+    })();
+
     res.json({
       success: true,
       month,
@@ -338,6 +390,25 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
       month_spend_cents: Number(spend.s || 0),
       month_bookings: Number(spend.n || 0),
       top_categories: top,
+      allocated_units: Number(quotaAgg.allocated || 0),
+      used_units: Number(usedUnitsRow.n || 0),
+      remaining_units: Math.max(0, Number(quotaAgg.allocated || 0) - Number(usedUnitsRow.n || 0)),
+      reset_date: nextMonth,
+      upcoming_classes: upcoming,
+      top_classes: topClasses.map((x) => ({
+        title: x.title,
+        bookings: Number(x.bookings || 0),
+        amount_cents: Number(x.amount_cents || 0),
+      })),
+      recent_bookings: recent.map((x) => ({
+        id: x.id,
+        name: maskName(x.name),
+        email: x.email ? b2b.maskEmail(x.email) : "",
+        title: x.title,
+        start_time: x.start_time,
+        status: x.status,
+        amount_cents: Number(x.amount_cents || 0),
+      })),
     });
   } catch (e) {
     console.error("[B2B] dashboard:", e.message);
