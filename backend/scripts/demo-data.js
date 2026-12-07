@@ -28,6 +28,18 @@ const Database = require("better-sqlite3");
 const db = new Database(DB_PATH);
 db.pragma("foreign_keys = ON");
 
+/** 將 purge 執行紀錄寫入 log（預設 /var/log/zenpass；可用 DEMO_PURGE_LOG 覆寫） */
+function appendPurgeLog(line) {
+  const day = new Date().toISOString().slice(0, 10);
+  const file = process.env.DEMO_PURGE_LOG || `/var/log/zenpass/demo-purge-${day}.log`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, line + "\n");
+  } catch (e) {
+    console.warn("⚠️ purge log 寫入失敗（審計紀錄仍已寫入 audit_log）：", e.message);
+  }
+}
+
 // 示範課程專用「示範教練」（虛構人物；唔會用真實教練名，避免混淆）
 // 示範班一律已滿＋只收候補留名，所以唔會產生任何收入或課堂責任。
 const DEMO_COACHES = [
@@ -259,6 +271,15 @@ function purge() {
   if (bk || ce) {
     console.error(`⚠️ 示範課程有 ${bk} 個預約／${ce} 筆收入紀錄，為保留審計鏈唔會刪除。`);
     console.error("   改為全部設為 inactive（隱藏）＋取消未來時段（保留紀錄，唔 DELETE）。");
+    const futureLive = db
+      .prepare(
+        `SELECT COUNT(*) c FROM class_schedules
+          WHERE class_id IN (${q})
+            AND datetime(start_time) > datetime('now')
+            AND COALESCE(status,'') IN ('available','full')`,
+      )
+      .get(...ids).c;
+    const actor = process.env.DEMO_PURGE_ACTOR || process.env.USER || "system";
     const softHide = db.transaction(() => {
       db.prepare(`UPDATE classes SET status='inactive', booking_open=0, updated_at=datetime('now') WHERE id IN (${q})`).run(...ids);
       // 2026-12-07：/api/classes/upcoming 只睇 schedule.status，唔睇 class.status；
@@ -272,9 +293,30 @@ function purge() {
               AND COALESCE(status,'') NOT IN ('cancelled','completed')`,
         )
         .run(...ids).changes;
-      console.log(`🔒 ${changed} 個未來示範時段已設為 cancelled（保留紀錄）。`);
+      // 事件級審計：保留「邊個、幾時、影響幾多」，唔只靠 status 欄位
+      db.prepare(
+        `INSERT INTO audit_log
+           (id, action_type, entity_type, entity_id, user_id, old_values, new_values, description)
+         VALUES (?, 'demo.purge.soft_hide', 'platform', 'demo', ?, NULL, ?, ?)`,
+      ).run(
+        uuidv4(),
+        actor,
+        JSON.stringify({
+          classes: ids.length,
+          future_schedules_cancelled: changed,
+          future_schedules_before: futureLive,
+          bookings_preserved: bk,
+          earnings_preserved: ce,
+        }),
+        "Demo 軟下架（有預約／收入紀錄，保留審計鏈）",
+      );
+      return changed;
     });
-    softHide();
+    const cancelled = softHide();
+    console.log(`🔒 ${cancelled} 個未來示範時段已設為 cancelled（保留紀錄）。`);
+    appendPurgeLog(
+      `[${new Date().toISOString()}] soft_hide actor=${actor} classes=${ids.length} future_cancelled=${cancelled} bookings_preserved=${bk} earnings_preserved=${ce} db=${DB_PATH}`,
+    );
     status();
     return;
   }

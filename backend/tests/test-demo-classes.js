@@ -15,10 +15,11 @@ const { spawnSync } = require("child_process");
 const Database = require("better-sqlite3");
 
 const tmp = path.join(os.tmpdir(), "zenpass-demo-" + Date.now() + ".db");
+const tmpLog = path.join(os.tmpdir(), "zenpass-demo-purge-" + Date.now() + ".log");
 const SCRIPT = path.join(__dirname, "..", "scripts", "demo-data.js");
 const run = (cmd) => {
   const r = spawnSync("node", [SCRIPT, cmd], {
-    env: { ...process.env, DB_PATH: tmp },
+    env: { ...process.env, DB_PATH: tmp, DEMO_PURGE_LOG: tmpLog },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -57,6 +58,12 @@ CREATE TABLE class_schedules (
   id TEXT PRIMARY KEY, class_id TEXT, start_time TEXT, end_time TEXT,
   max_participants INTEGER, enrolled_count INTEGER DEFAULT 0, status TEXT DEFAULT 'available',
   booking_open INTEGER, min_threshold INTEGER, coach_id TEXT, title TEXT
+);
+CREATE TABLE audit_log (
+  id TEXT PRIMARY KEY, action_type TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL,
+  user_id TEXT, old_values TEXT, new_values TEXT, description TEXT DEFAULT '',
+  ip_address TEXT DEFAULT '', user_agent TEXT DEFAULT '', request_id TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE bookings (id TEXT PRIMARY KEY, class_id TEXT, schedule_id TEXT, user_id TEXT, status TEXT);
 CREATE TABLE coach_earnings (id TEXT PRIMARY KEY, class_id TEXT, coach_id TEXT, amount REAL);
@@ -168,6 +175,13 @@ ok(demoCancelled > 0, "示範時段以 cancelled 保留紀錄（唔 DELETE）");
 ok(DB.prepare("SELECT COUNT(*) c FROM bookings WHERE id='bk1'").get().c === 1, "booking 仍然保留");
 const realCls = DB.prepare("SELECT status FROM classes WHERE id='real-1'").get();
 ok(!!realCls && realCls.status === "active", "真實課程冇受影響（仍 active）");
+const audit = DB.prepare("SELECT * FROM audit_log WHERE action_type='demo.purge.soft_hide'").get();
+ok(!!audit && audit.entity_type === "platform" && audit.entity_id === "demo", "有寫入 audit_log 軟下架事件");
+let auditVals = {};
+try { auditVals = JSON.parse(audit.new_values || "{}"); } catch (e) {}
+ok(auditVals.classes === 40 && auditVals.future_schedules_cancelled === 248 && auditVals.bookings_preserved === 1,
+  "audit_log 記錄影響數量（40 班／248 時段／1 預約保留）", auditVals);
+ok(fs.existsSync(tmpLog) && /soft_hide/.test(fs.readFileSync(tmpLog, "utf8")), "purge 執行 log 有寫入");
 
 DB.prepare("DELETE FROM bookings WHERE id='bk1'").run(); // 測試清理（temp DB）
 
