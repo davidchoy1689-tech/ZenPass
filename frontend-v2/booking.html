@@ -496,7 +496,7 @@
               • <b>1 credit = HK$10</b>：扣堂價 ÷ 10 就係堂數<br>
               • <b>4 堂通行卡</b>：<span id="planExplainerPass">HK$—</span><br>
               • <b>單堂</b>：即時付款、即時鎖位，毋須預購<br>
-              • FPS／PayMe 需人手核實（約 <span class="sla-min">15</span> 分鐘內），信用卡即時確認
+              • <span id="cashPayNote">FPS／PayMe 需人手核實（約 <span class="sla-min">15</span> 分鐘內），信用卡即時確認</span>
             </div>
           </details>
         </div>
@@ -552,9 +552,6 @@
             <button type="button" id="qtyPlus" aria-label="增加人數">＋</button>
           </div>
         </div>
-      </div>
-          </div>
-        </label>
       </div>
       <div class="spacer"></div>
       <div class="banner">ℹ️ 開課前 3 日（72 小時）免費取消，全數退回 Credits</div>
@@ -822,6 +819,8 @@
       ["step1", "step2", "step3", "pay", "done"].forEach((id) => { const el = $(id); if (el) el.classList.add("hide"); });
       const steps = document.querySelector(".zp-steps"); if (steps) steps.style.display = "none";
       const bar = $("bar"); if (bar) bar.style.display = "none";
+      const sticky = $("bookSticky"); if (sticky) sticky.style.display = "none";
+      const sk = $("bookingSkeleton"); if (sk) sk.remove();
       const back = $("noCourseBack");
       if (back) back.onclick = () => { try { if (history.length > 1) history.back(); else location.href = "explore.html"; } catch (e) { location.href = "explore.html"; } };
     }
@@ -1032,11 +1031,20 @@
     }
     const setStep = (n) => [1,2,3].forEach(i => { $("s"+i).classList.toggle("active", i===n); $("s"+i).classList.toggle("done", i<n); });
     // 🧪 示範模式：只認 ?demo_pass=1（唔用電話號碼做開關，避免真人中招）
-    const DEMO_PASS = new URLSearchParams(location.search).get("demo_pass") === "1";
     const params = new URLSearchParams(location.search);
-    const classId = params.get("id");
+    const DEMO_PASS = params.get("demo_pass") === "1";
+    // 舊連結用 ?class= / ?classId=，教練短連結只用 ?sid= / ?schedule=。正規係 ?id=&sid=
+    function pickParam(keys) {
+      for (const k of keys) {
+        const v = String(params.get(k) || "").trim();
+        if (v) return v;
+      }
+      return "";
+    }
+    let classId = pickParam(["id", "class", "classId", "class_id"]);
+    let scheduleId = pickParam(["sid", "schedule", "schedule_id", "scheduleId"]);
     // 2026-10-25：未揀課堂就直接入預約頁 → 帶去探索頁（避免「缺少課程」死路）
-    if (!classId && !DEMO_PASS) {
+    if (!classId && !scheduleId && !DEMO_PASS) {
       showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。");
     }
     let cls = null, sessions = [], sel = new Set(), promoFinal = null, ban = "A";
@@ -1151,7 +1159,7 @@
       return (h >>> 0).toString(36);
     }
     let _lastIdem = null;
-    async function idempotencyKeyFor() {
+    async function idempotencyKeyFor(opts) {
       // 指紋必須包含「影響金額」嘅因素：同行人數、三人同行套票、優惠碼。
       // 否則 30 分鐘內改咗套票／人數再送出，會取回上一張唔同金額嘅 booking。
       const fp = [
@@ -1170,10 +1178,13 @@
       const completedLongAgo = fresh && st.completedAt && now - Number(st.completedAt) >= 2 * 60 * 1000;
       // 以 server 為真相（另一個裝置完成後，本地 cache 可能已失效）
       let serverKey = null;
-      try {
-        const rr = await api.post("/payments/pending-op", { scope: "booking", payload_hash: bookingFpHash(fp) });
-        if (rr && rr.ok && rr.data && rr.data.client_op_id) serverKey = rr.data.client_op_id;
-      } catch (e) {}
+      // 訪客冇登入：pending-op 會 401，而且唔可以跨裝置對帳。用本機 key 就得，避免白等同 console 401。
+      if (!(opts && opts.localOnly)) {
+        try {
+          const rr = await api.post("/payments/pending-op", { scope: "booking", payload_hash: bookingFpHash(fp) });
+          if (rr && rr.ok && rr.data && rr.data.client_op_id) serverKey = rr.data.client_op_id;
+        } catch (e) {}
+      }
       if (serverKey) {
         st = { fp, key: serverKey, ts: now };
         try { localStorage.setItem(sk, JSON.stringify(st)); } catch (e) {}
@@ -1193,7 +1204,7 @@
         if (st && st.fp === _lastIdem.fp) {
           // 通知 server 呢個跨裝置意圖已完成（失敗不影響付款結果）
           try {
-            api.post("/payments/pending-op/" + encodeURIComponent(st.key) + "/complete", {}).catch(() => {});
+            if (api.isLoggedIn()) api.post("/payments/pending-op/" + encodeURIComponent(st.key) + "/complete", {}).catch(() => {});
           } catch (e) {}
           st.completedAt = Date.now();
           localStorage.setItem(_lastIdem.sk, JSON.stringify(st));
@@ -1328,12 +1339,26 @@
           }
         } catch (e) {}
       }
+      if (!classId && scheduleId && !DEMO_PASS) {
+        try {
+          const look = await api.get("/public/explore/schedule/" + encodeURIComponent(scheduleId));
+          if (look.ok && look.data && look.data.class_id) classId = String(look.data.class_id);
+        } catch (e) {}
+      }
       if (!classId && DEMO_PASS) {
         const pad = (n) => String(n).padStart(2, "0");
         const mk = (days, h) => { const d = new Date(Date.now() + days * 86400000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(h)}:00:00`; };
         cls = { id: "demo-class", title: "樂齡防跌關節班（示範）", price_hkd: 140, venue_name: "青衣楓樹窩體育館", target_audience: "長者", risk_notice: null };
         sessions = [1, 8, 15].map((w, i) => ({ id: "demo-s" + i, start_time: mk(7 * w, 10), end_time: mk(7 * w, 12), notes: "A班", status: "scheduled", max_participants: 8, enrolled_count: 2 + i }));
-      } else if (!classId) { showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。"); return; }
+      } else if (!classId) {
+        showNoCourse(
+          scheduleId ? "搵唔到呢個時段" : "請先揀選課程",
+          scheduleId
+            ? "呢個時段可能已取消或連結有誤。請返回探索頁揀其他班次。"
+            : "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。"
+        );
+        return;
+      }
       if (!cls) {
       const r = await api.get("/classes/" + encodeURIComponent(classId));
       cls = r.data && r.data.class;
@@ -1396,7 +1421,7 @@
       ban = hasA ? "A" : (sessions.some(s => banOf(s) === "B") ? "B" : "all");
       renderChips();
       // 由教練頁「立即預約」帶 sid 入嚟 → 只揀嗰一堂（唔好順手全選成個月）
-      const sidWanted = params.get("sid");
+      const sidWanted = scheduleId;
       if (sidWanted && sessions.some(s => s.id === sidWanted)) {
         sel.clear();
         sel.add(sidWanted);
@@ -1424,7 +1449,7 @@
       if (window.ZenPassTelemetry) {
         window.ZenPassTelemetry.view({
           classId: cls.id,
-          scheduleId: params.get("sid"),
+          scheduleId: scheduleId,
           sessionPrice: planBase(),
           pass4Price: planPassPrice(),
           saving: planPassSave(),
@@ -1487,6 +1512,8 @@
         if (typeof refreshPayBtn === "function") refreshPayBtn();
       }
       restoreContact();
+      applyGuestPayLabels();
+      loadGuestPayMethods();
     }
 
     /* ⚡ 聯絡資料本地記憶（只存姓名＋電話，唔存身份證等敏感資料） */
@@ -1976,10 +2003,12 @@
         <div class="row"><span class="k">優惠</span><span class="v" style="color:#047857">− ${hkd(p.disc)}</span></div>` : "")
         + `<div class="row"><span class="k">應付</span><span class="v" style="color:var(--brand-600)">${acc}</span></div>`;
       $("holdBanner").style.display = pm === "credits" ? "none" : "flex";
+      if (pm !== "credits" && $("holdBanner")) {
+        $("holdBanner").innerHTML = '<span class="beacon"></span>撳下面先會鎖定名額，請核對金額後再確認';
+      }
       show("step3"); setStep(3); updateBar();
-      // 名額保留倒數（跟後台 booking_hold_minutes）
-      if (pm === "credits") stopCountdown();
-      else startHoldCountdown("countdown", showTimeoutModal, holdCfgMin());
+      // 未呼叫 guest/book 之前名額未鎖，唔好倒數「已為你保留」
+      stopCountdown();
     };
     $("back1").onclick = () => { show("step1"); setStep(1); updateBar(); };
     const _changeSlot = $("changeSlotBtn");
@@ -2077,18 +2106,31 @@
       if (isGuest) {
         if (!validGuest()) return;
         const { name, phone } = guestFormValues();
-        const btnG = $("payNow"); btnG.disabled = true; btnG.textContent = "處理中…";
-        const gr = await api.post("/guest/book", {
-          name, phone, classId,
-          scheduleIds: sessions.filter(s => sel.has(s.id)).map(s => s.id),
-          groupSize: groupSize(),
-          quantity: guestQty,
-          promoCode: promoFinal ? promoFinal.code : undefined,
-          attendee,
-          token: (() => { try { return localStorage.getItem("zp_guest_token") || undefined; } catch (e) { return undefined; } })(),
-          ...utmFields(),
-        }, { idempotencyKey: await idempotencyKeyFor() });
-        btnG.disabled = false; btnG.textContent = payBtnLabel();
+        const btnG = $("payNow"); btnG.disabled = true; btnG.setAttribute("aria-busy", "true"); btnG.textContent = "正在保留名額…";
+        const slowNote = setTimeout(() => {
+          if (btnG.disabled) btnG.textContent = "仍然處理緊，請勿關閉或重覆提交…";
+        }, 2500);
+        let gr;
+        try {
+          const idem = await idempotencyKeyFor({ localOnly: true });
+          gr = await api.post("/guest/book", {
+            name, phone, classId,
+            scheduleIds: sessions.filter(s => sel.has(s.id)).map(s => s.id),
+            groupSize: groupSize(),
+            quantity: guestQty,
+            promoCode: promoFinal ? promoFinal.code : undefined,
+            attendee,
+            token: (() => { try { return localStorage.getItem("zp_guest_token") || undefined; } catch (e) { return undefined; } })(),
+            ...utmFields(),
+          }, { idempotencyKey: idem, timeoutMs: 20000 });
+        } catch (e) {
+          gr = { ok: false, data: { error: "預約失敗，請重試" } };
+        } finally {
+          clearTimeout(slowNote);
+          btnG.disabled = false;
+          btnG.removeAttribute("aria-busy");
+          btnG.textContent = payBtnLabel();
+        }
         if (gr.ok && gr.data && gr.data.success) {
           guestToken = gr.data.token; guestInfo = gr.data.user;
           try { localStorage.setItem("zp_guest_token", guestToken); } catch (e) {}
@@ -2102,7 +2144,7 @@
           const payable = gr.data.payable_amount != null ? gr.data.payable_amount : Number((paidRows[0] || {}).amount) || unitForPay();
           const amt = Number((paidRows[0] || {}).amount) || unitForPay();
           rememberWaiver();
-          startPayStep(ids, amt, paidRows.map(b => b.booking_reference || ""), payable);
+          startPayStep(ids, amt, paidRows.map(b => b.booking_reference || ""), payable, gr.data.hold_until);
         } else if (gr.data && gr.data.code === "GUEST_BOOKING_RATE_LIMIT") {
           // 多維限流：冷靜提示 + CTA 冷卻，唔好連環重試
           const wait = Math.max(5, Number(gr.data.retry_after_sec) || 60);
@@ -2124,6 +2166,8 @@
           if (confirm(gr.data.error + "\n\n而家開 WhatsApp 搵客服幫你？")) {
             window.open("https://wa.me/85290335538?text=" + encodeURIComponent("你好，我之前用免註冊方式預約過（電話：" + phone + "），想再預約課堂，請幫我處理，謝謝！"), "_blank");
           }
+        } else if (gr.data && gr.data.code === "TIMEOUT") {
+          alert("連線太耐未有回應。如果名額已經保留，再撳一次會繼續同一張單，唔會重複鎖位。");
         } else {
           alert((gr.data && gr.data.error) || "預約失敗，請重試");
         }
@@ -2345,7 +2389,7 @@
           const isPass = PLAN_TIER === "pass_4";
           window.ZenPassTelemetry.convert({
             classId: cls.id,
-            scheduleId: params.get("sid"),
+            scheduleId: scheduleId,
             sessionPrice: planBase(),
             selectedSku: isPass ? "pass_4" : "single",
             revenueCents: Math.round((isPass ? planPassPrice() : (payTotalValue || planBase())) * 100),
@@ -2522,9 +2566,33 @@
       show("pay"); setStep(3); $("bar").style.display = "none";
       startHoldCountdown("payCountdown", showTimeoutModal, holdMinLeft(holdUntil) || holdCfgMin());
     }
+    let cardPaymentsReady = false;
+    function applyGuestPayLabels() {
+      const title = document.querySelector('[data-pm-card="single"] .pm-tx b');
+      const note = document.querySelector('[data-pm-card="single"] .pm-tx small');
+      const cash = $("cashPayNote");
+      if (!isGuest) return;
+      if (cardPaymentsReady) {
+        if (title) title.textContent = "信用卡 / 轉數快 FPS / PayMe";
+        if (note) note.innerHTML = '<span class="pm-tag ok">⚡ 信用卡即時確認</span> <span class="pm-tag wait">⏳ FPS／PayMe 需核實（約 <span class="sla-min">15</span> 分鐘內）</span>';
+        if (cash) cash.textContent = "FPS／PayMe 需人手核實；信用卡經 Stripe 即時確認。";
+      } else {
+        if (title) title.textContent = "轉數快 FPS / PayMe";
+        if (note) note.innerHTML = '<span class="pm-tag wait">⏳ 轉賬後由客服核實（約 <span class="sla-min">15</span> 分鐘內）</span>';
+        if (cash) cash.textContent = "訪客付款用轉數快 FPS 或 PayMe。信用卡要伺服器已設定 Stripe 先會出現。";
+      }
+    }
+    async function loadGuestPayMethods() {
+      if (!isGuest) return;
+      try {
+        const r = await api.get("/guest/payment-methods");
+        cardPaymentsReady = !!(r.ok && r.data && r.data.methods && r.data.methods.card);
+      } catch (e) { cardPaymentsReady = false; }
+      applyGuestPayLabels();
+    }
     function renderPayTabs(){
-      // 訪客冇 Stripe customer／冇登入 session → 只提供 FPS / PayMe
-      const opts = isGuest
+      // 訪客信用卡只喺 Stripe 已設定時先出現，避免頁面寫咗但撳落去冇得付
+      const opts = (isGuest && !cardPaymentsReady)
         ? [["fps","轉數快 FPS"],["payme","PayMe"]]
         : [["fps","轉數快 FPS"],["payme","PayMe"],["card","信用卡"]];
       $("payTabs").innerHTML = opts.map(([k,l])=>`<span class="chip ${payMethod===k?'on':''}" data-pm="${k}">${l}</span>`).join("");
@@ -2750,10 +2818,16 @@
       else { btn.disabled=false; btn.textContent="我已付款，提交核實"; alert("提交失敗，請重試"); }
     }
     async function payByCard(){
-      const r = await api.post("/payments/stripe/create-checkout", { booking_ids: payIds, booking_id: payIds[0], description: (cls?cls.title:"ZenPass 課程") });
-      if(r.ok && r.data && r.data.checkout_url){ location.href = r.data.checkout_url; }
-      else if(r.data && r.data.dev_mode){ alert("信用卡測試模式未開放，請改用轉數快或 PayMe 完成付款。"); }
-      else { alert((r.data&&r.data.error)||"信用卡暫不可用"); }
+      const btn = $("payCard");
+      if (btn) { btn.disabled = true; btn.textContent = "正在開啟信用卡付款…"; }
+      const r = isGuest
+        ? await api.post("/guest/stripe/create-checkout", { token: guestToken, booking_ids: payIds, description: (cls ? cls.title : "ZenPass 課程") }, { timeoutMs: 20000 })
+        : await api.post("/payments/stripe/create-checkout", { booking_ids: payIds, booking_id: payIds[0], description: (cls?cls.title:"ZenPass 課程") }, { timeoutMs: 20000 });
+      if(r.ok && r.data && r.data.checkout_url){ location.href = r.data.checkout_url; return; }
+      if (btn) { btn.disabled = false; btn.textContent = "前往信用卡付款"; }
+      if(r.data && (r.data.dev_mode || r.data.code === "CARD_NOT_CONFIGURED")){ alert("信用卡暫未開放，請改用轉數快或 PayMe 完成付款。"); }
+      else if (r.data && r.data.code === "TIMEOUT") { alert("開啟信用卡付款太耐，請再試，或改用轉數快／PayMe。"); }
+      else { alert((r.data&&r.data.error)||"信用卡暫不可用，請改用轉數快或 PayMe。"); }
     }
     function payDone(label){
       showDone({

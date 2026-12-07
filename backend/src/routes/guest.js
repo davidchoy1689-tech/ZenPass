@@ -9,7 +9,11 @@
  *    （否則知道電話號碼就可以接管他人帳號）
  *  - 訪客帳號 auth_provider='guest'，email 用 guest+xxx@guest.zenpass.local 佔位
  *  - 每位訪客獲發一次性 session token（guest_sessions），只可以存取自己嘅 booking
- *  - 訪客只可以用單次付款（FPS / PayMe），冇 credits 結餘
+ *  - 訪客預設用轉數快 FPS／PayMe。信用卡只喺伺服器已設定 Stripe 時先開放
+ *    （沿用 STRIPE_MODE + STRIPE_TEST_SK／STRIPE_LIVE_SK 同對應 webhook secret，
+ *    Webhook：POST /api/payments/stripe/webhook，事件 checkout.session.completed。
+ *    Checkout 用臨時 price_data，唔使喺 Stripe 後台先開 Product）。
+ *  - 冇 credits 結餘
  */
 
 const express = require("express");
@@ -442,6 +446,7 @@ router.post("/book", bookLimiter, requireIdempotency, guestGuard.guard, async (r
           booking_id: out && out.body && out.body.booking_id,
           booking_reference: out && out.body && out.body.booking_reference,
           amount: out && out.body && out.body.amount,
+          hold_until: out && out.body && out.body.hold_until,
           local_date: sb.local_date || null,
           local_time: sb.local_time || null,
           local_end_time: sb.local_end_time || null,
@@ -560,6 +565,7 @@ router.post("/book", bookLimiter, requireIdempotency, guestGuard.guard, async (r
       original_amount: originalAmount,
       discount_amount: discountAmount,
       payable_amount: total,
+      hold_until: (payableResults.find((r) => r.hold_until) || {}).hold_until || null,
       fps_identifier: FPS_IDENTIFIER,
       timezone: "Asia/Hong_Kong",
       bookings: rows,
@@ -778,6 +784,119 @@ router.post("/reschedule", bookLimiter, (req, res) => {
   } catch (e) {
     console.error("[GUEST RESCHEDULE]", e.message);
     return res.status(500).json({ success: false, error: "改期失敗，請用 WhatsApp 聯絡我們" });
+  }
+});
+
+function guestFrontOrigin() {
+  const raw = process.env.CORS_ORIGIN || "http://localhost:3001";
+  return String(raw).split(",")[0].trim().replace(/\/$/, "") || "http://localhost:3001";
+}
+
+// 訪客可見嘅付款方式。card=true 只代表 Stripe secret 已設定，唔會建立付款。
+router.get("/payment-methods", (req, res) => {
+  const stripeSvc = require("../services/stripe");
+  res.json({
+    success: true,
+    methods: { fps: true, payme: true, card: stripeSvc.isConfigured() },
+  });
+});
+
+// 訪客信用卡：用 guest token 證明呢啲 booking 屬於自己，再開 Stripe Checkout。
+// 未設定 Stripe 就 503，前端唔會顯示信用卡。
+router.post("/stripe/create-checkout", async (req, res) => {
+  try {
+    const stripeSvc = require("../services/stripe");
+    if (!stripeSvc.isConfigured()) {
+      return res.status(503).json({
+        success: false,
+        code: "CARD_NOT_CONFIGURED",
+        error: "信用卡暫未開放，請用轉數快或 PayMe。",
+      });
+    }
+    const db = getDb();
+    ensureSchema(db);
+    const token = String((req.body && req.body.token) || "");
+    const sess = sessionUser(db, token);
+    if (!sess) return res.status(401).json({ success: false, error: "訪客登入已過期，請重新預約" });
+    const rawIds = (req.body && (req.body.booking_ids || req.body.bookingIds)) || [];
+    const ids = (Array.isArray(rawIds) ? rawIds : [rawIds]).map((x) => String(x || "").trim()).filter(Boolean).slice(0, 6);
+    if (!ids.length) return res.status(400).json({ success: false, error: "缺少 booking_id" });
+    const rows = ids.map((id) =>
+      db.prepare("SELECT id, amount, status, user_id, fps_reference, payme_reference, payment_reported_at FROM bookings WHERE id = ? AND user_id = ?").get(id, sess.id),
+    );
+    if (rows.some((r) => !r)) return res.status(404).json({ success: false, error: "預約不存在" });
+    if (rows.some((r) => r.status !== "pending_payment")) {
+      return res.status(400).json({ success: false, error: "預約不是待付款狀態" });
+    }
+    if (rows.some((r) => r.fps_reference || r.payme_reference || r.payment_reported_at)) {
+      return res.status(409).json({ success: false, code: "PAYMENT_REVIEW_PENDING", error: "你已提交付款資料，正等待核實，請勿重複付款。" });
+    }
+    const amount = Math.round(rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) * 100) / 100;
+    if (!amount || amount < 1) return res.status(400).json({ success: false, error: "無效金額" });
+    const origin = guestFrontOrigin();
+    const description = String((req.body && req.body.description) || "ZenPass 課程預約").slice(0, 80);
+    const session = await stripeSvc.client().checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      line_items: [{
+        price_data: {
+          currency: "hkd",
+          product_data: { name: description, description: `HK$${amount}（課程預約；信用卡手續費由平台承擔）` },
+          unit_amount: Math.round(amount * 100),
+        },
+        quantity: 1,
+      }],
+      metadata: {
+        booking_id: ids[0],
+        booking_ids: ids.join(","),
+        user_id: sess.id,
+        guest: "1",
+        gross_amount: String(amount),
+      },
+      success_url: `${origin}/guest-booking.html?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/guest-booking.html?stripe=cancel`,
+    });
+    res.json({ success: true, checkout_url: session.url, session_id: session.id, dev_mode: false, amount });
+  } catch (e) {
+    console.error("[GUEST STRIPE] create-checkout:", e.message);
+    res.status(500).json({ success: false, error: "無法建立信用卡付款，請改用轉數快或 PayMe" });
+  }
+});
+
+router.post("/stripe/confirm", async (req, res) => {
+  try {
+    const stripeSvc = require("../services/stripe");
+    if (!stripeSvc.isConfigured()) {
+      return res.status(503).json({ success: false, code: "CARD_NOT_CONFIGURED", error: "信用卡暫未開放" });
+    }
+    const db = getDb();
+    ensureSchema(db);
+    const token = String((req.body && req.body.token) || "");
+    const sessionId = String((req.body && req.body.session_id) || "").trim();
+    const sess = sessionUser(db, token);
+    if (!sess) return res.status(401).json({ success: false, error: "訪客登入已過期" });
+    if (!sessionId) return res.status(400).json({ success: false, error: "缺少 session_id" });
+    const session = await stripeSvc.client().checkout.sessions.retrieve(sessionId);
+    if (!session || session.payment_status !== "paid") {
+      return res.status(400).json({ success: false, error: "付款尚未完成" });
+    }
+    if (!session.metadata || session.metadata.user_id !== sess.id) {
+      return res.status(403).json({ success: false, error: "付款資料不屬於此預約" });
+    }
+    const ids = String(session.metadata.booking_ids || session.metadata.booking_id || "")
+      .split(",").map((x) => x.trim()).filter(Boolean);
+    if (!ids.length) return res.status(400).json({ success: false, error: "付款未連結預約" });
+    const owned = ids.every((id) => {
+      const row = db.prepare("SELECT user_id FROM bookings WHERE id = ?").get(id);
+      return row && row.user_id === sess.id;
+    });
+    if (!owned) return res.status(403).json({ success: false, error: "付款資料不屬於此預約" });
+    const paidAmount = Math.round(Number(session.amount_total) || 0) / 100;
+    const { completeStripePayment } = require("./payments");
+    return completeStripePayment({ user: { id: sess.id } }, res, ids, session.payment_intent, paidAmount);
+  } catch (e) {
+    console.error("[GUEST STRIPE] confirm:", e.message);
+    res.status(500).json({ success: false, error: "確認付款失敗" });
   }
 });
 

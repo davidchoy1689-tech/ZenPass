@@ -582,11 +582,19 @@
           .map((c) => {
             const t = hkt(c.start_time);
             const when = exWhen(c.start_time, c.end_time);
+            const demo = Number(c.is_demo) === 1;
+            const realFull = !demo && Number(c.remaining_seats) <= 0;
+            const bookHref = "/booking.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "");
+            const cta = realFull
+              ? `<a class="lc-btn is-full" href="/detail.html?id=${encodeURIComponent(c.class_id || "")}&waitlist=1" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
+              : demo
+                ? `<a class="lc-btn is-full" href="${bookHref}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
+                : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`;
             return `<div class="live-card">
-              <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${Number(c.is_demo) ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
+              <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${demo ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
               <h4>${exEsc(c.course_title)}</h4>
               <div class="lc-meta">📍 ${exEsc(c.venue_name || c.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(c.coach_name || "教練待定")}<br>💳 單堂 HK$${(Number(c.price_cents) || 0) / 100}${c.can_use_pass ? " · 可用 Pass" : ""}</div>
-              <div class="lc-foot"><span class="lc-seats ${exSeats(c.remaining_seats, c.capacity).cls}">${exSeats(c.remaining_seats, c.capacity).text}</span>${(Number(c.is_demo) || Number(c.remaining_seats) <= 0) ? `<a class="lc-btn is-full" href="/detail.html?id=${encodeURIComponent(c.class_id || "")}&waitlist=1" style="text-decoration:none;text-align:center">已滿・加入候補</a>` : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`}</div>
+              <div class="lc-foot"><span class="lc-seats ${exSeats(c.remaining_seats, c.capacity).cls}">${exSeats(c.remaining_seats, c.capacity).text}</span>${cta}</div>
             </div>`;
           })
           .join("");
@@ -1065,16 +1073,31 @@
     }
 
     // 課程卡：統一由可重用組件渲染（assets/zp-class-card.js），其他頁可照用
+    function firstFutureSchedule(c) {
+      const nowMs = Date.now();
+      let best = null;
+      (c.schedules || []).forEach((x) => {
+        const rw = String(x.start_time || "");
+        const tt = new Date(/Z|[+-]\d\d:?\d\d$/.test(rw) ? rw : rw.replace(" ", "T") + "Z").getTime();
+        if (!isNaN(tt) && tt > nowMs && (!best || tt < best.t)) best = { t: tt, id: x.id };
+      });
+      return best;
+    }
     function cardHtml(c) {
       const price = Number(c.price_hkd) || 0;
       const promo = PROMO && price ? Math.round(price / 2) : 0;
+      const next = firstFutureSchedule(c);
+      const demo = Number(c.is_demo) === 1;
+      const href = (!demo && allFutureFull(c))
+        ? "detail.html?id=" + encodeURIComponent(c.id) + "&waitlist=1"
+        : "booking.html?id=" + encodeURIComponent(c.id) + (next && next.id ? "&sid=" + encodeURIComponent(next.id) : "");
       return ZPClassCard.html(
         Object.assign({}, c, {
           next_start: firstFutureStart(c),
           seats_left: seatsLeft(c),
           promo_price_hkd: promo,
         }),
-        { href: "detail.html?id=" + encodeURIComponent(c.id) },
+        { href },
       );
     }
 
