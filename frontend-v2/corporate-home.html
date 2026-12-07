@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>企業福利 · 我的公司堂 · ZenPass</title>
+<style>
+  :root{--g:#047857;--g2:#10b981;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f8fafc}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:760px;margin:0 auto;padding:22px 18px 90px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .top h1{font-size:20px;margin:0}
+  .top a{font-size:13px;color:var(--g);text-decoration:none;font-weight:700}
+  .hero{background:linear-gradient(135deg,#065f46,#047857);color:#fff;border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 10px 24px rgba(4,120,87,.18)}
+  .hero .co{font-size:13px;opacity:.92;font-weight:700}
+  .hero .num{font-size:40px;font-weight:900;line-height:1.05;margin:8px 0 2px}
+  .hero .num small{font-size:16px;font-weight:700;opacity:.85}
+  .hero .reset{font-size:12.5px;opacity:.9}
+  .cta{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#fff;color:#065f46;text-decoration:none;font-weight:900;font-size:15px;margin-top:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .card h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:14px}
+  .row:last-child{border-bottom:0}
+  .row .r{text-align:right;color:var(--muted);font-size:13px}
+  .badge{display:inline-block;font-size:11.5px;font-weight:800;border-radius:999px;padding:3px 9px;background:#ecfdf5;color:#047857}
+  .badge.warn{background:#fff7ed;color:#9a3412}
+  .badge.off{background:#f1f5f9;color:#475569}
+  .muted{color:var(--muted);font-size:13px;line-height:1.7}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--g);color:#fff;text-decoration:none;font-weight:800;font-size:14px}
+  .btn.alt{background:#fff;color:var(--g);border:1.5px solid #99f6e4}
+  .empty{padding:14px;border-radius:12px;background:#f8fafc;color:var(--muted);font-size:13.5px}
+  details summary{cursor:pointer;font-weight:800;font-size:14px}
+  details ul{margin:10px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.8}
+  .foot{text-align:center;margin-top:18px;font-size:12px;color:#94a3b8}
+  @media (max-width:360px){.hero .num{font-size:34px}}
+</style>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>🏢 企業福利</h1>
+    <a id="hrLink" href="corporate-dashboard.html" hidden>HR 看板 ›</a>
+  </div>
+
+  <div id="loading" class="empty">載入中…</div>
+
+  <div id="unverified" class="card" hidden>
+    <h2>你仲未開通企業福利</h2>
+    <p class="muted">用公司工作電郵驗證一次，即可使用每月公司堂數。只限本人使用，不可轉贈。</p>
+    <a class="btn" href="corporate.html">驗證工作電郵</a>
+  </div>
+
+  <div id="suspended" class="card" hidden>
+    <h2>公司計劃暫停</h2>
+    <p class="muted" id="suspendMsg">你嘅公司企業福利暫時停用。如你認為有誤，請聯絡 HR 或 WhatsApp 9033 5538。</p>
+    <a class="btn alt" href="explore.html">用個人方式瀏覽課程</a>
+  </div>
+
+  <div id="main" hidden>
+    <div class="hero">
+      <div class="co" id="coName">—</div>
+      <div class="num"><span id="quotaLeft">—</span><small> / <span id="quotaTotal">—</span> 堂</small></div>
+      <div class="reset">本月公司堂數 · <span id="resetDate">下月 1 號重置</span></div>
+      <a class="cta" id="bookCta" href="explore.html">搵公司堂課程 →</a>
+    </div>
+
+    <div class="card">
+      <h2>下一堂</h2>
+      <div id="nextBox" class="empty">暫未有用公司堂預約嘅課堂</div>
+    </div>
+
+    <div class="card">
+      <h2>本月使用紀錄</h2>
+      <div id="usageBox" class="empty">本月未有使用紀錄</div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>企業福利規則</summary>
+        <ul>
+          <li>只限已驗證工作電郵的員工本人使用，不可轉贈。</li>
+          <li>每月公司堂數於每月 1 號（香港時間）重置，未用不累積。</li>
+          <li>公司計劃暫停或你離職時，福利即停止。</li>
+          <li>取消／改期依平台一般政策；公司堂退回情況以系統紀錄為準。</li>
+          <li>有疑問：WhatsApp 9033 5538 或 support@zenpass.hk。</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>公司層級</h2>
+      <p class="muted">公司總額、員工管理、發票同財務報表，請由 HR 管理員登入企業 HR 看板。</p>
+      <a class="btn alt" id="hrLink2" href="corporate-dashboard.html" hidden>打開 HR 看板</a>
+    </div>
+  </div>
+
+  <div class="foot">ZenPass for Business · 香港康樂及體育有限公司</div>
+</div>
+
+<script src="/assets/api.js?v=20"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const hkd = (c) => "HK$" + (Number(c || 0) / 100).toLocaleString("zh-HK", { minimumFractionDigits: 2 });
+const fmt = (t) => {
+  if (!t) return "";
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return String(t).slice(0, 16).replace("T", " ");
+  return d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+};
+const monthKey = (t) => {
+  const d = t ? new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z") : new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
+};
+
+async function load() {
+  if (!api.requireLogin("corporate-home.html")) return;
+  const me = await api.get("/b2b/employee/me");
+  $("loading").hidden = true;
+  if (!me.ok || !me.data || !me.data.success) {
+    $("unverified").hidden = false;
+    return;
+  }
+  const d = me.data;
+  if (!d.corporate) {
+    if (d.suspended) { $("suspended").hidden = false; return; }
+    $("unverified").hidden = false;
+    return;
+  }
+  const c = d.corporate, q = d.quota || {};
+  $("main").hidden = false;
+  $("coName").textContent = c.name + (c.tier ? " · " + c.tier : "");
+  $("quotaLeft").textContent = Number(q.remaining || 0);
+  $("quotaTotal").textContent = Number(q.quota || 0);
+  const now = new Date();
+  const reset = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  $("resetDate").textContent = reset.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric" }) + " 重置";
+  const isAdmin = d.employee && ["admin", "owner", "hr"].includes(String(d.employee.role || "").toLowerCase());
+  if (isAdmin) { $("hrLink").hidden = false; $("hrLink2").hidden = false; }
+
+  const bk = await api.get("/bookings/my?limit=60");
+  const list = (bk.ok && bk.data && bk.data.bookings) || [];
+  const corp = list.filter((b) => b.corporate_id === c.id || (b.corporate && b.corporate.id === c.id));
+  const nowMs = Date.now();
+  const startMs = (b) => {
+    const raw = b.start_time || "";
+    const d2 = new Date(/Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : String(raw).replace(" ", "T") + "Z");
+    return d2.getTime();
+  };
+  const next = corp
+    .filter((b) => ["confirmed", "attended"].includes(String(b.status)) && startMs(b) > nowMs - 3600000)
+    .sort((a, b) => startMs(a) - startMs(b))[0];
+  if (next) {
+    $("nextBox").className = "";
+    $("nextBox").innerHTML = `
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div>
+          <div style="font-weight:900;font-size:15px">${esc(next.title || "課堂")}</div>
+          <div class="muted" style="margin-top:4px">${esc(fmt(next.start_time))}<br>${esc(next.venue_name || "")}</div>
+          <div style="margin-top:8px"><span class="badge">${next.status === "attended" ? "已簽到" : "已確認"}</span></div>
+        </div>
+        <a class="btn alt" href="my-bookings.html">入場 QR</a>
+      </div>`;
+  }
+
+  const month = monthKey();
+  const used = corp.filter((b) => monthKey(b.start_time || b.created_at) === month && b.status !== "cancelled");
+  if (used.length) {
+    $("usageBox").className = "";
+    $("usageBox").innerHTML = used
+      .sort((a, b) => startMs(b) - startMs(a))
+      .slice(0, 8)
+      .map((b) => {
+        const st = String(b.status);
+        const label = st === "attended" ? "已完成" : st === "cancelled" ? "已取消" : st === "no_show" ? "缺席" : "已預約";
+        const cls = st === "cancelled" || st === "no_show" ? "warn" : "";
+        return `<div class="row"><div><b>${esc(b.title || "課堂")}</b><div class="muted">${esc(fmt(b.start_time))}</div></div><div class="r"><span class="badge ${cls}">${label}</span><div>1 堂</div></div></div>`;
+      })
+      .join("");
+  }
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
+}
+
+load().catch((e) => {
+  console.error(e);
+  $("loading").textContent = "載入失敗，請稍後再試。";
+});
+</script>
+<script src="assets/senior-mode.js?v=4" defer></script>
+<script src="assets/zp-back.js?v=2" defer></script>
+</body>
+</html>

@@ -185,7 +185,11 @@ router.get("/b2b/employee/me", authenticateToken, (req, res) => {
         pool_cents: Number(client.credit_pool_cents || 0),
         badge: `🏢 ${client.company_name} 企業會員`,
       },
-      employee: { id: emp.id, work_email_masked: b2b.maskEmail(emp.work_email) },
+      employee: {
+        id: emp.id,
+        role: emp.role || "member",
+        work_email_masked: b2b.maskEmail(emp.work_email),
+      },
       quota,
     });
   } catch (e) {
