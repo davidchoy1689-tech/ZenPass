@@ -186,6 +186,9 @@
     .home-grid .hot-price b{font-size:15px}
     .home-grid .hot-foot{flex-direction:column;align-items:stretch;gap:6px}
     .home-grid .hot-cta{width:100%;padding:8px 10px;font-size:12px}
+    .seat-low{color:#dc2626;font-weight:800}
+    .seat-full{color:#64748b;font-weight:700}
+    .hot-meta.seat-low,.hot-meta.seat-full{background:none;padding:0;animation:none}
   }
   /* 🔥 本週即開班次：手機 2 欄、桌面 3 欄（2026-11-30） */
   #launchRail.hot-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible;padding:2px 0 10px}
@@ -1269,8 +1272,8 @@
       }
       function seats(n, cap) {
         n = Number(n) || 0; cap = Number(cap) || 0;
-        if (n <= 0) return { cls: "full", txt: "已滿" };
-        if (n <= 3) return { cls: "hot-urgent", txt: "只剩 " + n + " 位" };
+        if (n <= 0) return { cls: "seat-full", txt: "已滿" };
+        if (n <= 3) return { cls: "seat-low", txt: "只剩 " + n + " 位" };
         return { cls: "", txt: "剩 " + n + " 位" };
       }
       try {
@@ -1334,7 +1337,7 @@
         rail.innerHTML = arr.map(function (c) {
           var left = (c.seats_left === null || c.seats_left === undefined) ? null : Number(c.seats_left);
           var leftTxt = left === null ? "" : (left <= 0 ? "已滿" : (left <= 3 ? "只剩 " + left + " 位" : "剩 " + left + " 位"));
-          var leftCls = left !== null && left <= 3 ? "hot-urgent" : "";
+          var leftCls = left !== null && left <= 0 ? "seat-full" : (left !== null && left <= 3 ? "seat-low" : "");
           return '<a class="hot-card" href="detail.html?id=' + encodeURIComponent(c.id) + (left !== null && left <= 0 ? '&waitlist=1' : '') + '">' +
             '<div class="hot-cover">' +
               '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
@@ -1428,10 +1431,10 @@
           var rating = Number(c.rating_avg || c.rating || 0) || 0;
           var reviews = Number(c.review_count || 0) || 0;
           var leftTxt = fullWait
-            ? ' <span class="hot-urgent">🔒 已滿・加入候補</span>'
+            ? ' <span class="seat-full">🔒 已滿・加入候補</span>'
             : (left
                 ? (left <= 3
-                    ? ' <span class="hot-urgent">只剩 ' + left + ' 位</span>'
+                    ? ' <span class="seat-low">只剩 ' + left + ' 位</span>'
                     : ' · 剩 ' + left + ' 位')
                 : '');
           return '<a class="hot-card" href="detail.html?id=' + encodeURIComponent(c.id) + (fullWait ? '&waitlist=1' : '') + '">' +
