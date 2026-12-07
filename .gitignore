@@ -87,3 +87,6 @@ backend/schema-parity-generated.sql
 openclaw-workspace-state.json
 qa-screenshots-t6/
 backend/logs/
+
+# 臨時截圖／測試腳本
+tmp-shots/
