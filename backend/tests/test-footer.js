@@ -32,7 +32,7 @@ ok('至少 15 個內部連結', links.length >= 15);
 for (const l of links) ok('連結存在 ' + l, fs.existsSync(path.join(root, l)));
 
 // 5. 必備入口
-for (const must of ['/explore.html', '/explore-map.html', '/sport.html', '/coaches.html', '/membership.html', '/faq.html', '/guides.html', '/my-bookings.html', '/family-members.html', '/venue-rentals.html', '/corporate.html', '/privacy.html', '/terms.html', '/weather-policy.html']) {
+for (const must of ['/explore.html', '/explore-map.html', '/sport.html', '/coaches.html', '/membership.html', '/faq.html', '/guides.html', '/my-bookings.html', '/family-members.html', '/partner.html', '/contact.html', '/refund.html', '/corporate.html', '/privacy.html', '/terms.html', '/weather-policy.html']) {
   ok('必備入口 ' + must, links.includes(must));
 }
 

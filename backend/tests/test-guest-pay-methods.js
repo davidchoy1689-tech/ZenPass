@@ -24,6 +24,15 @@ ok(/撳下面先會鎖定名額/.test(booking), "未落單前唔話名額已保�
 ok(/\/guest\/payment-methods/.test(booking), "跟伺服器決定訪客可唔可以用卡");
 ok(!/aria-label="八達通/.test(footer) && !/aria-label="AlipayHK/.test(footer), "頁尾唔再宣傳八達通／AlipayHK");
 ok(/aria-label="轉數快 FPS"/.test(footer) && /aria-label="PayMe"/.test(footer), "頁尾保留 FPS 同 PayMe");
+ok(/zp-pay-card/.test(footer) && /data-pay-card/.test(footer) && /methods\.card !== true/.test(footer), "信用卡標誌預設收起，Stripe 開通先顯示");
+ok(!/八達通銀包/.test(booking), "轉數快說明唔再叫人開八達通銀包");
+ok(fs.existsSync(path.join(root, "frontend-v2/contact.html")) && fs.existsSync(path.join(root, "frontend-v2/refund.html")), "有公開聯絡同退款頁");
+const refund = fs.readFileSync(path.join(root, "frontend-v2/refund.html"), "utf8");
+ok(/72 小時/.test(refund) && /24–72 小時/.test(refund) && /不足 24 小時/.test(refund) && /會籍附加權益/.test(refund), "退款頁同 72／24 規則一致");
+const nginx = fs.readFileSync(path.join(root, "deploy/nginx.conf"), "utf8");
+ok(/server_name www\.zenpass\.hk;/.test(nginx) && /return 301 https:\/\/zenpass\.hk\$request_uri;/.test(nginx), "nginx 將 www 轉去 apex");
+const sitemap = fs.readFileSync(path.join(root, "frontend-v2/sitemap.xml"), "utf8");
+ok(sitemap.includes("https://zenpass.hk/contact.html") && sitemap.includes("https://zenpass.hk/refund.html") && !sitemap.includes("coming-soon.html"), "sitemap 有聯絡／退款，冇猜到嘅死連結");
 ok(/CARD_NOT_CONFIGURED/.test(guest) && /payment-methods/.test(guest), "未設定 Stripe 時有明確拒絕碼");
 
 const app = express();

@@ -56,6 +56,8 @@
     '.zp-pay{margin-top:26px}' +
     '.zp-pay-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}' +
     '.zp-pay-badge{display:inline-flex;border-radius:5px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.2);line-height:0}' +
+    '.zp-pay-badge.zp-pay-card{display:none!important}' +
+    '.zp-pay-badge.zp-pay-card.is-on{display:inline-flex!important}' +
     '.zp-pay-badge svg{display:block}' +
     '.zp-pay-note{font-size:13px;color:rgba(255,255,255,.72);margin-top:10px;letter-spacing:.01em;line-height:1.5}' +
     '.zp-footer-copy{border-top:1px solid rgba(255,255,255,.16);margin-top:22px;padding:16px 20px 24px;text-align:center;font-size:13px;color:rgba(255,255,255,.7)}' +
@@ -106,7 +108,8 @@
             '<li><a class="zp-link" href="/faq.html">常見問題</a></li>' +
             '<li><a class="zp-link" href="/guides.html">使用指南</a></li>' +
             '<li><a class="zp-link" href="/my-bookings.html">我的預約</a></li>' +
-            '<li><a class="zp-link" href="/wallet.html">錢包／退款</a></li>' +
+            '<li><a class="zp-link" href="/refund.html">取消及退款</a></li>' +
+            '<li><a class="zp-link" href="/wallet.html">錢包</a></li>' +
             '<li><a class="zp-link" href="/family-members.html">家庭成員</a></li>' +
           '</ul>' +
         '</div>' +
@@ -121,7 +124,7 @@
           '</ul>' +
         '</div>' +
         '<div class="zp-footer-col-contact">' +
-          '<div class="zp-footer-title">聯絡我們</div>' +
+          '<div class="zp-footer-title"><a class="zp-link" href="/contact.html">聯絡我們</a></div>' +
           '<div class="zp-contact">' +
             '<a href="https://wa.me/85290335538" target="_blank" rel="noopener">' + icoWa2 + ' WhatsApp 9033 5538</a>' +
             '<a href="tel:+85223870724">' + icoTel + ' 2387 0724</a>' +
@@ -132,14 +135,14 @@
         '</div>' +
       '</div>' +
       '<div class="zp-pay">' +
-        '<div class="zp-footer-title">安全加密付款管道</div>' +
+        '<div class="zp-footer-title">課堂付款方式</div>' +
         '<div class="zp-pay-row">' +
-          '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Visa"><rect width="48" height="16" rx="3" fill="#fff"/><text x="24" y="11.7" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9.5" font-weight="800" font-style="italic" fill="#1A1F71">VISA</text></svg></span>' +
-          '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Mastercard"><rect width="48" height="16" rx="3" fill="#fff"/><circle cx="20" cy="8" r="5.4" fill="#EB001B"/><circle cx="28" cy="8" r="5.4" fill="#F79E1B" fill-opacity=".9"/><text x="24" y="15.1" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="3.4" fill="#111">Mastercard</text></svg></span>' +
+          '<span class="zp-pay-badge zp-pay-card" data-pay-card="1"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Visa"><rect width="48" height="16" rx="3" fill="#fff"/><text x="24" y="11.7" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9.5" font-weight="800" font-style="italic" fill="#1A1F71">VISA</text></svg></span>' +
+          '<span class="zp-pay-badge zp-pay-card" data-pay-card="1"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Mastercard"><rect width="48" height="16" rx="3" fill="#fff"/><circle cx="20" cy="8" r="5.4" fill="#EB001B"/><circle cx="28" cy="8" r="5.4" fill="#F79E1B" fill-opacity=".9"/><text x="24" y="15.1" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="3.4" fill="#111">Mastercard</text></svg></span>' +
           '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="轉數快 FPS"><rect width="48" height="16" rx="3" fill="#E30613"/><text x="7" y="11" font-family="Arial,Helvetica,sans-serif" font-size="7.4" font-weight="800" fill="#fff">轉數快</text><text x="33" y="11" font-family="Arial,Helvetica,sans-serif" font-size="7.4" font-weight="800" fill="#fff">FPS</text></svg></span>' +
           '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="PayMe"><rect width="48" height="16" rx="3" fill="#E6007E"/><text x="24" y="11.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9" font-weight="800" fill="#fff">PayMe</text></svg></span>' +
         '</div>' +
-        '<div class="zp-pay-note">🔒 256-bit SSL 加密傳輸 · 平台與銀行即時對數核實</div>' +
+        '<div class="zp-pay-note" data-pay-note>訪客課堂：轉數快 FPS、PayMe。信用卡（Visa／Mastercard）只在平台已開通 Stripe 時顯示。不設八達通或 AlipayHK 結帳。</div>' +
       '</div>' +
     '</div>' +
     '<div class="zp-footer-copy">' +
@@ -169,6 +172,15 @@
     f.className = 'zp-footer';
     f.innerHTML = html;
     document.body.appendChild(f);
+    fetch('/api/guest/payment-methods', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.methods || d.methods.card !== true) return;
+        f.querySelectorAll('[data-pay-card]').forEach(function (el) { el.classList.add('is-on'); });
+        var note = f.querySelector('[data-pay-note]');
+        if (note) note.textContent = '課堂付款：轉數快 FPS、PayMe、信用卡（Visa／Mastercard）。不設八達通或 AlipayHK 結帳。';
+      })
+      .catch(function () {});
     var btn = document.getElementById('zpBackTop');
     if (btn) {
       window.addEventListener('scroll', function () {

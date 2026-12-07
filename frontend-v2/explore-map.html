@@ -72,7 +72,7 @@
 
     async function load() {
       const aud = $("aud").value;
-      const r = await fetch(`/api/public/explore/map-pins?lat=${POS.lat}&lng=${POS.lng}&radius_km=5&audience=${aud}`).then((x) => x.json()).catch(() => null);
+      const r = await fetch(`/api/public/explore/map-pins?lat=${POS.lat}&lng=${POS.lng}&radius_km=20&audience=${aud}`).then((x) => x.json()).catch(() => null);
       DATA = (r && r.studios_with_classes) || [];
       render();
     }
@@ -87,11 +87,14 @@
       MARKERS.forEach((m) => map.removeLayer(m)); MARKERS = [];
       const rows = filtered();
       const list = $("list");
-      if (!rows.length) { list.innerHTML = '<div class="empty">附近暫時未有符合條件的班次，試下放寬篩選。</div>'; return; }
+      if (!rows.length) { list.innerHTML = '<div class="empty">附近暫時未有即將開課的課堂。可放寬篩選，或<a href="/explore.html">改用列表探索</a>。示範班不會出現在地圖。</div>'; return; }
       list.innerHTML = rows.map((s, si) => s.classes.map((c) => {
         const d = s.distance_meters == null ? "" : s.distance_meters < 1000 ? s.distance_meters + "m" : (s.distance_meters / 1000).toFixed(1) + "km";
-        const t = new Date(new Date(c.start_time.replace(" ", "T") + "Z").getTime() + 8 * 3600000);
-        const hh = String(t.getUTCHours()).padStart(2, "0"), mm = String(t.getUTCMinutes()).padStart(2, "0");
+        const rawT = String(c.start_time || "").trim();
+        const isoT = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(rawT) ? rawT : rawT.replace(" ", "T") + "Z";
+        const t = new Date(isoT);
+        const hhmm = Number.isNaN(t.getTime()) ? "--:--" : new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit", hour12: false }).format(t);
+        const hh = hhmm.slice(0, 2), mm = hhmm.slice(3, 5);
         return `<div class="mcard ${c.is_flash_sale ? "flash" : ""}" id="card-${esc(c.schedule_id)}">
           <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3><span class="dist">${esc(d)}</span></div>
           <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · 剩 ${c.remaining_seats} 位 · ${c.time_to_start_minutes} 分鐘後</div>
