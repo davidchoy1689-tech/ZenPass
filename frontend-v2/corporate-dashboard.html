@@ -91,7 +91,7 @@
       <a class="on" href="#overview">▦ 本月概況</a>
       <a href="#employees">👥 員工</a>
       <a href="#bookings">🗓 預約</a>
-      <a href="#credits">🎫 額度／預付款</a>
+      <a href="#credits">🎫 公司額度</a>
       <a href="#reports">🧾 報表</a>
       <a href="corporate-home.html">🏢 員工版</a>
       <a href="inbox.html">💬 支援</a>
@@ -113,14 +113,14 @@
     <p class="lede" id="lede">本月公司堂數使用情况一眼睇清：<b id="ledeText">—</b></p>
 
     <section class="kpis" id="kpis">
-      <div class="kpi"><div class="l">本月公司堂數</div><div class="v" id="kAlloc">—</div><div class="s">已分配給 <span id="kEmp">—</span> 位員工</div></div>
+      <div class="kpi"><div class="l">本月公司堂數</div><div class="v" id="kAlloc">—</div><div class="s"><span id="kEmp">—</span> 位員工共用</div></div>
       <div class="kpi"><div class="l">本月已用</div><div class="v" id="kUsed">—</div><div class="s" id="kUsedPct">—</div><div class="mini"><i id="kBar" style="width:0%"></i></div></div>
       <div class="kpi"><div class="l">本月剩餘</div><div class="v" id="kLeft">—</div><div class="s">未用堂數 · <span id="kReset">—</span> 重置</div></div>
     </section>
 
     <div class="poolstrip">
-      <div>企業預付款池：<b id="kPool">—</b></div>
-      <div>本月消耗：<b id="kSpend">—</b></div>
+      <div>公司預付餘額：<b id="kPool">—</b></div>
+      <div>本月已用金額：<b id="kSpend">—</b></div>
       <div>活躍員工：<b id="kActive">—</b></div>
     </div>
 
@@ -163,10 +163,10 @@
 
     <div class="grid2">
       <div class="card" id="credits">
-        <h2>額度／預付款</h2>
-        <p class="muted" style="margin-top:0">企業預付款池用於公司堂成本；每月配額按員工分配，未用於每月 1 號重置。</p>
-        <div class="item"><div><b>預付款池餘額</b><div class="m">可追溯至每筆訂單</div></div><div><b id="pool2">—</b></div></div>
-        <div class="item"><div><b>本月消耗</b><div class="m" id="spendMeta">—</div></div><div><b id="spend2">—</b></div></div>
+        <h2>公司額度</h2>
+        <p class="muted" style="margin-top:0">公司預付餘額用於員工課堂成本；每月堂數按員工分配，未用於每月 1 號重置。</p>
+        <div class="item"><div><b>預付餘額</b><div class="m">可追溯至每筆訂單</div></div><div><b id="pool2">—</b></div></div>
+        <div class="item"><div><b>本月已用金額</b><div class="m" id="spendMeta">—</div></div><div><b id="spend2">—</b></div></div>
         <div class="form">
           <b style="font-size:13px">💸 申請退款／結算</b>
           <div class="two">
@@ -188,7 +188,7 @@
           <a class="btn alt" id="csvLink" href="javascript:void(0)">下載 CSV</a>
           <a class="btn" href="org-payout.html">設定收款戶口</a>
         </div>
-        <p class="muted" style="margin-bottom:0;margin-top:12px">企業福利只限已驗證工作電郵的員工本人使用，不可轉贈。所有金額以整數 cents 記帳。</p>
+        <p class="muted" style="margin-bottom:0;margin-top:12px">企業福利只限已驗證工作電郵的員工本人使用，不可轉贈。金額以港幣顯示，可追溯至每筆訂單。</p>
       </div>
     </div>
   </main>
@@ -235,7 +235,7 @@ async function load() {
   const pct = alloc ? Math.round((used / alloc) * 1000) / 10 : 0;
   const pool = Number(d.pool_cents || 0);
   $("coName").textContent = (c.name || "企業客戶") + (c.tier ? " · " + c.tier : "");
-  $("monthLabel").textContent = (d.month || month) + " · Admin";
+  $("monthLabel").textContent = (d.month || month) + " · 管理員";
   $("kAlloc").textContent = alloc + " 堂";
   $("kEmp").textContent = Number(d.employees || 0);
   $("kUsed").textContent = used + " 堂";
