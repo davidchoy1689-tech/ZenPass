@@ -33,6 +33,7 @@
   .kpi .mini i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#047857)}
   .poolstrip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:14px;font-size:13px}
   .poolstrip b{color:#0f766e}
+  .chartbox{position:relative;height:220px}
   .grid2{display:grid;grid-template-columns:1.05fr .95fr;gap:12px;margin-bottom:12px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;min-width:0}
   .card h2{font-size:14.5px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
@@ -126,6 +127,17 @@
 
     <div class="grid2">
       <div class="card">
+        <h2>Credits／堂數使用趨勢</h2>
+        <div class="chartbox"><canvas id="usageChart" aria-label="每週累積使用量"></canvas></div>
+      </div>
+      <div class="card">
+        <h2>熱門課堂分佈</h2>
+        <div class="chartbox"><canvas id="catChart" aria-label="課堂類型分佈"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
         <h2>即將開班 <a href="explore.html">查看全部 ›</a></h2>
         <div id="upcomingBox" class="empty">暫無即將開班課堂</div>
       </div>
@@ -197,6 +209,7 @@
 <script src="/assets/api.js?v=20"></script>
 <script src="/assets/roles.js?v=6"></script>
 <script>ZPRoles.guardPage("org");</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
@@ -286,6 +299,8 @@ async function load() {
     return `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.email || "")}</div></td><td>${esc(x.title)}</td><td>${esc(fmt(x.start_time))}</td><td><span class="pill ${cls}">${label}</span></td></tr>`;
   }).join("") : `<tr><td colspan="4" class="muted">暫無預約</td></tr>`;
 
+  renderCharts(d);
+
   const cid = c.id;
   async function download(format, filename) {
     const rr = await fetch(`/api/b2b/invoice?month=${month}&format=${format}&corporate_id=${encodeURIComponent(cid)}`, { headers: { authorization: "Bearer " + tk } });
@@ -298,6 +313,53 @@ async function load() {
   }
   $("pdfLink").onclick = (e) => { e.preventDefault(); download("pdf", `ZenPass-invoice-${month}.pdf`); };
   $("csvLink").onclick = (e) => { e.preventDefault(); download("csv", `ZenPass-invoice-${month}.csv`); };
+}
+
+let _usageChart = null, _catChart = null;
+function renderCharts(d) {
+  if (!window.Chart) return;
+  const weekly = d.weekly_usage || [];
+  const cats = d.category_usage || [];
+  const green = "#047857", teal = "#10b981", amber = "#f59e0b", slate = "#94a3b8";
+  const palette = [green, teal, "#0ea5e9", amber, "#8b5cf6", slate];
+  if (_usageChart) _usageChart.destroy();
+  if (_catChart) _catChart.destroy();
+  const u = $("usageChart");
+  if (u) {
+    _usageChart = new Chart(u, {
+      type: "line",
+      data: {
+        labels: weekly.map((x) => x.week),
+        datasets: [
+          { label: "累積堂數", data: weekly.map((x) => x.cumulative), borderColor: green, backgroundColor: "rgba(16,185,129,.14)", fill: true, tension: .35, pointRadius: 4, pointBackgroundColor: "#fff", pointBorderColor: green, pointBorderWidth: 2 },
+          { label: "每週新增", data: weekly.map((x) => x.used), borderColor: teal, borderDash: [5, 4], tension: .3, pointRadius: 3 },
+        ],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: "#f1f5f9" } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } },
+      },
+    });
+  }
+  const c = $("catChart");
+  if (c) {
+    _catChart = new Chart(c, {
+      type: "doughnut",
+      data: {
+        labels: cats.map((x) => x.category),
+        datasets: [{ data: cats.map((x) => x.bookings), backgroundColor: palette, borderWidth: 2, borderColor: "#fff", hoverOffset: 6 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: {
+          legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 }, padding: 10 } },
+          tooltip: { callbacks: { label: (ctx) => `${ctx.label}：${ctx.parsed} 堂` } },
+        },
+      },
+    });
+  }
 }
 
 async function loadFunds() {

@@ -369,6 +369,28 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
         WHERE b.corporate_id=?
         ORDER BY datetime(b.created_at) DESC LIMIT 5`,
     ).all(clientId);
+    const weeklyRows = db.prepare(
+      `SELECT CAST((CAST(strftime('%d', created_at, '+8 hours') AS INTEGER) + 6) / 7 AS INTEGER) wk,
+              COUNT(*) n
+         FROM bookings
+        WHERE corporate_id=? AND status IN ('confirmed','attended')
+          AND strftime('%Y-%m', created_at, '+8 hours')=?
+        GROUP BY wk`,
+    ).all(clientId, month);
+    const byWeek = new Map(weeklyRows.map((r) => [Number(r.wk), Number(r.n)]));
+    let cumulative = 0;
+    const weeklyUsage = [1, 2, 3, 4, 5].map((w) => {
+      const used = byWeek.get(w) || 0;
+      cumulative += used;
+      return { week: "第 " + w + " 週", used, cumulative };
+    });
+    const categoryUsage = db.prepare(
+      `SELECT COALESCE(c.category,'其他') category, COUNT(*) n, COALESCE(SUM(b.amount_cents),0) amount_cents
+         FROM bookings b JOIN classes c ON c.id=b.class_id
+        WHERE b.corporate_id=? AND b.status IN ('confirmed','attended')
+          AND strftime('%Y-%m', b.created_at, '+8 hours')=?
+        GROUP BY COALESCE(c.category,'其他') ORDER BY amount_cents DESC LIMIT 6`,
+    ).all(clientId, month);
     const maskName = (n) => {
       const s = String(n || "員工").trim();
       return s.length <= 1 ? s : s.slice(0, 1) + "**";
@@ -398,6 +420,12 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
       top_classes: topClasses.map((x) => ({
         title: x.title,
         bookings: Number(x.bookings || 0),
+        amount_cents: Number(x.amount_cents || 0),
+      })),
+      weekly_usage: weeklyUsage,
+      category_usage: categoryUsage.map((x) => ({
+        category: x.category,
+        bookings: Number(x.n || 0),
         amount_cents: Number(x.amount_cents || 0),
       })),
       recent_bookings: recent.map((x) => ({
