@@ -137,6 +137,9 @@ jobs:
       - name: Check health-check script syntax
         run: bash -n zenpass-tester/scripts/health-check.sh && echo "✅ health-check.sh syntax OK" || echo "⚠️  health-check.sh needs review"
 
+      - name: Check deploy.sh syntax
+        run: bash -n deploy/deploy.sh && echo "✅ deploy.sh syntax OK"
+
       - name: Verify production readiness doc
         run: test -f docs/production-readiness.md && echo "✅ production-readiness.md exists" || echo "❌ production-readiness.md missing"
 
