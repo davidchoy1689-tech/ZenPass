@@ -77,10 +77,24 @@
 
       const cs = await api.get("/classes?coach_id=" + encodeURIComponent(id));
       const classes = (cs.data && cs.data.classes) || [];
+      function bookTarget(x) {
+        const now = Date.now();
+        const fut = (x.schedules || []).filter((s) => {
+          const raw = String((s && s.start_time) || "");
+          const t = new Date(/Z|[+-]\d\d:?\d\d$/.test(raw) ? raw : raw.replace(" ", "T") + "Z").getTime();
+          return s && s.id && !isNaN(t) && t > now;
+        });
+        const sid = fut[0] && fut[0].id;
+        const realFull = Number(x.is_demo) !== 1 && fut.length > 0 && fut.every((s) => (Number(s.max_participants) || 0) - (Number(s.enrolled_count) || 0) <= 0);
+        if (realFull) return { href: "detail.html?id=" + encodeURIComponent(x.id) + "&waitlist=1", label: "已滿・加入候補 ›" };
+        return { href: "booking.html?id=" + encodeURIComponent(x.id) + (sid ? "&sid=" + encodeURIComponent(sid) : ""), label: "立即預約 ›" };
+      }
       const mainBook = document.querySelector(".cp-cta a.btn-primary");
-      if (mainBook && classes[0]) mainBook.href = "detail.html?id=" + encodeURIComponent(classes[0].id);
-      document.getElementById("classes").innerHTML = classes.length ? classes.map(x =>
-        `<a class="row" href="detail.html?id=${encodeURIComponent(x.id)}"><span>${esc(x.title)}<span class="muted" style="font-size:13px"> · ${esc(x.category || "")}</span></span><span class="muted" style="font-size:13px">${x.price_hkd ? hkd(x.price_hkd) : ""} · 查看班次／預約 ›</span></a>`).join("")
+      if (mainBook && classes[0]) mainBook.href = bookTarget(classes[0]).href;
+      document.getElementById("classes").innerHTML = classes.length ? classes.map(x => {
+        const go = bookTarget(x);
+        return `<a class="row" href="${go.href}"><span>${esc(x.title)}<span class="muted" style="font-size:13px"> · ${esc(x.category || "")}</span></span><span class="muted" style="font-size:13px">${x.price_hkd ? hkd(x.price_hkd) : ""} · ${go.label}</span></a>`;
+      }).join("")
         : `<div class="body" style="text-align:center"><div class="muted" style="margin-bottom:12px">暫無公開課程。</div><div class="cp-cta" style="margin-top:0;justify-content:center"><a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅開班資料，謝謝！")}">💬 WhatsApp 查詢開班</a><a class="btn btn-secondary" href="coaches.html">瀏覽其他教練</a></div></div>`;
 
       const rr = await api.get("/ratings/coach/" + encodeURIComponent(id));

@@ -191,7 +191,37 @@ router.get("/classes", (req, res) => {
   }
 });
 
+// 舊預約連結只有 schedule id（booking.html?sid=）時，反查所屬課程。
+function lookupSchedule(db, id) {
+  const sid = String(id || "").trim();
+  if (!sid || sid.length > 128) return null;
+  try { ensureExploreSchema(db); } catch (e) {}
+  try {
+    return db.prepare(
+      `SELECT s.id AS schedule_id, s.class_id AS class_id
+         FROM class_schedules s
+         JOIN classes c ON c.id = s.class_id
+        WHERE s.id = ? AND COALESCE(c.status, 'active') = 'active'`,
+    ).get(sid) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+router.get("/schedule/:id", (req, res) => {
+  try {
+    const db = getDb();
+    const row = lookupSchedule(db, req.params.id);
+    if (!row) return res.status(404).json({ success: false, error: "搵唔到呢個時段" });
+    res.json({ success: true, class_id: row.class_id, schedule_id: row.schedule_id });
+  } catch (e) {
+    console.error("[EXPLORE] schedule:", e.message);
+    res.status(500).json({ success: false, error: "時段載入失敗" });
+  }
+});
+
 module.exports = router;
 module.exports.ensureExploreSchema = ensureExploreSchema;
 module.exports.DISTRICTS = DISTRICTS;
 module.exports.listExplore = listExplore;
+module.exports.lookupSchedule = lookupSchedule;

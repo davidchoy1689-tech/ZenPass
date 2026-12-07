@@ -1291,10 +1291,12 @@
         grid.innerHTML = arr.map(function (c) {
           var st = seats(c.remaining_seats, c.capacity);
           var img = c.image_url ? String(c.image_url).replace(/\.jpe?g$/i, ".webp") : ("assets/img/photos/generic.jpg?v=1");
-          var isFull = Number(c.is_demo) || Number(c.remaining_seats) <= 0;
-          var href = isFull
+          var isDemo = Number(c.is_demo) === 1;
+          var isFull = isDemo || Number(c.remaining_seats) <= 0;
+          var bookHref = "booking.html?id=" + encodeURIComponent(c.class_id || "") + (c.schedule_id ? "&sid=" + encodeURIComponent(c.schedule_id) : "");
+          var href = (!isDemo && Number(c.remaining_seats) <= 0)
             ? "detail.html?id=" + encodeURIComponent(c.class_id || "") + "&waitlist=1"
-            : "booking.html?class=" + encodeURIComponent(c.class_id || "");
+            : bookHref;
           return '<a class="hot-card" href="' + href + '">' +
             '<div class="hot-cover">' +
               '<img class="card-img skeleton" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
@@ -1338,7 +1340,11 @@
           var left = (c.seats_left === null || c.seats_left === undefined) ? null : Number(c.seats_left);
           var leftTxt = left === null ? "" : (left <= 0 ? "已滿" : (left <= 3 ? "只剩 " + left + " 位" : "剩 " + left + " 位"));
           var leftCls = left !== null && left <= 0 ? "seat-full" : (left !== null && left <= 3 ? "seat-low" : "");
-          return '<a class="hot-card" href="detail.html?id=' + encodeURIComponent(c.id) + (left !== null && left <= 0 ? '&waitlist=1' : '') + '">' +
+          var demoCard = Number(c.is_demo) === 1;
+          var cardHref = (!demoCard && left !== null && left <= 0)
+            ? "detail.html?id=" + encodeURIComponent(c.id) + "&waitlist=1"
+            : "booking.html?id=" + encodeURIComponent(c.id) + (c.schedule_id ? "&sid=" + encodeURIComponent(c.schedule_id) : "");
+          return '<a class="hot-card" href="' + cardHref + '">' +
             '<div class="hot-cover">' +
               '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
@@ -1426,6 +1432,10 @@
           var sch = (c.schedules || [])[0] || {};
           var left = Math.max(0, (Number(sch.max_participants) || 0) - (Number(sch.enrolled_count) || 0));
           var fullWait = !!sch.id && Number(sch.max_participants || 0) > 0 && left <= 0;
+          var demoCard = Number(c.is_demo) === 1;
+          var cardHref = (!demoCard && fullWait)
+            ? "detail.html?id=" + encodeURIComponent(c.id) + "&waitlist=1"
+            : "booking.html?id=" + encodeURIComponent(c.id) + (sch.id ? "&sid=" + encodeURIComponent(sch.id) : "");
           var price = Number(c.price_hkd) || 0;
           var final = promo ? Math.round(price * 0.5) : price;
           var rating = Number(c.rating_avg || c.rating || 0) || 0;
@@ -1437,7 +1447,7 @@
                     ? ' <span class="seat-low">只剩 ' + left + ' 位</span>'
                     : ' · 剩 ' + left + ' 位')
                 : '');
-          return '<a class="hot-card" href="detail.html?id=' + encodeURIComponent(c.id) + (fullWait ? '&waitlist=1' : '') + '">' +
+          return '<a class="hot-card" href="' + cardHref + '">' +
             '<div class="hot-cover">' +
               '<img class="card-img skeleton" src="' + esc(coverUrl(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
@@ -2225,7 +2235,7 @@
           +   '<div class="hn-m">🗓 '+(f?f.d+" "+f.t:"時間待定")+'<br>'+esc(c.venue_name||"地點待定")+' · '+(Number(c.remaining_seats||0)<=0?"已滿":Number(c.remaining_seats||0)<=3?"只剩 "+Number(c.remaining_seats||0)+" 位":"剩 "+Number(c.remaining_seats||0)+" 位")+'</div>'
           +   '<div class="hn-foot">'
           +     '<div class="hn-price">'+(price?("HK$"+price):"—")+' <small>/ 單堂</small></div>'
-          +     '<a class="hn-go" href="'+(Number(c.remaining_seats||0)<=0?("detail.html?id="+encodeURIComponent(c.class_id||"")+"&waitlist=1"):("booking.html?id="+encodeURIComponent(c.class_id||"")+"&sid="+encodeURIComponent(c.schedule_id||"")))+'">'+(Number(c.remaining_seats||0)<=0?"已滿・加入候補 →":"立即報名 →")+'</a>'
+          +     '<a class="hn-go" href="'+((Number(c.is_demo)!==1 && Number(c.remaining_seats||0)<=0)?("detail.html?id="+encodeURIComponent(c.class_id||"")+"&waitlist=1"):("booking.html?id="+encodeURIComponent(c.class_id||"")+"&sid="+encodeURIComponent(c.schedule_id||"")))+'">'+(Number(c.remaining_seats||0)<=0?"已滿・加入候補 →":"立即報名 →")+'</a>'
           +   '</div>'
           + '</div>';
         var im = box.querySelector(".hn-cover img");

@@ -553,9 +553,6 @@
           </div>
         </div>
       </div>
-          </div>
-        </label>
-      </div>
       <div class="spacer"></div>
       <div class="banner">ℹ️ 開課前 3 日（72 小時）免費取消，全數退回 Credits</div>
       <div class="section-title">付款方式</div>
@@ -822,6 +819,8 @@
       ["step1", "step2", "step3", "pay", "done"].forEach((id) => { const el = $(id); if (el) el.classList.add("hide"); });
       const steps = document.querySelector(".zp-steps"); if (steps) steps.style.display = "none";
       const bar = $("bar"); if (bar) bar.style.display = "none";
+      const sticky = $("bookSticky"); if (sticky) sticky.style.display = "none";
+      const sk = $("bookingSkeleton"); if (sk) sk.remove();
       const back = $("noCourseBack");
       if (back) back.onclick = () => { try { if (history.length > 1) history.back(); else location.href = "explore.html"; } catch (e) { location.href = "explore.html"; } };
     }
@@ -1032,11 +1031,20 @@
     }
     const setStep = (n) => [1,2,3].forEach(i => { $("s"+i).classList.toggle("active", i===n); $("s"+i).classList.toggle("done", i<n); });
     // 🧪 示範模式：只認 ?demo_pass=1（唔用電話號碼做開關，避免真人中招）
-    const DEMO_PASS = new URLSearchParams(location.search).get("demo_pass") === "1";
     const params = new URLSearchParams(location.search);
-    const classId = params.get("id");
+    const DEMO_PASS = params.get("demo_pass") === "1";
+    // 舊連結用 ?class= / ?classId=，教練短連結只用 ?sid= / ?schedule=。正規係 ?id=&sid=
+    function pickParam(keys) {
+      for (const k of keys) {
+        const v = String(params.get(k) || "").trim();
+        if (v) return v;
+      }
+      return "";
+    }
+    let classId = pickParam(["id", "class", "classId", "class_id"]);
+    let scheduleId = pickParam(["sid", "schedule", "schedule_id", "scheduleId"]);
     // 2026-10-25：未揀課堂就直接入預約頁 → 帶去探索頁（避免「缺少課程」死路）
-    if (!classId && !DEMO_PASS) {
+    if (!classId && !scheduleId && !DEMO_PASS) {
       showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。");
     }
     let cls = null, sessions = [], sel = new Set(), promoFinal = null, ban = "A";
@@ -1328,12 +1336,26 @@
           }
         } catch (e) {}
       }
+      if (!classId && scheduleId && !DEMO_PASS) {
+        try {
+          const look = await api.get("/public/explore/schedule/" + encodeURIComponent(scheduleId));
+          if (look.ok && look.data && look.data.class_id) classId = String(look.data.class_id);
+        } catch (e) {}
+      }
       if (!classId && DEMO_PASS) {
         const pad = (n) => String(n).padStart(2, "0");
         const mk = (days, h) => { const d = new Date(Date.now() + days * 86400000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(h)}:00:00`; };
         cls = { id: "demo-class", title: "樂齡防跌關節班（示範）", price_hkd: 140, venue_name: "青衣楓樹窩體育館", target_audience: "長者", risk_notice: null };
         sessions = [1, 8, 15].map((w, i) => ({ id: "demo-s" + i, start_time: mk(7 * w, 10), end_time: mk(7 * w, 12), notes: "A班", status: "scheduled", max_participants: 8, enrolled_count: 2 + i }));
-      } else if (!classId) { showNoCourse("請先揀選課程", "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。"); return; }
+      } else if (!classId) {
+        showNoCourse(
+          scheduleId ? "搵唔到呢個時段" : "請先揀選課程",
+          scheduleId
+            ? "呢個時段可能已取消或連結有誤。請返回探索頁揀其他班次。"
+            : "呢個預約連結未包含課程資料。請先探索課程，揀好時段再返嚟。"
+        );
+        return;
+      }
       if (!cls) {
       const r = await api.get("/classes/" + encodeURIComponent(classId));
       cls = r.data && r.data.class;
@@ -1396,7 +1418,7 @@
       ban = hasA ? "A" : (sessions.some(s => banOf(s) === "B") ? "B" : "all");
       renderChips();
       // 由教練頁「立即預約」帶 sid 入嚟 → 只揀嗰一堂（唔好順手全選成個月）
-      const sidWanted = params.get("sid");
+      const sidWanted = scheduleId;
       if (sidWanted && sessions.some(s => s.id === sidWanted)) {
         sel.clear();
         sel.add(sidWanted);
@@ -1424,7 +1446,7 @@
       if (window.ZenPassTelemetry) {
         window.ZenPassTelemetry.view({
           classId: cls.id,
-          scheduleId: params.get("sid"),
+          scheduleId: scheduleId,
           sessionPrice: planBase(),
           pass4Price: planPassPrice(),
           saving: planPassSave(),
@@ -2345,7 +2367,7 @@
           const isPass = PLAN_TIER === "pass_4";
           window.ZenPassTelemetry.convert({
             classId: cls.id,
-            scheduleId: params.get("sid"),
+            scheduleId: scheduleId,
             sessionPrice: planBase(),
             selectedSku: isPass ? "pass_4" : "single",
             revenueCents: Math.round((isPass ? planPassPrice() : (payTotalValue || planBase())) * 100),

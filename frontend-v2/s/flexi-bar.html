@@ -157,7 +157,7 @@
         return '<div class="cls"><span><b>' + (c.title || NAME) + '</b>' +
           '<div class="meta">' + when + (c.venue_name ? " · " + c.venue_name : "") + leftTxt + '</div></span>' +
           '<span style="text-align:right;display:flex;gap:8px;align-items:center">' + price +
-          '<a class="btn btn-primary" style="padding:8px 12px;font-size:13px" href="/detail.html?id=' + encodeURIComponent(c.id) + '">即刻預約</a></span></div>';
+          '<a class="btn btn-primary" style="padding:8px 12px;font-size:13px" href="' + ((left !== null && left <= 0 && !Number(c.is_demo)) ? ('/detail.html?id=' + encodeURIComponent(c.id) + '&waitlist=1') : ('/booking.html?id=' + encodeURIComponent(c.id) + (sch.id ? '&sid=' + encodeURIComponent(sch.id) : ''))) + '">' + ((left !== null && left <= 0 && !Number(c.is_demo)) ? '已滿・加入候補' : '即刻預約') + '</a></span></div>';
       }).join("");
       var prices = list.map(function (c) { return c.price_hkd || 0; }).filter(function (p) { return p > 0; });
       if (prices.length) {
