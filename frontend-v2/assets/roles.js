@@ -70,7 +70,12 @@
   function isLoggedIn() { return role() !== "guest"; }
   function homeFor(r) { return HOME[r] || "index.html"; }
   function inList(list) { return list.indexOf(role()) >= 0; }
-  function isCoach() { return inList(COACH); }
+  // 2026-12-07：已批核教練以 is_coach=1 為準；舊帳號可能未有 role='coach'
+  function coachFlag() {
+    var u = user();
+    return !!(u && (Number(u.is_coach) === 1 || Number(u.coach_verified) === 1));
+  }
+  function isCoach() { return inList(COACH) || coachFlag(); }
   function isVenue() { return inList(VENUE.concat(STAFF)); }
   function isStaff() { return inList(STAFF); }
   function isOrg() { return inList(ORG.concat(STAFF)); }
@@ -126,7 +131,7 @@
       return false;
     }
     var allowed =
-      kind === "coach" ? COACH :
+      kind === "coach" ? (coachFlag() ? COACH.concat([r]) : COACH) :
       kind === "venue" ? VENUE.concat(STAFF) :
       kind === "org" ? ORG.concat(STAFF) :
       kind === "staff" ? STAFF : null;

@@ -275,16 +275,22 @@ router.post("/apply", authenticateToken, require("../middleware/idempotency").op
     const db = getDb();
     db.pragma("foreign_keys = ON");
 
-    // 檢查是否已有申請
+    // 檢查是否已有申請（2026-12-07：pending 或已批核都唔可以再開新申請；
+    // 已批核教練重複提交會製造重複 pending，後台容易誤批。）
     const existing = db
       .prepare(
-        "SELECT id FROM coach_applications WHERE user_id = ? AND status = 'pending'",
+        "SELECT id, status FROM coach_applications WHERE user_id = ? AND status IN ('pending','approved') ORDER BY created_at DESC LIMIT 1",
       )
       .get(req.user.id);
 
     if (existing) {
-
-      return res.status(409).json({ success: false, error: "你已經有進行中的申請" });
+      return res.status(409).json({
+        success: false,
+        code: existing.status === "approved" ? "ALREADY_APPROVED" : "APPLICATION_PENDING",
+        error: existing.status === "approved"
+          ? "你已經係已批核教練，毋須再提交申請"
+          : "你已經有進行中的申請",
+      });
     }
 
     const id = uuidv4();

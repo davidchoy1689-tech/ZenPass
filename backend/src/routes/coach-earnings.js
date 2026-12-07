@@ -1765,6 +1765,8 @@ function payoutSettingsSvc() {
   return require("../services/payout-settings");
 }
 function isCoachish(user) {
+  // 2026-12-07：已批核教練以 is_coach=1 為準（避免 role 未同步時被 403 擋住）
+  if (user && Number(user.is_coach) === 1) return true;
   // 2026-11-16：機構／學校／企業管理員亦可以登記收款戶口（用於退款／結算）
   return ["coach", "partner_coach", "super_admin", "platform_manager", "admin", "org_admin", "org_member"].includes(
     user && user.role,

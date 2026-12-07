@@ -587,6 +587,24 @@ function approveCoach(applicationId, adminId) {
 
   db.prepare("UPDATE coach_applications SET status = 'approved', reviewed_by = ?, reviewed_at = datetime('now') WHERE id = ?")
     .run(adminId, applicationId);
+
+  // 2026-12-07：批核必須同時開通「教練」身份。
+  // 前端 roles.js、登入導向、收款戶口 API 都以 role 為準；只設 is_coach=1
+  // 會令教練被「此頁只供教練使用」擋住（P0）。只升級普通學員，唔會降級職員／管理員。
+  let promotedRole = false;
+  try {
+    const applicant = db.prepare("SELECT role FROM users WHERE id = ?").get(app.user_id);
+    const currentRole = String((applicant && applicant.role) || "user");
+    if (["user", "org_member"].includes(currentRole)) {
+      db.prepare(
+        "UPDATE users SET role = 'coach', token_version = COALESCE(token_version, 0) + 1, updated_at = datetime('now') WHERE id = ?",
+      ).run(app.user_id);
+      promotedRole = true;
+    }
+  } catch (e) {
+    console.error("⚠️ 批核升級 role=coach 失敗:", e.message);
+  }
+
   // 批核 → 自動把申請資料寫入教練公開 profile（開班後自動顯示於課程頁）
   const tags = [app.specialties, app.certificates]
     .filter(Boolean)
@@ -616,7 +634,14 @@ function approveCoach(applicationId, adminId) {
     app.user_id,
   );
 
-  sendNotification("coach.approved", { recipient: app.user_id, data: { message: "✅ 教練申請已獲批！現在可以開班授課啦！" } });
+  sendNotification("coach.approved", {
+    recipient: app.user_id,
+    data: {
+      message: promotedRole
+        ? "✅ 教練申請已獲批！我哋已開通你嘅教練身份，請重新登入一次，再入「教練中心」開班。"
+        : "✅ 教練申請已獲批！現在可以開班授課啦！",
+    },
+  });
 
   try {
     writeBlock({
