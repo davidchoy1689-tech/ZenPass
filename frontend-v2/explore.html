@@ -208,6 +208,7 @@
     .live-card .lc-time{font-variant-numeric:tabular-nums}
     .live-card button,.live-card .lc-btn{border:0;background:#0f766e;color:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;display:inline-block}
     .live-card .lc-btn{background:#4338ca}
+    .live-card .lc-btn.is-full{background:#f8fafc;color:#475569;border:1.5px solid #cbd5e1}
     .mode-toggle{display:flex;gap:6px;margin:12px 0 2px;background:#f1f5f9;padding:4px;border-radius:12px}
     .mode-toggle button.on{background:#fff;color:#0f766e;box-shadow:0 1px 4px rgba(15,23,42,.12)}
     .bp-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-end;justify-content:center}
@@ -585,7 +586,7 @@
               <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${Number(c.is_demo) ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
               <h4>${exEsc(c.course_title)}</h4>
               <div class="lc-meta">📍 ${exEsc(c.venue_name || c.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(c.coach_name || "教練待定")}<br>💳 單堂 HK$${(Number(c.price_cents) || 0) / 100}${c.can_use_pass ? " · 可用 Pass" : ""}</div>
-              <div class="lc-foot"><span class="lc-seats ${exSeats(c.remaining_seats, c.capacity).cls}">${exSeats(c.remaining_seats, c.capacity).text}</span>${Number(c.is_demo) ? `<a class="lc-btn" href="/booking.html?class=${encodeURIComponent(c.class_id || "")}" style="text-decoration:none;text-align:center">📝 候補留名</a>` : `<button ${Number(c.remaining_seats) <= 0 ? "disabled" : ""} data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">${Number(c.remaining_seats) <= 0 ? "已滿" : "⚡ 立即預約"}</button>`}</div>
+              <div class="lc-foot"><span class="lc-seats ${exSeats(c.remaining_seats, c.capacity).cls}">${exSeats(c.remaining_seats, c.capacity).text}</span>${(Number(c.is_demo) || Number(c.remaining_seats) <= 0) ? `<a class="lc-btn is-full" href="/detail.html?id=${encodeURIComponent(c.class_id || "")}&waitlist=1" style="text-decoration:none;text-align:center">已滿・加入候補</a>` : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`}</div>
             </div>`;
           })
           .join("");
@@ -736,8 +737,8 @@
     function exSeats(remaining, capacity) {
       const r = Number(remaining) || 0, c = Number(capacity) || 0;
       if (r <= 0) return { cls: "full", text: "已滿" };
-      if (r <= 3) return { cls: "low", text: `僅餘 ${r} 位` };
-      return { cls: "", text: c ? `剩 ${r} / ${c} 位` : `剩 ${r} 位` };
+      if (r <= 3) return { cls: "low", text: `只剩 ${r} 位` };
+      return { cls: "", text: `剩 ${r} 位` };
     }
     const dayStr = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
     /* 該日嘅香港星期（0=日 … 6=六） */

@@ -210,6 +210,7 @@
     .dock-sub-perk{font-size:11px;color:#15803D;font-weight:700;margin-top:2px;white-space:nowrap}
     .dock-sub-perk .promo-tag{display:inline-block;font-size:10px;font-weight:800;color:#b45309;background:#fef3c7;border-radius:999px;padding:1px 7px;margin-left:4px}
     .btn-dock-book{flex:1;min-width:0;height:48px;background:linear-gradient(135deg,#16A34A 0%,#15803D 100%);color:#FFFFFF;border:none;border-radius:10px;font-size:16px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 4px 12px rgba(22,163,74,.25);touch-action:manipulation;font-family:inherit}
+    .btn-dock-book.is-full{background:#f1f5f9;color:#334155;border:2px solid #cbd5e1;box-shadow:none}
     .dock-seats-badge{background:#FF4D4F;color:#FFFFFF;font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px;white-space:nowrap}
     .btn-dock-book:active{transform:scale(.97)}
     @media (max-width:360px){.btn-dock-book{font-size:14.5px;padding:0 8px}.dock-primary-price .price-amount{font-size:22px}}
@@ -667,6 +668,7 @@
       CLS = r.data.class;
       SESS = (r.data.schedules || []).filter((s) => s.status !== "cancelled");
       renderAll(r.data.reviews || []);
+      syncDockAvailability();
       // 🧪 示範班次：demo.bookable=1（預設）→ 正常報名去付款頁；設 0 才回復候補模式
       if (Number(CLS.is_demo) === 1 && !(await demoBookableNow())) applyDemoMode();
       loadCoachBadge();
@@ -694,21 +696,22 @@
         const b = document.createElement("div");
         b.id = "demoBanner";
         b.style.cssText = "margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;font-size:13px;line-height:1.6";
-        b.innerHTML = '<b>🔒 呢班已滿額</b><br/>留低姓名＋WhatsApp，有位或加開班次第一時間通知你（WhatsApp 亦可直接查詢：<a href="' + wa + '" target="_blank" rel="noopener" style="color:#b45309;font-weight:800">9033 5538</a>）。';
+        b.innerHTML = '<b>🔒 已滿・加入候補</b><br/>留低姓名＋WhatsApp，有位或加開班次第一時間通知你（WhatsApp 亦可直接查詢：<a href="' + wa + '" target="_blank" rel="noopener" style="color:#b45309;font-weight:800">9033 5538</a>）。';
         tags.parentNode.insertBefore(b, tags.nextSibling);
       }
       const seat = $("stickySeats");
       if (seat) {
         seat.style.display = "";
-        seat.style.color = "#b45309";
-        seat.textContent = "🔒 已滿 · 可留名候補（優先通知）";
+        seat.style.color = "#64748b";
+        seat.textContent = "🔒 已滿・加入候補（優先通知）";
       }
       const b2 = $("bookBtn");
       if (b2) {
-        b2.textContent = "🔔 已滿・留名候補（優先通知）";
+        b2.textContent = "已滿・加入候補";
+        b2.classList.add("is-full");
         b2.classList.remove("idle");
         delete b2.dataset.idle;
-        b2.onclick = function () { openSheet(); };
+        b2.onclick = function () { joinWaitlist(SESS[0] && SESS[0].id); };
       }
       // 內容一致性（示範班冇得即時報名／未有相）：
       const pr = $("pricing-options-section"); if (pr) pr.style.display = "none"; // 隱藏 4 堂通行卡推銷
@@ -787,11 +790,11 @@
         if (left == null) { st.style.display = "none"; }
         else {
           st.style.display = "";
-          st.style.color = left <= 3 ? "#c2410c" : "#047857";
+          st.style.color = left <= 3 ? "#dc2626" : "#047857";
           const _min = Math.max(1, Number(c.min_participants) || 1);
           const _formed = (SESS || []).some((x) => Number(x.enrolled_count || 0) >= _min);
-          const _seatTxt = left <= 0 ? "已滿 · 可加入候補"
-            : (left <= 3 ? "🔥 僅剩 " + left + " 位" : "尚餘 " + left + " 位");
+          const _seatTxt = left <= 0 ? "已滿・加入候補"
+            : (left <= 3 ? "只剩 " + left + " 位" : "剩 " + left + " 位");
           st.textContent = (_formed && left > 0 ? "🟢 已確認開班 · " : "") + _seatTxt + " · 免註冊可報名";
         }
       }
@@ -1024,9 +1027,10 @@
 
       const book = $("bookBtn");
       if (Number(c.booking_open) === 0) {
-        book.textContent = "🔔 加入候補名單";
+        book.textContent = "已滿・加入候補";
+        book.classList.add("is-full");
         book.disabled = false;
-        book.onclick = openSheet;
+        book.onclick = function () { joinWaitlist(SEL_SID || (SESS[0] && SESS[0].id)); };
       } else {
         book.onclick = function () {
           const s = SEL_SID && SESS.find(function (x) { return String(x.id) === String(SEL_SID); });
@@ -1441,6 +1445,17 @@
       btn.textContent = "前往填寫報名資料" + when + (leftN > 0 ? " · 剩 " + leftN + " 席" : "");
     }
 
+    // 2026-12-07：全場滿額時，主 Dock 直接顯示「已滿・加入候補」，唔好引導去付款
+    function syncDockAvailability() {
+      const btn = $("bookBtn");
+      if (!btn || !CLS) return;
+      const allFull = !SESS.length || SESS.every(function (s) { return _free(s) <= 0; });
+      if (!allFull && Number(CLS.booking_open) !== 0) return;
+      btn.textContent = "已滿・加入候補";
+      btn.classList.add("is-full");
+      btn.onclick = function () { joinWaitlist(SEL_SID || (SESS[0] && SESS[0].id)); };
+    }
+
     function closeSheet() {
       $("sheetMask").classList.remove("show");
       $("sheet").classList.remove("show");
@@ -1505,6 +1520,21 @@
           if (wantAuto) openSheet();
         } else if (tries > 50) clearInterval(t);
       }, 120);
+    })();
+
+    // 2026-12-07：由列表「已滿・加入候補」入嚟（?waitlist=1）→ 自動打開候補表單
+    (function autoWaitlist() {
+      var q = new URLSearchParams(location.search);
+      if (q.get("waitlist") !== "1") return;
+      var tries = 0;
+      var t = setInterval(function () {
+        tries++;
+        if (typeof CLS !== "undefined" && CLS && typeof SESS !== "undefined") {
+          clearInterval(t);
+          var s = SESS.find(function (x) { return _free(x) <= 0; }) || SESS[0];
+          joinWaitlist(s && s.id);
+        } else if (tries > 60) clearInterval(t);
+      }, 150);
     })();
   </script>
   <a class="wa-float" id="waFloat" target="_blank" rel="noopener" aria-label="WhatsApp 客服查詢"

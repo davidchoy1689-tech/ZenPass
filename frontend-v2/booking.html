@@ -19,7 +19,7 @@
     .sess .t small { color:var(--text-muted); display:block; }
     .sess input[type=checkbox]{ width:20px; height:20px; }
     .sess .t .seat-meta{ display:inline-block; color:var(--text-muted); font-weight:600; }
-    .sess .t .seat-meta.low{ color:#C2410C; font-weight:800; }
+    .sess .t .seat-meta.low{ color:#DC2626; font-weight:800; }
     .sess .t .seat-meta.full{ color:#94A3B8; }
     .seat-thin{ height:4px; border-radius:99px; background:#E2E8F0; margin-top:8px; overflow:hidden; max-width:220px; }
     .seat-thin > i{ display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#FB923C,#EA580C); }
@@ -1255,7 +1255,7 @@
       } catch (e) {}
       if (g) {
         g.innerHTML = `<div class="card" style="border:1.5px solid #fdba74;background:#fff7ed"><div class="body">
-          <div style="font-size:15.5px;font-weight:800;color:#9a3412">🔒 呢班已滿額（可留名候補）</div>
+          <div style="font-size:15.5px;font-weight:800;color:#9a3412">🔒 已滿・加入候補</div>
           <p class="muted" style="margin:8px 0 0;font-size:13px;line-height:1.65">留低姓名同 WhatsApp，有位或加開班次我哋會第一時間通知你，唔需要付款。</p>
           ${opts ? `<div style="margin-top:12px"><label class="muted" style="font-size:12px;font-weight:700">想候補邊一班？</label>
             <select id="dwlSess" style="width:100%;margin-top:6px;min-height:44px;border-radius:12px;border:1.5px solid #fdba74;padding:0 10px;background:#fff">${opts}</select></div>` : ""}
@@ -1543,7 +1543,7 @@
     function seatUrgencyHtml(s) {
       const cap = Number(s.max_participants || 0);
       const left = seatsLeft(s);
-      if (left <= 0 || left > 5 || cap <= 0) return "";
+      if (left <= 0 || left > 3 || cap <= 0) return "";
       const pct = Math.max(6, Math.min(100, Math.round(((cap - left) / cap) * 100)));
       return `<div class="seat-thin"><i style="width:${pct}%"></i></div>`;
     }
@@ -1606,8 +1606,8 @@
           const full = seatsLeft(s) <= 0;
           return `
           <label class="sess"${full ? ' style="opacity:.7"' : ''}><input type="radio" name="singleSlot" data-sid="${esc(s.id)}" ${sel.has(s.id) ? "checked" : ""} ${full ? "disabled" : ""} />
-            <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 5 ? " low" : ""}">${full
-              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}" onclick="event.stopPropagation()">候補名單</a>`
+            <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 3 ? " low" : ""}">${full
+              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
               : `剩 ${seatsLeft(s)}/${Number(s.max_participants || 0)} 位`}</span></small>
               ${seatUrgencyHtml(s)}
             </span>
@@ -1624,8 +1624,8 @@
           const full = seatsLeft(s) <= 0;
           return `
           <label class="sess"${full ? ' style="opacity:.7"' : ''}><input type="checkbox" data-sid="${esc(s.id)}" ${sel.has(s.id)?"checked":""} ${full?"disabled":""} />
-            <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 5 ? " low" : ""}">${full
-              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}" onclick="event.stopPropagation()">候補名單</a>`
+            <span class="t">${fmtTime(s.start_time, s.end_time)}<small>${s.notes ? esc(s.notes) + " · " : ""}<span class="seat-meta${full ? " full" : seatsLeft(s) <= 3 ? " low" : ""}">${full
+              ? `已滿 · <a href="detail.html?id=${encodeURIComponent(classId)}&waitlist=1" onclick="event.stopPropagation()">加入候補</a>`
               : `剩 ${seatsLeft(s)}/${Number(s.max_participants || 0)} 位`}</span></small>
               ${seatUrgencyHtml(s)}
             </span>
