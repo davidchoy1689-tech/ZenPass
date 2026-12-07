@@ -158,9 +158,20 @@ app.use(cookieParser());
 // Compression middleware (gzip/brotli) — before static file serving
 app.use(compression({ threshold: 256, level: 6 }));
 
-// Redirect unauthenticated access to admin.html
-app.use("/admin.html", (req, res, next) => {
-  // If no token in query/cookie, redirect to login - but still serve static
+// 未登入唔可以攞到後台 HTML（robots.txt 擋唔到直接開網址）
+const { adminFromToken } = require("./middleware/auth");
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const p = req.path || "";
+  const adminPage = p === "/admin" || p === "/admin.html" || /^\/admin-[a-z0-9-]+\.html$/i.test(p);
+  if (!adminPage) return next();
+  const who = adminFromToken(req.cookies && req.cookies.token);
+  if (!who) {
+    const nextUrl = encodeURIComponent(p === "/admin" ? "/admin.html" : p);
+    return res.redirect(302, "/login.html?next=" + nextUrl);
+  }
+  if (who.forbidden) return res.status(404).type("text/plain").send("Not found");
+  if (p === "/admin") return res.redirect(302, "/admin.html");
   next();
 });
 
@@ -175,8 +186,7 @@ app.use("/api/og", require("./routes/og-coach"));
 // 造成「改咗但睇唔到」嘅錯覺。只喺 frontend-v2 冇該檔案時才 fallback 去 root。
 app.use(express.static(path.join(__dirname, "../../frontend-v2")));
 // 2026-12-05：舊版 frontend/ 已移至 _legacy_archive/frontend-v1，不再 serve。
-// 舊 /admin/* 書籤統一導向現行後台；避免暴露 legacy admin 頁面。
-app.use("/admin", (req, res) => res.redirect(301, "/admin.html"));
+// /admin 由上面的登入閘處理；唔再無條件 301 去 admin.html。
 app.use(
   "/uploads",
   express.static(path.join(__dirname, "../uploads"), {

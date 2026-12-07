@@ -42,18 +42,17 @@
   <script>
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const GUIDES = [
-      { cat: "🧘 瑜伽", title: "瑜伽入門：5 個必學基礎動作", desc: "由下犬式、山式到戰士式，等你慢慢 build up 信心。", meta: "2026-06-15 · 5 分鐘閱讀" },
-      { cat: "🤸 Pilates", title: "Pilates 同瑜伽有咩分別？", desc: "Pilates 注重核心力量同姿勢矯正，瑜伽則更強調柔韌度同心靈放鬆。", meta: "3 分鐘閱讀" },
-      { cat: "🥊 拳擊", title: "新手打拳裝備＋熱身指南", desc: "纏手帶、拳套點揀？打拳前必做嘅 5 個熱身動作。", meta: "4 分鐘閱讀" },
-      { cat: "🧠 冥想", title: "辦公室 5 分鐘減壓冥想", desc: "返工壓力大？坐喺位就得，即刻幫你 reset 個 mind。", meta: "3 分鐘閱讀" },
-      { cat: "🚶 北歐健行", title: "北歐式健步行：全身 90% 肌肉運動", desc: "比普通散步有效 3 倍，膝蓋零壓力，適合任何年齡。", meta: "4 分鐘閱讀" },
+      { cat: "🧘 身心伸展", title: "第一次上伸展課準備咩？", body: "著得郁嘅衫同平底波鞋就得。有腰膝不適要喺課前話俾教練知。動作以唔痛為限，毋須做到同旁邊一樣深。" },
+      { cat: "🎯 芬蘭木柱", title: "木柱點計分？", body: "打倒前面嘅木柱先計後面嗰支嘅分數，12 支總分 50。新手由教練帶計分，唔使自己買裝備，場地會提供木柱同投擲棒。" },
+      { cat: "🧒 同行", title: "可以同朋友或小朋友一齊報嗎？", body: "多數體驗班歡迎同行。預約時揀人數，每位佔一個名額。兒童班會寫明年齡，請跟課程頁的對象，唔好報去成人高強度班。" },
+      { cat: "⏱ 時間", title: "頁面時間以邊個時區為準？", body: "所有上課時間都是香港時間。如果手機設咗其他時區，ZenPass 仍然顯示香港的日期同鐘點，避免差十幾個鐘。" },
+      { cat: "💳 付款", title: "單堂同學員點數有咩分別？", body: "單堂用港幣付款。1 點等於 HK$10，扣點等於堂費除以 10。取消：72 小時前全退，24 至 72 小時退一半，不足 24 小時不退。" },
     ];
     document.getElementById("list").innerHTML = GUIDES.map(g => `
       <div class="guide">
         <div class="cat">${esc(g.cat)}</div>
         <h3>${esc(g.title)}</h3>
-        <div class="muted" style="font-size:14px">${esc(g.desc)}</div>
-        <div class="meta" style="margin-top:6px">${esc(g.meta)}</div>
+        <div class="muted" style="font-size:14px;line-height:1.65">${esc(g.body)}</div>
       </div>`).join("");
   </script>
   <script src="assets/footer.js?v=11" defer></script>

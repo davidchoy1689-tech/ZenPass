@@ -29,7 +29,12 @@
 <body>
   <div class="topbar" data-zp-topbar data-title="證書驗證" data-zp-back="/"></div>
   <div class="vf-wrap">
-    <div id="out"><div class="vf-card"><div class="vf-ic">🔎</div><div class="vf-title">驗證中…</div></div></div>
+    <form id="lookup" class="card" style="margin-bottom:14px"><div class="body">
+      <label for="certInput" style="font-weight:800;font-size:14px">證書編號</label>
+      <input id="certInput" name="cert" inputmode="text" autocomplete="off" placeholder="例如 ZP-2026-000123" style="width:100%;margin-top:8px;min-height:46px;border-radius:12px;border:1.5px solid #cbd5e1;padding:0 12px;font:inherit" />
+      <button class="btn btn-primary btn-block" type="submit" style="margin-top:10px">驗證</button>
+    </div></form>
+    <div id="out"><div class="vf-card"><div class="vf-ic">🔎</div><div class="vf-title">輸入編號或掃描 QR</div><div class="vf-sub">也可以開啟證書上的完整連結。</div></div></div>
     <div class="card" style="margin-top:14px"><div class="body">
       <b style="font-size:13.5px">咩係 ZenPass 完課證書？</b>
       <p class="muted" style="font-size:12.5px;line-height:1.7;margin:8px 0 0">學員完成課堂並經教練／學員簽到後，系統自動簽發帶獨立編號的電子證書，記錄項目、認證時數、等級及執教教練。學校、機構或家長可在此頁核實真偽。</p>
@@ -52,12 +57,18 @@
       const d = new Date(String(t || "").replace(" ", "T") + (/Z$/.test(String(t || "")) ? "" : "Z"));
       return isNaN(d.getTime()) ? String(t || "") : d.toLocaleDateString("zh-HK", { year: "numeric", month: "2-digit", day: "2-digit" });
     };
+    document.getElementById("lookup").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = String((document.getElementById("certInput") || {}).value || "").trim();
+      if (!v) return;
+      location.search = "?cert=" + encodeURIComponent(v);
+    });
+    if (code) {
+      const box = document.getElementById("certInput");
+      if (box) box.value = code;
+    }
     (async () => {
-      if (!code) {
-        $("out").innerHTML = `<div class="vf-card vf-bad"><div class="vf-ic">⚠️</div><div class="vf-title">未提供證書編號</div>
-          <div class="vf-sub">請掃描證書上的 QR Code，或使用完整連結。</div></div>`;
-        return;
-      }
+      if (!code) return;
       try {
         const r = await fetch("/api/certificates/verify/" + encodeURIComponent(code));
         const d = await r.json();

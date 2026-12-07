@@ -60,6 +60,12 @@ const elder = explore.listExplore(db, { audience: "elderly", district: "kts" });
 ok(elder.classes.length === 1 && elder.classes[0].schedule_id === "sch-c-elder", "受眾＋葵青複合篩選");
 ok(elder.classes[0].remaining_seats === 8 && elder.classes[0].district === "葵青", "剩餘席位與地區正確");
 ok(elder.classes[0].target_audience_enum === "elderly" && elder.classes[0].price_cents === 14000, "受眾 enum 與金額 cents 正確");
+db.prepare(`INSERT INTO classes (id,coach_id,title,category,duration,price_hkd,max_participants,status,target_audience_enum,target_audience_label,district,booking_open,venue_name,class_reference)
+            VALUES ('demo-x','coach1','示範木柱','stretch',60,140,8,'active','elderly','熟齡防跌','葵青',1,'青衣體育館',NULL)`).run();
+try { db.prepare("UPDATE classes SET is_demo=1 WHERE id='demo-x'").run(); } catch (e) {}
+db.prepare(`INSERT INTO class_schedules (id,class_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,district)
+            VALUES ('sch-demo-x','demo-x',?,?,8,1,'available',1,'葵青')`).run(tomorrow, later);
+ok(!explore.listExplore(db, {}).classes.some((c) => c.class_id === "demo-x" || c.is_demo), "示範班唔出現喺即時有位");
 const looked = explore.lookupSchedule(db, "sch-c-elder");
 ok(looked && looked.class_id === "c-elder" && looked.schedule_id === "sch-c-elder", "時段可反查所屬課程", looked);
 ok(explore.lookupSchedule(db, "missing-schedule") === null, "唔存在嘅時段回 null");

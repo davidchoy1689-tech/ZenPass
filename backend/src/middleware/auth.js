@@ -499,8 +499,31 @@ function generateToken(user, expiresIn = "7d") {
   );
 }
 
+function adminFromToken(token) {
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (!decoded || decoded.scope === "2fa") return null;
+    const db = new Database(DB_PATH);
+    let row = null;
+    try {
+      row = db.prepare("SELECT id, role, token_version, is_active FROM users WHERE id = ?").get(decoded.id);
+    } finally {
+      db.close();
+    }
+    if (!row) return null;
+    if (Number(decoded.tv || 0) !== Number(row.token_version || 0)) return null;
+    if (row.is_active !== undefined && row.is_active !== null && Number(row.is_active) === 0) return null;
+    if (!hasMinimumRole(row.role, "admin")) return { forbidden: true };
+    return { ok: true, role: row.role };
+  } catch (e) {
+    return null;
+  }
+}
+
 module.exports = {
   authenticateToken,
+  adminFromToken,
   optionalAuth,
   requireCoach,
   requireAdmin,

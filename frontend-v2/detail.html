@@ -1331,7 +1331,7 @@
       const s = SESS.find(function (x) { return String(x.id) === String(sid); }) || {};
       const me = (api.getUser && api.getUser()) || {};
       const when = s.start_time
-        ? new Date(String(s.start_time).replace(" ", "T")).toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" })
+        ? new Intl.DateTimeFormat("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(/Z|[+-]\d\d:?\d\d$/.test(String(s.start_time)) ? String(s.start_time) : String(s.start_time).replace(" ", "T") + "Z"))
         : "";
       const ov = document.createElement("div");
       ov.className = "wl-overlay";
@@ -1439,9 +1439,8 @@
       btn.classList.remove("idle");
       delete btn.dataset.idle;
       const leftN = _free(s);
-      const d = new Date(String(s.start_time).replace(" ", "T"));
-      const p = (n) => String(n).padStart(2, "0");
-      const when = isNaN(d) ? "" : "（已選 " + (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + "）";
+      const h = _hktParts(s.start_time);
+      const when = h ? "（已選 " + Number(h.month) + "/" + Number(h.day) + " " + h.hour + ":" + h.minute + "）" : "";
       btn.textContent = "前往填寫報名資料" + when + (leftN > 0 ? " · 剩 " + leftN + " 位" : "");
     }
 
