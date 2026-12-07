@@ -188,8 +188,13 @@ const server = app.listen(0, async () => {
   ok(wh.status === 403, "錯簽章 → 403");
 
   console.log("🧪 5. AC-5 企業隔離＋看板＋發票");
+  // 2026-12-07：HR 看板只限企業 admin/owner/hr；普通員工 403
+  db.prepare("UPDATE corporate_employees SET role='member' WHERE user_id='emp1'").run();
   r = await get("/api/b2b/dashboard", token("emp1"));
-  ok(r.status === 200 && r.body.corporate.name.includes("Morgan Stanley"), "員工可睇企業看板", r.status);
+  ok(r.status === 403, "普通員工不可睇公司層級看板", r.status);
+  db.prepare("UPDATE corporate_employees SET role='admin' WHERE user_id='emp1'").run();
+  r = await get("/api/b2b/dashboard", token("emp1"));
+  ok(r.status === 200 && r.body.corporate.name.includes("Morgan Stanley"), "HR 管理員可睇企業看板", r.status);
   ok(r.body.employees === 1 && r.body.active_employees === 1, "員工數／活躍數正確", { e: r.body.employees, a: r.body.active_employees });
   ok(r.body.month_bookings === 4 && r.body.month_spend_cents === 56000, "本月 4 堂 / HK$560", { n: r.body.month_bookings, s: r.body.month_spend_cents });
   r = await get("/api/b2b/dashboard", token("emp2"));

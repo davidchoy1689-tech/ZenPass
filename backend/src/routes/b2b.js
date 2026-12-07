@@ -38,6 +38,15 @@ function isAdminUser(db, userId) {
   return u && ["admin", "super_admin"].includes(u.role);
 }
 
+/** HR 管理權限：企業員工 role=admin/owner/hr，或平台 admin */
+function isCorporateAdmin(db, userId, clientId) {
+  if (isAdminUser(db, userId)) return true;
+  const emp = db
+    .prepare("SELECT role FROM corporate_employees WHERE corporate_id=? AND user_id=? AND status='verified'")
+    .get(clientId, userId);
+  return !!emp && ["admin", "owner", "hr"].includes(String(emp.role || "").toLowerCase());
+}
+
 function rateLimitOtp(db, workEmail) {
   const row = db.prepare("SELECT created_at FROM corporate_email_otps WHERE work_email=? ORDER BY created_at DESC LIMIT 1").get(workEmail);
   if (!row) return null;
@@ -310,8 +319,7 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
     }
     const client = clientId ? db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(clientId) : null;
     if (!client) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
-    const emp = db.prepare("SELECT role FROM corporate_employees WHERE corporate_id=? AND user_id=?").get(clientId, req.user.id);
-    if (!emp && !isAdminUser(db, req.user.id)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
 
     const month = b2b.hktMonthKey();
     const employees = db.prepare("SELECT COUNT(*) c FROM corporate_employees WHERE corporate_id=? AND status='verified'").get(clientId).c;
@@ -444,6 +452,116 @@ router.get("/b2b/dashboard", authenticateToken, (req, res) => {
   }
 });
 
+// ===== 5b. HR：員工列表 =====
+router.get("/b2b/employees", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    let clientId = String(req.query.corporate_id || "");
+    if (!clientId) {
+      const emp = db.prepare("SELECT corporate_id FROM corporate_employees WHERE user_id=? AND status='verified' LIMIT 1").get(req.user.id);
+      clientId = emp?.corporate_id || "";
+    }
+    const client = clientId ? db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(clientId) : null;
+    if (!client) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+
+    const month = String(req.query.month || b2b.hktMonthKey());
+    if (!/^\d{4}-\d{2}$/.test(month)) return fail(res, 400, "MONTH_INVALID", "月份格式 YYYY-MM");
+    const rows = db.prepare(
+      `SELECT e.id, e.user_id, e.work_email, e.status, e.role, e.monthly_quota_units quota,
+              e.verified_at,
+              COALESCE(u.name,'員工') name,
+              (SELECT COUNT(*) FROM bookings b
+                WHERE b.corporate_id=e.corporate_id AND b.user_id=e.user_id
+                  AND b.status IN ('confirmed','attended')
+                  AND strftime('%Y-%m', b.created_at, '+8 hours')=?) used
+         FROM corporate_employees e LEFT JOIN users u ON u.id=e.user_id
+        WHERE e.corporate_id=? ORDER BY e.status='verified' DESC, u.name COLLATE NOCASE ASC`,
+    ).all(month, clientId);
+
+    res.json({
+      success: true,
+      month,
+      corporate: { id: client.id, name: client.company_name },
+      employees: rows.map((x) => ({
+        id: x.id,
+        name: x.name,
+        work_email: x.work_email,
+        status: x.status,
+        role: x.role || "member",
+        quota: Number(x.quota || 0),
+        used: Number(x.used || 0),
+        remaining: Math.max(0, Number(x.quota || 0) - Number(x.used || 0)),
+        verified_at: x.verified_at,
+      })),
+    });
+  } catch (e) {
+    console.error("[B2B] employees:", e.message);
+    fail(res, 500, "SERVER_ERROR", "讀取員工列表失敗");
+  }
+});
+
+// ===== 5c. HR：企業預約紀錄 =====
+router.get("/b2b/bookings", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    let clientId = String(req.query.corporate_id || "");
+    if (!clientId) {
+      const emp = db.prepare("SELECT corporate_id FROM corporate_employees WHERE user_id=? AND status='verified' LIMIT 1").get(req.user.id);
+      clientId = emp?.corporate_id || "";
+    }
+    const client = clientId ? db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(clientId) : null;
+    if (!client) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+
+    const month = String(req.query.month || b2b.hktMonthKey());
+    if (!/^\d{4}-\d{2}$/.test(month)) return fail(res, 400, "MONTH_INVALID", "月份格式 YYYY-MM");
+    const page = Math.max(1, parseInt(req.query.page || "1", 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || "20", 10) || 20));
+    const offset = (page - 1) * limit;
+
+    const total = db.prepare(
+      `SELECT COUNT(*) c FROM bookings WHERE corporate_id=?
+        AND strftime('%Y-%m', created_at, '+8 hours')=?`,
+    ).get(clientId, month).c;
+    const rows = db.prepare(
+      `SELECT b.id, b.booking_reference, b.status, b.amount_cents, b.created_at,
+              COALESCE(u.name,'員工') name, COALESCE(u.email,'') email,
+              COALESCE(c.title,'課堂') title, s.start_time
+         FROM bookings b
+         LEFT JOIN users u ON u.id=b.user_id
+         LEFT JOIN classes c ON c.id=b.class_id
+         LEFT JOIN class_schedules s ON s.id=b.schedule_id
+        WHERE b.corporate_id=? AND strftime('%Y-%m', b.created_at, '+8 hours')=?
+        ORDER BY datetime(b.created_at) DESC LIMIT ? OFFSET ?`,
+    ).all(clientId, month, limit, offset);
+
+    res.json({
+      success: true,
+      month,
+      total: Number(total || 0),
+      page,
+      limit,
+      bookings: rows.map((x) => ({
+        id: x.id,
+        booking_reference: x.booking_reference,
+        name: x.name,
+        email: x.email,
+        title: x.title,
+        start_time: x.start_time,
+        status: x.status,
+        amount_cents: Number(x.amount_cents || 0),
+        created_at: x.created_at,
+      })),
+    });
+  } catch (e) {
+    console.error("[B2B] bookings:", e.message);
+    fail(res, 500, "SERVER_ERROR", "讀取企業預約失敗");
+  }
+});
+
 // ===== 6. 統一發票 =====
 router.get("/b2b/invoice", authenticateToken, async (req, res) => {
   try {
@@ -457,8 +575,7 @@ router.get("/b2b/invoice", authenticateToken, async (req, res) => {
     }
     const client = clientId ? db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(clientId) : null;
     if (!client) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
-    const emp = db.prepare("SELECT id FROM corporate_employees WHERE corporate_id=? AND user_id=?").get(clientId, req.user.id);
-    if (!emp && !isAdminUser(db, req.user.id)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
+    if (!isCorporateAdmin(db, req.user.id, clientId)) return fail(res, 403, "FORBIDDEN", "只限企業管理員");
 
     const rows = db.prepare(
       `SELECT b.booking_reference, b.created_at, b.amount_cents, c.title, u.name
