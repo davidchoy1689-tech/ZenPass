@@ -114,6 +114,12 @@ const monthKey = (t) => {
   if (Number.isNaN(d.getTime())) return "";
   return d.toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
 };
+const tierLabel = (t) => ({
+  gold_discount_10: "金級企業",
+  silver_discount_5: "銀級企業",
+  platinum_discount_15: "白金企業",
+  trial: "試用計劃",
+}[String(t || "")] || "");
 
 async function load() {
   if (!api.requireLogin("corporate-home.html")) return;
@@ -131,7 +137,8 @@ async function load() {
   }
   const c = d.corporate, q = d.quota || {};
   $("main").hidden = false;
-  $("coName").textContent = c.name + (c.tier ? " · " + c.tier : "");
+  const tl = tierLabel(c.tier);
+  $("coName").textContent = c.name + (tl ? " · " + tl : "");
   $("quotaLeft").textContent = Number(q.remaining || 0);
   $("quotaTotal").textContent = Number(q.quota || 0);
   const now = new Date();

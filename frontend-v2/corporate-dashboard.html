@@ -217,6 +217,12 @@ const dateParts = (t) => {
   };
 };
 const month = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
+const tierLabel = (t) => ({
+  gold_discount_10: "金級企業",
+  silver_discount_5: "銀級企業",
+  platinum_discount_15: "白金企業",
+  trial: "試用計劃",
+}[String(t || "")] || "");
 
 async function load() {
   const tk = localStorage.getItem("zenpass_token");
@@ -234,7 +240,8 @@ async function load() {
   const left = Number(d.remaining_units != null ? d.remaining_units : Math.max(0, alloc - used));
   const pct = alloc ? Math.round((used / alloc) * 1000) / 10 : 0;
   const pool = Number(d.pool_cents || 0);
-  $("coName").textContent = (c.name || "企業客戶") + (c.tier ? " · " + c.tier : "");
+  const tl = tierLabel(c.tier);
+  $("coName").textContent = (c.name || "企業客戶") + (tl ? " · " + tl : "");
   $("monthLabel").textContent = (d.month || month) + " · 管理員";
   $("kAlloc").textContent = alloc + " 堂";
   $("kEmp").textContent = Number(d.employees || 0);
