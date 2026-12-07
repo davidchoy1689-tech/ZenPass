@@ -15,7 +15,7 @@ function ensureSchema(db) {
   add("merchant_studios", [["latitude", "REAL DEFAULT 22.2800"], ["longitude", "REAL DEFAULT 114.1700"], ["mtr_station", "TEXT"]]);
   add("venue_templates", [["latitude", "REAL DEFAULT 22.3500"], ["longitude", "REAL DEFAULT 114.1000"], ["mtr_station", "TEXT"]]);
   add("class_schedules", [["is_flash_sale_enabled", "INTEGER DEFAULT 1"], ["flash_price_cents", "INTEGER"]]);
-  add("classes", [["latitude", "REAL"], ["longitude", "REAL"]]);
+  add("classes", [["latitude", "REAL"], ["longitude", "REAL"], ["is_demo", "INTEGER DEFAULT 0"]]);
   try {
     db.exec("CREATE INDEX IF NOT EXISTS idx_studios_geo ON merchant_studios(status,latitude,longitude)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_schedules_flash ON class_schedules(start_time,booking_open,is_flash_sale_enabled)");
@@ -31,15 +31,25 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+function parseUtcMs(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return NaN;
+  if (/[zZ]$/.test(s) || /[+-]\d{2}:?\d{2}$/.test(s)) return new Date(s).getTime();
+  return new Date(s.replace(" ", "T") + "Z").getTime();
+}
+
 function getMapPins(db, opts) {
   ensureSchema(db);
   const lat = Number(opts.lat);
   const lng = Number(opts.lng);
-  const radiusKm = Number(opts.radius_km) || 3;
+  const radiusKm = Number(opts.radius_km) || 8;
   const audience = String(opts.audience || "all");
+  const startExpr = "datetime(replace(substr(s.start_time,1,19),'T',' '))";
   const where = [
-    "datetime(s.start_time) > datetime('now')",
-    "datetime(s.start_time) <= datetime('now','+12 hours')",
+    `${startExpr} > datetime('now')`,
+    `${startExpr} <= datetime('now','+14 days')`,
+    "COALESCE(c.is_demo,0) = 0",
+    "c.id NOT LIKE 'demo-%'",
     "COALESCE(s.booking_open,c.booking_open,1)=1",
     "COALESCE(s.status,'') NOT IN ('cancelled','completed')",
     "s.id NOT LIKE 'prodtest-%'",
@@ -78,7 +88,7 @@ function getMapPins(db, opts) {
     if (!Number.isFinite(rlat) || !Number.isFinite(rlng) || (rlat === 0 && rlng === 0)) continue;
     const distKm = Number.isFinite(lat) && Number.isFinite(lng) ? haversineKm(lat, lng, rlat, rlng) : null;
     if (distKm != null && distKm > radiusKm) continue;
-    const minutes = Math.max(0, Math.round((new Date(r.start_time.replace(" ", "T") + "Z").getTime() - now) / 60000));
+    const minutes = Math.max(0, Math.round((parseUtcMs(r.start_time) - now) / 60000));
     const flash = Number(r.flash_enabled) === 1 && minutes <= 180 && Number(r.remaining_seats) > 0;
     const effective = flash ? Number(r.flash_price_cents) || Math.round(Number(r.price_cents) * 0.8) : Number(r.price_cents);
     const key = r.studio_id || r.venue_name || r.schedule_id;

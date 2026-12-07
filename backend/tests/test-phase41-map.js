@@ -78,6 +78,10 @@ const en = new Date(now + 3 * 3600000).toISOString().slice(0, 19).replace("T", "
 db.prepare(`INSERT INTO class_schedules (id,class_id,coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,studio_id,is_flash_sale_enabled,flash_price_cents) VALUES ('prodtest-sch-41','c-test','coach',?,?,8,0,'available',1,'std-wan',1,12800)`).run(st, en);
 const r3 = map.getMapPins(db, { lat: 22.2783, lng: 114.1722, radius_km: 5 });
 ok(!r3.studios_with_classes.some((s) => s.classes.some((c) => c.schedule_id.includes("prodtest"))), "排除 prodtest／sandbox");
+db.prepare(`INSERT INTO classes (id,coach_id,title,category,duration,max_participants,price_hkd,status,booking_open,is_demo,target_audience_enum) VALUES ('demo-map','coach','示範木柱','fitness',60,8,140,'active',1,1,'office_worker')`).run();
+db.prepare(`INSERT INTO class_schedules (id,class_id,coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,studio_id,is_flash_sale_enabled,flash_price_cents) VALUES ('sch-demo-map','demo-map','coach',?,?,8,0,'available',1,'std-wan',1,12800)`).run(st, en);
+const rDemo = map.getMapPins(db, { lat: 22.2783, lng: 114.1722, radius_km: 5 });
+ok(!rDemo.studios_with_classes.some((s) => s.classes.some((c) => c.course_title === "示範木柱" || c.schedule_id === "sch-demo-map")), "示範班唔出現喺地圖");
 const t0 = process.hrtime.bigint();
 for (let i = 0; i < 20; i++) map.getMapPins(db, { lat: 22.2783, lng: 114.1722, radius_km: 5 });
 const avg = Number(process.hrtime.bigint() - t0) / 1e6 / 20;

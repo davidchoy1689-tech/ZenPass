@@ -34,7 +34,7 @@ function ensure() {
     db.prepare("INSERT INTO platform_settings (key, value, description) VALUES (?,?,?)").run(
       "launch.invite_code",
       "ZP-" + crypto.randomBytes(3).toString("hex").toUpperCase(),
-      "測試期邀請碼（註冊時可 bypass 暫停）",
+      "邀請碼（註冊時可 bypass 暫停）",
     );
   }
 }

@@ -19,8 +19,9 @@ if (socialLinks.length < 3) fails.push("social links should open in new tab with
 
 // 付款方式圖示
 has("zp-pay-row", "pay row");
-has("安全加密付款管道", "pay title");
-has("256-bit SSL 加密傳輸", "SSL note");
+has("課堂付款方式", "pay title");
+has("不設八達通或 AlipayHK 結帳", "只列出實際付款方式");
+has("zp-pay-card", "信用卡標誌預設收起");
 has("Hong Kong Leisure and Fitness Company Limited", "正確公司英文名");
 has("zp-micro-disclaimer", "微型免責聲明");
 has("zp-legal-row", "法律連結列");
