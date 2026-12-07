@@ -41,10 +41,10 @@ if (!/matchZone\(c\) && matchArea\(c\) && matchScene\(c\) && matchDate\(c\) && m
 ["cw", "wc", "east", "south", "ytm", "ssp", "kc", "wts", "kt", "kts", "tw", "tm", "yl", "north", "tp", "st", "sk", "islands"].forEach(z => has(exp, z + ": { label:", "explore zone " + z));
 
 // 4. Footer 付款 + 信任
-["Visa", "Mastercard", "轉數快 FPS", "PayMe", "八達通", "AlipayHK"].forEach(p => has(ftr, 'aria-label="' + p, "pay " + p));
+["Visa", "Mastercard", "轉數快 FPS", "PayMe"].forEach(p => has(ftr, 'aria-label="' + p, "pay " + p));
+["八達通", "AlipayHK"].forEach(p => { if (ftr.includes('aria-label="' + p)) fails.push("footer should not advertise " + p); });
 has(ftr, "香港康樂及體育有限公司 官方營運", "trust label");
 has(ftr, "zp-trust", "trust css class");
-has(ftr, "#1677FF", "AlipayHK color");
 
 if (fails.length) { console.error("❌ FAILED:\n" + fails.join("\n")); process.exit(1); }
 console.log("✅ CRO 4 項（WhatsApp/說明卡/地區/付款信任）tests passed");

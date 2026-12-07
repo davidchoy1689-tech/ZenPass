@@ -113,7 +113,19 @@
 
     $("waHelp").href = "https://wa.me/85290335538?text=" + encodeURIComponent("你好，我想查詢我嘅訪客預約");
 
+    async function confirmStripeReturn() {
+      const sid = qs.get("session_id");
+      if (qs.get("stripe") !== "success" || !sid || !TOKEN) {
+        if (qs.get("stripe") === "cancel") gToast("已取消信用卡付款，可以改用轉數快或 PayMe");
+        return;
+      }
+      $("list").innerHTML = `<div class="g-empty">正在確認信用卡付款…</div>`;
+      const r = await api.post("/guest/stripe/confirm", { token: TOKEN, session_id: sid }, { timeoutMs: 20000 });
+      gToast(r.ok ? "信用卡付款已確認" : ((r.data && r.data.error) || "未能確認付款，請稍後重新整理"));
+      try { history.replaceState({}, "", location.pathname + "?token=" + encodeURIComponent(TOKEN)); } catch (e) {}
+    }
     async function load() {
+      await confirmStripeReturn();
       if (!TOKEN) { $("list").innerHTML = `<div class="g-empty">搵唔到你嘅預約連結。<br>請喺預約成功頁撳「查看我的預約」，或 WhatsApp 我們。</div>`; return; }
       const r = await api.get("/guest/session?token=" + encodeURIComponent(TOKEN));
       if (!r.ok || !r.data || !r.data.success) {

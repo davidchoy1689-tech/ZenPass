@@ -1545,3 +1545,4 @@ router.get("/transactions", authenticateToken, (req, res) => {
 });
 
 module.exports = router;
+module.exports.completeStripePayment = completeStripePayment;
