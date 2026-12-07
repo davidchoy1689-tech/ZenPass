@@ -990,7 +990,7 @@
           .filter(function (x) { return _free(x) > 0; })
           .sort(function (a, b) { return String(a.start_time).localeCompare(String(b.start_time)); })[0];
         const nextLeft = nextS ? _free(nextS) : 0;
-        if (nextLeft > 0 && nextLeft <= 3) { dockSeats.textContent = "🔥 僅餘 " + nextLeft + " 席"; dockSeats.style.display = ""; }
+        if (nextLeft > 0 && nextLeft <= 3) { dockSeats.textContent = "只剩 " + nextLeft + " 位"; dockSeats.style.display = ""; }
         else { dockSeats.style.display = "none"; }
       }
 
@@ -1281,7 +1281,7 @@
         const seatBadge = off
           ? '<span class="l full">已額滿</span>'
           : left <= 2
-            ? '<span class="l low">🔥 僅餘 ' + left + ' 席</span>'
+            ? '<span class="l low">只剩 ' + left + ' 位</span>'
             : '<span class="l ok">🟢 尚餘 ' + left + ' 席</span>';
         return '<div class="dt-sess ' + (off ? "off " : "") + (String(SEL_SID) === String(s.id) ? "on" : "") + '" data-sid="' + esc(s.id) + '" role="button" tabindex="0">' +
           '<div class="dt-time-col"><span class="d">' + esc(timeTxt) + '</span><span class="dur">' + (mins ? mins + " 分鐘" : "") + '</span></div>' +
@@ -1319,7 +1319,7 @@
       const _hw = _hktParts(s.start_time);
       const when = _hw ? Number(_hw.month) + "/" + Number(_hw.day) + " " + _hw.hour + ":" + _hw.minute : "—";
       const btn = $("bookBtn");
-      if (btn) btn.innerHTML = "已選 " + esc(when) + "（剩 " + left + " 席）· 立即報名 ›";
+      if (btn) btn.innerHTML = "已選 " + esc(when) + "（剩 " + left + " 位）· 立即報名 ›";
       const sub = $("priceSub");
       if (sub) sub.textContent = "實收 HK$" + (CLS && CLS.price_hkd ? Number(CLS.price_hkd) : "—") + " · 可扣通行卡";
     }
@@ -1442,7 +1442,7 @@
       const d = new Date(String(s.start_time).replace(" ", "T"));
       const p = (n) => String(n).padStart(2, "0");
       const when = isNaN(d) ? "" : "（已選 " + (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + "）";
-      btn.textContent = "前往填寫報名資料" + when + (leftN > 0 ? " · 剩 " + leftN + " 席" : "");
+      btn.textContent = "前往填寫報名資料" + when + (leftN > 0 ? " · 剩 " + leftN + " 位" : "");
     }
 
     // 2026-12-07：全場滿額時，主 Dock 直接顯示「已滿・加入候補」，唔好引導去付款
