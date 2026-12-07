@@ -72,6 +72,8 @@ function listExplore(db, opts) {
       "datetime(s.start_time) > datetime('now','+2 hours')",
       "s.id NOT LIKE 'prodtest-%'",
       "COALESCE(c.class_reference,'') NOT LIKE 'VERIFIED_TEST%'",
+      "COALESCE(c.is_demo,0) = 0",
+      "c.id NOT LIKE 'demo-%'",
     ];
     const params = [];
     if (AUDIENCES.has(audience)) {
@@ -127,8 +129,7 @@ function listExplore(db, opts) {
       classes: rows.map((r) => ({
         ...r,
         can_use_pass: true,
-        // 示範班：一律顯示已滿（只收候補，唔可以真實付款）
-        remaining_seats: Number(r.is_demo) ? 0 : Number(r.remaining_seats),
+        remaining_seats: Number(r.remaining_seats),
       })),
       filters: { audience, district: district || "all", date },
     };

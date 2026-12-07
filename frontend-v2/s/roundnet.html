@@ -127,9 +127,17 @@
     var SLUG = "roundnet";
     var KEYS = ["圓網","roundnet"];
     var el = document.getElementById("classes");
+    function parseWhen(t) {
+      var raw = String(t || "").trim();
+      if (!raw) return new Date(NaN);
+      return /[zZ]$|[+-]\d\d:?\d\d$/.test(raw) ? new Date(raw) : new Date(raw.replace(" ", "T") + "Z");
+    }
     function fmt(t) {
-      try { return new Date(t).toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }); }
-      catch (e) { return "待定"; }
+      var d = parseWhen(t);
+      if (isNaN(d)) return "待定";
+      try {
+        return new Intl.DateTimeFormat("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+      } catch (e) { return "待定"; }
     }
     function render(list) {
       if (!list.length) {
@@ -147,13 +155,13 @@
         return;
       }
       el.innerHTML = list.slice(0, 3).map(function (c) {
-        var schs = (c.schedules || []).filter(function (x) { return x.start_time && new Date(x.start_time).getTime() > Date.now(); });
+        var schs = (c.schedules || []).filter(function (x) { return x.start_time && parseWhen(x.start_time).getTime() > Date.now(); });
         var sch = schs[0] || (c.schedules || [])[0] || {};
         var when = sch.start_time ? fmt(sch.start_time) : "待定";
         var cap = sch.max_participants || c.max_participants || 0;
         var left = cap ? (cap - (sch.enrolled_count || 0)) : null;
         var price = c.price_hkd ? '<span class="price">HK$' + Math.round(c.price_hkd) + '</span>' : "";
-        var leftTxt = left !== null && left >= 0 ? " · 🔥 剩 " + left + " 位" : "";
+        var leftTxt = left === null ? "" : (left <= 0 ? " · 已滿" : " · 🔥 剩 " + left + " 位");
         return '<div class="cls"><span><b>' + (c.title || NAME) + '</b>' +
           '<div class="meta">' + when + (c.venue_name ? " · " + c.venue_name : "") + leftTxt + '</div></span>' +
           '<span style="text-align:right;display:flex;gap:8px;align-items:center">' + price +

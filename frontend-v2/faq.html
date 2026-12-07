@@ -3,12 +3,12 @@
 <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
-<title>常見問題 · ZenPass v2</title>
+<title>常見問題 · ZenPass 禪流</title>
+<meta name="description" content="ZenPass 預約、取消、點數同簽到的常見問題。取消規則與服務條款一致。" />
 <link rel="stylesheet" href="assets/v2.css?v=43" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=7" />  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 <style>
-    /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 960 */
     @media (min-width: 768px) and (max-width: 1023px) {
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
       body.zp-wide .hero-top { max-width: 860px; }
@@ -17,34 +17,51 @@
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
       body.zp-wide .hero-top { max-width: 960px; }
     }
+    .faq-card p { margin: 6px 0 0; line-height: 1.65; }
 </style>
   <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
-  <div class="topbar" data-zp-topbar data-title="常見問題" data-zp-back="my.html"></div>
+  <div class="topbar" data-zp-topbar data-title="常見問題" data-zp-back="index.html"></div>
   <div class="wrap">
-    <div class="card"><div class="body">
-      <b>1 credit 等於幾錢？</b><p class="muted" style="margin:4px 0 0">1 credit = HK$10，套票買多更平。</p>
+    <p class="muted" style="font-size:13.5px;line-height:1.6">以下同《服務條款》及系統計費一致。時間一律以香港時間計算。</p>
+    <div class="spacer"></div>
+    <div class="card faq-card"><div class="body">
+      <b>點樣預約一堂？</b>
+      <p class="muted">喺探索或課程頁揀課堂同時段，填姓名同電話就可以進入付款。已登入會員可以用 Pass 點數；訪客用轉數快或 PayMe。</p>
     </div></div>
     <div class="spacer"></div>
-    <div class="card"><div class="body">
-      <b>可以取消預約嗎？</b><p class="muted" style="margin:4px 0 0">開課前 3 日（72 小時）或以上可免費取消，Credits 全數退回；開課前 1–3 日（24–72 小時）退回 50%；當日或不足 24 小時不設退款（扣 100%）。</p>
+    <div class="card faq-card"><div class="body">
+      <b>1 credit 等於幾錢？</b>
+      <p class="muted">1 credit = HK$10。扣點等於堂費除以 10：HK$100 的課堂扣 10 點，HK$140 扣 14 點。會籍每月派發的 Credits 用同一換算。</p>
     </div></div>
     <div class="spacer"></div>
-    <div class="card"><div class="body">
-      <b>點樣簽到？</b><p class="muted" style="margin:4px 0 0">到場地 100 米內，喺「我的 → 課堂簽到」撳一下。</p>
+    <div class="card faq-card"><div class="body">
+      <b>可以取消預約嗎？</b>
+      <p class="muted">開課前 72 小時或以上：免費取消，已付 Credits 或款項全數退回。開課前 24–72 小時：退回 50%。不足 24 小時：不設退款。FPS／PayMe 退款由人手轉賬；Credits 按系統即時退回。有效會籍另有權益，可免費取消至開課前 24 小時。</p>
     </div></div>
     <div class="spacer"></div>
-    <div class="card"><div class="body">
-      <b>遲到 / 缺席？</b><p class="muted" style="margin:4px 0 0">no-show 會按政策收取 penalty credits。</p>
+    <div class="card faq-card"><div class="body">
+      <b>遲到或無故缺席會點？</b>
+      <p class="muted">無故缺席（no-show）按取消政策當不足 24 小時處理，不設退款，並可能扣 penalty credits。請盡早在「我的預約」取消。</p>
     </div></div>
     <div class="spacer"></div>
-    <p class="muted center" style="font-size:12px">v2 預覽樣板</p>
+    <div class="card faq-card"><div class="body">
+      <b>點樣簽到？</b>
+      <p class="muted">請在開課前約 15 分鐘到達場地。已確認的預約可在「我的預約」出示 QR，或向教練報電話尾 4 位。需在場地約 100 米內並開啟定位。</p>
+    </div></div>
+    <div class="spacer"></div>
+    <div class="card faq-card"><div class="body">
+      <b>示範班算唔算實位？</b>
+      <p class="muted">標成「示範班」的課堂只供展示，不會出現在「即將開課 · 即時有位」。公開名額以課程頁列出的時段剩餘座位為準。</p>
+    </div></div>
+    <div class="spacer"></div>
+    <p class="muted center" style="font-size:13px"><a href="terms.html" style="color:var(--brand-700);font-weight:800">閱讀服務條款</a> · <a href="explore.html" style="color:var(--brand-700);font-weight:800">探索課程</a></p>
+    <div class="spacer"></div>
   </div>
   <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
-
   <script src="assets/roles.js?v=6"></script>
   <script src="assets/zp-back.js?v=2" defer></script>
   <script src="assets/nav.js?v=2" defer></script>

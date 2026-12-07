@@ -47,6 +47,15 @@ router.get("/", optionalAuth, cache(30), (req, res) => {
     whereConditions.push(
       `NOT (COALESCE(c.booking_open,0) = 1 AND ${LAST_END} IS NOT NULL AND ${LAST_END} < datetime('now'))`,
     );
+    // 公開目錄唔展示示範班，避免「已滿 / 剩 N 位 / 待成團」各頁唔同口徑
+    const staffRole = req.user && req.user.role;
+    const catalogueStaff = ["coach", "admin", "super_admin", "platform_manager", "platform_staff"].includes(staffRole);
+    if (!catalogueStaff) {
+      try {
+        const hasDemo = db.prepare("PRAGMA table_info(classes)").all().some((c) => c.name === "is_demo");
+        if (hasDemo) whereConditions.push("(COALESCE(c.is_demo,0) = 0 AND c.id NOT LIKE 'demo-%')");
+      } catch (e) {}
+    }
 
     if (category && category !== "全部" && category !== "all") {
       whereConditions.push("c.category = ?");

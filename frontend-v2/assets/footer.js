@@ -24,7 +24,7 @@
 
   var css =
     '.zp-footer{background:#064e3b;color:#fff;margin-top:32px;padding-bottom:calc(88px + env(safe-area-inset-bottom));border-top:3px solid #10b981}' +
-    '@media(min-width:768px){.zp-footer{padding-bottom:24px}}' +
+    '@media(min-width:768px){.zp-footer{padding-bottom:calc(88px + env(safe-area-inset-bottom))}}' +
     '.zp-footer-inner{max-width:1040px;margin:0 auto;padding:36px 20px 8px}' +
     '.zp-footer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}' +
     '@media(min-width:860px){.zp-footer-grid{grid-template-columns:1.7fr 1fr 1fr 1fr 1.25fr;gap:28px}}' +
@@ -116,7 +116,7 @@
             '<li><a class="zp-link" href="/partner.html">教練／場地加盟</a></li>' +
             '<li><a class="zp-link" href="/coach-apply.html">申請成為教練</a></li>' +
             '<li><a class="zp-link" href="/partner-apply.html">場地登記（即開通）</a></li>' +
-            '<li><a class="zp-link" href="/venue-rentals.html">場地租用</a></li>' +
+            '<li><a class="zp-link" href="/partner.html">場地合作</a></li>' +
             '<li><a class="zp-link" href="/corporate.html">企業／學校計劃</a></li>' +
           '</ul>' +
         '</div>' +

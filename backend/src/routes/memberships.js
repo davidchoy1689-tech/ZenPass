@@ -32,7 +32,7 @@ const MEMBERSHIP_PLANS = {
     description: "每月 100 Credits，適合定期運動嘅你",
     features: [
       "每月 100 Credits",
-      "高峰有 premium",
+      "高峰時段附加費豁免（只在平台開啟附加費時適用）",
       "免費取消（延至開課前 24 小時）",
     ],
     avg_price: 10,

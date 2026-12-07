@@ -904,9 +904,9 @@
       </div>
     </div>
 
-    <div class="section-title" style="margin-bottom:2px"> 98% 學員滿意推薦</div>
-    <p class="proof-sub">已累積超過 1,000+ 人次成功預約體驗</p>
-    <div class="proof-rail" id="proofRail">
+    <div class="section-title" style="margin-bottom:2px">課堂點樣開始</div>
+    <p class="proof-sub">教練名單以<a href="coaches.html" style="color:inherit;font-weight:800">星級教練</a>頁為準，唔用未核實嘅人數。</p>
+    <div class="proof-rail" id="proofRail" hidden>
       <article class="proof-card">
         <svg class="proof-quote" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.2 6C4.9 7.4 3.5 9.6 3.5 12.4c0 3 1.8 5.1 4.3 5.1 2 0 3.5-1.4 3.5-3.4 0-1.9-1.3-3.2-3.1-3.2-.4 0-.8.1-1 .2.3-1.5 1.4-2.8 2.9-3.7L7.2 6zm9.6 0c-2.3 1.4-3.7 3.6-3.7 6.4 0 3 1.8 5.1 4.3 5.1 2 0 3.5-1.4 3.5-3.4 0-1.9-1.3-3.2-3.1-3.2-.4 0-.8.1-1 .2.3-1.5 1.4-2.8 2.9-3.7L16.8 6z"/></svg>
         <span class="proof-tag">芬蘭木柱體驗班</span>
@@ -933,9 +933,9 @@
       </article>
     </div>
     <div class="trust-row">
-      <span>⭐ <b>4.9/5.0</b> 平均評分</span>
-      <span> <b>1,000+</b> 體驗人次</span>
-      <span> <b>50+</b> 認可專業教練</span>
+      <span>按堂收費，單堂起報</span>
+      <span>教練須審核後先可開班</span>
+      <span><a href="coaches.html" style="color:inherit;font-weight:800">查看現有教練</a></span>
     </div>
 
     <div class="section-title"> 如何使用 ZenPass 上課？</div>
@@ -1002,7 +1002,7 @@
       <a class="btn btn-secondary btn-block" href="partner-apply.html"> 場地加盟（登記即開通）</a>
     </div></div>
     <div class="spacer"></div>
-    <p class="muted center" style="font-size:12px">ZenPass 禪流 · v2</p>
+    <p class="muted center" style="font-size:12px">ZenPass 禪流</p>
   </div>
 
   <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
@@ -1278,7 +1278,7 @@
       }
       try {
         var r = await fetch("/api/public/explore/classes?limit=300").then(function(x){return x.json();});
-        var raw = (r && r.classes) || [];
+        var raw = ((r && r.classes) || []).filter(function (c) { return Number(c.is_demo) !== 1; });
         // 每個課程只出一個卡（取最近一班）
         var seen = {}, arr = [];
         raw.forEach(function (c) {
@@ -1334,7 +1334,7 @@
       try {
         var r = await api.get("/classes/featured?limit=4");
         var arr = (r.data && r.data.classes) || [];
-        arr = arr.filter(function (c) { return c && c.schedule_id && c.start_time; });
+        arr = arr.filter(function (c) { return c && c.schedule_id && c.start_time && Number(c.is_demo) !== 1; });
         if (!arr.length) return; // 冇首發班 → 整區唔顯示
         rail.innerHTML = arr.map(function (c) {
           var left = (c.seats_left === null || c.seats_left === undefined) ? null : Number(c.seats_left);
@@ -1381,7 +1381,7 @@
       try {
         var r = await api.get("/classes?limit=6&sort=popular");
         var arr = (r.data && (r.data.classes || r.data.items)) || [];
-        arr = arr.filter(function (c) { return Number(c.booking_open) === 1; });
+        arr = arr.filter(function (c) { return Number(c.booking_open) === 1 && Number(c.is_demo) !== 1; });
         if (!arr.length) {
           // 完全冇真實課程 → 隱藏整個熱門區（唔顯示假卡）
           // 只隱藏熱門區，唔可以連 .wrap／body 一齊隱藏（曾令全頁變白）

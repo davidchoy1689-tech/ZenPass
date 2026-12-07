@@ -572,7 +572,7 @@
           return;
         }
         const r = await fetch(`/api/public/explore/classes?audience=${encodeURIComponent(f.audience)}&district=${encodeURIComponent(f.district)}&date=${encodeURIComponent(f.date)}&limit=8`).then((x) => x.json());
-        const rows = (r && r.classes) || [];
+        const rows = ((r && r.classes) || []).filter((c) => Number(c.is_demo) !== 1);
         document.getElementById("liveCount").textContent = rows.length ? rows.length + " 班有位" : "";
         if (!rows.length) {
           box.innerHTML = '<div class="live-empty">呢個組合暫時未有即時有位班次，試下切換地區或受眾。</div>';
@@ -935,7 +935,7 @@
 
     let ALL = [];
     function view() {
-      let arr = ALL.filter((c) => matchZone(c) && matchArea(c) && matchScene(c) && matchDate(c) && matchCat(c) && matchAudience(c) && matchQ(c));
+      let arr = ALL.filter((c) => Number(c.is_demo) !== 1 && matchZone(c) && matchArea(c) && matchScene(c) && matchDate(c) && matchCat(c) && matchAudience(c) && matchQ(c));
       if (STATE.sort === "price_asc") arr = arr.slice().sort((a, b) => (Number(a.price_hkd) || 0) - (Number(b.price_hkd) || 0));
       else if (STATE.sort === "rating") arr = arr.slice().sort((a, b) => (Number(b.avg_rating) || 0) - (Number(a.avg_rating) || 0));
       return arr;
