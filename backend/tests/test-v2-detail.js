@@ -91,7 +91,7 @@ has('id="dateStrip"', "date strip");
 has('id="sheetConfirm"', "confirm button");
 has("前往填寫報名資料", "checkout label（含已選日期時間）");
 has("已額滿", "full slot label");
-has("🔥 僅餘", "low seat label");
+has("只剩", "low seat label");
 has("_sessDay", "session-date grouping");
 has("dt-time-col", "session time column");
 has("dt-progress", "seat progress bar");

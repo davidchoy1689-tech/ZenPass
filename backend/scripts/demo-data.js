@@ -258,8 +258,24 @@ function purge() {
   } catch (e) {}
   if (bk || ce) {
     console.error(`⚠️ 示範課程有 ${bk} 個預約／${ce} 筆收入紀錄，為保留審計鏈唔會刪除。`);
-    console.error("   改為全部設為 inactive（隱藏）＋移除未來時段。");
-    db.prepare(`UPDATE classes SET status='inactive', booking_open=0, updated_at=datetime('now') WHERE id IN (${q})`).run(...ids);
+    console.error("   改為全部設為 inactive（隱藏）＋取消未來時段（保留紀錄，唔 DELETE）。");
+    const softHide = db.transaction(() => {
+      db.prepare(`UPDATE classes SET status='inactive', booking_open=0, updated_at=datetime('now') WHERE id IN (${q})`).run(...ids);
+      // 2026-12-07：/api/classes/upcoming 只睇 schedule.status，唔睇 class.status；
+      // 軟下架時必須一併取消未來時段，否則 demo 班仍會出現在 QR 簽到／時間表。
+      const changed = db
+        .prepare(
+          `UPDATE class_schedules
+              SET status='cancelled', booking_open=0
+            WHERE class_id IN (${q})
+              AND datetime(start_time) > datetime('now')
+              AND COALESCE(status,'') NOT IN ('cancelled','completed')`,
+        )
+        .run(...ids).changes;
+      console.log(`🔒 ${changed} 個未來示範時段已設為 cancelled（保留紀錄）。`);
+    });
+    softHide();
+    status();
     return;
   }
   const schedIds = db

@@ -150,6 +150,24 @@ const out4 = run("purge");
 ok(/唔會刪除/.test(out4), "偵測到預約 → 拒絕刪除");
 const still = DB.prepare("SELECT status, booking_open, is_demo FROM classes WHERE id=?").get(demoId);
 ok(!!still && still.status === "inactive" && still.booking_open === 0 && still.is_demo === 1, "該班設 inactive 並保留 is_demo");
+const demoFutureLive = DB
+  .prepare(
+    `SELECT COUNT(*) c FROM class_schedules cs JOIN classes c ON c.id=cs.class_id
+      WHERE c.is_demo=1 AND datetime(cs.start_time) > datetime('now')
+        AND COALESCE(cs.status,'') NOT IN ('cancelled','completed')`,
+  )
+  .get().c;
+ok(demoFutureLive === 0, "軟下架時未來示範時段全部 cancelled（upcoming 唔會再見 demo）");
+const demoCancelled = DB
+  .prepare(
+    `SELECT COUNT(*) c FROM class_schedules cs JOIN classes c ON c.id=cs.class_id
+      WHERE c.is_demo=1 AND cs.status='cancelled'`,
+  )
+  .get().c;
+ok(demoCancelled > 0, "示範時段以 cancelled 保留紀錄（唔 DELETE）");
+ok(DB.prepare("SELECT COUNT(*) c FROM bookings WHERE id='bk1'").get().c === 1, "booking 仍然保留");
+const realCls = DB.prepare("SELECT status FROM classes WHERE id='real-1'").get();
+ok(!!realCls && realCls.status === "active", "真實課程冇受影響（仍 active）");
 
 DB.prepare("DELETE FROM bookings WHERE id='bk1'").run(); // 測試清理（temp DB）
 

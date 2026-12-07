@@ -62,10 +62,10 @@ console.log("\n🧪 5. 報名頁席位緊張度");
 {
   // 2026-11-27 改版：每個時段只講一句「剩 N/總」，≤5 位才出幼條（原本三重名額橫幅已移除）
   ok("一個時段一行名額文案（剩 N/總）", /剩 \$\{seatsLeft\(s\)\}\/\$\{Number\(s\.max_participants \|\| 0\)\} 位/.test(book));
-  ok("≤5 位才顯示幼條 .seat-thin", /left > 5/.test(book) && /class="seat-thin"/.test(book));
-  ok("滿額顯示候補入口", /已滿 · <a href="detail\.html\?id=/.test(book) && /候補名單/.test(book));
+  ok("≤3 位才顯示幼條 .seat-thin", /left > 3/.test(book) && /class="seat-thin"/.test(book));
+  ok("滿額顯示候補入口", /已滿・<a href="detail\.html\?id=/.test(book) && /加入候補/.test(book));
   ok("滿額班次 checkbox disabled", /\$\{full\?"disabled":""\}/.test(book));
-  ok("≤5 位轉橙（seat-meta low）", /seatsLeft\(s\) <= 5 \? " low"/.test(book));
+  ok("≤3 位轉紅（seat-meta low）", /seatsLeft\(s\) <= 3 \? " low"/.test(book));
   ok("已滿標記 full（灰色）", /full \? " full"/.test(book));
   ok("全選唔會揀滿額班", /filter\(s => seatsLeft\(s\) > 0\)/.test(book));
   ok("時段容器用 container query（窄位自動堆疊）", /container-name:slotlist/.test(book) && /@container slotlist \(min-width:560px\)/.test(book));
@@ -171,7 +171,7 @@ console.log("\n🧪 13. 課程詳情頁（骨架屏／安心標籤／貨幣文�
   ok("付款文案改用 FPS／通行卡", /支援 FPS 轉數快 \/ PayMe，或以「樂齡 4 堂通行卡」扣堂/.test(detail));
   ok("價格副標唔再用 credits", !/約 " \+ Math\.round\(price \/ 10\) \+ " credits/.test(detail));
   ok("樂齡班先顯示可扣通行卡", /可扣通行卡/.test(detail));
-  ok("時段 🔥 僅餘 N 席", /🔥 僅餘 ['"] \+ left \+ ['"] 席/.test(detail));
+  ok("時段只剩 N 位", /只剩 ['"] \+ left \+ ['"] 位/.test(detail));
   ok("時段 已滿額", /已額滿/.test(detail));
   ok("404 友善文案 + 返回探索", /搵唔到呢個課程/.test(detail) && /返回探索/.test(detail));
 }
@@ -184,11 +184,11 @@ console.log("\n🧪 14. 詳情頁 CRO（首屏價值主張 + Dock + 直通車）
   ok("4 格規格卡 2x2", /\.dt-params\{display:grid;grid-template-columns:1fr 1fr/.test(detail));
   ok("收費格顯示通行卡價", /通行卡 \$120/.test(detail));
   ok("高轉化 Dock", /sticky-booking-dock/.test(detail) && /btn-dock-book/.test(detail));
-  ok("Dock 真實席位徽章", /dockSeats\.textContent = "🔥 僅餘 "/.test(detail));
+  ok("Dock 真實席位徽章", /dockSeats\.textContent = "只剩 "/.test(detail));
   ok("safe-area inset", /env\(safe-area-inset-bottom\)/.test(detail));
   ok("Dock 主掣文案", /立即揀時段預約/.test(detail));
   ok("時段自動預選最近有位", /if \(!SEL_SID\) \{[\s\S]{0,240}filter\(function \(s\) \{ return _free\(s\) > 0; \}\)/.test(detail));
-  ok("確認掣顯示已選時段＋剩餘席位", /前往填寫報名資料/.test(detail) && /已選 " \+ \(d\.getMonth/.test(detail) && /剩 " \+ leftN \+ " 席/.test(detail));
+  ok("確認掣顯示已選時段＋剩餘席位", /前往填寫報名資料/.test(detail) && /已選 " \+ \(d\.getMonth/.test(detail) && /剩 " \+ leftN \+ " 位/.test(detail));
   ok("內容底部留白避開 Dock", /\.dt-body \{ padding: 14px var\(--dt-pad\) 96px; \}/.test(detail));
 }
 
