@@ -195,6 +195,7 @@
       <div class="body">
         <div class="qr">${src ? `<img src="${esc(src)}" alt="入場 QR" />` : ""}</div>
         <div class="hint">到場向導師出示此 QR Code 即完成簽到</div>
+        <div class="hint" style="color:#b45309">此碼可截圖，建議使用一次性碼</div>
         <div class="ref">${esc(c.booking_reference || "")}</div>
         <div class="acts">
           <button class="btn btn-primary" id="icsBtn">📅 加入日曆（Apple / Google / Outlook）</button>

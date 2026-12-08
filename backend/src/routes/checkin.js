@@ -184,9 +184,9 @@ router.get("/checkin/token-info", (req, res) => {
       .get(row.booking_id);
     if (!b) return res.status(404).json({ success: false, error: "預約不存在" });
     const phone = String(b.phone || "").replace(/\D/g, "").replace(/^852/, "");
-    res.set("Cache-Control", "no-store");
-    res.json({
-      success: true,
+    const judged = checkinAccessToken.describe(db, raw);
+    const win = checkinAccessToken.windowForStart(b.start_time);
+    const payload = {
       booking_reference: b.booking_reference || "",
       student_name: b.student_name || "學員",
       last4: phone.length >= 4 ? phone.slice(-4) : "",
@@ -197,7 +197,29 @@ router.get("/checkin/token-info", (req, res) => {
       end_time: b.end_time || "",
       expires_at: row.expires_at,
       booking_status: b.status,
-    });
+      not_before: (judged && judged.not_before) || (win && win.not_before) || null,
+      window_end: (judged && judged.window_end) || (win && win.window_end) || null,
+      available_from: (judged && judged.not_before) || (win && win.not_before) || null,
+    };
+    res.set("Cache-Control", "no-store");
+    if (judged && judged.code === "TOKEN_NOT_YET_VALID") {
+      return res.json({
+        success: true,
+        code: "TOKEN_NOT_YET_VALID",
+        not_yet_valid: true,
+        error: "未到可入場時間，請於開課前 2 小時內再開啟",
+        ...payload,
+      });
+    }
+    if (judged && !judged.ok && judged.code === "TOKEN_EXPIRED") {
+      return res.status(400).json({
+        success: false,
+        code: "TOKEN_EXPIRED",
+        error: "憑證已過期，請在課堂前重新開啟",
+        ...payload,
+      });
+    }
+    res.json({ success: true, code: "OK", not_yet_valid: false, ...payload });
   } catch (e) {
     console.error("[CHECKIN] token-info:", e.message);
     res.status(500).json({ success: false, error: "讀取憑證失敗" });
@@ -228,16 +250,40 @@ router.post("/bookings/:id/access-token", authenticateToken, (req, res) => {
     if (String(b.status) !== "confirmed") {
       return res.status(409).json({ success: false, code: "BOOKING_NOT_CONFIRMED", error: "此預約未生效，無法發出憑證" });
     }
-    const startRaw = String(b.start_time || "");
-    const start = startRaw
-      ? new Date(/Z|[+-]\d\d:?\d\d$/.test(startRaw) ? startRaw : startRaw.replace(" ", "T") + "Z")
-      : null;
-    const hardEnd = start && !Number.isNaN(start.getTime()) ? start.getTime() + 2 * 3600000 : Date.now() + 2 * 3600000;
-    if (hardEnd < Date.now()) return res.status(400).json({ success: false, code: "CLASS_ENDED", error: "課堂已結束" });
-    const ttlHours = Math.max(0.25, (hardEnd - Date.now()) / 3600000);
-
-    const t = checkinAccessToken.issue(db, b.id, { ttlHours: Math.min(ttlHours, 168) });
-    res.json({ success: true, token: t.token, url: t.url, expires_at: t.expires_at, booking_id: b.id });
+    const win = checkinAccessToken.windowForStart(b.start_time);
+    if (win && win.state === "not_open") {
+      return res.status(400).json({
+        success: false,
+        code: "CHECKIN_WINDOW_NOT_OPEN",
+        error: "一次性入場碼將於開課前 2 小時開放",
+        available_from: win.not_before,
+        not_before: win.not_before,
+        window_end: win.window_end,
+      });
+    }
+    if (win && win.state === "ended") {
+      return res.status(400).json({
+        success: false,
+        code: "CLASS_ENDED",
+        error: "課堂已結束",
+        not_before: win.not_before,
+        window_end: win.window_end,
+      });
+    }
+    // 沒有開課時間：維持最多 2 小時，不再用 168 小時上限
+    const expiresAt = win
+      ? checkinAccessToken.expiryWithinWindow(win)
+      : new Date(Date.now() + checkinAccessToken.WINDOW_MS).toISOString();
+    const t = checkinAccessToken.issue(db, b.id, { expiresAt });
+    res.json({
+      success: true,
+      token: t.token,
+      url: t.url,
+      expires_at: t.expires_at,
+      booking_id: b.id,
+      not_before: win ? win.not_before : new Date().toISOString(),
+      window_end: win ? win.window_end : expiresAt,
+    });
   } catch (e) {
     console.error("[CHECKIN] access-token:", e.message);
     res.status(500).json({ success: false, error: "憑證簽發失敗" });
@@ -262,11 +308,19 @@ router.post("/coach/verify-checkin", authenticateToken, (req, res) => {
         const map = {
           TOKEN_ALREADY_USED: [403, "此憑證已使用，請重新開啟你的預約"],
           TOKEN_EXPIRED: [400, "憑證已過期，請在課堂前重新開啟"],
+          TOKEN_NOT_YET_VALID: [400, "未到可入場時間，請於開課前 2 小時內再開啟"],
           TOKEN_INVALID: [400, "憑證無效"],
           TOKEN_REQUIRED: [400, "缺少憑證"],
         };
         const [code, msg] = map[r.code] || [400, "憑證無效"];
-        return res.status(code).json({ success: false, code: r.code, error: msg });
+        return res.status(code).json({
+          success: false,
+          code: r.code,
+          error: msg,
+          not_before: r.not_before || null,
+          window_end: r.window_end || null,
+          available_from: r.code === "TOKEN_NOT_YET_VALID" ? r.not_before || null : undefined,
+        });
       }
       bookingId = r.booking_id;
       tokenRowId = r.id;
@@ -306,7 +360,7 @@ router.post("/coach/verify-checkin", authenticateToken, (req, res) => {
     }
     const flagged = dist != null && dist > 300;
     const fraudStatus = flagged ? "flagged_distance" : "clean";
-    const method = b0.method || "dynamic_qr";
+    const method = b0.method || (tokenMode === "one_time" ? "one_time" : "dynamic_qr");
     db.prepare(
       `UPDATE bookings SET status='attended', attendance_status='present', checkin_method=?, checkin_lat=?, checkin_lng=?,
               checkin_device_hash=?, fraud_audit_status=? WHERE id=?`,
@@ -354,6 +408,8 @@ router.post("/coach/verify-checkin", authenticateToken, (req, res) => {
       fraud_audit_status: fraudStatus,
       distance_meters: dist,
       settled,
+      token_mode: tokenMode,
+      checkin_method: method,
       message: flagged ? "已記錄出席，但距離異常，收益暫緩結算" : "核銷成功",
     });
   } catch (e) {

@@ -222,6 +222,20 @@
   let ROSTER = null;
   let queue = [];
   try { queue = JSON.parse(localStorage.getItem(QKEY) || "[]"); } catch (e) { queue = []; }
+  function isOneTimePayload(qr) {
+    return String(qr || "").trim().charAt(0) === "{";
+  }
+  // 一次性 token 最長 2 小時；逾時就從本機佇列刪除，避免 raw token 長期留喺 localStorage
+  function purgeStaleTokens() {
+    const maxAge = 2 * 3600 * 1000;
+    const now = Date.now();
+    const next = queue.filter((it) => !isOneTimePayload(it.qr) || now - Number(it.ts || 0) < maxAge);
+    if (next.length !== queue.length) {
+      queue = next;
+      try { localStorage.setItem(QKEY, JSON.stringify(queue)); } catch (e) {}
+    }
+  }
+  purgeStaleTokens();
 
   const fmtTime = (v) => {
     const str = String(v || "");
@@ -464,6 +478,7 @@
   }
 
   async function flush() {
+    purgeStaleTokens();
     if (!queue.length || isOffline()) return;
     const items = queue.slice();
     for (const it of items) {

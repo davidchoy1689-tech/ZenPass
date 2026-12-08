@@ -42,6 +42,10 @@
     .tk-people{font-size:13px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:0 20px 10px;line-height:1.7;text-align:left}
     .tk-actions{display:flex;gap:8px;padding:0 20px 20px}
     .tk-actions .btn{flex:1;min-height:46px;font-size:13.5px}
+    .tk-notice{font-size:13px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin:8px 0;line-height:1.5;font-weight:700}
+    .tk-ot{font-size:13px;color:#0f766e;font-weight:800;margin:6px 0 8px;line-height:1.5}
+    .tk-wait{font-size:13px;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;margin:0 0 8px;line-height:1.5;font-weight:700}
+    .tk-static-toggle{margin:8px auto 0;min-height:44px;font-size:13px}
 
     /* 安心時間軸 */
     .tl{display:flex;gap:0;margin:12px 0 2px;padding:0}
@@ -703,6 +707,11 @@
       if (!d) return String(t || "");
       return d.toLocaleString("zh-HK", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
     }
+    function fmtHkt(t) {
+      const d = hkDate(t);
+      if (!d) return "";
+      return d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+    }
 
     // 🔄 通行證自助改期（原子轉移，唔扣堂）
     window.openReschedule = async (id) => {
@@ -760,13 +769,40 @@
       };
     };
 
-    /* 🎫 電子入場憑證：機票風票券 + QR + 4 位核銷碼
-       穩定優先：一次上網打開就快取，之後離線都出得返 QR（QR 由本機重新繪製）*/
+    /* 🎫 電子入場憑證：窗內預設一次性 QR；離線只存靜態 qr_secure／核銷碼，唔存一次性 token */
     const TICKET_CACHE = "zp_ticket_v1_";
+    const FALLBACK_NOTICE = "此碼可截圖，建議使用一次性碼";
+    function staticTicket(raw) {
+      if (!raw) return null;
+      return {
+        qr_secure: raw.qr_secure || "",
+        checkin_code: raw.checkin_code || "",
+        booking_reference: raw.booking_reference || "",
+        booking_id: raw.booking_id || "",
+        schedule_id: raw.schedule_id || "",
+        status: raw.status || "",
+        fallback_notice: raw.fallback_notice || FALLBACK_NOTICE,
+      };
+    }
+    function drawTicketQr(el, text) {
+      if (!el || !text || !window.QRCode) return false;
+      try {
+        el.innerHTML = "";
+        new QRCode(el, { text: text, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+        return true;
+      } catch (e) { return false; }
+    }
+    function fmtLeft(iso) {
+      const ms = new Date(iso).getTime() - Date.now();
+      if (!Number.isFinite(ms) || ms <= 0) return "已過期";
+      const mins = Math.floor(ms / 60000);
+      if (mins >= 60) return Math.floor(mins / 60) + " 小時 " + (mins % 60) + " 分";
+      return Math.max(1, mins) + " 分鐘";
+    }
     window.openPass = async (id) => {
       const b = all.find((x) => x.id === id) || {};
       const cacheKey = TICKET_CACHE + id;
-      const readCache = () => { try { return JSON.parse(localStorage.getItem(cacheKey) || "null"); } catch (e) { return null; } };
+      const readCache = () => { try { return staticTicket(JSON.parse(localStorage.getItem(cacheKey) || "null")); } catch (e) { return null; } };
 
       let d = null;
       let offline = false;
@@ -774,7 +810,7 @@
         const r = await api.get("/bookings/" + encodeURIComponent(id) + "/qr");
         if (r && r.ok && r.data) {
           d = r.data;
-          try { localStorage.setItem(cacheKey, JSON.stringify(Object.assign({ _ts: Date.now() }, d))); } catch (e) {}
+          try { localStorage.setItem(cacheKey, JSON.stringify(Object.assign({ _ts: Date.now() }, staticTicket(d)))); } catch (e) {}
         }
       } catch (e) {}
       if (!d) { d = readCache(); offline = !!d; }
@@ -813,9 +849,13 @@
           <div class="tk-div"><i></i></div>
           ${people}
           <div class="tk-foot">
-            ${d.qr_secure ? `<div id="tkQr" style="width:220px;height:220px;margin:0 auto"></div>` : `<img src="/api/qr?raw=1&size=420&text=${encodeURIComponent(d.qr_secure || d.qr_text || "")}" alt="簽到 QR Code" style="width:220px;height:220px">`}
+            <div id="tkPrimary"></div>
+            <div id="tkStatic" hidden>
+              <div id="tkQrStatic" style="width:220px;height:220px;margin:0 auto"></div>
+              <div class="tk-notice">${esc(d.fallback_notice || FALLBACK_NOTICE)}</div>
+            </div>
             <div class="tk-code">${esc(d.checkin_code || "----")}</div>
-            <div class="tk-tip">現場向教練出示此憑證，掃描即完成簽到。${offline ? "<br><b>📴 離線憑證</b>：已存於此手機，冇網絡都出得返。" : "<br>可長按 QR 圖片儲存到相簿，離線出示。"}掃描唔到時，讀出 4 位驗證碼即可。</div>
+            <div class="tk-tip" id="tkTip">現場向教練出示此憑證，掃描即完成簽到。掃描唔到時，讀出 4 位驗證碼即可。</div>
           </div>
           <div class="tk-actions">
             <button class="btn btn-secondary" id="tkIcs" type="button">📅 加到行事曆</button>
@@ -823,16 +863,65 @@
           </div>
         </div>`;
       document.body.appendChild(ov);
-      if (d.qr_secure && window.QRCode) {
-        try {
-          new QRCode(ov.querySelector("#tkQr"), { text: d.qr_secure, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-        } catch (e) {}
+      const notice = d.fallback_notice || FALLBACK_NOTICE;
+      const ot = (!offline && d.one_time) || {};
+      const primary = ov.querySelector("#tkPrimary");
+      const staticBox = ov.querySelector("#tkStatic");
+      const tip = ov.querySelector("#tkTip");
+      let leftTimer = null;
+      const showStatic = (withToggle) => {
+        staticBox.hidden = false;
+        const drew = drawTicketQr(ov.querySelector("#tkQrStatic"), d.qr_secure);
+        if (!drew && d.qr_secure) {
+          ov.querySelector("#tkQrStatic").innerHTML = `<img alt="簽到 QR Code" src="/api/qr?raw=1&size=420&text=${encodeURIComponent(d.qr_secure)}" style="width:220px;height:220px">`;
+        }
+        if (withToggle) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-secondary tk-static-toggle";
+          btn.textContent = "顯示備用靜態碼";
+          btn.setAttribute("aria-expanded", "false");
+          staticBox.hidden = true;
+          primary.appendChild(btn);
+          btn.onclick = () => {
+            const open = staticBox.hidden;
+            staticBox.hidden = !open;
+            btn.textContent = open ? "隱藏備用靜態碼" : "顯示備用靜態碼";
+            btn.setAttribute("aria-expanded", open ? "true" : "false");
+          };
+        }
+      };
+      const onePayload = ot.available && ot.qr_payload ? ot.qr_payload : "";
+      const drewOne = !offline && onePayload && drawTicketQr(primary, onePayload);
+      if (drewOne) {
+        const meta = document.createElement("div");
+        meta.className = "tk-ot";
+        meta.id = "tkLeft";
+        const tick = () => { meta.textContent = "一次性入場碼 · 尚餘 " + fmtLeft(ot.expires_at); };
+        tick();
+        leftTimer = setInterval(tick, 20000);
+        primary.appendChild(meta);
+        showStatic(true);
+        tip.innerHTML = "請出示一次性入場碼。掃描唔到時，讀出 4 位驗證碼，或展開備用靜態碼。";
+      } else if (!offline && ot.reason === "CHECKIN_WINDOW_NOT_OPEN") {
+        const when = ot.not_before ? (fmtHkt(ot.not_before) || "開課前 2 小時") : "開課前 2 小時";
+        primary.innerHTML = `<div class="tk-wait">一次性入場碼將於 ${esc(when)} 開放（開課前 2 小時）</div>`;
+        showStatic(false);
+        tip.innerHTML = "未到開放時間，暫時出示備用靜態碼。" + (offline ? "" : "");
+      } else {
+        if (offline) primary.innerHTML = `<div class="tk-notice">📴 離線憑證：已存於此手機。${esc(notice)}</div>`;
+        showStatic(false);
+        if (offline) tip.innerHTML = "📴 離線只顯示靜態碼。恢復網絡後可取得一次性入場碼。掃描唔到時，讀出 4 位驗證碼即可。";
       }
       requestAnimationFrame(() => ov.classList.add("active"));
-      const close = () => { ov.classList.remove("active"); setTimeout(() => ov.remove(), 220); };
+      const close = () => {
+        if (leftTimer) clearInterval(leftTimer);
+        ov.classList.remove("active");
+        setTimeout(() => ov.remove(), 220);
+      };
       ov.onclick = (e) => { if (e.target === ov) close(); };
       ov.querySelector("#tkClose").onclick = close;
-      ov.querySelector("#tkIcs").onclick = () => downloadIcs(b, d);
+      ov.querySelector("#tkIcs").onclick = () => downloadIcs(b, staticTicket(d));
     };
 
     function currentName() {
@@ -1144,7 +1233,13 @@
             headers: { "content-type": "application/json" },
             credentials: "include",
           }).then((x) => x.json());
-          if (!r || !r.success) throw new Error((r && r.error) || "產生失敗");
+          if (!r || !r.success) {
+            if (r && r.code === "CHECKIN_WINDOW_NOT_OPEN") {
+              const when = r.available_from ? (fmtHkt(r.available_from) || "開課前 2 小時") : "開課前 2 小時";
+              throw new Error("一次性入場碼將於 " + when + " 開放");
+            }
+            throw new Error((r && r.error) || "產生失敗");
+          }
           location.href = r.url;
         } catch (err) {
           miniToast("⚠️ " + err.message);
