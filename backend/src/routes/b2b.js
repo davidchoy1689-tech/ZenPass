@@ -10,7 +10,7 @@
  * POST /api/b2b/employees/:id/enable      重新啟用員工
  * GET  /api/b2b/dashboard                 企業 HR 看板
  * GET  /api/b2b/invoice?month=YYYY-MM     統一發票（HTML / PDF / CSV）
- * POST /api/admin/corporate/clients       建立企業客戶（admin）
+ * POST /api/admin/corporate/clients       建立企業客戶（平台管理員／super_admin）
  * GET  /api/admin/corporate/clients       企業列表（admin）
  * POST /api/admin/corporate/clients/:id/topup  企業預付款充值（admin）
  * POST /api/admin/corporate/clients/:id/employees/:employeeId/role  設定 B2B 角色（平台管理員）
@@ -645,10 +645,12 @@ router.get("/admin/corporate/clients", authenticateToken, requirePermission("fin
   res.json({ success: true, clients: rows.map((c) => ({ ...c, allowed_email_domains: b2b.parseDomains(c) })) });
 });
 
-router.post("/admin/corporate/clients", authenticateToken, requirePermission("finance.pricing.write"), (req, res) => {
+router.post("/admin/corporate/clients", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     b2b.ensureSchema(db);
+    // 同設定員工角色一樣：只信資料庫 users.role，限平台管理員／super_admin。
+    if (!isAdminUser(db, req.user.id)) return fail(res, 403, "ADMIN_REQUIRED", "只限平台管理員");
     const b = req.body || {};
     const name = String(b.company_name || "").trim();
     const domains = Array.isArray(b.allowed_email_domains) ? b.allowed_email_domains : String(b.allowed_email_domains || "").split(",");

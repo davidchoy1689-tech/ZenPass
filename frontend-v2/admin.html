@@ -2362,7 +2362,7 @@
 
     const B2B_ROLE_LABEL = { member: "員工", hr: "HR", admin: "管理員", owner: "擁有者" };
     const B2B_ROLE_OPTIONS = ["member", "hr", "admin", "owner"];
-    const b2bUi = { clientQ: "", clientId: "", q: "", status: "all", page: 1, msg: "", msgKind: "" };
+    const b2bUi = { clientQ: "", clientId: "", q: "", status: "all", page: 1, msg: "", msgKind: "", createMsg: "", createKind: "" };
 
     function b2bClientStatus(s) {
       return ({ active: "生效", suspended: "已暫停", pending: "待處理" }[s] || st(s) || s || "—");
@@ -2379,6 +2379,64 @@
       if (!el) return;
       el.textContent = b2bUi.msg;
       el.style.color = kind === "err" ? "#b91c1c" : kind === "ok" ? "#047857" : "";
+    }
+
+    function b2bDomainList(raw) {
+      return [...new Set(String(raw || "").split(/[\s,，、;；]+/).map((d) => d.trim().toLowerCase().replace(/^@/, "")).filter(Boolean))];
+    }
+    function formatB2bCreateError(data) {
+      const d = data || {};
+      const msg = d.error || "建立企業失敗";
+      const code = d.code ? String(d.code) : "";
+      return code ? msg + "（" + code + "）" : msg;
+    }
+    function showB2bCreateMsg(text, kind) {
+      b2bUi.createMsg = text || "";
+      b2bUi.createKind = kind || "";
+      const el = document.getElementById("b2bCreateMsg");
+      if (!el) return;
+      el.textContent = b2bUi.createMsg;
+      el.style.color = kind === "err" ? "#b91c1c" : kind === "ok" ? "#047857" : "";
+    }
+
+    async function submitB2bClient(ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (!isB2bRoleAdmin()) return;
+      const btn = $("b2bCreateBtn");
+      const name = (($("b2bCoName") && $("b2bCoName").value) || "").trim();
+      const domains = b2bDomainList($("b2bDomains") && $("b2bDomains").value);
+      const body = {
+        company_name: name,
+        allowed_email_domains: domains,
+        business_reg_no: (($("b2bBr") && $("b2bBr").value) || "").trim(),
+        billing_contact_name: (($("b2bBillName") && $("b2bBillName").value) || "").trim(),
+        billing_email: (($("b2bBillEmail") && $("b2bBillEmail").value) || "").trim(),
+      };
+      if (btn) { btn.disabled = true; btn.textContent = "建立中…"; }
+      let r;
+      try {
+        r = await api.post("/admin/corporate/clients", body);
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = "建立企業"; }
+        showB2bCreateMsg("建立企業失敗", "err");
+        return;
+      }
+      const d = r.data || {};
+      if (!r.ok || d.success === false) {
+        if (btn) { btn.disabled = false; btn.textContent = "建立企業"; }
+        showB2bCreateMsg(formatB2bCreateError(d), "err");
+        return;
+      }
+      b2bUi.clientId = String(d.id || "");
+      b2bUi.clientQ = "";
+      b2bUi.q = "";
+      b2bUi.status = "all";
+      b2bUi.page = 1;
+      b2bUi.msg = "";
+      b2bUi.msgKind = "";
+      b2bUi.createMsg = "已建立「" + (d.company_name || name) + "」。可以喺下面揀呢間公司，再指派 HR。";
+      b2bUi.createKind = "ok";
+      await b2bRolesTab();
     }
 
     async function b2bRolesTab() {
@@ -2402,11 +2460,37 @@
       panel().innerHTML = `
         <div class="card" style="margin-bottom:12px"><div class="body">
           <div style="font-size:15px;font-weight:800;margin-bottom:4px">企業角色（B2B）</div>
-          <div class="kv" style="margin-bottom:10px">指派企業員工角色（員工／HR／管理員／擁有者）。只限平台管理員，每次變更都會寫入審計紀錄。企業 HR 看板不能改角色。</div>
+          <div class="kv" style="margin-bottom:12px">建立 B2B 企業客戶，再指派員工角色（員工／HR／管理員／擁有者）。只限平台管理員。建立企業同每次改角色都會寫入審計紀錄。企業 HR 看板不能改角色。</div>
+          <form id="b2bCreateForm" novalidate style="display:grid;gap:8px">
+            <div style="font-size:14px;font-weight:800">建立 B2B 企業</div>
+            <div class="kv">合約級別、折扣同每月堂數用系統預設。預付款池由 0 開始，呢度唔可以充值。</div>
+            <label for="b2bCoName" style="display:grid;gap:4px;font-size:13px;font-weight:700">公司名稱
+              <input class="ef" id="b2bCoName" name="company_name" autocomplete="organization" placeholder="例如：禪流健康有限公司" style="font-weight:500" />
+            </label>
+            <label for="b2bDomains" style="display:grid;gap:4px;font-size:13px;font-weight:700">工作電郵域名
+              <input class="ef" id="b2bDomains" name="allowed_email_domains" placeholder="一個或多個，用逗號或空格分隔，例如 acme.hk, zenpass.hk" style="font-weight:500" />
+            </label>
+            <label for="b2bBr" style="display:grid;gap:4px;font-size:13px;font-weight:700">商業登記號碼
+              <input class="ef" id="b2bBr" name="business_reg_no" placeholder="可留空" style="font-weight:500" />
+            </label>
+            <label for="b2bBillName" style="display:grid;gap:4px;font-size:13px;font-weight:700">帳單聯絡人
+              <input class="ef" id="b2bBillName" name="billing_contact_name" autocomplete="name" placeholder="可留空" style="font-weight:500" />
+            </label>
+            <label for="b2bBillEmail" style="display:grid;gap:4px;font-size:13px;font-weight:700">帳單電郵
+              <input class="ef" id="b2bBillEmail" name="billing_email" type="email" inputmode="email" autocomplete="email" placeholder="可留空" style="font-weight:500" />
+            </label>
+            <button class="btn btn-primary btn-block" id="b2bCreateBtn" type="submit">建立企業</button>
+            <div id="b2bCreateMsg" class="kv" style="min-height:18px;font-weight:700"></div>
+          </form>
+        </div></div>
+        <div class="card" style="margin-bottom:12px"><div class="body">
           <input id="b2bClientQ" class="ef" placeholder="搜尋公司名稱、狀態或電郵域名" value="${esc2(b2bUi.clientQ)}" />
         </div>
         <div id="b2bClientList"></div></div>
         <div id="b2bEmp"></div>`;
+      showB2bCreateMsg(b2bUi.createMsg, b2bUi.createKind);
+      const createForm = $("b2bCreateForm");
+      if (createForm) createForm.onsubmit = submitB2bClient;
       const qEl = $("b2bClientQ");
       qEl.oninput = () => {
         b2bUi.clientQ = qEl.value;
@@ -2744,7 +2828,7 @@
         jobs: ["Job", "班次任務"], payouts: ["出糧", "教練結算"], pricing: ["定價", "價格規則"],
         penalty: ["分賬／罰則", "拆賬與違規"], ai: ["AI 開班", "智能排班"], promo: ["優惠碼", "折扣管理"],
         marketing: ["推廣", "渠道與素材"], promoqr: ["推廣 QR", "來源追蹤"], nps: ["評價", "學員回饋"],
-        partners: ["商戶", "場地夥伴"], corp: ["企業", "企業客戶"], b2broles: ["企業角色（B2B）", "指派 HR 與企業角色"], users: ["用戶", "會員與角色"],
+        partners: ["商戶", "場地夥伴"], corp: ["企業", "企業客戶"], b2broles: ["企業角色（B2B）", "建立企業同指派 HR"], users: ["用戶", "會員與角色"],
         students: ["學生資料", "學籍紀錄"], coach: ["教練申請", "待審核"], migrate: ["遷移", "資料匯入"],
         launch: ["上線開關", "功能旗標"], selfcheck: ["系統自檢", "健康檢查"], db: ["資料庫", "唯讀檢視"],
         staff: ["管理員帳號", "角色與權限"], audit: ["審計", "操作紀錄"],
