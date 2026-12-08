@@ -22,5 +22,21 @@ ok("首頁唔再用 booking.html?class=", !index.includes("booking.html?class=")
 ok("探索頁唔再用 booking.html?class=", !explore.includes("booking.html?class="));
 ok("首頁預約帶 id 同 sid", /booking\.html\?id=/.test(index) && /&sid=/.test(index));
 ok("探索卡預約帶 id 同 sid", /booking\.html\?id=/.test(explore) && /&sid=/.test(explore));
+
+const step2 = src.slice(src.indexOf('<section id="step2"'), src.indexOf('<section id="step3"'));
+ok("付款區留在 step2", step2.includes('id="pmList"') && step2.includes('id="waiverCard"') && step2.includes('id="bookSticky"'));
+ok("step2 包在 main 裡面", src.indexOf('id="main"') < src.indexOf('id="step2"') && src.indexOf('id="bookSticky"') < src.indexOf('<section id="step3"'));
+ok("step2 預設收起", /<section id="step2" class="hide">/.test(src));
+ok("確認付款列跟欄寬，唔貼滿 viewport", /position:fixed/.test(src) && /width:\s*min\(720px,\s*100%\)/.test(src) && !/\.zp-book-sticky\s*\{\s*position:\s*sticky/.test(src));
+
+const { execFileSync } = require("child_process");
+const dateFn = src.match(/function dateLabel\(key\) \{[\s\S]*?\n    \}/);
+ok("搵到 dateLabel", !!dateFn);
+if (dateFn) {
+  const labelOut = execFileSync(process.execPath, ["-e", dateFn[0] + "\nconsole.log(dateLabel('2026-12-12'));\nconsole.log(dateLabel('2026-01-01'));"], { env: { ...process.env, TZ: "America/New_York" }, encoding: "utf8" });
+  const [dec12, jan1] = labelOut.trim().split("\n");
+  ok("美東時區 12/12 chip 唔會變成 11 日：" + dec12, dec12.startsWith("12月12日") && dec12.includes("週六"));
+  ok("美東時區 1/1 chip 仍然是 1 日：" + jan1, jan1.startsWith("1月1日"));
+}
 console.log(`\n${fail === 0 ? "✅" : "❌"} P0-4：${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

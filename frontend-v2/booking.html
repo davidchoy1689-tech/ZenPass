@@ -322,10 +322,12 @@
     @media (min-width: 768px) and (max-width: 1023px) {
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
       body.zp-wide .hero-top { max-width: 860px; }
+      body.page-booking .zp-book-sticky { width: min(860px, 100%); }
     }
     @media (min-width: 1024px) {
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
       body.zp-wide .hero-top { max-width: 720px; }
+      body.page-booking .zp-book-sticky { width: min(720px, 100%); }
     }
 
     /* Step 2 減壓：sticky 價＋按鈕；風險／條款收合 */
@@ -335,7 +337,8 @@
     details.zp-risk-details > summary::after { content:"▾"; color:#94a3b8; font-size:12px; }
     details.zp-risk-details[open] > summary::after { content:"▴"; }
     details.zp-risk-details .zp-details-body { padding:0 16px 14px; }
-    .zp-book-sticky { position:sticky; bottom:0; z-index:25; display:flex; align-items:center; gap:12px;
+    /* 固定在欄寬內，唔好貼滿個 viewport；step2 收起時跟住 display:none 一齊消失 */
+    .zp-book-sticky { position:fixed; left:50%; transform:translateX(-50%); width:min(480px,100%); bottom:0; z-index:25; display:flex; align-items:center; gap:12px; box-sizing:border-box;
       padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.94);
       backdrop-filter:blur(12px); border-top:1px solid var(--border,#e2e8f0); box-shadow:0 -8px 24px rgba(15,23,42,.06); }
     .zp-book-sticky .zp-sum { font-weight:900; font-size:17px; color:#059669; white-space:nowrap; }
@@ -397,7 +400,7 @@
     <div class="zp-step" id="s3"><span class="dot">3</span>付款</div>
   </div>
 
-  <div class="wrap" style="padding-bottom:110px" id="main">
+  <div class="wrap" style="padding-bottom:140px" id="main">
     <section id="noCourse" class="hide">
       <div class="card"><div class="body center" style="padding:30px 18px">
         <div style="font-size:42px;line-height:1">🧭</div>
@@ -1099,7 +1102,11 @@
     }
 
     const banOf = (s) => (s.notes||"").includes("A班") ? "A" : (s.notes||"").includes("B班") ? "B" : "全";
-    const monthKey = (iso) => { const d = new Date(iso); return d.getFullYear() + "年" + (d.getMonth()+1) + "月"; };
+    const monthKey = (iso) => {
+      const key = hkDateKey(iso);
+      const m = /^(\d{4})-(\d{2})/.exec(key || "");
+      return m ? (Number(m[1]) + "年" + Number(m[2]) + "月") : "";
+    };
     const unit = () => (promoFinal ? promoFinal.final_price : (cls ? cls.price_hkd : 0));
     const currentQty = () => (isGuest ? guestQty : 1);
     // 一張單只折一次：原價 × 位數 − 折扣（同後端 batch 一致）
@@ -1144,9 +1151,12 @@
       return d.toISOString().slice(0, 10);
     }
     function dateLabel(key) {
-      const d = new Date(key + "T00:00:00+08:00");
-      const wd = ["日", "一", "二", "三", "四", "五", "六"][d.getDay()];
-      return (d.getMonth() + 1) + "月" + d.getDate() + "日（週" + wd + "）";
+      // key 已是香港曆日 YYYY-MM-DD。唔好再用本機 getDate()，否則 UTC／美東會顯示早一日。
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+      if (!m) return String(key || "");
+      const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+      const wd = ["日", "一", "二", "三", "四", "五", "六"][new Date(Date.UTC(y, mo - 1, da)).getUTCDay()];
+      return mo + "月" + da + "日（週" + wd + "）";
     }
 
     /**
