@@ -94,7 +94,7 @@
     <button class="btn btn-ghost" id="pngBtn">📱 存為圖片</button>
     <button class="btn btn-ghost" id="backBtn">返回</button>
   </div>
-  <div class="tips no-print">列印貼士：紙張選 <b>A4</b>、縮放 <b>100%</b>（唔好揀「Fit to page」）；沿<b>虛線</b>剪下即成 90×54mm 卡片，可放入八達通套或銀包相格。冇打印機？撳「📱 存為圖片」存落長者手機相簿亦可作後備憑證。</div>
+  <div class="tips no-print">列印貼士：紙張選 <b>A4</b>、縮放 <b>100%</b>（唔好揀「Fit to page」）；沿<b>虛線</b>剪下即成 90×54mm 卡片，可放入八達通套或銀包相格。冇打印機？撳「📱 存為圖片」存落長者手機相簿亦可作後備憑證。此卡係靜態碼：此碼可截圖，建議使用一次性碼。</div>
 
   <div class="sheet" id="sheet"><div class="tips">載入中…</div></div>
 
@@ -158,6 +158,7 @@
         <div class="qrcol">
           <div class="qr">${src ? `<img src="${esc(src)}" alt="簽到 QR" crossorigin="anonymous" />` : "▦"}</div>
           <div class="qcap">專屬簽到 QR</div>
+          <div class="qcap">此碼可截圖，建議使用一次性碼</div>
         </div>
         <div class="info">
           <div class="who">${esc(c.student_name || "學員")}${c.salute ? `<small>${esc(c.salute)}</small>` : ""}</div>

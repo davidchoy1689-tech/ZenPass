@@ -197,6 +197,7 @@ router.post("/coach/checkin", express.json(), (req, res) => {
     const db = getDb();
     ensureParentCols(db);
     let tokenRowId = null;
+    let tokenMode = qr ? "static_qr" : "manual";
     if (qr) {
       // 一次性入場憑證（pass-token.html）：QR 內容為 JSON {access_token, v}
       const rawQr = String(qr).trim();
@@ -210,12 +211,20 @@ router.post("/coach/checkin", express.json(), (req, res) => {
             const map = {
               TOKEN_ALREADY_USED: "此憑證已使用，請重新開啟預約",
               TOKEN_EXPIRED: "憑證已過期，請在課堂前重新開啟",
+              TOKEN_NOT_YET_VALID: "未到可入場時間，請於開課前 2 小時內再開啟",
               TOKEN_INVALID: "憑證無效",
             };
-            return res.status(400).json({ success: false, code: v.code, error: map[v.code] || "憑證無效" });
+            return res.status(400).json({
+              success: false,
+              code: v.code,
+              error: map[v.code] || "憑證無效",
+              not_before: v.not_before || null,
+              window_end: v.window_end || null,
+            });
           }
           booking_id = v.booking_id;
           tokenRowId = v.id;
+          tokenMode = "one_time";
         }
       }
       if (!tokenRowId) {
@@ -328,6 +337,8 @@ router.post("/coach/checkin", express.json(), (req, res) => {
       total_enrolled: seats,
       sponsor_notified: Boolean(sponsor),
       sponsor,
+      token_mode: tokenMode,
+      checkin_method: tokenMode === "one_time" ? "one_time" : tokenMode === "static_qr" ? "static_qr" : "coach_link",
     });
   } catch (e) {
     if (e && e.code) return res.status(409).json({ success: false, code: e.code, error: e.message });

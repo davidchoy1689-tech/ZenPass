@@ -174,15 +174,16 @@
   fetch('/api/checkin/token-info?t=' + encodeURIComponent(token), { headers: { accept: 'application/json' } })
     .then(function(r){ return r.json().then(function(j){ return { s: r.status, j: j }; }); })
     .then(function(o){
-      if (!o.j || !o.j.success) {
-        titleEl.textContent = o.j && o.j.code === 'TOKEN_ALREADY_USED' ? '此憑證已使用' : '憑證無效';
+      var d = o.j || {};
+      if (!d.success && d.code !== 'TOKEN_EXPIRED' && d.code !== 'TOKEN_NOT_YET_VALID') {
+        titleEl.textContent = d.code === 'TOKEN_ALREADY_USED' ? '此憑證已使用' : '憑證無效';
         titleEl.className = 'err';
-        subEl.textContent = (o.j && o.j.error) || '請由「我的預約」重新開啟。';
+        subEl.textContent = d.error || '請由「我的預約」重新開啟。';
         last4El.textContent = '— — — —';
         return;
       }
-      var d = o.j;
-      titleEl.textContent = d.student_name + ' · ' + d.title;
+      if (d.student_name || d.title) titleEl.textContent = (d.student_name || '學員') + ' · ' + (d.title || '課堂');
+      if (d.code === 'TOKEN_EXPIRED') titleEl.className = 'err';
       last4El.textContent = (d.last4 || '').split('').join(' ') || '— — — —';
       var rows = [
         ['時間', hkt(d.start_time)],
@@ -190,9 +191,27 @@
       ];
       if (d.venue_address) rows.push(['地址', d.venue_address]);
       rows.push(['訂單', d.booking_reference || '—']);
+      if (d.not_before || d.window_end) rows.push(['有效時段', hkt(d.not_before) + ' – ' + hkt(d.window_end)]);
       metaEl.innerHTML = rows.map(function(r){
         return '<div class="row"><span class="k">' + r[0] + '</span><span class="v">' + String(r[1]).replace(/[<>&]/g, '') + '</span></div>';
       }).join('');
+      if (d.not_yet_valid || d.code === 'TOKEN_NOT_YET_VALID') {
+        titleEl.className = '';
+        subEl.textContent = '尚未開放。一次性入場碼將於 ' + hkt(d.available_from || d.not_before) + ' 開放（開課前 2 小時）。';
+        subEl.className = 'sub';
+        var label = document.getElementById('barTime');
+        if (label) label.textContent = '尚未開放';
+        var fill = document.getElementById('barFill');
+        if (fill) fill.style.width = '0%';
+        return;
+      }
+      if (d.code === 'TOKEN_EXPIRED') {
+        subEl.textContent = '此憑證已過期' + (d.window_end ? '（有效至 ' + hkt(d.window_end) + '）' : '') + '。請在「我的預約」於開課前後 2 小時內重新開啟。';
+        subEl.className = 'sub err';
+        var labelExp = document.getElementById('barTime');
+        if (labelExp) labelExp.textContent = '已過期';
+        return;
+      }
       expiresMs = new Date(d.expires_at).getTime() || 0;
       tick();
     })

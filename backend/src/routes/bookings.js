@@ -15,6 +15,7 @@ const { requireIdempotency } = require("../middleware/idempotency");
 const bookingService = require("../services/booking-service");
 const { validatePromo, normalize } = require("../services/promo");
 const bookingQr = require("../services/booking-qr");
+const checkinAccessToken = require("../services/checkin-access-token");
 const { claimPayment } = require("../services/payment-claim");
 const { recordAttribution } = require("../services/attribution");
 const Booking = require("../models/Booking");
@@ -950,13 +951,60 @@ async function sendSeniorCard(req, res) {
 router.get("/:id/card", authenticateToken, sendSeniorCard);
 router.get("/:id/print-card", authenticateToken, sendSeniorCard);
 
+const FALLBACK_NOTICE = "此碼可截圖，建議使用一次性碼";
+
+function buildOneTimeQr(db, booking, user) {
+  const win = checkinAccessToken.windowForStart(booking.schedule_start);
+  const base = {
+    available: false,
+    token: null,
+    qr_payload: null,
+    expires_at: null,
+    not_before: win ? win.not_before : null,
+    window_end: win ? win.window_end : null,
+    reason: null,
+  };
+  if (!checkinAccessToken.canIssueFor(db, booking, user && user.id)) {
+    base.reason = "NOT_ISSUER";
+    return base;
+  }
+  if (String(booking.status) !== "confirmed") {
+    base.reason = "BOOKING_NOT_CONFIRMED";
+    return base;
+  }
+  if (!win) {
+    base.reason = "NO_SCHEDULE";
+    return base;
+  }
+  if (win.state === "not_open") {
+    base.reason = "CHECKIN_WINDOW_NOT_OPEN";
+    return base;
+  }
+  if (win.state === "ended") {
+    base.reason = "CLASS_ENDED";
+    return base;
+  }
+  const t = checkinAccessToken.issue(db, booking.id, {
+    expiresAt: checkinAccessToken.expiryWithinWindow(win),
+  });
+  return {
+    available: true,
+    token: t.token,
+    qr_payload: checkinAccessToken.qrPayload(t.token),
+    expires_at: t.expires_at,
+    not_before: win.not_before,
+    window_end: win.window_end,
+    reason: null,
+  };
+}
+
 // ===== GET /api/bookings/:id/qr — QR Code =====
 router.get("/:id/qr", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     const booking = db
       .prepare(
-        `SELECT b.*, cs.id as schedule_id, c.coach_id
+        `SELECT b.*, cs.id as schedule_id, cs.start_time AS schedule_start, c.coach_id
          FROM bookings b
          JOIN class_schedules cs ON b.schedule_id = cs.id
          JOIN classes c ON b.class_id = c.id
@@ -965,38 +1013,47 @@ router.get("/:id/qr", authenticateToken, (req, res) => {
       .get(req.params.id);
 
     if (!booking) return res.status(404).json({ success: false, error: "預約不存在" });
-    if (!canAccessBooking(booking, req.user)) {
+    const issuer = checkinAccessToken.canIssueFor(db, booking, req.user && req.user.id);
+    if (!canAccessBooking(booking, req.user) && !issuer) {
       return res.status(403).json({ success: false, error: "無權取得此預約 QR" });
     }
 
     // 2026-10-24：改用角色層級（原本硬編碼 "admin" → platform_manager/staff 反而被拒）
-    if (booking.user_id !== req.user.id && !hasMinimumRole(req.user.role, "admin")) {
+    // 家庭成員（可扣堂）同 access-token，可以取自己相關嘅 QR。
+    if (!issuer && booking.user_id !== req.user.id && !hasMinimumRole(req.user.role, "admin")) {
       const cls = db.prepare("SELECT coach_id FROM classes WHERE id = ?").get(booking.class_id);
       if (!cls || cls.coach_id !== req.user.id) {
         return res.status(403).json({ success: false, error: "無權限存取此 QR Code" });
       }
     }
 
-    const qrData = `zenpass-checkin:${booking.booking_reference || booking.id}:${booking.schedule_id}`;
-    const checkinCode = bookingService.checkinCodeFor(booking);
-    const base = {
+    let oneTime = {
+      available: false,
+      token: null,
+      qr_payload: null,
+      expires_at: null,
+      not_before: null,
+      window_end: null,
+      reason: "UNAVAILABLE",
+    };
+    try {
+      oneTime = buildOneTimeQr(db, booking, req.user);
+    } catch (e) {
+      console.error("[QR] one-time:", e.message);
+      oneTime.reason = "ISSUE_FAILED";
+    }
+
+    if (typeof res.set === "function") res.set("Cache-Control", "no-store");
+    res.json({
       qr_secure: bookingQr.make(booking.id),
-      qr_text: qrData,
-      checkin_code: checkinCode,
+      checkin_code: bookingService.checkinCodeFor(booking),
       booking_reference: booking.booking_reference,
       booking_id: booking.id,
       schedule_id: booking.schedule_id,
       status: booking.status,
-    };
-    try {
-      const QRCode = require("qrcode");
-      QRCode.toDataURL(qrData, { width: 320, margin: 2 }, (err, url) => {
-        if (err) return res.json(base);
-        res.json(Object.assign({ qr_data_url: url }, base));
-      });
-    } catch (e) {
-      res.json(base);
-    }
+      one_time: oneTime,
+      fallback_notice: FALLBACK_NOTICE,
+    });
   } catch (err) {
     console.error("QR 生成錯誤:", err);
     res.status(500).json({ success: false, error: "QR Code 生成失敗" });

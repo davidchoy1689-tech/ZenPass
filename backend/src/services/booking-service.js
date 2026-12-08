@@ -2483,8 +2483,61 @@ function attendBooking(req) {
 
 // ==================== QR Check-in ====================
 
+function oneTimeError(v) {
+  const messages = {
+    TOKEN_ALREADY_USED: "此憑證已使用，請重新開啟你的預約",
+    TOKEN_EXPIRED: "憑證已過期，請在課堂前重新開啟",
+    TOKEN_NOT_YET_VALID: "未到可入場時間，請於開課前 2 小時內再開啟",
+    TOKEN_INVALID: "憑證無效",
+    TOKEN_REQUIRED: "缺少憑證",
+  };
+  return {
+    status: v.code === "TOKEN_ALREADY_USED" ? 403 : 400,
+    body: {
+      success: false,
+      code: v.code,
+      error: messages[v.code] || "憑證無效",
+      not_before: v.not_before || null,
+      window_end: v.window_end || null,
+    },
+  };
+}
+
 function processQRCheckin(req) {
-  let { qr_data, booking_reference, schedule_id, code } = req.body;
+  let { qr_data, booking_reference, schedule_id, code } = req.body || {};
+  const checkinAccessToken = require("./checkin-access-token");
+  let tokenRowId = null;
+  let tokenMode = null;
+
+  const rawQr = qr_data === undefined || qr_data === null ? "" : String(qr_data).trim();
+  if (rawQr.startsWith("{")) {
+    let access = "";
+    try {
+      access = String((JSON.parse(rawQr) || {}).access_token || "");
+    } catch (e) {
+      access = "";
+    }
+    if (!access) {
+      return { status: 400, body: { success: false, error: "無效的 QR Code 格式" } };
+    }
+    const v = checkinAccessToken.validate(getDb(), access);
+    if (!v.ok) return oneTimeError(v);
+    tokenRowId = v.id;
+    tokenMode = "one_time";
+    qr_data = null;
+    booking_reference = v.booking_id;
+    schedule_id = null;
+    code = null;
+  } else if (rawQr.startsWith("zenpass-checkin:")) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        code: "QR_UNSIGNED_REJECTED",
+        error: "此 QR 碼未簽名，已停用。請使用一次性入場碼、預約編號或 4 位驗證碼",
+      },
+    };
+  }
 
   // 2026-10-25：支援「只輸入 4 位核銷碼」→ 喺近期班次比對派生碼
   if (!qr_data && !booking_reference && !schedule_id && code) {
@@ -2518,7 +2571,7 @@ function processQRCheckin(req) {
     }
   }
 
-  if (!req.body.qr_data && !req.body.booking_reference && !req.body.schedule_id) {
+  if (!qr_data && !booking_reference && !schedule_id && !tokenRowId) {
     return {
       status: 400,
       body: { success: false, error: "請提供 QR Code 資料或預約參考編號" },
@@ -2566,11 +2619,13 @@ function processQRCheckin(req) {
   }
 
   // 🎫 教練手動輸入 4 位驗證碼（無 QR 掃描器時用）
-  if (!qr_data && code != null && String(code).trim() !== "") {
+  if (!qr_data && !tokenRowId && code !== undefined && code !== null && String(code).trim() !== "") {
     if (String(code).trim() !== checkinCodeFor(booking)) {
       return { status: 401, body: { success: false, error: "驗證碼不正確" } };
     }
+    tokenMode = "checkin_code";
   }
+  if (!tokenMode) tokenMode = "booking_reference";
 
   if (booking.status === "attended") {
     // 2026-10-25：回傳完整資料俾教練端顯示「已於 xx:xx 簽到」
@@ -2611,14 +2666,24 @@ function processQRCheckin(req) {
     };
   }
 
+  const checkinMethod = tokenMode === "one_time" ? "one_time" : "qr";
   const result = db
     .prepare(
-      "UPDATE bookings SET status = 'attended', checked_in_at = datetime('now'), checkin_method = COALESCE(checkin_method, 'qr') WHERE id = ? AND status = 'confirmed'",
+      "UPDATE bookings SET status = 'attended', checked_in_at = datetime('now'), checkin_method = ? WHERE id = ? AND status = 'confirmed'",
     )
-    .run(booking.id);
+    .run(checkinMethod, booking.id);
 
   if (result.changes === 0) {
     return { status: 400, body: { success: false, error: "簽到失敗" } };
+  }
+
+  // 一次性憑證：簽到成功後先標記已用（失敗唔好燒掉 token）
+  if (tokenRowId) {
+    try {
+      checkinAccessToken.markUsed(db, tokenRowId);
+    } catch (e) {
+      console.error("[CHECKIN] mark one-time used:", e.message);
+    }
   }
 
   // Update user stats
@@ -2659,7 +2724,8 @@ function processQRCheckin(req) {
         amount: booking.amount || 0,
         status: "attended",
         action: "qr_checked_in",
-        checkin_method: "qr",
+        checkin_method: checkinMethod,
+        token_mode: tokenMode,
       },
     });
   } catch (bcErr) {
@@ -2718,6 +2784,8 @@ function processQRCheckin(req) {
         booking_reference: booking.booking_reference,
         status: "attended",
         points_awarded: pointsAwarded,
+        token_mode: tokenMode,
+        checkin_method: checkinMethod,
       },
       extra2,
     ),

@@ -145,6 +145,7 @@
       <div class="place">${esc(c.venue_name || "")}</div>
       <div class="qrwrap">${src ? `<img src="${esc(src)}" alt="入場 QR Code" />` : ""}</div>
       <div class="tip">向導師出示上面個 QR Code 就可以簽到</div>
+      <div class="tip" style="color:#b45309">此碼可截圖，建議使用一次性碼</div>
       ${c.booking_reference ? `<div class="ref">預約編號：${esc(c.booking_reference)}</div>` : ""}
       <div class="elder-referral">
         <div class="er-title">🌸【祝老友記健康常伴・一齊做拉筋】🌸</div>

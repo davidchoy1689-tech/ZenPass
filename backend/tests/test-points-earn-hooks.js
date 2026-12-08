@@ -87,8 +87,15 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
 
   const bookingService = require("../src/services/booking-service");
   const before = db.prepare("SELECT points FROM users WHERE id='u1'").get().points;
-  const res = bookingService.processQRCheckin({
+  const rejected = bookingService.processQRCheckin({
     body: { qr_data: "zenpass-checkin:ZP-TEST01:s1" },
+    user: { id: "u1" },
+    ip: "127.0.0.1",
+    headers: {},
+  });
+  ok(rejected.status === 400 && rejected.body.code === "QR_UNSIGNED_REJECTED", "未簽名 zenpass-checkin 被拒");
+  const res = bookingService.processQRCheckin({
+    body: { booking_reference: "ZP-TEST01" },
     user: { id: "u1" },
     ip: "127.0.0.1",
     headers: {},
@@ -100,7 +107,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(db.prepare("SELECT COUNT(*) c FROM points_transactions WHERE source='booking' AND reference_id='b1'").get().c === 1, "只寫一筆完成課堂積分");
 
   const res2 = bookingService.processQRCheckin({
-    body: { qr_data: "zenpass-checkin:ZP-TEST01:s1" },
+    body: { booking_reference: "ZP-TEST01" },
     user: { id: "u1" },
     ip: "127.0.0.1",
     headers: {},

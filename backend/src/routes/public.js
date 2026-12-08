@@ -102,6 +102,7 @@ router.get("/bookings/:id", async (req, res) => {
         coach_name: b.coach_name || "",
         emergency_contact: { name: emergencyName, phone_masked: emergencyPhone },
         qr: { payload: qrPayload, data_url: qrDataUrl },
+        fallback_notice: "此碼可截圖，建議使用一次性碼",
         coach_tags: tags,
         status: b.status,
         read_only: true,

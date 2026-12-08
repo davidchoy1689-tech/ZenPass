@@ -93,6 +93,7 @@ function loadBookingCard(db, bookingId) {
     support_phone: setting(db, "card.support_phone", "9033 5538"),
     status: b.status,
     payment_status: b.payment_status,
+    fallback_notice: "此碼可截圖，建議使用一次性碼",
   };
 }
 
