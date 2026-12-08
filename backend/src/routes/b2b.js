@@ -692,22 +692,45 @@ router.post("/admin/corporate/clients/:id/employees/:employeeId/role", authentic
     if (!isAdminUser(db, req.user.id)) return fail(res, 403, "ADMIN_REQUIRED", "只限平台管理員");
     const role = String((req.body && req.body.role) || "").trim().toLowerCase();
     if (!b2b.ASSIGNABLE_ROLES.includes(role)) return fail(res, 400, "INVALID_ROLE", "角色必須為 member、hr、admin 或 owner");
-    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=? AND corporate_id=?").get(req.params.employeeId, req.params.id);
-    if (!emp) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
-    if ((emp.role || "member") === role) {
-      return res.json({ success: true, already: true, employee_id: emp.id, corporate_id: emp.corporate_id, role });
+    const force = !!(req.body && req.body.force === true);
+    const apply = db.transaction(() => {
+      const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=? AND corporate_id=?").get(req.params.employeeId, req.params.id);
+      if (!emp) return { notFound: true };
+      const prev = emp.role || "member";
+      if (prev === role) return { already: true, emp };
+      const leavingLastHr = emp.status === "verified"
+        && b2b.isHrRole(prev)
+        && !b2b.isHrRole(role)
+        && b2b.countVerifiedHrs(db, emp.corporate_id) <= 1;
+      if (leavingLastHr && !force) return { lastHr: true, emp };
+      db.prepare("UPDATE corporate_employees SET role=? WHERE id=?").run(role, emp.id);
+      return { already: false, emp, prev, forced: !!(leavingLastHr && force) };
+    });
+    const result = apply();
+    if (result.notFound) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    if (result.lastHr) return fail(res, 409, "LAST_HR_CANNOT_BE_DEMOTED", "不可降級企業唯一的已驗證 HR");
+    if (result.already) {
+      return res.json({ success: true, already: true, employee_id: result.emp.id, corporate_id: result.emp.corporate_id, role });
     }
-    db.prepare("UPDATE corporate_employees SET role=? WHERE id=?").run(role, emp.id);
+    const newValues = { role, corporate_id: result.emp.corporate_id };
+    if (result.forced) newValues.force = true;
     audit({
       actionType: "corporate.employee_role_changed",
       entityType: "corporate_employee",
-      entityId: emp.id,
+      entityId: result.emp.id,
       userId: req.user.id,
-      oldValues: { role: emp.role || "member" },
-      newValues: { role, corporate_id: emp.corporate_id },
+      oldValues: { role: result.prev },
+      newValues,
       description: "設定企業員工角色",
     });
-    res.json({ success: true, already: false, employee_id: emp.id, corporate_id: emp.corporate_id, role });
+    res.json({
+      success: true,
+      already: false,
+      employee_id: result.emp.id,
+      corporate_id: result.emp.corporate_id,
+      role,
+      ...(result.forced ? { forced: true } : {}),
+    });
   } catch (e) {
     console.error("[B2B] role:", e.message);
     fail(res, 500, "SERVER_ERROR", "設定角色失敗");
