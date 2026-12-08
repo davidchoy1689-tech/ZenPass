@@ -137,6 +137,9 @@ jobs:
       - name: Check health-check script syntax
         run: bash -n zenpass-tester/scripts/health-check.sh && echo "✅ health-check.sh syntax OK" || echo "⚠️  health-check.sh needs review"
 
+      - name: Check post-deploy health verification
+        run: bash backend/tests/test-post-deploy-health.sh
+
       - name: Check deploy.sh syntax
         run: bash -n deploy/deploy.sh && echo "✅ deploy.sh syntax OK"
 
@@ -225,17 +228,7 @@ jobs:
             pm2 describe zenpass-api | grep -E 'status|restarts' || true
           "
 
+      # 公開站由 nginx 把 /api/ 反代到本機 Node。runner 連唔到那個埠，
+      # 亦唔好為咗 CI 打開。呢步查訪客實際打到嘅 API，唔健康就要失敗。
       - name: Post-deploy health verification
-        run: |
-          sleep 3
-          for i in 1 2 3; do
-            STATUS=$(curl -s -o /dev/null -w '%{http_code}' http://47.242.246.2:3001/api/health || echo "000")
-            if [ "$STATUS" = "200" ]; then
-              echo "✅ Post-deploy health check passed"
-              exit 0
-            fi
-            echo "Retry $i/3 — health check returned $STATUS, waiting..."
-            sleep 3
-          done
-          echo "❌ Post-deploy health check failed after 3 retries"
-          exit 1
+        run: bash zenpass-tester/scripts/post-deploy-health.sh
