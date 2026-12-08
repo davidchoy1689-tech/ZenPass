@@ -58,11 +58,64 @@ function normalizeDistrict(raw) {
   return found || v;
 }
 
+const SORTS = ["time_asc", "available_first", "time_desc"];
+const CAPACITY_SQL = "COALESCE(s.max_participants, c.max_participants, 20)";
+const ENROLLED_SQL = "COALESCE(s.enrolled_count, 0)";
+
+function invalidParam(code, error) {
+  const err = new Error(error);
+  err.code = code;
+  err.status = 400;
+  return err;
+}
+
+// 省略 = 預設 false。接受 0/1/true/false（大小寫不拘）。
+function parseIncludeFull(raw) {
+  if (raw === undefined || raw === null) return false;
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "number") {
+    if (raw === 0) return false;
+    if (raw === 1) return true;
+    throw invalidParam("INVALID_INCLUDE_FULL", "include_full 只接受 0、1、true 或 false");
+  }
+  if (typeof raw !== "string") {
+    throw invalidParam("INVALID_INCLUDE_FULL", "include_full 只接受 0、1、true 或 false");
+  }
+  const s = raw.trim().toLowerCase();
+  if (s === "0" || s === "false") return false;
+  if (s === "1" || s === "true") return true;
+  throw invalidParam("INVALID_INCLUDE_FULL", "include_full 只接受 0、1、true 或 false");
+}
+
+function parseSort(raw) {
+  if (raw === undefined || raw === null) return "time_asc";
+  if (typeof raw !== "string") {
+    throw invalidParam("INVALID_SORT", "sort 只接受 time_asc、available_first 或 time_desc");
+  }
+  const s = raw.trim();
+  if (SORTS.includes(s)) return s;
+  throw invalidParam("INVALID_SORT", "sort 只接受 time_asc、available_first 或 time_desc");
+}
+
+function orderSql(sort) {
+  if (sort === "time_desc") return "datetime(s.start_time) DESC, s.id ASC";
+  if (sort === "available_first") {
+    return `CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 1 ELSE 0 END ASC, datetime(s.start_time) ASC, s.id ASC`;
+  }
+  return "datetime(s.start_time) ASC, s.id ASC";
+}
+
+function waitlistUrl(classId, scheduleId) {
+  return "detail.html?id=" + encodeURIComponent(classId) + "&sid=" + encodeURIComponent(scheduleId) + "&waitlist=1";
+}
+
 function listExplore(db, opts) {
     const audience = String((opts && opts.audience) || "all");
     const district = normalizeDistrict(opts && opts.district);
     const date = String((opts && opts.date) || "all");
     const limit = Math.min(Math.max(Number(opts && opts.limit) || 60, 1), 300);
+    const includeFull = parseIncludeFull(opts && opts.include_full);
+    const sort = parseSort(opts && opts.sort);
 
     const where = [
       "COALESCE(s.status,'scheduled') NOT IN ('cancelled','completed')",
@@ -89,6 +142,20 @@ function listExplore(db, opts) {
     } else if (date === "this_week") {
       where.push("datetime(s.start_time) <= datetime('now','+7 days')");
     }
+    if (!includeFull) {
+      where.push(`${CAPACITY_SQL} > ${ENROLLED_SQL}`);
+    }
+
+    const countRow = db
+      .prepare(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 1 ELSE 0 END), 0) AS full_n,
+                COALESCE(SUM(CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 0 ELSE 1 END), 0) AS available_n
+           FROM class_schedules s
+           JOIN classes c ON c.id = s.class_id
+          WHERE ${where.join(" AND ")}`,
+      )
+      .get(...params);
 
     const rows = db
       .prepare(
@@ -107,9 +174,9 @@ function listExplore(db, opts) {
            s.end_time,
            COALESCE(u.name, '') AS coach_name,
            COALESCE(c.price_hkd_cents, CAST(ROUND(COALESCE(c.price_hkd,0)*100) AS INTEGER)) AS price_cents,
-           COALESCE(s.max_participants, c.max_participants, 20) AS capacity,
-           COALESCE(s.enrolled_count, 0) AS enrolled_count,
-           COALESCE(s.max_participants, c.max_participants, 20) - COALESCE(s.enrolled_count, 0) AS remaining_seats,
+           ${CAPACITY_SQL} AS capacity,
+           ${ENROLLED_SQL} AS enrolled_count,
+           ${CAPACITY_SQL} - ${ENROLLED_SQL} AS remaining_seats,
            c.sport_slug,
            COALESCE(c.is_demo,0) AS is_demo,
            c.image_url
@@ -118,20 +185,35 @@ function listExplore(db, opts) {
          LEFT JOIN merchant_studios ms ON ms.id = s.studio_id
          LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
          WHERE ${where.join(" AND ")}
-           AND COALESCE(s.max_participants, c.max_participants, 20) > COALESCE(s.enrolled_count, 0)
-         ORDER BY datetime(s.start_time) ASC
+         ORDER BY ${orderSql(sort)}
          LIMIT ?`,
       )
       .all(...params, limit);
 
     return {
       success: true,
-      classes: rows.map((r) => ({
-        ...r,
-        can_use_pass: true,
-        remaining_seats: Number(r.remaining_seats),
-      })),
-      filters: { audience, district: district || "all", date },
+      classes: rows.map((r) => {
+        const capacity = Number(r.capacity);
+        const enrolled = Number(r.enrolled_count);
+        const remaining = Number(r.remaining_seats);
+        const isFull = enrolled >= capacity;
+        const row = {
+          ...r,
+          can_use_pass: true,
+          remaining_seats: remaining,
+          seats_left: Math.max(0, remaining),
+          is_full: isFull,
+          cta: isFull ? "waitlist" : "book",
+        };
+        if (isFull) row.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
+        return row;
+      }),
+      filters: { audience, district: district || "all", date, include_full: includeFull, sort },
+      counts: {
+        total: Number(countRow && countRow.total) || 0,
+        available: Number(countRow && countRow.available_n) || 0,
+        full: Number(countRow && countRow.full_n) || 0,
+      },
     };
 }
 
@@ -187,6 +269,9 @@ router.get("/classes", (req, res) => {
     ensureExploreSchema(db);
     res.json(listExplore(db, req.query));
   } catch (e) {
+    if (e && (e.code === "INVALID_INCLUDE_FULL" || e.code === "INVALID_SORT")) {
+      return res.status(400).json({ success: false, error: e.message, code: e.code });
+    }
     console.error("[EXPLORE] classes:", e.message);
     res.status(500).json({ success: false, error: "探索列表載入失敗" });
   }
@@ -226,3 +311,5 @@ module.exports.ensureExploreSchema = ensureExploreSchema;
 module.exports.DISTRICTS = DISTRICTS;
 module.exports.listExplore = listExplore;
 module.exports.lookupSchedule = lookupSchedule;
+module.exports.parseIncludeFull = parseIncludeFull;
+module.exports.parseSort = parseSort;

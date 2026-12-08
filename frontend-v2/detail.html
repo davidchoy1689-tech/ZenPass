@@ -1530,7 +1530,9 @@
         tries++;
         if (typeof CLS !== "undefined" && CLS && typeof SESS !== "undefined") {
           clearInterval(t);
-          var s = SESS.find(function (x) { return _free(x) <= 0; }) || SESS[0];
+          var sidQ = q.get("sid");
+          var bySid = sidQ && SESS.find(function (x) { return String(x.id) === String(sidQ); });
+          var s = bySid || SESS.find(function (x) { return _free(x) <= 0; }) || SESS[0];
           joinWaitlist(s && s.id);
         } else if (tries > 60) clearInterval(t);
       }, 150);

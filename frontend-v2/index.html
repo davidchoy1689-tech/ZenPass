@@ -1277,25 +1277,50 @@
         return { cls: "", txt: "剩 " + n + " 位" };
       }
       try {
-        var r = await fetch("/api/public/explore/classes?limit=300").then(function(x){return x.json();});
+        var r = await fetch("/api/public/explore/classes?limit=300&include_full=1&sort=available_first").then(function(x){return x.json();});
         var raw = ((r && r.classes) || []).filter(function (c) { return Number(c.is_demo) !== 1; });
-        // 每個課程只出一個卡（取最近一班）
-        var seen = {}, arr = [];
+        function sessionMs(c) {
+          var s = String(c.start_time || "");
+          var iso = /Z|[+-]\d\d:?\d\d$/.test(s) ? s : s.replace(" ", "T") + "Z";
+          var t = Date.parse(iso);
+          return isNaN(t) ? 9e15 : t;
+        }
+        function hasSeats(c) {
+          if (!c || Number(c.is_demo) === 1) return false;
+          if (c.cta === "waitlist" || c.is_full === true) return false;
+          if (c.cta === "book" || c.is_full === false) return true;
+          var left = c.seats_left != null ? Number(c.seats_left) : Number(c.remaining_seats);
+          return left > 0;
+        }
+        // 每個課程一張卡：最近有位時段；全部未來班次都滿先顯示最近滿額班
+        var byCourse = {};
         raw.forEach(function (c) {
           var k = c.class_id || c.schedule_id;
-          if (seen[k]) return;
-          seen[k] = 1; arr.push(c);
+          var cur = byCourse[k];
+          if (!cur) { byCourse[k] = c; return; }
+          var cOpen = hasSeats(c), curOpen = hasSeats(cur);
+          if (cOpen !== curOpen) { if (cOpen) byCourse[k] = c; return; }
+          if (sessionMs(c) < sessionMs(cur) || (sessionMs(c) === sessionMs(cur) && String(c.schedule_id) < String(cur.schedule_id))) byCourse[k] = c;
+        });
+        var arr = Object.keys(byCourse).map(function (k) { return byCourse[k]; });
+        arr.sort(function (a, b) {
+          var ao = hasSeats(a), bo = hasSeats(b);
+          if (ao !== bo) return ao ? -1 : 1;
+          var d = sessionMs(a) - sessionMs(b);
+          if (d) return d;
+          return String(a.schedule_id).localeCompare(String(b.schedule_id));
         });
         if (cnt) cnt.textContent = arr.length + " 個課程";
         if (!arr.length) { if (empty) empty.hidden = false; return; }
         grid.innerHTML = arr.map(function (c) {
-          var st = seats(c.remaining_seats, c.capacity);
-          var img = c.image_url ? String(c.image_url).replace(/\.jpe?g$/i, ".webp") : ("assets/img/photos/generic.jpg?v=1");
           var isDemo = Number(c.is_demo) === 1;
-          var isFull = isDemo || Number(c.remaining_seats) <= 0;
+          var isFull = isDemo || !hasSeats(c);
+          var leftN = isFull ? 0 : (c.seats_left != null ? c.seats_left : c.remaining_seats);
+          var st = seats(leftN, c.capacity);
+          var img = c.image_url ? String(c.image_url).replace(/\.jpe?g$/i, ".webp") : ("assets/img/photos/generic.jpg?v=1");
           var bookHref = "booking.html?id=" + encodeURIComponent(c.class_id || "") + (c.schedule_id ? "&sid=" + encodeURIComponent(c.schedule_id) : "");
-          var href = (!isDemo && Number(c.remaining_seats) <= 0)
-            ? "detail.html?id=" + encodeURIComponent(c.class_id || "") + "&waitlist=1"
+          var href = isFull
+            ? (c.waitlist_url || ("detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1"))
             : bookHref;
           return '<a class="hot-card" href="' + href + '">' +
             '<div class="hot-cover">' +
