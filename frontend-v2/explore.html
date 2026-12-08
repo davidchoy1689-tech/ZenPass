@@ -571,9 +571,16 @@
           }).join("");
           return;
         }
-        const r = await fetch(`/api/public/explore/classes?audience=${encodeURIComponent(f.audience)}&district=${encodeURIComponent(f.district)}&date=${encodeURIComponent(f.date)}&limit=8`).then((x) => x.json());
+        const r = await fetch(`/api/public/explore/classes?audience=${encodeURIComponent(f.audience)}&district=${encodeURIComponent(f.district)}&date=${encodeURIComponent(f.date)}&limit=16&include_full=1&sort=available_first`).then((x) => x.json());
         const rows = ((r && r.classes) || []).filter((c) => Number(c.is_demo) !== 1);
-        document.getElementById("liveCount").textContent = rows.length ? rows.length + " 班有位" : "";
+        const counts = r && r.counts;
+        const availableN = counts && counts.available != null
+          ? Number(counts.available)
+          : rows.filter((c) => !(c.is_full === true || c.cta === "waitlist")).length;
+        const fullN = counts && counts.full != null
+          ? Number(counts.full)
+          : rows.filter((c) => c.is_full === true || c.cta === "waitlist").length;
+        document.getElementById("liveCount").textContent = rows.length ? (availableN + " 班有位 · " + fullN + " 班已滿") : "";
         if (!rows.length) {
           box.innerHTML = '<div class="live-empty">呢個組合暫時未有即時有位班次，試下切換地區或受眾。</div>';
           return;
@@ -583,10 +590,12 @@
             const t = hkt(c.start_time);
             const when = exWhen(c.start_time, c.end_time);
             const demo = Number(c.is_demo) === 1;
-            const realFull = !demo && Number(c.remaining_seats) <= 0;
+            const realFull = !demo && (c.cta === "waitlist" || c.is_full === true || (c.cta == null && c.is_full == null && Number(c.remaining_seats) <= 0));
             const bookHref = "/booking.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "");
+            const waitHref = c.waitlist_url || ("/detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1");
+            const leftShown = realFull ? 0 : (c.seats_left != null ? c.seats_left : c.remaining_seats);
             const cta = realFull
-              ? `<a class="lc-btn is-full" href="/detail.html?id=${encodeURIComponent(c.class_id || "")}&waitlist=1" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
+              ? `<a class="lc-btn is-full" href="${exEsc(waitHref)}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
               : demo
                 ? `<a class="lc-btn is-full" href="${bookHref}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
                 : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`;
@@ -594,7 +603,7 @@
               <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${demo ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
               <h4>${exEsc(c.course_title)}</h4>
               <div class="lc-meta">📍 ${exEsc(c.venue_name || c.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(c.coach_name || "教練待定")}<br>💳 單堂 HK$${(Number(c.price_cents) || 0) / 100}${c.can_use_pass ? " · 可用 Pass" : ""}</div>
-              <div class="lc-foot"><span class="lc-seats ${exSeats(c.remaining_seats, c.capacity).cls}">${exSeats(c.remaining_seats, c.capacity).text}</span>${cta}</div>
+              <div class="lc-foot"><span class="lc-seats ${exSeats(leftShown, c.capacity).cls}">${exSeats(leftShown, c.capacity).text}</span>${cta}</div>
             </div>`;
           })
           .join("");

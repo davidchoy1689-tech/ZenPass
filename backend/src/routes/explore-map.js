@@ -4,6 +4,7 @@
  */
 const express = require("express");
 const { getDb } = require("../services/database");
+const { parseIncludeFull } = require("./public-explore");
 const router = express.Router();
 
 function ensureSchema(db) {
@@ -38,8 +39,13 @@ function parseUtcMs(raw) {
   return new Date(s.replace(" ", "T") + "Z").getTime();
 }
 
+function waitlistUrl(classId, scheduleId) {
+  return "detail.html?id=" + encodeURIComponent(classId) + "&sid=" + encodeURIComponent(scheduleId) + "&waitlist=1";
+}
+
 function getMapPins(db, opts) {
   ensureSchema(db);
+  const includeFull = parseIncludeFull(opts && opts.include_full);
   const lat = Number(opts.lat);
   const lng = Number(opts.lng);
   const radiusKm = Number(opts.radius_km) || 8;
@@ -55,15 +61,17 @@ function getMapPins(db, opts) {
     "s.id NOT LIKE 'prodtest-%'",
     "COALESCE(c.class_reference,'') NOT LIKE 'VERIFIED_TEST%'",
     "COALESCE(c.partner_venue_id,'') <> 'seed-sandbox-venue'",
-    "COALESCE(s.enrolled_count,0) < COALESCE(s.max_participants,c.max_participants,20)",
   ];
+  if (!includeFull) {
+    where.push("COALESCE(s.enrolled_count,0) < COALESCE(s.max_participants,c.max_participants,20)");
+  }
   const params = [];
   if (["elderly", "office_worker", "postnatal", "active_50plus", "general_fitness"].includes(audience)) {
     where.push("c.target_audience_enum=?");
     params.push(audience);
   }
   const rows = db.prepare(
-    `SELECT s.id AS schedule_id, s.start_time, s.end_time,
+    `SELECT s.id AS schedule_id, c.id AS class_id, s.start_time, s.end_time,
             COALESCE(s.max_participants,c.max_participants,20) AS capacity,
             COALESCE(s.enrolled_count,0) AS enrolled,
             COALESCE(s.max_participants,c.max_participants,20)-COALESCE(s.enrolled_count,0) AS remaining_seats,
@@ -102,25 +110,37 @@ function getMapPins(db, opts) {
         facilities: (() => { try { return JSON.parse(r.studio_facilities || "[]"); } catch (e) { return []; } })(),
         distance_meters: distKm == null ? null : Math.round(distKm * 1000),
         active_classes_count: 0,
+        available_count: 0,
+        full_count: 0,
         classes: [],
       });
     }
     const g = groups.get(key);
-    g.classes.push({
+    const capacity = Number(r.capacity);
+    const enrolled = Number(r.enrolled);
+    const isFull = enrolled >= capacity;
+    const cls = {
       schedule_id: r.schedule_id,
+      class_id: r.class_id,
       course_title: r.course_title,
       target_audience_enum: r.target_audience_enum,
       target_audience_label: r.target_audience_label,
       start_time: r.start_time,
       end_time: r.end_time,
       remaining_seats: Number(r.remaining_seats),
-      capacity: Number(r.capacity),
+      capacity,
       original_price_cents: Number(r.price_cents),
       effective_price_cents: effective,
       is_flash_sale: flash,
       time_to_start_minutes: minutes,
       can_use_pass: true,
-    });
+      is_full: isFull,
+      cta: isFull ? "waitlist" : "book",
+    };
+    if (isFull) cls.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
+    g.classes.push(cls);
+    if (isFull) g.full_count++;
+    else g.available_count++;
     g.active_classes_count++;
   }
   const out = [...groups.values()].sort((a, b) => (a.distance_meters ?? 1e12) - (b.distance_meters ?? 1e12));
@@ -132,6 +152,9 @@ router.get("/map-pins", (req, res) => {
     const r = getMapPins(getDb(), req.query || {});
     res.json({ success: true, ...r });
   } catch (e) {
+    if (e && e.code === "INVALID_INCLUDE_FULL") {
+      return res.status(400).json({ success: false, error: e.message, code: e.code });
+    }
     console.error("[MAP] pins:", e.message);
     res.status(500).json({ success: false, error: "地圖資料載入失敗" });
   }

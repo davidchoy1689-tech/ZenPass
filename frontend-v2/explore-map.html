@@ -29,6 +29,8 @@
     .mcard .price{font-size:13px;font-weight:900;margin-top:6px}
     .mcard .price s{font-size:11px;color:#94a3b8;font-weight:600}
     .mcard button{width:100%;border:0;border-radius:10px;padding:10px;font:inherit;font-size:12.5px;font-weight:900;background:#0f766e;color:#fff;margin-top:8px;cursor:pointer}
+    .mcard.is-full{background:#f8fafc}
+    .mcard a.full-cta{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;border-radius:10px;padding:10px;font-size:12.5px;font-weight:900;background:#e2e8f0;color:#334155;margin-top:8px}
     .mcard .flash-tag{display:inline-block;background:#fbbf24;color:#78350f;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:900}
     .empty{font-size:13px;color:#64748b;padding:18px;text-align:center}
     .bm{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-end}
@@ -72,7 +74,7 @@
 
     async function load() {
       const aud = $("aud").value;
-      const r = await fetch(`/api/public/explore/map-pins?lat=${POS.lat}&lng=${POS.lng}&radius_km=20&audience=${aud}`).then((x) => x.json()).catch(() => null);
+      const r = await fetch(`/api/public/explore/map-pins?lat=${POS.lat}&lng=${POS.lng}&radius_km=20&audience=${aud}&include_full=1`).then((x) => x.json()).catch(() => null);
       DATA = (r && r.studios_with_classes) || [];
       render();
     }
@@ -95,15 +97,22 @@
         const t = new Date(isoT);
         const hhmm = Number.isNaN(t.getTime()) ? "--:--" : new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit", hour12: false }).format(t);
         const hh = hhmm.slice(0, 2), mm = hhmm.slice(3, 5);
-        return `<div class="mcard ${c.is_flash_sale ? "flash" : ""}" id="card-${esc(c.schedule_id)}">
+        const isFull = c.is_full === true || c.cta === "waitlist";
+        const waitHref = c.waitlist_url || ("detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1");
+        const action = isFull
+          ? `<a class="full-cta" href="${esc(waitHref)}">已滿・加入候補</a>`
+          : `<button data-book="${esc(c.schedule_id)}" data-title="${esc(c.course_title)}">⚡ 一鍵預約搶位</button>`;
+        return `<div class="mcard ${c.is_flash_sale ? "flash" : ""} ${isFull ? "is-full" : ""}" id="card-${esc(c.schedule_id)}">
           <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3><span class="dist">${esc(d)}</span></div>
-          <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · 剩 ${c.remaining_seats} 位 · ${c.time_to_start_minutes} 分鐘後</div>
+          <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · ${isFull ? "已滿" : ("剩 " + c.remaining_seats + " 位")} · ${c.time_to_start_minutes} 分鐘後</div>
           <div class="price">${c.is_flash_sale ? `<s>HK$${c.original_price_cents / 100}</s> HK$${c.effective_price_cents / 100}` : `HK$${c.original_price_cents / 100}`} <span style="font-weight:600;color:#64748b">或扣 1 堂 Pass</span></div>
-          <button data-book="${esc(c.schedule_id)}" data-title="${esc(c.course_title)}">⚡ 一鍵預約搶位</button>
+          ${action}
         </div>`;
       }).join("")).join("");
       rows.forEach((s, si) => {
-        const m = L.marker([s.latitude, s.longitude]).addTo(map).bindPopup(`<b>${esc(s.studio_name)}</b><br>${s.active_classes_count} 班有位 · ${s.distance_meters}m`);
+        const availN = s.classes.filter((c) => !(c.is_full === true || c.cta === "waitlist")).length;
+        const fullN = s.classes.length - availN;
+        const m = L.marker([s.latitude, s.longitude]).addTo(map).bindPopup(`<b>${esc(s.studio_name)}</b><br>${availN} 班有位 · ${fullN} 班已滿 · ${s.distance_meters}m`);
         m.on("click", () => { const el = document.getElementById("card-" + s.classes[0].schedule_id); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); });
         MARKERS.push(m);
       });
