@@ -21,7 +21,16 @@
   .bar i{display:block;height:100%;background:#0d9488}
   .btn{display:inline-block;padding:10px 14px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-size:14px;font-weight:700;margin-right:8px}
   .btn.alt{background:#0ea5e9}
+  button.btn{border:0;cursor:pointer;font-family:inherit}
+  button.btn.small{padding:6px 10px;font-size:12px;border-radius:8px}
+  button.btn.danger{background:#b91c1c}
+  button.btn.ghost{background:#e2e8f0;color:#0f172a}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+  .badge.on{background:#ecfdf5;color:#065f46}
+  .badge.off{background:#fee2e2;color:#991b1b}
   .muted{color:#64748b;font-size:13px;line-height:1.7}
+  .emp-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .emp-tools input,.emp-tools select{padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
 
     /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 1200 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -85,6 +94,28 @@
     </table>
   </div>
 
+  <div class="card" id="empCard">
+    <b>👥 員工管理</b>
+    <p class="muted" style="margin:6px 0 0">停用後該員工不能再用企業福利預約。已確認的未來企業預約會保留，不會退回企業池。個人帳戶不受影響。</p>
+    <div class="emp-tools">
+      <input id="empQ" type="search" placeholder="搜尋姓名或電郵" maxlength="80">
+      <select id="empStatus">
+        <option value="all">全部狀態</option>
+        <option value="verified">已驗證</option>
+        <option value="disabled">已停用</option>
+      </select>
+      <button type="button" class="btn small" id="empSearch">搜尋</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>姓名</th><th>電郵</th><th>角色</th><th>狀態</th><th>本月配額</th><th>未來預約</th><th></th></tr></thead>
+        <tbody id="empBody"><tr><td colspan="7" class="muted">載入中…</td></tr></tbody>
+      </table>
+    </div>
+    <div id="empPage" class="muted" style="margin-top:8px"></div>
+    <div id="empMsg" class="muted" style="min-height:16px"></div>
+  </div>
+
   <div class="card">
     <b>🧾 統一發票</b>
     <p class="muted">按月下載企業增值發票（對應預付款池扣減）</p>
@@ -113,6 +144,7 @@ async function load() {
   const d = await r.json().catch(() => ({}));
   if (!d.success) {
     $("sub").textContent = d.error || "無法讀取企業資料";
+    $("empBody").innerHTML = `<tr><td colspan="7" class="muted">${empEsc(d.error || "無法讀取企業資料")}</td></tr>`;
     return;
   }
   $("sub").textContent = d.corporate.name + " · " + d.month;
@@ -139,8 +171,96 @@ async function load() {
   }
   $("pdfLink").onclick = (e) => { e.preventDefault(); download("pdf", `ZenPass-invoice-${month}.pdf`); };
   $("csvLink").onclick = (e) => { e.preventDefault(); download("csv", `ZenPass-invoice-${month}.csv`); };
+  loadEmployees(cid, 1);
 }
 load();
+
+const ROLE_LABEL = { member: "員工", hr: "HR", admin: "管理員", owner: "擁有者" };
+let empCorporateId = "";
+let empPage = 1;
+
+function empEsc(v) {
+  return (window.esc ? window.esc(v) : String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
+}
+
+async function loadEmployees(cid, page) {
+  empCorporateId = cid || empCorporateId;
+  empPage = page || 1;
+  const body = $("empBody");
+  const msg = $("empMsg");
+  if (!empCorporateId) { body.innerHTML = `<tr><td colspan="7" class="muted">未有企業</td></tr>`; return; }
+  const q = $("empQ").value.trim();
+  const status = $("empStatus").value;
+  const r = await api.get(`/b2b/employees?corporate_id=${encodeURIComponent(empCorporateId)}&status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${empPage}&limit=50`);
+  const d = r.data || {};
+  if (!r.ok || !d.success) {
+    body.innerHTML = `<tr><td colspan="7" class="muted">—</td></tr>`;
+    msg.textContent = d.code === "HR_REQUIRED" ? "只限企業 HR 或平台管理員管理員工" : (d.error || "無法讀取員工");
+    $("empPage").textContent = "";
+    return;
+  }
+  msg.textContent = "";
+  const rows = d.employees || [];
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="7" class="muted">沒有符合的員工</td></tr>`;
+  } else {
+    body.innerHTML = rows.map((e) => {
+      const quota = e.quota || {};
+      const on = e.status === "verified";
+      const badge = on ? `<span class="badge on">已驗證</span>` : `<span class="badge off">已停用</span>`;
+      const action = on
+        ? `<button type="button" class="btn small danger" data-act="disable" data-id="${empEsc(e.employee_id)}">停用</button>`
+        : `<button type="button" class="btn small" data-act="enable" data-id="${empEsc(e.employee_id)}">重新啟用</button>`;
+      return `<tr>
+        <td>${empEsc(e.name || "—")}</td>
+        <td>${empEsc(e.work_email_masked || "")}</td>
+        <td>${empEsc(ROLE_LABEL[e.role] || e.role || "")}</td>
+        <td>${badge}</td>
+        <td>${empEsc(quota.used)} / ${empEsc(quota.quota)}</td>
+        <td>${empEsc(e.future_corporate_bookings || 0)}</td>
+        <td>${action}</td>
+      </tr>`;
+    }).join("");
+  }
+  const pg = d.pagination || {};
+  const pages = Math.max(1, Math.ceil(Number(pg.total || 0) / Number(pg.limit || 50)));
+  $("empPage").textContent = `第 ${pg.page || 1} / ${pages} 頁，共 ${pg.total || 0} 人`;
+}
+
+async function changeEmployee(id, action) {
+  const msg = $("empMsg");
+  let body = {};
+  if (action === "disable") {
+    const input = window.prompt("停用原因：left_company（離職）、policy（政策）、other（其他）。可在代碼後加備註。", "left_company");
+    if (input == null) return;
+    const text = String(input).trim();
+    const first = text.split(/\s+/)[0] || "other";
+    const known = ["left_company", "policy", "other"];
+    const reason = known.includes(first) ? first : "other";
+    const note = known.includes(first) ? text.slice(first.length).trim() : text;
+    body = { reason, note, future_bookings_policy: "keep" };
+  } else {
+    const note = window.prompt("重新啟用備註（可留空）", "");
+    if (note == null) return;
+    body = { note: String(note).trim() };
+  }
+  const r = await api.post(`/b2b/employees/${encodeURIComponent(id)}/${action}`, body);
+  const d = r.data || {};
+  if (!r.ok || !d.success) {
+    msg.textContent = d.error || "操作失敗";
+    return;
+  }
+  msg.textContent = d.already ? "狀態沒有改變" : (action === "disable" ? "已停用，未來企業預約已保留" : "已重新啟用");
+  loadEmployees(empCorporateId, empPage);
+}
+
+document.getElementById("empSearch").onclick = () => loadEmployees(empCorporateId, 1);
+document.getElementById("empStatus").onchange = () => loadEmployees(empCorporateId, 1);
+document.getElementById("empBody").onclick = (ev) => {
+  const btn = ev.target.closest("button[data-act]");
+  if (!btn) return;
+  changeEmployee(btn.getAttribute("data-id"), btn.getAttribute("data-act"));
+};
 
 async function loadFunds(){
   const box = document.getElementById("frList"); if(!box) return;

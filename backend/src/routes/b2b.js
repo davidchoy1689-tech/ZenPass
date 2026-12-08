@@ -5,11 +5,15 @@
  * POST /api/b2b/employee/verify/confirm   OTP → 綁定員工 ＋ 發企業 Pass
  * GET  /api/b2b/employee/me               企業身份、配额、池餘額
  * POST /api/bookings/book-with-corporate-pass
+ * GET  /api/b2b/employees                 員工列表（HR／平台管理員）
+ * POST /api/b2b/employees/:id/disable     停用員工
+ * POST /api/b2b/employees/:id/enable      重新啟用員工
  * GET  /api/b2b/dashboard                 企業 HR 看板
  * GET  /api/b2b/invoice?month=YYYY-MM     統一發票（HTML / PDF / CSV）
  * POST /api/admin/corporate/clients       建立企業客戶（admin）
  * GET  /api/admin/corporate/clients       企業列表（admin）
  * POST /api/admin/corporate/clients/:id/topup  企業預付款充值（admin）
+ * POST /api/admin/corporate/clients/:id/employees/:employeeId/role  設定 B2B 角色（平台管理員）
  */
 const express = require("express");
 const crypto = require("crypto");
@@ -38,6 +42,18 @@ function isAdminUser(db, userId) {
   return u && ["admin", "super_admin"].includes(u.role);
 }
 
+function actorForCorporate(db, userId, corporateId) {
+  if (isAdminUser(db, userId)) return { ok: true, kind: "platform_admin" };
+  if (b2b.isHrOf(db, userId, corporateId)) return { ok: true, kind: "hr" };
+  return { ok: false };
+}
+
+function parsePositiveInt(value, fallback) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) return fallback;
+  return n;
+}
+
 function rateLimitOtp(db, workEmail) {
   const row = db.prepare("SELECT created_at FROM corporate_email_otps WHERE work_email=? ORDER BY created_at DESC LIMIT 1").get(workEmail);
   if (!row) return null;
@@ -57,7 +73,10 @@ router.post("/b2b/employee/verify", authenticateToken, async (req, res) => {
     const client = b2b.findClientByEmail(db, workEmail);
     if (!client) return fail(res, 403, "DOMAIN_NOT_ELIGIBLE", "此電郵域名未屬於任何合作企業。請聯絡 HR 或 ZenPass 企業團隊。");
 
-    const linked = db.prepare("SELECT user_id FROM corporate_employees WHERE work_email=?").get(workEmail);
+    const linked = db.prepare("SELECT user_id, status FROM corporate_employees WHERE work_email=?").get(workEmail);
+    if (linked && linked.status === "disabled") return fail(res, 403, "EMPLOYEE_DISABLED", "你的企業福利已被停用，請聯絡 HR");
+    const byUser = db.prepare("SELECT status FROM corporate_employees WHERE corporate_id=? AND user_id=?").get(client.id, req.user.id);
+    if (byUser && byUser.status === "disabled") return fail(res, 403, "EMPLOYEE_DISABLED", "你的企業福利已被停用，請聯絡 HR");
     if (linked && linked.user_id !== req.user.id) return fail(res, 409, "EMAIL_ALREADY_LINKED", "此工作電郵已綁定其他帳戶，請聯絡企業管理員");
 
     const wait = rateLimitOtp(db, workEmail);
@@ -133,6 +152,7 @@ router.post("/b2b/employee/verify/confirm", authenticateToken, (req, res) => {
     if (linked.error) {
       db.exec("ROLLBACK");
       inTx = false;
+      if (linked.error === "EMPLOYEE_DISABLED") return fail(res, 403, "EMPLOYEE_DISABLED", "你的企業福利已被停用，請聯絡 HR");
       return fail(res, 409, linked.error, "此工作電郵已綁定其他帳戶");
     }
     db.exec("COMMIT");
@@ -172,7 +192,16 @@ router.get("/b2b/employee/me", authenticateToken, (req, res) => {
     const db = getDb();
     b2b.ensureSchema(db);
     const emp = db.prepare("SELECT * FROM corporate_employees WHERE user_id=? AND status='verified' ORDER BY created_at DESC LIMIT 1").get(req.user.id);
-    if (!emp) return res.json({ success: true, corporate: null });
+    if (!emp) {
+      const dis = db.prepare(
+        `SELECT c.company_name FROM corporate_employees e
+           LEFT JOIN corporate_clients c ON c.id = e.corporate_id
+          WHERE e.user_id=? AND e.status='disabled'
+          ORDER BY COALESCE(e.disabled_at, e.created_at) DESC LIMIT 1`,
+      ).get(req.user.id);
+      if (dis) return res.json({ success: true, corporate: null, disabled: true, company_name: dis.company_name || "" });
+      return res.json({ success: true, corporate: null });
+    }
     const client = db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(emp.corporate_id);
     if (!client || client.status !== "active") return res.json({ success: true, corporate: null, suspended: true });
     const quota = b2b.quotaState(db, emp, client);
@@ -205,7 +234,11 @@ router.post("/bookings/book-with-corporate-pass", authenticateToken, requireIdem
     if (!scheduleId) return fail(res, 400, "SCHEDULE_REQUIRED", "缺少班次");
 
     const emp = db.prepare("SELECT * FROM corporate_employees WHERE user_id=? AND status='verified' ORDER BY created_at DESC LIMIT 1").get(req.user.id);
-    if (!emp) return fail(res, 403, "CORPORATE_MEMBER_REQUIRED", "你未完成企業員工認證");
+    if (!emp) {
+      const disabled = db.prepare("SELECT id FROM corporate_employees WHERE user_id=? AND status='disabled' LIMIT 1").get(req.user.id);
+      if (disabled) return fail(res, 403, "EMPLOYEE_DISABLED", "你的企業福利已被停用，請聯絡 HR");
+      return fail(res, 403, "CORPORATE_MEMBER_REQUIRED", "你未完成企業員工認證");
+    }
     if (attendeeId !== req.user.id) return fail(res, 403, "CORPORATE_SEAT_TRANSFER_FORBIDDEN", "企業福利只限本人使用，不可轉贈");
 
     const client = db.prepare("SELECT * FROM corporate_clients WHERE id=? AND status='active'").get(emp.corporate_id);
@@ -238,6 +271,13 @@ router.post("/bookings/book-with-corporate-pass", authenticateToken, requireIdem
 
     db.exec("BEGIN IMMEDIATE");
     inTx = true;
+    const liveEmp = db.prepare("SELECT status FROM corporate_employees WHERE id=?").get(emp.id);
+    if (!liveEmp || liveEmp.status !== "verified") {
+      db.exec("ROLLBACK");
+      inTx = false;
+      if (liveEmp && liveEmp.status === "disabled") return fail(res, 403, "EMPLOYEE_DISABLED", "你的企業福利已被停用，請聯絡 HR");
+      return fail(res, 403, "CORPORATE_MEMBER_REQUIRED", "你未完成企業員工認證");
+    }
     const seat = db.prepare("UPDATE class_schedules SET enrolled_count=COALESCE(enrolled_count,0)+1 WHERE id=? AND COALESCE(enrolled_count,0) < ?").run(scheduleId, Number(sched.capacity));
     if (seat.changes !== 1) { db.exec("ROLLBACK"); inTx = false; return fail(res, 409, "CLASS_FULL", "該班次已額滿"); }
 
@@ -291,6 +331,185 @@ router.post("/bookings/book-with-corporate-pass", authenticateToken, requireIdem
     if (inTx) { try { db.exec("ROLLBACK"); } catch (x) {} }
     console.error("[B2B] book:", e.message);
     fail(res, 500, "SERVER_ERROR", "企業福利預約失敗");
+  }
+});
+
+// ===== 4b. 員工列表／停用／重新啟用 =====
+router.get("/b2b/employees", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    const admin = isAdminUser(db, req.user.id);
+    let corporateId = String(req.query.corporate_id || "").trim();
+    if (!corporateId) {
+      const mine = db.prepare(
+        `SELECT corporate_id FROM corporate_employees
+          WHERE user_id=? AND status='verified' AND role IN ('hr','admin','owner')
+          ORDER BY created_at DESC LIMIT 1`,
+      ).get(req.user.id);
+      if (mine) corporateId = mine.corporate_id;
+      else if (admin) return fail(res, 400, "CORPORATE_ID_REQUIRED", "請指定 corporate_id");
+      else return fail(res, 403, "HR_REQUIRED", "只限企業 HR 或平台管理員");
+    }
+    if (!actorForCorporate(db, req.user.id, corporateId).ok) return fail(res, 403, "HR_REQUIRED", "只限企業 HR 或平台管理員");
+    const client = db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(corporateId);
+    if (!client) return fail(res, 404, "CORPORATE_NOT_FOUND", "找不到企業帳戶");
+
+    const status = String(req.query.status || "all").trim().toLowerCase();
+    if (!["all", "verified", "disabled"].includes(status)) return fail(res, 400, "INVALID_STATUS", "status 必須為 all、verified 或 disabled");
+    const q = String(req.query.q || "").trim().slice(0, 80);
+    const page = parsePositiveInt(req.query.page, 1);
+    const limit = Math.min(100, parsePositiveInt(req.query.limit, 50));
+    const where = ["e.corporate_id = ?"];
+    const params = [corporateId];
+    if (status !== "all") {
+      where.push("e.status = ?");
+      params.push(status);
+    }
+    if (q) {
+      where.push("(IFNULL(u.name,'') LIKE ? ESCAPE '\\' OR e.work_email LIKE ? ESCAPE '\\')");
+      const like = "%" + q.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+      params.push(like, like);
+    }
+    const whereSql = where.join(" AND ");
+    const total = Number(db.prepare(
+      `SELECT COUNT(*) c FROM corporate_employees e LEFT JOIN users u ON u.id = e.user_id WHERE ${whereSql}`,
+    ).get(...params).c || 0);
+    const rows = db.prepare(
+      `SELECT e.*, u.name AS user_name
+         FROM corporate_employees e LEFT JOIN users u ON u.id = e.user_id
+        WHERE ${whereSql}
+        ORDER BY datetime(e.created_at) DESC, e.id ASC
+        LIMIT ? OFFSET ?`,
+    ).all(...params, limit, (page - 1) * limit);
+    const employees = rows.map((e) => {
+      const quota = b2b.quotaState(db, e, client);
+      return {
+        employee_id: e.id,
+        user_id: e.user_id,
+        name: e.user_name || "",
+        work_email_masked: b2b.maskEmail(e.work_email),
+        role: e.role || "member",
+        status: e.status,
+        quota,
+        future_corporate_bookings: b2b.countFutureCorporateBookings(db, e.id),
+        disabled_at: e.disabled_at || null,
+      };
+    });
+    res.json({ success: true, employees, pagination: { page, limit, total } });
+  } catch (e) {
+    console.error("[B2B] employees:", e.message);
+    fail(res, 500, "SERVER_ERROR", "讀取員工列表失敗");
+  }
+});
+
+router.post("/b2b/employees/:employeeId/disable", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(req.params.employeeId);
+    if (!emp) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    const actor = actorForCorporate(db, req.user.id, emp.corporate_id);
+    if (!actor.ok) return fail(res, 403, "HR_REQUIRED", "只限企業 HR 或平台管理員");
+
+    let policy = "keep";
+    const rawPolicy = req.body ? req.body.future_bookings_policy : undefined;
+    if (rawPolicy !== undefined && rawPolicy !== null && String(rawPolicy).trim() !== "") {
+      policy = String(rawPolicy).trim().toLowerCase();
+    }
+    if (policy !== "keep") return fail(res, 400, "INVALID_POLICY", "未來預約只支援保留（keep）");
+
+    let reason = "other";
+    const rawReason = req.body ? req.body.reason : undefined;
+    if (rawReason !== undefined && rawReason !== null && String(rawReason).trim() !== "") {
+      reason = String(rawReason).trim().toLowerCase();
+      if (!b2b.DISABLE_REASONS.includes(reason)) return fail(res, 400, "INVALID_REASON", "原因必須為 left_company、policy 或 other");
+    }
+    const note = String((req.body && req.body.note) || "").trim().slice(0, 500);
+
+    if (emp.status !== "disabled" && String(emp.user_id) === String(req.user.id)) {
+      return fail(res, 403, "CANNOT_DISABLE_SELF", "不可停用自己的企業身份");
+    }
+    if (emp.status === "verified" && b2b.isHrRole(emp.role) && b2b.countVerifiedHrs(db, emp.corporate_id) <= 1) {
+      return fail(res, 409, "LAST_HR_CANNOT_BE_DISABLED", "不可停用企業唯一的 HR");
+    }
+
+    const result = b2b.disableEmployee(db, {
+      employeeId: emp.id,
+      actorUserId: req.user.id,
+      actorKind: actor.kind,
+      reason,
+      note,
+    });
+    if (result.notFound) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    if (!result.already) {
+      audit({
+        actionType: "corporate.employee_disabled",
+        entityType: "corporate_employee",
+        entityId: emp.id,
+        userId: req.user.id,
+        oldValues: { status: result.from_status || emp.status },
+        newValues: {
+          status: "disabled",
+          reason,
+          note,
+          future_bookings_policy: "keep",
+          affected_booking_ids: (result.future || []).map((b) => b.booking_id),
+          disabled_by: req.user.id,
+        },
+        description: "停用企業員工",
+      });
+    }
+    res.json({
+      success: true,
+      already: !!result.already,
+      employee: result.employee,
+      future_corporate_bookings: result.future || [],
+      pool_refunded_cents: 0,
+    });
+  } catch (e) {
+    console.error("[B2B] disable:", e.message);
+    fail(res, 500, "SERVER_ERROR", "停用員工失敗");
+  }
+});
+
+router.post("/b2b/employees/:employeeId/enable", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(req.params.employeeId);
+    if (!emp) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    const actor = actorForCorporate(db, req.user.id, emp.corporate_id);
+    if (!actor.ok) return fail(res, 403, "HR_REQUIRED", "只限企業 HR 或平台管理員");
+
+    if (emp.status !== "verified") {
+      const client = db.prepare("SELECT status FROM corporate_clients WHERE id=?").get(emp.corporate_id);
+      if (!client || client.status !== "active") return fail(res, 409, "CORPORATE_SUSPENDED", "企業帳戶已暫停，未能重新啟用員工");
+    }
+    const note = String((req.body && req.body.note) || "").trim().slice(0, 500);
+    const result = b2b.enableEmployee(db, {
+      employeeId: emp.id,
+      actorUserId: req.user.id,
+      actorKind: actor.kind,
+      note,
+    });
+    if (result.notFound) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    if (result.suspended) return fail(res, 409, "CORPORATE_SUSPENDED", "企業帳戶已暫停，未能重新啟用員工");
+    if (!result.already) {
+      audit({
+        actionType: "corporate.employee_reenabled",
+        entityType: "corporate_employee",
+        entityId: emp.id,
+        userId: req.user.id,
+        oldValues: { status: result.from_status || emp.status },
+        newValues: { status: "verified", note, reenabled_by: req.user.id },
+        description: "重新啟用企業員工",
+      });
+    }
+    res.json({ success: true, already: !!result.already, employee: result.employee });
+  } catch (e) {
+    console.error("[B2B] enable:", e.message);
+    fail(res, 500, "SERVER_ERROR", "重新啟用員工失敗");
   }
 });
 
@@ -463,6 +682,35 @@ router.post("/admin/corporate/clients/:id/topup", authenticateToken, requirePerm
     res.json({ success: true, pool_cents: Number(client.credit_pool_cents || 0) + cents });
   } catch (e) {
     fail(res, 500, "SERVER_ERROR", "充值失敗");
+  }
+});
+
+router.post("/admin/corporate/clients/:id/employees/:employeeId/role", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    b2b.ensureSchema(db);
+    if (!isAdminUser(db, req.user.id)) return fail(res, 403, "ADMIN_REQUIRED", "只限平台管理員");
+    const role = String((req.body && req.body.role) || "").trim().toLowerCase();
+    if (!b2b.ASSIGNABLE_ROLES.includes(role)) return fail(res, 400, "INVALID_ROLE", "角色必須為 member、hr、admin 或 owner");
+    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=? AND corporate_id=?").get(req.params.employeeId, req.params.id);
+    if (!emp) return fail(res, 404, "EMPLOYEE_NOT_FOUND", "找不到此員工");
+    if ((emp.role || "member") === role) {
+      return res.json({ success: true, already: true, employee_id: emp.id, corporate_id: emp.corporate_id, role });
+    }
+    db.prepare("UPDATE corporate_employees SET role=? WHERE id=?").run(role, emp.id);
+    audit({
+      actionType: "corporate.employee_role_changed",
+      entityType: "corporate_employee",
+      entityId: emp.id,
+      userId: req.user.id,
+      oldValues: { role: emp.role || "member" },
+      newValues: { role, corporate_id: emp.corporate_id },
+      description: "設定企業員工角色",
+    });
+    res.json({ success: true, already: false, employee_id: emp.id, corporate_id: emp.corporate_id, role });
+  } catch (e) {
+    console.error("[B2B] role:", e.message);
+    fail(res, 500, "SERVER_ERROR", "設定角色失敗");
   }
 });
 

@@ -64,6 +64,11 @@
     </div>
   </div>
 
+  <div class="card err" id="disabledCard" style="display:none">
+    <b>企業福利已停用</b>
+    <p id="disabledMsg" style="margin:8px 0 0">你的企業福利已被停用，請聯絡 HR。</p>
+  </div>
+
   <div class="card" id="memberCard" style="display:none">
     <span class="badge" id="memberBadge"></span>
     <div class="quota">
@@ -105,6 +110,14 @@ async function api(path, body) {
 async function refreshMe() {
   if (!token()) { $("loginCard").style.display = "block"; $("verifyCard").style.display = "none"; return; }
   const r = await api("/api/b2b/employee/me");
+  if (r.body && r.body.disabled) {
+    $("verifyCard").style.display = "none";
+    $("memberCard").style.display = "none";
+    $("disabledCard").style.display = "block";
+    const name = r.body.company_name ? "（" + r.body.company_name + "）" : "";
+    $("disabledMsg").textContent = "你的企業福利已被停用" + name + "，請聯絡 HR。";
+    return;
+  }
   const c = r.body.corporate;
   if (c) {
     $("verifyCard").style.display = "none";
@@ -123,6 +136,10 @@ $("sendBtn").onclick = async () => {
   $("sendBtn").disabled = true;
   const r = await api("/api/b2b/employee/verify", { work_email: email });
   $("sendBtn").disabled = false;
+  if (r.body && r.body.code === "EMPLOYEE_DISABLED") {
+    say($("msg"), "你的企業福利已被停用，請聯絡 HR。", "err");
+    return;
+  }
   if (r.status === 200) {
     say($("msg"), r.body.email_sent ? "驗證碼已寄到你的公司電郵，10 分鐘內有效。" : "驗證碼已生成；如收不到電郵，請聯絡企業管理員。", "ok");
     $("otpBox").style.display = "block";
@@ -139,6 +156,10 @@ $("confirmBtn").onclick = async () => {
   $("confirmBtn").disabled = true;
   const r = await api("/api/b2b/employee/verify/confirm", { work_email: email, code });
   $("confirmBtn").disabled = false;
+  if (r.body && r.body.code === "EMPLOYEE_DISABLED") {
+    say($("msg"), "你的企業福利已被停用，請聯絡 HR。", "err");
+    return;
+  }
   if (r.status === 200) {
     say($("msg"), "✅ 已開通 " + r.body.corporate.name + " 企業福利", "ok");
     setTimeout(refreshMe, 600);

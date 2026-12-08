@@ -9,6 +9,9 @@ const { v4: uuidv4 } = require("uuid");
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+const HR_ROLES = ["hr", "admin", "owner"];
+const ASSIGNABLE_ROLES = ["member", "hr", "admin", "owner"];
+const DISABLE_REASONS = ["left_company", "policy", "other"];
 
 function hktMonthKey(d = new Date()) {
   const s = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit" }).format(d);
@@ -118,6 +121,31 @@ function ensureSchema(db) {
   try { db.exec("CREATE INDEX IF NOT EXISTS idx_earnings_clearing ON coach_earnings(clearing_status, payout_id)"); } catch (e) {}
   const empCols = db.prepare("PRAGMA table_info(corporate_employees)").all().map((c) => c.name);
   if (!empCols.includes("role")) db.exec("ALTER TABLE corporate_employees ADD COLUMN role TEXT DEFAULT 'member'");
+  add("corporate_employees", [
+    ["disabled_at", "TEXT"],
+    ["disabled_by", "TEXT"],
+    ["disabled_reason", "TEXT"],
+    ["reenabled_at", "TEXT"],
+    ["reenabled_by", "TEXT"],
+  ]);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS corporate_employee_status_events (
+      id TEXT PRIMARY KEY,
+      corporate_id TEXT NOT NULL,
+      employee_id TEXT NOT NULL,
+      from_status TEXT,
+      to_status TEXT,
+      actor_user_id TEXT,
+      actor_kind TEXT,
+      reason TEXT,
+      note TEXT,
+      future_bookings_policy TEXT,
+      affected_booking_ids TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_corp_emp_status_evt ON corporate_employee_status_events(employee_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_corp_emp_status_corp ON corporate_employee_status_events(corporate_id, created_at);
+  `);
   try { db.exec("CREATE INDEX IF NOT EXISTS idx_bookings_corp ON bookings(corporate_id, created_at)"); } catch (e) {}
 }
 
@@ -187,29 +215,234 @@ function quotaState(db, emp, client) {
   };
 }
 
+function liveEmployee(db, emp) {
+  if (!emp || !emp.id) return emp;
+  return db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(emp.id) || emp;
+}
+
+/** 停用中的企業 Pass 必須維持不可扣（suspended）。讀 DB 狀態，避免呼叫端拿住舊的 verified 物件把卡重新啟用。 */
 function syncPass(db, emp, client) {
-  const quota = Number(emp.monthly_quota_units || client.monthly_quota_units || 4);
-  const used = Number(emp.consumed_units_this_month || 0);
+  const live = liveEmployee(db, emp);
+  const disabled = live.status === "disabled";
+  const quota = Number(live.monthly_quota_units || client.monthly_quota_units || 4);
+  const used = Number(live.consumed_units_this_month || 0);
+  const status = disabled ? "suspended" : (quota - used > 0 ? "active" : "exhausted");
   const existing = db
     .prepare("SELECT * FROM user_passes WHERE corporate_id=? AND user_id=? ORDER BY created_at DESC LIMIT 1")
-    .get(client.id, emp.user_id);
+    .get(client.id, live.user_id);
   const expires = endOfHktMonthIso();
+  const remaining = Math.max(0, quota - used);
   if (existing) {
     db.prepare("UPDATE user_passes SET total_credits=?, remaining_credits=?, expires_at=?, status=?, updated_at=datetime('now') WHERE id=?")
-      .run(quota, Math.max(0, quota - used), expires, quota - used > 0 ? "active" : "exhausted", existing.id);
+      .run(quota, remaining, expires, status, existing.id);
+    if (disabled) suspendCorporatePasses(db, live);
     return existing.id;
   }
   const id = uuidv4();
-  const u = db.prepare("SELECT name, phone FROM users WHERE id=?").get(emp.user_id);
+  const u = db.prepare("SELECT name, phone FROM users WHERE id=?").get(live.user_id);
   db.prepare(
     `INSERT INTO user_passes (id,user_id,user_phone,student_name,total_credits,remaining_credits,price_paid,status,expires_at,notes,pass_type,corporate_id,owner_user_id,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,0,'active',?,?, 'corporate_pass', ?, ?, datetime('now'), datetime('now'))`,
-  ).run(id, emp.user_id, u?.phone || "", u?.name || "", quota, Math.max(0, quota - used), expires, `企業福利 · ${client.company_name}`, client.id, emp.user_id);
+     VALUES (?,?,?,?,?,?,0,?,?,?, 'corporate_pass', ?, ?, datetime('now'), datetime('now'))`,
+  ).run(id, live.user_id, u?.phone || "", u?.name || "", quota, remaining, status, expires, `企業福利 · ${client.company_name}`, client.id, live.user_id);
   return id;
 }
 
+function suspendCorporatePasses(db, emp) {
+  return db.prepare(
+    `UPDATE user_passes SET status='suspended', updated_at=datetime('now')
+      WHERE user_id=? AND corporate_id=? AND COALESCE(status,'')<>'suspended'`,
+  ).run(emp.user_id, emp.corporate_id);
+}
+
+function isHrRole(role) {
+  return HR_ROLES.includes(String(role || ""));
+}
+
+function isHrOf(db, userId, corporateId) {
+  const e = db.prepare("SELECT role, status FROM corporate_employees WHERE corporate_id=? AND user_id=?").get(corporateId, userId);
+  return !!(e && e.status === "verified" && isHrRole(e.role));
+}
+
+function countVerifiedHrs(db, corporateId) {
+  const marks = HR_ROLES.map(() => "?").join(",");
+  return Number(
+    db.prepare(`SELECT COUNT(*) c FROM corporate_employees WHERE corporate_id=? AND status='verified' AND role IN (${marks})`)
+      .get(corporateId, ...HR_ROLES).c || 0,
+  );
+}
+
+function listFutureCorporateBookings(db, employeeId) {
+  return db.prepare(
+    `SELECT b.id AS booking_id, b.schedule_id, s.start_time, b.amount_cents
+       FROM bookings b
+       JOIN class_schedules s ON s.id = b.schedule_id
+      WHERE b.corporate_employee_id = ?
+        AND b.status = 'confirmed'
+        AND COALESCE(b.payment_type, '') = 'corporate'
+        AND datetime(REPLACE(REPLACE(s.start_time, 'T', ' '), 'Z', '')) > datetime('now')
+      ORDER BY datetime(REPLACE(REPLACE(s.start_time, 'T', ' '), 'Z', '')) ASC, b.id ASC`,
+  ).all(employeeId).map((b) => ({
+    booking_id: b.booking_id,
+    schedule_id: b.schedule_id,
+    start_time: b.start_time,
+    amount_cents: Number(b.amount_cents || 0),
+  }));
+}
+
+function countFutureCorporateBookings(db, employeeId) {
+  return listFutureCorporateBookings(db, employeeId).length;
+}
+
+function recordStatusEvent(db, ev) {
+  db.prepare(
+    `INSERT INTO corporate_employee_status_events
+      (id, corporate_id, employee_id, from_status, to_status, actor_user_id, actor_kind, reason, note, future_bookings_policy, affected_booking_ids, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+  ).run(
+    uuidv4(),
+    ev.corporateId,
+    ev.employeeId,
+    ev.fromStatus || null,
+    ev.toStatus || null,
+    ev.actorUserId || null,
+    ev.actorKind || null,
+    ev.reason || "",
+    ev.note || "",
+    ev.futureBookingsPolicy || "keep",
+    JSON.stringify(ev.affectedBookingIds || []),
+    new Date().toISOString(),
+  );
+}
+
+function employeeSnapshot(row) {
+  return {
+    employee_id: row.id,
+    status: row.status,
+    disabled_at: row.disabled_at || null,
+    disabled_by: row.disabled_by || null,
+    reenabled_at: row.reenabled_at || null,
+    reenabled_by: row.reenabled_by || null,
+  };
+}
+
+/**
+ * 停用員工。呼叫端已完成權限與自我／唯一 HR 檢查。
+ * 未來已確認企業預約保留（keep），不退企業池、不改 consumed_units_this_month、不改 users.is_active。
+ */
+function disableEmployee(db, { employeeId, actorUserId, actorKind, reason, note }) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(employeeId);
+    if (!emp) {
+      db.exec("ROLLBACK");
+      return { notFound: true };
+    }
+    if (emp.status === "disabled") {
+      db.exec("ROLLBACK");
+      const future = listFutureCorporateBookings(db, emp.id).map((b) => ({ ...b, action: "kept" }));
+      return { already: true, employee: employeeSnapshot(emp), future, pool_refunded_cents: 0 };
+    }
+    const now = new Date().toISOString();
+    const disabledReason = note ? `${reason} · ${note}` : reason;
+    const upd = db.prepare(
+      `UPDATE corporate_employees
+          SET status='disabled', disabled_at=?, disabled_by=?, disabled_reason=?
+        WHERE id=? AND status<>'disabled'`,
+    ).run(now, actorUserId, disabledReason, emp.id);
+    if (upd.changes !== 1) {
+      db.exec("ROLLBACK");
+      const fresh = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(emp.id);
+      const future = listFutureCorporateBookings(db, emp.id).map((b) => ({ ...b, action: "kept" }));
+      return { already: true, employee: employeeSnapshot(fresh || emp), future, pool_refunded_cents: 0 };
+    }
+    suspendCorporatePasses(db, emp);
+    const futureRows = listFutureCorporateBookings(db, emp.id);
+    recordStatusEvent(db, {
+      corporateId: emp.corporate_id,
+      employeeId: emp.id,
+      fromStatus: emp.status,
+      toStatus: "disabled",
+      actorUserId,
+      actorKind,
+      reason,
+      note,
+      futureBookingsPolicy: "keep",
+      affectedBookingIds: futureRows.map((b) => b.booking_id),
+    });
+    db.exec("COMMIT");
+    const future = futureRows.map((b) => ({ ...b, action: "kept" }));
+    return {
+      already: false,
+      employee: { employee_id: emp.id, status: "disabled", disabled_at: now, disabled_by: actorUserId },
+      future,
+      pool_refunded_cents: 0,
+      from_status: emp.status,
+    };
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch { /* transaction already closed */ }
+    throw e;
+  }
+}
+
+/** 重新啟用。不重設 consumed_units_this_month；企業帳戶非 active 時拒絕。 */
+function enableEmployee(db, { employeeId, actorUserId, actorKind, note }) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(employeeId);
+    if (!emp) {
+      db.exec("ROLLBACK");
+      return { notFound: true };
+    }
+    if (emp.status === "verified") {
+      db.exec("ROLLBACK");
+      return { already: true, employee: employeeSnapshot(emp) };
+    }
+    const client = db.prepare("SELECT * FROM corporate_clients WHERE id=?").get(emp.corporate_id);
+    if (!client || client.status !== "active") {
+      db.exec("ROLLBACK");
+      return { suspended: true };
+    }
+    const now = new Date().toISOString();
+    const upd = db.prepare(
+      `UPDATE corporate_employees SET status='verified', reenabled_at=?, reenabled_by=? WHERE id=? AND status<>'verified'`,
+    ).run(now, actorUserId, emp.id);
+    if (upd.changes !== 1) {
+      db.exec("ROLLBACK");
+      const fresh = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(emp.id);
+      return { already: true, employee: employeeSnapshot(fresh || emp) };
+    }
+    const fresh = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(emp.id);
+    syncPass(db, fresh, client);
+    recordStatusEvent(db, {
+      corporateId: emp.corporate_id,
+      employeeId: emp.id,
+      fromStatus: emp.status,
+      toStatus: "verified",
+      actorUserId,
+      actorKind,
+      reason: "",
+      note: note || "",
+      futureBookingsPolicy: "keep",
+      affectedBookingIds: [],
+    });
+    db.exec("COMMIT");
+    return {
+      already: false,
+      employee: { employee_id: emp.id, status: "verified", reenabled_at: now, reenabled_by: actorUserId },
+      from_status: emp.status,
+    };
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch { /* transaction already closed */ }
+    throw e;
+  }
+}
+
 function linkEmployee(db, { client, userId, workEmail }) {
-  let emp = db.prepare("SELECT * FROM corporate_employees WHERE work_email=?").get(workEmail.toLowerCase());
+  const email = String(workEmail || "").toLowerCase();
+  let emp = db.prepare("SELECT * FROM corporate_employees WHERE work_email=?").get(email);
+  if (emp && emp.status === "disabled") return { error: "EMPLOYEE_DISABLED" };
+  const byUser = db.prepare("SELECT * FROM corporate_employees WHERE corporate_id=? AND user_id=?").get(client.id, userId);
+  if (byUser && byUser.status === "disabled") return { error: "EMPLOYEE_DISABLED" };
   if (emp && emp.user_id !== userId) {
     return { error: "EMAIL_ALREADY_LINKED" };
   }
@@ -218,11 +451,12 @@ function linkEmployee(db, { client, userId, workEmail }) {
     db.prepare(
       `INSERT INTO corporate_employees (id, corporate_id, user_id, work_email, monthly_quota_units, consumed_units_this_month, quota_month, status)
        VALUES (?,?,?,?,?,0,?, 'verified')`,
-    ).run(id, client.id, userId, workEmail.toLowerCase(), Number(client.monthly_quota_units || 4), hktMonthKey());
+    ).run(id, client.id, userId, email, Number(client.monthly_quota_units || 4), hktMonthKey());
     emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(id);
   } else if (emp.status !== "verified") {
-    db.prepare("UPDATE corporate_employees SET status='verified', verified_at=datetime('now') WHERE id=?").run(emp.id);
-    emp.status = "verified";
+    const upd = db.prepare("UPDATE corporate_employees SET status='verified', verified_at=datetime('now') WHERE id=? AND status<>'disabled'").run(emp.id);
+    emp = db.prepare("SELECT * FROM corporate_employees WHERE id=?").get(emp.id);
+    if (!upd.changes || !emp || emp.status === "disabled") return { error: "EMPLOYEE_DISABLED" };
   }
   const passId = syncPass(db, emp, client);
   return { employee: emp, pass_id: passId };
@@ -253,6 +487,18 @@ module.exports = {
   syncPass,
   linkEmployee,
   resolveSchedulePrice,
+  suspendCorporatePasses,
+  isHrRole,
+  isHrOf,
+  countVerifiedHrs,
+  listFutureCorporateBookings,
+  countFutureCorporateBookings,
+  recordStatusEvent,
+  disableEmployee,
+  enableEmployee,
+  HR_ROLES,
+  ASSIGNABLE_ROLES,
+  DISABLE_REASONS,
   OTP_TTL_MS,
   OTP_MAX_ATTEMPTS,
 };
