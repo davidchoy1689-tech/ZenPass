@@ -147,6 +147,8 @@
       ["nps", "評價", "content", "content.marketing.write"],
       ["partners", "商戶", "content", "ops.partner.view"],
       ["corp", "企業", "content", "ops.partner.view"],
+      // 企業員工角色只限 users.role 為 admin／super_admin（與 isAdminUser 一致，唔係權限碼）
+      ["b2broles", "企業角色（B2B）", "content", "finance.view"],
       ["users", "用戶", "people", "users.view"],
       ["students", "👥 學生資料", "people", "users.view"],
       ["coach", "教練申請", "people", "ops.coach.view"],
@@ -222,7 +224,11 @@
     };
 
     const can = (perm) => !perm || MY_PERMS === null || MY_PERMS.includes(perm);
-    const allowedTabs = () => TABS.filter((t) => can(t[3]));
+    function isB2bRoleAdmin() {
+      const role = (window.__me && window.__me.role) || "";
+      return role === "admin" || role === "super_admin";
+    }
+    const allowedTabs = () => TABS.filter((t) => can(t[3]) && (t[0] !== "b2broles" || isB2bRoleAdmin()));
 
     function renderTabs() {
       const tabs = allowedTabs();
@@ -314,6 +320,7 @@
         if (cur === "ai") return aiOpenTab();
         if (cur === "reports") return reports();
         if (cur === "corp") return listGeneric("/corporate/companies", "companies", corpRow, "企業");
+        if (cur === "b2broles") return b2bRolesTab();
         if (cur === "partners") return partnersTab();
         if (cur === "migrate") return migrateTab();
         if (cur === "jobs") return listGeneric("/admin/jobs", "jobs", jobRow, "Job");
@@ -2353,6 +2360,241 @@
       panel().innerHTML = html;
     }
 
+    const B2B_ROLE_LABEL = { member: "員工", hr: "HR", admin: "管理員", owner: "擁有者" };
+    const B2B_ROLE_OPTIONS = ["member", "hr", "admin", "owner"];
+    const b2bUi = { clientQ: "", clientId: "", q: "", status: "all", page: 1, msg: "", msgKind: "" };
+
+    function b2bClientStatus(s) {
+      return ({ active: "生效", suspended: "已暫停", pending: "待處理" }[s] || st(s) || s || "—");
+    }
+    function b2bEmpStatus(s) {
+      if (s === "verified") return { text: "已驗證", cls: "ok" };
+      if (s === "disabled") return { text: "已停用", cls: "off" };
+      return { text: s || "—", cls: "" };
+    }
+    function setB2bMsg(text, kind) {
+      b2bUi.msg = text || "";
+      b2bUi.msgKind = kind || "";
+      const el = document.getElementById("b2bMsg");
+      if (!el) return;
+      el.textContent = b2bUi.msg;
+      el.style.color = kind === "err" ? "#b91c1c" : kind === "ok" ? "#047857" : "";
+    }
+
+    async function b2bRolesTab() {
+      if (!isB2bRoleAdmin()) {
+        panel().innerHTML = `<div class="card"><div class="body center">🔒 企業角色只限平台管理員（admin／super_admin）。</div></div>`;
+        return;
+      }
+      const r = await api.get("/admin/corporate/clients");
+      if (r.status === 401 || r.status === 403) return needAdmin();
+      if (!r.ok) {
+        panel().innerHTML = `<div class="card"><div class="body muted">無法讀取企業：${esc2((r.data && r.data.error) || "")}</div></div>`;
+        return;
+      }
+      const clients = ((r.data && r.data.clients) || []).map((c) => ({
+        id: String(c.id || ""),
+        name: c.company_name || c.name || "",
+        status: c.status || "",
+        domains: Array.isArray(c.allowed_email_domains) ? c.allowed_email_domains : [],
+      }));
+      if (b2bUi.clientId && !clients.some((c) => c.id === b2bUi.clientId)) b2bUi.clientId = "";
+      panel().innerHTML = `
+        <div class="card" style="margin-bottom:12px"><div class="body">
+          <div style="font-size:15px;font-weight:800;margin-bottom:4px">企業角色（B2B）</div>
+          <div class="kv" style="margin-bottom:10px">指派企業員工角色（員工／HR／管理員／擁有者）。只限平台管理員，每次變更都會寫入審計紀錄。企業 HR 看板不能改角色。</div>
+          <input id="b2bClientQ" class="ef" placeholder="搜尋公司名稱、狀態或電郵域名" value="${esc2(b2bUi.clientQ)}" />
+        </div>
+        <div id="b2bClientList"></div></div>
+        <div id="b2bEmp"></div>`;
+      const qEl = $("b2bClientQ");
+      qEl.oninput = () => {
+        b2bUi.clientQ = qEl.value;
+        paintB2bClients(clients);
+      };
+      paintB2bClients(clients);
+      const selected = clients.find((c) => c.id === b2bUi.clientId);
+      if (selected) loadB2bEmployees(selected);
+      else $("b2bEmp").innerHTML = `<div class="card"><div class="body muted center">選擇一間企業以查看員工。</div></div>`;
+    }
+
+    function paintB2bClients(clients) {
+      const box = document.getElementById("b2bClientList");
+      if (!box) return;
+      const q = b2bUi.clientQ.trim().toLowerCase();
+      const rows = clients.filter((c) => {
+        if (!q) return true;
+        const blob = [c.name, c.status, b2bClientStatus(c.status), ...(c.domains || [])].join(" ").toLowerCase();
+        return blob.includes(q);
+      });
+      if (!clients.length) {
+        box.innerHTML = `<div class="body muted center">暫無企業客戶。</div>`;
+        return;
+      }
+      if (!rows.length) {
+        box.innerHTML = `<div class="body muted center">冇符合嘅企業。</div>`;
+        return;
+      }
+      box.innerHTML = rows.map((c) => {
+        const on = c.id === b2bUi.clientId;
+        const domains = (c.domains || []).filter(Boolean).join("、") || "—";
+        return `<button type="button" data-cid="${esc2(c.id)}" class="row" style="width:100%;border:0;border-bottom:1px solid var(--adm-line);background:${on ? "rgba(5,150,105,.12)" : "transparent"};cursor:pointer;text-align:left;font:inherit;color:inherit">
+          <span>${esc2(c.name || "—")}<div class="kv">${esc2(domains)}</div></span>
+          <span class="pill ${c.status === "active" ? "ok" : "off"}">${esc2(b2bClientStatus(c.status))}</span>
+        </button>`;
+      }).join("");
+      box.querySelectorAll("[data-cid]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute("data-cid");
+          if (b2bUi.clientId !== id) {
+            b2bUi.q = "";
+            b2bUi.status = "all";
+            b2bUi.page = 1;
+            b2bUi.msg = "";
+            b2bUi.msgKind = "";
+          }
+          b2bUi.clientId = id;
+          paintB2bClients(clients);
+          const client = clients.find((c) => c.id === id);
+          if (client) loadB2bEmployees(client);
+        };
+      });
+    }
+
+    async function loadB2bEmployees(client) {
+      const box = document.getElementById("b2bEmp");
+      if (!box) return;
+      box.innerHTML = `<div class="card"><div class="body muted center">載入員工…</div></div>`;
+      const url = `/b2b/employees?corporate_id=${encodeURIComponent(client.id)}&status=${encodeURIComponent(b2bUi.status)}&q=${encodeURIComponent(b2bUi.q)}&page=${b2bUi.page}&limit=20`;
+      const r = await api.get(url);
+      if (r.status === 401 || r.status === 403) return needAdmin();
+      const d = r.data || {};
+      if (!r.ok || d.success === false) {
+        box.innerHTML = `<div class="card"><div class="body muted">${esc2(d.error || "無法讀取員工")}</div></div>`;
+        return;
+      }
+      const employees = d.employees || [];
+      const pg = d.pagination || {};
+      const limit = Number(pg.limit || 20);
+      const total = Number(pg.total || 0);
+      const pages = Math.max(1, Math.ceil(total / limit));
+      const page = Number(pg.page || b2bUi.page || 1);
+      const domains = (client.domains || []).filter(Boolean).join("、") || "—";
+      const body = employees.length
+        ? employees.map((e) => {
+            const stt = b2bEmpStatus(e.status);
+            const role = B2B_ROLE_OPTIONS.includes(e.role) ? e.role : "member";
+            const opts = B2B_ROLE_OPTIONS.map((k) => `<option value="${k}"${k === role ? " selected" : ""}>${esc2(B2B_ROLE_LABEL[k])}</option>`).join("");
+            return `<tr data-eid="${esc2(e.employee_id)}">
+              <td style="padding:8px;border-bottom:1px solid var(--adm-line)">${esc2(e.name || "—")}</td>
+              <td style="padding:8px;border-bottom:1px solid var(--adm-line)">${esc2(e.work_email_masked || "")}</td>
+              <td style="padding:8px;border-bottom:1px solid var(--adm-line)"><select data-role style="padding:6px 8px;border-radius:10px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit">${opts}</select></td>
+              <td style="padding:8px;border-bottom:1px solid var(--adm-line)"><span class="pill ${stt.cls}">${esc2(stt.text)}</span></td>
+              <td style="padding:8px;border-bottom:1px solid var(--adm-line);text-align:right"><button type="button" class="btn btn-primary" data-save style="padding:6px 10px;font-size:12px">儲存</button></td>
+            </tr>`;
+          }).join("")
+        : `<tr><td colspan="5" class="muted" style="padding:14px;text-align:center">沒有符合的員工</td></tr>`;
+      box.innerHTML = `
+        <div class="card"><div class="body">
+          <div style="font-size:15px;font-weight:800">${esc2(client.name || "企業員工")}</div>
+          <div class="kv" style="margin:4px 0 10px">${esc2(b2bClientStatus(client.status))} · 允許域名 ${esc2(domains)}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input id="b2bEmpQ" class="ef" placeholder="搜尋姓名或電郵" value="${esc2(b2bUi.q)}" style="flex:1;min-width:160px" />
+            <select id="b2bEmpStatus" style="padding:8px 10px;border-radius:10px;border:1px solid var(--adm-line);background:var(--adm-surface);color:var(--adm-ink);font:inherit">
+              <option value="all"${b2bUi.status === "all" ? " selected" : ""}>全部狀態</option>
+              <option value="verified"${b2bUi.status === "verified" ? " selected" : ""}>已驗證</option>
+              <option value="disabled"${b2bUi.status === "disabled" ? " selected" : ""}>已停用</option>
+            </select>
+            <button type="button" class="btn btn-secondary" id="b2bEmpSearch">搜尋</button>
+          </div>
+          <div style="overflow-x:auto;margin-top:12px">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;min-width:640px">
+              <thead><tr>
+                <th style="text-align:left;padding:8px;border-bottom:2px solid var(--adm-line)">姓名</th>
+                <th style="text-align:left;padding:8px;border-bottom:2px solid var(--adm-line)">工作電郵</th>
+                <th style="text-align:left;padding:8px;border-bottom:2px solid var(--adm-line)">角色</th>
+                <th style="text-align:left;padding:8px;border-bottom:2px solid var(--adm-line)">狀態</th>
+                <th style="padding:8px;border-bottom:2px solid var(--adm-line)"></th>
+              </tr></thead>
+              <tbody>${body}</tbody>
+            </table>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">
+            <span class="kv" style="font-size:12px">第 ${page} / ${pages} 頁，共 ${total} 人</span>
+            ${pages > 1 ? `<button type="button" class="btn btn-ghost" id="b2bPrev" ${page <= 1 ? "disabled" : ""}>‹ 上一頁</button><button type="button" class="btn btn-ghost" id="b2bNext" ${page >= pages ? "disabled" : ""}>下一頁 ›</button>` : ""}
+          </div>
+          <div id="b2bMsg" class="kv" style="min-height:18px;margin-top:8px"></div>
+        </div></div>`;
+      setB2bMsg(b2bUi.msg, b2bUi.msgKind);
+      const search = () => {
+        b2bUi.q = ($("b2bEmpQ").value || "").trim();
+        b2bUi.page = 1;
+        loadB2bEmployees(client);
+      };
+      $("b2bEmpSearch").onclick = search;
+      $("b2bEmpQ").onkeydown = (ev) => { if (ev.key === "Enter") search(); };
+      $("b2bEmpStatus").onchange = () => {
+        b2bUi.q = ($("b2bEmpQ").value || "").trim();
+        b2bUi.status = $("b2bEmpStatus").value;
+        b2bUi.page = 1;
+        loadB2bEmployees(client);
+      };
+      const prev = $("b2bPrev");
+      const next = $("b2bNext");
+      if (prev) prev.onclick = () => { b2bUi.page = Math.max(1, page - 1); loadB2bEmployees(client); };
+      if (next) next.onclick = () => { b2bUi.page = page + 1; loadB2bEmployees(client); };
+      box.querySelectorAll("tr[data-eid]").forEach((tr) => {
+        const emp = employees.find((e) => e.employee_id === tr.getAttribute("data-eid"));
+        const btn = tr.querySelector("[data-save]");
+        const sel = tr.querySelector("[data-role]");
+        if (!emp || !btn || !sel) return;
+        btn.onclick = () => saveB2bRole(client, emp, sel, btn);
+      });
+    }
+
+    async function saveB2bRole(client, emp, sel, btn) {
+      const role = sel.value;
+      const name = emp.name || "此員工";
+      const label = B2B_ROLE_LABEL[role] || role;
+      if ((emp.role || "member") === role) {
+        setB2bMsg("角色沒有改變", "");
+        return;
+      }
+      if (!window.confirm(`將 ${name} 設為 ${label}？`)) {
+        sel.value = emp.role || "member";
+        return;
+      }
+      btn.disabled = true;
+      const postRole = (body) => api.post(
+        `/admin/corporate/clients/${encodeURIComponent(client.id)}/employees/${encodeURIComponent(emp.employee_id)}/role`,
+        body,
+      );
+      let r = await postRole({ role });
+      let d = r.data || {};
+      if (r.status === 409 && d.code === "LAST_HR_CANNOT_BE_DEMOTED") {
+        setB2bMsg("此企業只剩最後一位已驗證 HR（HR／管理員／擁有者，且狀態為已驗證）。降級後將沒有人可以管理企業員工（LAST_HR_CANNOT_BE_DEMOTED）。", "err");
+        if (!window.confirm(`此企業將沒有已驗證 HR。確定仍要強制把 ${name} 設為 ${label}？`)) {
+          btn.disabled = false;
+          sel.value = emp.role || "member";
+          return;
+        }
+        r = await postRole({ role, force: true });
+        d = r.data || {};
+      }
+      if (!r.ok || d.success === false) {
+        setB2bMsg(d.error || "設定角色失敗", "err");
+        btn.disabled = false;
+        sel.value = emp.role || "member";
+        return;
+      }
+      const done = d.already
+        ? "角色沒有改變"
+        : (d.forced ? `已強制將 ${name} 設為 ${label}。此變更已寫入審計紀錄。` : `已將 ${name} 設為 ${label}。此變更已寫入審計紀錄。`);
+      b2bUi.msg = done;
+      b2bUi.msgKind = "ok";
+      await loadB2bEmployees(client);
+    }
+
     (async () => {
       if (!api.requireLogin("admin.html")) return;
       await loadPerms();
@@ -2502,7 +2744,7 @@
         jobs: ["Job", "班次任務"], payouts: ["出糧", "教練結算"], pricing: ["定價", "價格規則"],
         penalty: ["分賬／罰則", "拆賬與違規"], ai: ["AI 開班", "智能排班"], promo: ["優惠碼", "折扣管理"],
         marketing: ["推廣", "渠道與素材"], promoqr: ["推廣 QR", "來源追蹤"], nps: ["評價", "學員回饋"],
-        partners: ["商戶", "場地夥伴"], corp: ["企業", "企業客戶"], users: ["用戶", "會員與角色"],
+        partners: ["商戶", "場地夥伴"], corp: ["企業", "企業客戶"], b2broles: ["企業角色（B2B）", "指派 HR 與企業角色"], users: ["用戶", "會員與角色"],
         students: ["學生資料", "學籍紀錄"], coach: ["教練申請", "待審核"], migrate: ["遷移", "資料匯入"],
         launch: ["上線開關", "功能旗標"], selfcheck: ["系統自檢", "健康檢查"], db: ["資料庫", "唯讀檢視"],
         staff: ["管理員帳號", "角色與權限"], audit: ["審計", "操作紀錄"],
