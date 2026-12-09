@@ -150,6 +150,7 @@ function guestBookings(db, userId) {
 // ============ POST /api/guest/book ============
 // ===== POST /api/guest/claim-payment — 我已付款（後補單號）=====
 router.post("/claim-payment", (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const db = getDb();
     const { token, booking_id } = req.body || {};
@@ -597,6 +598,7 @@ router.get("/session", (req, res) => {
 
 // ============ POST /api/guest/payment ============
 router.post("/payment", bookLimiter, (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const db = getDb();
     ensureSchema(db);
@@ -704,9 +706,17 @@ router.post("/relock", bookLimiter, (req, res) => {
       if (Number.isFinite(n) && n >= 3 && n <= 120) mins = Math.floor(n);
     } catch (e) {}
     try { require("../services/hold-control").ensureHoldCols(db); } catch (e) {}
+    try { require("../services/stripe-hold").ensureCols(db); } catch (e) {}
     db.prepare(
-      "UPDATE bookings SET created_at = datetime('now'), hold_until = datetime('now', '+' || ? || ' minutes') WHERE user_id = ? AND status = 'pending_payment'",
-    ).run(mins, s.id);
+      `UPDATE bookings SET created_at = datetime('now'),
+         hold_until = CASE
+           WHEN stripe_checkout_expires_at IS NOT NULL
+            AND datetime(stripe_checkout_expires_at, '+3 minutes') > datetime('now', '+' || ? || ' minutes')
+           THEN datetime(stripe_checkout_expires_at, '+3 minutes')
+           ELSE datetime('now', '+' || ? || ' minutes')
+         END
+       WHERE user_id = ? AND status = 'pending_payment'`,
+    ).run(mins, mins, s.id);
     return res.json({ success: true, bookings: guestBookings(db, s.id), hold_minutes: mins });
   } catch (err) {
     console.error("guest relock failed:", err);
@@ -797,7 +807,13 @@ router.get("/payment-methods", (req, res) => {
   const stripeSvc = require("../services/stripe");
   res.json({
     success: true,
-    methods: { fps: true, payme: true, card: stripeSvc.isConfigured() },
+    methods: {
+      fps: false,
+      payme: false,
+      card: stripeSvc.isConfigured(),
+      credits_note: "Credits 係登入後扣儲值，唔係訪客付款入口",
+    },
+    fps_payme: "paused",
   });
 });
 
@@ -810,7 +826,7 @@ router.post("/stripe/create-checkout", async (req, res) => {
       return res.status(503).json({
         success: false,
         code: "CARD_NOT_CONFIGURED",
-        error: "信用卡暫未開放，請用轉數快或 PayMe。",
+        error: "信用卡暫未開放。轉數快同 PayMe 已暫停。",
       });
     }
     const db = getDb();
@@ -831,6 +847,15 @@ router.post("/stripe/create-checkout", async (req, res) => {
     if (rows.some((r) => r.fps_reference || r.payme_reference || r.payment_reported_at)) {
       return res.status(409).json({ success: false, code: "PAYMENT_REVIEW_PENDING", error: "你已提交付款資料，正等待核實，請勿重複付款。" });
     }
+    let aligned;
+    try {
+      aligned = require("../services/stripe-hold").alignCheckoutExpiry(db, ids);
+    } catch (alignErr) {
+      if (alignErr.status) {
+        return res.status(alignErr.status).json({ success: false, code: alignErr.code, error: alignErr.message });
+      }
+      throw alignErr;
+    }
     const amount = Math.round(rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) * 100) / 100;
     if (!amount || amount < 1) return res.status(400).json({ success: false, error: "無效金額" });
     const origin = guestFrontOrigin();
@@ -846,6 +871,7 @@ router.post("/stripe/create-checkout", async (req, res) => {
         },
         quantity: 1,
       }],
+      expires_at: aligned.expiresAtUnix,
       metadata: {
         booking_id: ids[0],
         booking_ids: ids.join(","),
@@ -856,10 +882,18 @@ router.post("/stripe/create-checkout", async (req, res) => {
       success_url: `${origin}/guest-booking.html?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/guest-booking.html?stripe=cancel`,
     });
-    res.json({ success: true, checkout_url: session.url, session_id: session.id, dev_mode: false, amount });
+    res.json({
+      success: true,
+      checkout_url: session.url,
+      session_id: session.id,
+      dev_mode: false,
+      amount,
+      expires_at: aligned.expiresAtUnix,
+      hold_until: aligned.holdUntil,
+    });
   } catch (e) {
     console.error("[GUEST STRIPE] create-checkout:", e.message);
-    res.status(500).json({ success: false, error: "無法建立信用卡付款，請改用轉數快或 PayMe" });
+    res.status(500).json({ success: false, error: "無法建立信用卡付款，請稍後再試" });
   }
 });
 

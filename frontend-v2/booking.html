@@ -499,7 +499,7 @@
               • <b>1 credit = HK$10</b>：扣堂價 ÷ 10 就係堂數<br>
               • <b>4 堂通行卡</b>：<span id="planExplainerPass">HK$—</span><br>
               • <b>單堂</b>：即時付款、即時鎖位，毋須預購<br>
-              • <span id="cashPayNote">FPS／PayMe 需人手核實（約 <span class="sla-min">15</span> 分鐘內），信用卡即時確認</span>
+              • <span id="cashPayNote">單堂用信用卡即時確認。轉數快同 PayMe 已暫停。</span>
             </div>
           </details>
         </div>
@@ -528,7 +528,7 @@
       <div class="pass-upsell" id="passUpsell" hidden>
         <span class="up-ic">💡</span>
         <div class="up-body">
-          <div class="up-title">唔想每次重複 FPS 對數？</div>
+          <div class="up-title">想少次結賬？</div>
           <div class="up-desc" id="upDesc">升級「4 堂通行卡（HK$520）」，扣堂 $0 即時確認，仲有 24 小時免費改期。</div>
         </div>
         <a class="up-btn" id="upsellLink" href="https://wa.me/85290335538" target="_blank" rel="noopener">轉購套票 ›</a>
@@ -567,7 +567,7 @@
         </label>
         <label class="pm-card" data-pm-card="single">
           <span class="pm-ic">💳</span>
-          <div class="pm-tx"><b>信用卡 / FPS / PayMe</b><small><span class="pm-tag ok">⚡ 信用卡即時確認</span> <span class="pm-tag wait">⏳ FPS／PayMe 需核實（約 <span class="sla-min">15</span> 分鐘內）</span></small></div>
+          <div class="pm-tx"><b>信用卡</b><small><span class="pm-tag ok">⚡ 即時確認</span> Visa／Mastercard</small></div>
           <input type="radio" name="pm" value="single" />
         </label>
       </div>
@@ -643,7 +643,7 @@
           <div class="pass-auto-perk">✨ 專屬禮遇：已為 <b id="passStudentName">學員</b> 自動保留席位，無需重複 FPS 對數！</div>
           <button type="button" class="btn-pass-confirm" id="btn-pass-submit">⚡ 立即以通行卡扣堂確認（實付 $0）</button>
         </div>
-        <div class="pass-alt">或 <a href="javascript:void(0)" role="button" id="passUseCash">改用單堂付款（FPS／PayMe）</a></div>
+        <div class="pass-alt">或 <a href="javascript:void(0)" role="button" id="passUseCash">改用單堂信用卡付款</a></div>
         <div class="spacer"></div>
       </div>
       <div class="spacer"></div>
@@ -2574,7 +2574,7 @@
       $("qrCard").hidden = false;
     }
     function startPayStep(ids, unit, refs, totalOverride, holdUntil){
-      payIds = ids; payRefs = Array.isArray(refs) ? refs : []; payUnit = unit; payMethod = "fps"; receiptUrl = "";
+      payIds = ids; payRefs = Array.isArray(refs) ? refs : []; payUnit = unit; payMethod = "card"; receiptUrl = "";
       const total = totalOverride != null ? Number(totalOverride) : unit * ids.length;
       payTotalValue = total;
       $("paySummary2").innerHTML = `<div class="row"><span class="k">預約</span><span class="v">${ids.length} 項</span></div>
@@ -2591,15 +2591,13 @@
       const note = document.querySelector('[data-pm-card="single"] .pm-tx small');
       const cash = $("cashPayNote");
       if (!isGuest) return;
-      if (cardPaymentsReady) {
-        if (title) title.textContent = "信用卡 / 轉數快 FPS / PayMe";
-        if (note) note.innerHTML = '<span class="pm-tag ok">⚡ 信用卡即時確認</span> <span class="pm-tag wait">⏳ FPS／PayMe 需核實（約 <span class="sla-min">15</span> 分鐘內）</span>';
-        if (cash) cash.textContent = "FPS／PayMe 需人手核實；信用卡經 Stripe 即時確認。";
-      } else {
-        if (title) title.textContent = "轉數快 FPS / PayMe";
-        if (note) note.innerHTML = '<span class="pm-tag wait">⏳ 轉賬後由客服核實（約 <span class="sla-min">15</span> 分鐘內）</span>';
-        if (cash) cash.textContent = "訪客付款用轉數快 FPS 或 PayMe。信用卡要伺服器已設定 Stripe 先會出現。";
-      }
+      if (title) title.textContent = "信用卡";
+      if (note) note.innerHTML = cardPaymentsReady
+        ? '<span class="pm-tag ok">⚡ 信用卡即時確認</span>'
+        : '<span class="pm-tag wait">信用卡要伺服器已設定 Stripe 先會出現。轉數快同 PayMe 已暫停。</span>';
+      if (cash) cash.textContent = cardPaymentsReady
+        ? "單堂用信用卡即時確認。轉數快同 PayMe 已暫停。"
+        : "信用卡暫未開放。轉數快同 PayMe 已暫停。";
     }
     async function loadGuestPayMethods() {
       if (!isGuest) return;
@@ -2610,12 +2608,10 @@
       applyGuestPayLabels();
     }
     function renderPayTabs(){
-      // 訪客信用卡只喺 Stripe 已設定時先出現，避免頁面寫咗但撳落去冇得付
-      const opts = (isGuest && !cardPaymentsReady)
-        ? [["fps","轉數快 FPS"],["payme","PayMe"]]
-        : [["fps","轉數快 FPS"],["payme","PayMe"],["card","信用卡"]];
+      payMethod = "card";
+      const opts = [["card","信用卡"]];
       $("payTabs").innerHTML = opts.map(([k,l])=>`<span class="chip ${payMethod===k?'on':''}" data-pm="${k}">${l}</span>`).join("");
-      document.querySelectorAll("#payTabs .chip").forEach(c=>c.onclick=()=>{ payMethod=c.dataset.pm; renderPayTabs(); });
+      document.querySelectorAll("#payTabs .chip").forEach(c=>c.onclick=()=>{ payMethod="card"; renderPayTabs(); });
       renderPayPanel();
     }
     function crc16(s) {
@@ -2658,6 +2654,19 @@
     }
 
     function renderPayPanel(){
+      payMethod = "card";
+      if (isGuest && !cardPaymentsReady) {
+        $("payPanels").innerHTML = `<div class="card"><div class="body">
+          <p class="muted" style="font-size:13px;margin:0">信用卡暫未開放。轉數快 FPS 同 PayMe 已暫停，請稍後再用信用卡，或登入後用 Credits。</p>
+        </div></div>`;
+        return;
+      }
+      $("payPanels").innerHTML = `<div class="card"><div class="body">
+          <p class="muted" style="font-size:13px;margin:0 0 12px">信用卡（Stripe 安全付款）。轉數快同 PayMe 已暫停。</p>
+          <button class="btn btn-primary btn-block" id="payCard">前往信用卡付款</button>
+        </div></div>`;
+      if ($("payCard")) $("payCard").onclick = payByCard;
+      return;
       const input = `<input id="payRef" inputmode="text" autocomplete="off" placeholder="輸入${payMethod==="fps"?"轉數快 FPS":"PayMe"} 交易參考編號（必填）" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;padding:10px 12px;font:inherit;background:var(--surface);color:var(--text)" />`;
       const nm = (($("gName") && $("gName").value.trim()) || (typeof ME !== "undefined" && ME && ME.name) || "學員");
       const waPayText = `你好 ZenPass 客服，我已完成課堂 FPS 付款：\n訂單編號：${(Array.isArray(payRefs) ? payRefs.join(" / ") : "") || "—"}\n學員姓名：${nm}\n已付金額：HK$${Number(payTotalValue || 0).toFixed(2)}\n附上入數截圖以供快速核實，謝謝！`;
@@ -2844,9 +2853,9 @@
         : await api.post("/payments/stripe/create-checkout", { booking_ids: payIds, booking_id: payIds[0], description: (cls?cls.title:"ZenPass 課程") }, { timeoutMs: 20000 });
       if(r.ok && r.data && r.data.checkout_url){ location.href = r.data.checkout_url; return; }
       if (btn) { btn.disabled = false; btn.textContent = "前往信用卡付款"; }
-      if(r.data && (r.data.dev_mode || r.data.code === "CARD_NOT_CONFIGURED")){ alert("信用卡暫未開放，請改用轉數快或 PayMe 完成付款。"); }
-      else if (r.data && r.data.code === "TIMEOUT") { alert("開啟信用卡付款太耐，請再試，或改用轉數快／PayMe。"); }
-      else { alert((r.data&&r.data.error)||"信用卡暫不可用，請改用轉數快或 PayMe。"); }
+      if(r.data && (r.data.dev_mode || r.data.code === "CARD_NOT_CONFIGURED")){ alert("信用卡暫未開放。轉數快同 PayMe 已暫停。"); }
+      else if (r.data && r.data.code === "TIMEOUT") { alert("開啟信用卡付款太耐，請再試。"); }
+      else { alert((r.data&&r.data.error)||"信用卡暫不可用，請再試。"); }
     }
     function payDone(label){
       showDone({

@@ -106,20 +106,26 @@ const server = app.listen(0, async () => {
     ok(!quote.data.data.packages.length, "不再提供預設套餐金額");
 
     const top = await call("POST", "/api/credits/topup", { amount: 25, method: "fps", reference: "FPS25TEST" }, "stu");
-    ok(top.status === 201 && top.data.data.credits_to_add === 2.5, "落單可得 2.5", top.data);
-    const orderId = top.data.data.order_id;
-    const row = db.prepare("SELECT credits, original_amount_hkd, amount_hkd FROM credit_topup_orders WHERE id=?").get(orderId);
-    ok(Number(row.credits) === 2.5 && Number(row.original_amount_hkd) === 25, "單上記 2.5／購買價值 25", row);
+    ok(top.status === 403 && top.data.code === "FPS_PAYME_PAUSED", "新 FPS 增值被暫停", top.data);
+    ok(db.prepare("SELECT COUNT(*) n FROM credit_topup_orders WHERE reference='FPS25TEST'").get().n === 0, "冇新 FPS 增值單");
+    db.prepare(
+      `INSERT INTO credit_topup_orders (id, user_id, amount_hkd, original_amount_hkd, discount_percent, credits, bonus_credits, method, reference, status)
+       VALUES ('ord25','stu',25,25,0,2.5,0,'fps','FPS25TEST','pending')`,
+    ).run();
+    const row = db.prepare("SELECT credits, original_amount_hkd, amount_hkd FROM credit_topup_orders WHERE id='ord25'").get();
+    ok(Number(row.credits) === 2.5 && Number(row.original_amount_hkd) === 25, "舊單上記 2.5／購買價值 25", row);
 
-    const conf = await call("POST", "/api/credits/admin/" + orderId + "/confirm", {}, "admin", "admin");
-    ok(conf.status === 200 && conf.data.credits_added === 2.5, "確認入賬 2.5", conf.data);
+    const conf = await call("POST", "/api/credits/admin/ord25/confirm", {}, "admin", "admin");
+    ok(conf.status === 200 && conf.data.credits_added === 2.5, "確認舊單入賬 2.5", conf.data);
     ok(Number(db.prepare("SELECT credits FROM users WHERE id='stu'").get().credits) === 2.5, "餘額 2.5");
 
     console.log("🧪 會員折扣只減實付");
-    const topS = await call("POST", "/api/credits/topup", { amount: 100, method: "fps", reference: "FPS100SILVER" }, "silver");
-    ok(topS.status === 201 && topS.data.data.amount_hkd === 95 && topS.data.data.credits_to_add === 10, "銀牌實付 95、Credits 10", topS.data && topS.data.data);
-    const confS = await call("POST", "/api/credits/admin/" + topS.data.data.order_id + "/confirm", {}, "admin", "admin");
-    ok(confS.status === 200 && Number(db.prepare("SELECT credits FROM users WHERE id='silver'").get().credits) === 10, "確認後仍然 10 Credits", confS.data);
+    db.prepare(
+      `INSERT INTO credit_topup_orders (id, user_id, amount_hkd, original_amount_hkd, discount_percent, credits, bonus_credits, method, reference, status)
+       VALUES ('ord100','silver',95,100,5,10,0,'fps','FPS100SILVER','pending')`,
+    ).run();
+    const confS = await call("POST", "/api/credits/admin/ord100/confirm", {}, "admin", "admin");
+    ok(confS.status === 200 && Number(db.prepare("SELECT credits FROM users WHERE id='silver'").get().credits) === 10, "確認舊銀牌單仍然 10 Credits", confS.data);
 
     console.log("🧪 已停售產品拒絕新購買");
     const pack = await call("POST", "/api/credits/pass-order", { pack: "popular", method: "fps", reference: "PACK1" }, "stu");

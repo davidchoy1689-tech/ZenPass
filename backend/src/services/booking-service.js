@@ -269,17 +269,25 @@ function holdMinutes(db) {
 function releaseExpiredHolds(db, scheduleId) {
   try { require("./payment-claim").ensureCols(db); } catch (e) {}
   try { require("./hold-control").ensureHoldCols(db); } catch (e) {}
+  let stripeGuard = "1=1";
+  try {
+    const stripeHold = require("./stripe-hold");
+    stripeHold.ensureCols(db);
+    if (stripeHold.hasExpiryColumn(db)) stripeGuard = stripeHold.payableGuardSql("");
+  } catch (e) {}
   try {
     const cols = db.prepare("PRAGMA table_info(bookings)").all().map((c) => c.name);
     if (!cols.includes("group_size")) db.exec("ALTER TABLE bookings ADD COLUMN group_size INTEGER DEFAULT 1");
   } catch (e) {}
   // 先攞要釋放嘅 booking（連 group_size），因為 UPDATE 嘅 changes 係「筆數」，
   // 唔係「座位數」：三人同行過期只減 1 位會永遠漏 2 個位。
+  // 已開 Stripe Checkout 嘅單，要等 Checkout 到期加 webhook 寬限先釋放。
   const expiredRows = db
     .prepare(
       `SELECT id, group_size FROM bookings
        WHERE schedule_id = ? AND status = 'pending_payment'
        AND fps_reference IS NULL AND payme_reference IS NULL
+       AND ${stripeGuard}
        AND (
          (hold_until IS NOT NULL AND hold_until < datetime('now'))
          OR (hold_until IS NULL AND created_at < datetime('now', '-30 minutes'))

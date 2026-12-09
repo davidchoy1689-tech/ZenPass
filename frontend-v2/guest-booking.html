@@ -116,7 +116,7 @@
     async function confirmStripeReturn() {
       const sid = qs.get("session_id");
       if (qs.get("stripe") !== "success" || !sid || !TOKEN) {
-        if (qs.get("stripe") === "cancel") gToast("已取消信用卡付款，可以改用轉數快或 PayMe");
+        if (qs.get("stripe") === "cancel") gToast("已取消信用卡付款。轉數快同 PayMe 已暫停。");
         return;
       }
       $("list").innerHTML = `<div class="g-empty">正在確認信用卡付款…</div>`;

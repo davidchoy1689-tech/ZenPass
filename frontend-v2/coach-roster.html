@@ -87,7 +87,7 @@
       <button class="r-filter" data-f="unmarked">未簽到</button>
       <button class="r-filter" data-f="excused">請假</button>
     </div>
-    <button class="wi-btn" id="walkinBtn" type="button">⚡ 現場 Walk-in 補錄（現金／FPS）</button>
+    <button class="wi-btn" id="walkinBtn" type="button">⚡ 現場 Walk-in 補錄（私域學生現金）</button>
     <div class="wi-mask" id="wiMask">
       <div class="wi-card">
         <h3>⚡ 現場長者 Walk-in</h3>
@@ -103,8 +103,7 @@
         <label>支付方式（不再扣通行證堂數）</label>
         <div class="wi-pay">
           <label id="wiPassWrap" hidden><input type="radio" name="wiPay" value="pass" disabled /> 🎫 扣堂已停用 <span id="wiPassLeft"></span></label>
-          <label><input type="radio" name="wiPay" value="cash" checked /> 💵 現金</label>
-          <label><input type="radio" name="wiPay" value="fps_direct" /> 📲 現場 FPS</label>
+          <label><input type="radio" name="wiPay" value="cash" checked /> 💵 現金（只限自己嘅私域學生）</label>
         </div>
         <label>實收金額（HK$，扣 Pass 時可留空）</label>
         <input type="number" id="wiAmount" min="0" step="10" placeholder="140" inputmode="decimal" />

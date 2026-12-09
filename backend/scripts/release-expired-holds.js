@@ -34,11 +34,18 @@ function releaseExpiredHolds() {
 
   const holdMinutes = readHoldMinutes(db);
   const now = new Date().toISOString();
+  let stripeGuard = "1=1";
+  try {
+    const stripeHold = require("../src/services/stripe-hold");
+    stripeHold.ensureCols(db);
+    if (stripeHold.hasExpiryColumn(db)) stripeGuard = stripeHold.payableGuardSql("b");
+  } catch (e) {}
 
   // 過期條件：
   // 1) 有 hold_until 且已過 → 以 hold_until 為準
   // 2) 冇 hold_until → created_at + booking_hold_minutes
   // 3) 已聲稱轉帳（payment_claimed=1）→ 寬限 60 分鐘後仍未核實才取消
+  // 4) Stripe Checkout 未到期（加 webhook 寬限）→ 繼續留位
   const expired = db
     .prepare(
       `SELECT b.id, b.schedule_id, b.booking_reference
@@ -46,6 +53,7 @@ function releaseExpiredHolds() {
         WHERE b.status = 'pending_payment'
           AND b.fps_reference IS NULL
           AND b.payme_reference IS NULL
+          AND ${stripeGuard}
           AND (
             (COALESCE(b.payment_claimed,0) = 0 AND (
               (b.hold_until IS NOT NULL AND b.hold_until < datetime(?))

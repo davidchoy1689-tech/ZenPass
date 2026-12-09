@@ -139,10 +139,8 @@
         '<div class="zp-pay-row">' +
           '<span class="zp-pay-badge zp-pay-card" data-pay-card="1"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Visa"><rect width="48" height="16" rx="3" fill="#fff"/><text x="24" y="11.7" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9.5" font-weight="800" font-style="italic" fill="#1A1F71">VISA</text></svg></span>' +
           '<span class="zp-pay-badge zp-pay-card" data-pay-card="1"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="Mastercard"><rect width="48" height="16" rx="3" fill="#fff"/><circle cx="20" cy="8" r="5.4" fill="#EB001B"/><circle cx="28" cy="8" r="5.4" fill="#F79E1B" fill-opacity=".9"/><text x="24" y="15.1" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="3.4" fill="#111">Mastercard</text></svg></span>' +
-          '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="轉數快 FPS"><rect width="48" height="16" rx="3" fill="#E30613"/><text x="7" y="11" font-family="Arial,Helvetica,sans-serif" font-size="7.4" font-weight="800" fill="#fff">轉數快</text><text x="33" y="11" font-family="Arial,Helvetica,sans-serif" font-size="7.4" font-weight="800" fill="#fff">FPS</text></svg></span>' +
-          '<span class="zp-pay-badge"><svg viewBox="0 0 48 16" width="48" height="16" role="img" aria-label="PayMe"><rect width="48" height="16" rx="3" fill="#E6007E"/><text x="24" y="11.2" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="9" font-weight="800" fill="#fff">PayMe</text></svg></span>' +
         '</div>' +
-        '<div class="zp-pay-note" data-pay-note>訪客課堂：轉數快 FPS、PayMe。信用卡（Visa／Mastercard）只在平台已開通 Stripe 時顯示。不設八達通或 AlipayHK 結帳。</div>' +
+        '<div class="zp-pay-note" data-pay-note>課堂付款：信用卡（Visa／Mastercard）。已有 Credits 餘額可以扣 Credits。轉數快 FPS 同 PayMe 已暫停。不設八達通或 AlipayHK 結帳。</div>' +
       '</div>' +
     '</div>' +
     '<div class="zp-footer-copy">' +
@@ -178,7 +176,7 @@
         if (!d || !d.methods || d.methods.card !== true) return;
         f.querySelectorAll('[data-pay-card]').forEach(function (el) { el.classList.add('is-on'); });
         var note = f.querySelector('[data-pay-note]');
-        if (note) note.textContent = '課堂付款：轉數快 FPS、PayMe、信用卡（Visa／Mastercard）。不設八達通或 AlipayHK 結帳。';
+        if (note) note.textContent = '課堂付款：信用卡（Visa／Mastercard）。已有 Credits 餘額可以扣 Credits。轉數快 FPS 同 PayMe 已暫停。不設八達通或 AlipayHK 結帳。';
       })
       .catch(function () {});
     var btn = document.getElementById('zpBackTop');

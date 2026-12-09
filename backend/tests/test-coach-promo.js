@@ -48,7 +48,7 @@ console.log("\n🧪 3. 內容層級");
   ok("社區價 $140 + SILVER2", /社區價 \$140/.test(promo) && /SILVER2/.test(promo));
   ok("QR 白底容器 96-100px", /\.pc-qr\s*\{[\s\S]{0,200}width\s*:\s*96px;\s*height\s*:\s*96px;[\s\S]{0,120}background\s*:\s*#fff/.test(promo));
   ok("底部文案 長按截圖分享／掃碼", /長按截圖分享 或 掃碼即時鎖位/.test(promo));
-  ok("支援 FPS / PayMe", /支援 FPS \/ PayMe/.test(promo));
+  ok("支援信用卡 / Credits", /支援信用卡 \/ Credits/.test(promo));
   ok("查詢熱線 9033 5538", /9033 5538/.test(promo));
 }
 

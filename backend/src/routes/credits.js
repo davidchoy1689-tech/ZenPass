@@ -67,13 +67,21 @@ router.get("/packages", optionalAuth, (req, res) => {
       rate: "HK$10 = 1 credit（保留 2 位小數）",
       discount_percent: pct,
       quote,
-      pay: PAY_INFO,
+      pay: null,
+      payment: {
+        card: true,
+        fps: false,
+        payme: false,
+        paused: true,
+        message: require("../services/student-manual-pay").MESSAGE,
+      },
     },
   });
 });
 
 // ===== POST /api/credits/topup — 建立增值單（pending，唔加點）=====
 router.post("/topup", authenticateToken, (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const { amount, method = "fps", reference } = req.body || {};
     // 🧼 收據圖片清洗（magic byte 驗證 + 移除 EXIF／GPS + 5MB 上限）
@@ -158,6 +166,90 @@ router.get("/pass-packs", (req, res) => {
 function refuseBody() {
   return require("../utils/discontinued-products").discontinuedBody("pack");
 }
+
+// ===== POST /api/credits/topup-checkout — 自訂金額信用卡增值 =====
+router.post("/topup-checkout", authenticateToken, async (req, res) => {
+  try {
+    const amt = Number((req.body || {}).amount);
+    if (!amt || amt < 20) return res.status(400).json({ success: false, error: "最低增值金額 HK$20" });
+    if (amt > 20000) return res.status(400).json({ success: false, error: "單次最多 HK$20,000" });
+    const q = applyTopUpDiscount(amt, req.user.id);
+    const { credits, bonus } = creditsFor(q.original_amount_hkd);
+    if (!(q.payable_hkd > 0) || !(credits > 0)) {
+      return res.status(400).json({ success: false, error: "金額無效" });
+    }
+    const stripe = require("../services/stripe").client();
+    if (!stripe) {
+      return res.status(503).json({
+        success: false,
+        code: "CARD_NOT_CONFIGURED",
+        error: "信用卡暫未開放。轉數快同 PayMe 已暫停。",
+      });
+    }
+    const FRONTEND_URL = process.env.CORS_ORIGIN || "http://localhost:3001";
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      payment_method_types: ["card"],
+      client_reference_id: req.user.id,
+      line_items: [{
+        price_data: {
+          currency: "hkd",
+          product_data: {
+            name: "ZenPass Credits 增值",
+            description: `HK$${q.original_amount_hkd} = ${credits} Credits（1 Credit = HK$10）`,
+          },
+          unit_amount: Math.round(q.payable_hkd * 100),
+        },
+        quantity: 1,
+      }],
+      metadata: {
+        kind: "credits_topup",
+        user_id: req.user.id,
+        original_amount_hkd: String(q.original_amount_hkd),
+        payable_hkd: String(q.payable_hkd),
+        discount_percent: String(q.discount_percent || 0),
+        credits: String(credits),
+      },
+      success_url: `${FRONTEND_URL}/buy-credits.html?topup=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${FRONTEND_URL}/buy-credits.html?topup=cancel`,
+    });
+    res.json({
+      success: true,
+      checkout_url: session.url,
+      session_id: session.id,
+      amount_hkd: q.payable_hkd,
+      original_amount_hkd: q.original_amount_hkd,
+      discount_percent: q.discount_percent,
+      credits,
+      bonus_credits: bonus,
+    });
+  } catch (e) {
+    console.error("[CREDITS] topup-checkout:", e.message);
+    res.status(500).json({ success: false, error: "無法建立信用卡付款" });
+  }
+});
+
+router.post("/topup-complete", authenticateToken, async (req, res) => {
+  try {
+    const sessionId = String((req.body || {}).session_id || "");
+    if (!sessionId) return res.status(400).json({ success: false, error: "缺少 session_id" });
+    const stripe = require("../services/stripe").client();
+    if (!stripe) return res.status(503).json({ success: false, code: "CARD_NOT_CONFIGURED", error: "付款服務未開通" });
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (!session || String((session.metadata || {}).user_id) !== String(req.user.id)) {
+      return res.status(403).json({ success: false, error: "付款資料不屬於此帳戶" });
+    }
+    if ((session.metadata || {}).kind !== "credits_topup") {
+      return res.status(400).json({ success: false, error: "這不是 Credits 增值付款" });
+    }
+    const r = require("../services/stripe-orders").grantCreditsTopup(session);
+    if (!r.ok) return res.status(400).json({ success: false, error: r.error });
+    res.json({ success: true, credits: r.credits || 0, already: !!r.already, order_id: r.order_id || null });
+  } catch (e) {
+    console.error("[CREDITS] topup-complete:", e.message);
+    res.status(500).json({ success: false, error: "入賬失敗，請聯絡客服" });
+  }
+});
 
 // ===== POST /api/credits/create-checkout — Stripe 付款頁（點數包）=====
 router.post("/create-checkout", authenticateToken, async (req, res) => {

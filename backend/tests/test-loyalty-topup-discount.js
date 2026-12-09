@@ -84,7 +84,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(/payable_hkd/.test(buy), "增值頁顯示會員價");
   ok(/會員 -\$\{disc\}%/.test(buy), "增值頁標示折扣百分比");
   ok(/data-pay=/.test(buy), "選擇方案記住實付價");
-  ok(/請轉賬「會員價」/.test(buy), "付款指示寫明轉賬會員價");
+  ok(/請以信用卡支付「會員價」/.test(buy), "付款指示寫明信用卡支付會員價");
   ok(/discount_percent/.test(auto) && /payable_hkd/.test(auto), "Auto top-up 頁顯示會員價");
   ok(/原價 \$\{money\(o\.original_amount_hkd\)\}/.test(admin), "Admin 待確認顯示原價 → 實收");
 

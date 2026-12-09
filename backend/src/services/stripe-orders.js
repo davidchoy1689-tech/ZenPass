@@ -19,6 +19,7 @@ const { v4: uuidv4 } = require("uuid");
 const { getDb } = require("./database");
 const creditLedger = require("./credit-ledger");
 const { writeBlock } = require("./blockchain-audit");
+const { hkdToCredits, roundCredits } = require("../utils/credits-cost");
 
 const PASS_PACKS = {
   starter: { id: "starter", name: "新手體驗 Pack", amount_hkd: 600, credits: 50, bonus: 0, classes: 5 },
@@ -190,4 +191,94 @@ function grantMembership(session) {
   return { ok: true, membership_id: membershipId };
 }
 
-module.exports = { PASS_PACKS, resolvePack, grantCreditsPack, grantMembership, alreadyGranted };
+function money2(value) {
+  return Math.round(Number(value) * 100) / 100;
+}
+
+/**
+ * 自訂金額 Credits 增值。同一 Stripe session 只入賬一次。
+ * Credits = 購買價值 ÷ 10（2 位小數），唔用已停用嘅套餐贈送。
+ */
+function grantCreditsTopup(session) {
+  const db = getDb();
+  const meta = session.metadata || {};
+  if (meta.kind !== "credits_topup") return { ok: false, error: "NOT_TOPUP" };
+  const userId = String(meta.user_id || "");
+  const sessionId = String(session.id || "");
+  const original = money2(meta.original_amount_hkd);
+  const payable = money2(meta.payable_hkd);
+  const credits = hkdToCredits(original);
+  if (session.payment_status !== "paid") return { ok: false, error: "NOT_PAID" };
+  if (!userId || !sessionId) return { ok: false, error: "MISSING_META" };
+  if (!(original >= 20) || original > 20000 || !(payable > 0)) return { ok: false, error: "AMOUNT_INVALID" };
+  if (Math.abs(credits - Number(meta.credits)) > 0.001) return { ok: false, error: "CREDITS_MISMATCH" };
+  if (Math.abs(Math.round(payable * 100) - Number(session.amount_total || 0)) > 0) {
+    return { ok: false, error: "AMOUNT_MISMATCH", expected: Math.round(payable * 100), got: session.amount_total };
+  }
+  if (!db.prepare("SELECT id FROM users WHERE id = ?").get(userId)) return { ok: false, error: "USER_NOT_FOUND" };
+
+  try {
+    db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS ux_credit_topup_stripe_ref ON credit_topup_orders(reference) WHERE method='stripe'",
+    );
+  } catch (e) {
+    console.error("[STRIPE TOPUP] unique index skipped:", e.message);
+  }
+
+  const existing = db
+    .prepare("SELECT id, credits, status FROM credit_topup_orders WHERE reference = ? AND method = 'stripe'")
+    .get(sessionId);
+  if (existing && existing.status === "confirmed") {
+    return { ok: true, already: true, order_id: existing.id, credits: roundCredits(existing.credits) };
+  }
+
+  const orderId = uuidv4();
+  const discount = Number(meta.discount_percent) || 0;
+  const tx = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO credit_topup_orders
+         (id, user_id, amount_hkd, original_amount_hkd, discount_percent, credits, bonus_credits, method, reference, status, note, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, 'stripe', ?, 'confirmed', ?, datetime('now'))`,
+    ).run(orderId, userId, payable, original, discount, credits, sessionId, "stripe custom credits top-up");
+
+    creditLedger.applyCredits(db, {
+      userId,
+      credits,
+      type: "earn",
+      source: "topup",
+      referenceId: orderId,
+      description: `信用卡增值 ${credits} Credits（HK$${original}）`,
+      actorId: userId,
+    });
+
+    db.prepare(
+      `INSERT INTO transactions (id, user_id, type, amount, payment_method, description)
+       VALUES (?, ?, 'credits_topup', ?, 'stripe', ?)`,
+    ).run(uuidv4(), userId, payable, `增值 ${credits} Credits（Stripe ${sessionId}）`);
+  });
+  try {
+    tx();
+  } catch (e) {
+    if (String(e.code || "").startsWith("SQLITE_CONSTRAINT") || /UNIQUE constraint failed/i.test(e.message || "")) {
+      const row = db.prepare("SELECT id, credits FROM credit_topup_orders WHERE reference = ? AND method = 'stripe'").get(sessionId);
+      return { ok: true, already: true, order_id: row && row.id, credits: roundCredits(row && row.credits) };
+    }
+    throw e;
+  }
+
+  try {
+    writeBlock({
+      entityType: "credit_topup",
+      entityId: orderId,
+      data: { user_id: userId, amount: payable, original_amount: original, credits, stripe_session: sessionId },
+    });
+  } catch (e) {}
+  try {
+    const { sendNotification } = require("./notification");
+    sendNotification("credits.topup_confirmed", { recipient: userId, data: { amount: payable, credits } });
+  } catch (e) {}
+
+  return { ok: true, order_id: orderId, credits, already: false };
+}
+
+module.exports = { PASS_PACKS, resolvePack, grantCreditsPack, grantMembership, grantCreditsTopup, alreadyGranted };

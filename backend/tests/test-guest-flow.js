@@ -128,10 +128,10 @@ function call(handler, { body = {}, query = {}, user = null, params = {} }) {
   const holdMs = new Date(String(holdAfter).replace(" ", "T") + "Z").getTime();
   ok(holdMs > Date.now() + 60 * 1000, "hold_until 已真正延長（唔止 created_at）");
 
-  // 4) 提交付款
+  // 4) 新 FPS 提交已暫停，唔寫參考、唔通知新單
   const r4 = await call(pay, { body: { token, booking_id: bookingId, method: "fps", reference: "REF-1" } });
-  ok(r4.status === 200 && r4.body.success, "訪客提交 FPS 付款");
-  ok(db.prepare("SELECT COUNT(*) n FROM notifications WHERE type='payment.new_fps_payme'").get().n >= 1, "已通知 admin 核實付款");
+  ok(r4.status === 403 && r4.body.code === "FPS_PAYME_PAUSED", "訪客新 FPS 提交被暫停");
+  ok(!db.prepare("SELECT fps_reference FROM bookings WHERE id=?").get(bookingId).fps_reference, "冇寫新 FPS 參考");
 
   // 5) 付費後取消 → refund_state pending
   db.prepare("UPDATE bookings SET status='confirmed', payment_status='paid', payment_method='fps' WHERE id=?").run(bookingId);
@@ -148,7 +148,7 @@ function call(handler, { body = {}, query = {}, user = null, params = {} }) {
   );
   // 5.1 已取消單再提交付款 → 409（唔可以降回 pending_payment）
   const r5b = await call(pay, { body: { token, booking_id: bookingId, method: "fps", reference: "REF-AFTER-CANCEL" } });
-  ok(r5b.status === 409, "已取消單再提交付款 → 409");
+  ok(r5b.status === 403 && r5b.body.code === "FPS_PAYME_PAUSED", "已取消單再提交 FPS 被暫停");
   ok(db.prepare("SELECT status FROM bookings WHERE id=?").get(bookingId).status === "cancelled", "已取消單狀態不變");
 
   // 6) 正式註冊同電話 → 通知合併
