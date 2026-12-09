@@ -7,7 +7,7 @@
  * 設計：
  *   - 預設 pricing.peak_enabled = 0（完全唔影響現有價格）
  *   - 開啟後：平日 17:00–20:00（HK）課堂 credits 成本 × multiplier（預設 1.15，向上取 0.1）
- *   - 有 premium_peak entitlement（標準 Pass 或以上）→ 豁免
+ *   - 會籍 premium_peak 豁免已停用，開啟附加費後所有人同價
  *   - 所有設定存 platform_settings，可即時調整、可審計
  */
 const DEFAULTS = {
@@ -56,14 +56,6 @@ function applyPeakSurcharge(db, userId, baseCost, startTime) {
   const peak = isPeakStart(startTime, cfg);
   out.peak = peak;
   if (!peak) return out;
-
-  try {
-    const { hasEntitlement } = require("./membership-catalog");
-    if (hasEntitlement(userId, "premium_peak")) {
-      out.waived = true;
-      return out;
-    }
-  } catch (e) {}
 
   const cost = Math.round(base * cfg.multiplier * 10) / 10;
   out.cost = cost;

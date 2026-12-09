@@ -111,16 +111,14 @@
       <b style="font-size:17px">🚶 現場補錄（Walk-in）</b>
       <button id="walkinClose" type="button" style="margin-left:auto;border:0;background:#f1f5f9;border-radius:10px;padding:8px 12px;font-weight:800">✕</button>
     </div>
-    <div style="font-size:12.5px;color:#64748b;line-height:1.6;margin-bottom:10px">學生冇預約直接到場：輸入電話即可（已登記會自動對到人；新學員請填姓名）。有套票會自動扣堂，冇就現場收費。</div>
+    <div style="font-size:12.5px;color:#64748b;line-height:1.6;margin-bottom:10px">學生冇預約直接到場：輸入電話即可（已登記會自動對到人；新學員請填姓名）。新預約不再扣通行證堂數，請收現金或 FPS，或請學員用 Credits 預約。</div>
     <label style="font-size:12px;font-weight:800;color:#334155">電話（8 位）</label>
     <input id="wiPhone" inputmode="numeric" maxlength="8" placeholder="91234567" style="width:100%;padding:13px 12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin:4px 0 10px" />
     <label style="font-size:12px;font-weight:800;color:#334155">姓名（新學員必填）</label>
     <input id="wiName" maxlength="40" placeholder="陳大文" style="width:100%;padding:13px 12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin:4px 0 10px" />
     <label style="font-size:12px;font-weight:800;color:#334155">收費方式</label>
     <select id="wiMethod" style="width:100%;padding:13px 12px;border:1px solid #cbd5e1;border-radius:12px;font-size:16px;margin:4px 0 10px">
-      <option value="">自動（有套票扣堂，否則現金）</option>
-      <option value="pass">用套票／堂數</option>
-      <option value="cash">現金</option>
+      <option value="cash" selected>現金</option>
       <option value="fps">轉數快 FPS</option>
     </select>
     <label style="font-size:12px;font-weight:800;color:#334155">實收金額 HK$（現金／FPS 才需要）</label>

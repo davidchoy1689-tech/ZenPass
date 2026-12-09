@@ -512,7 +512,7 @@ router.post("/stripe/webhook", async (req, res) => {
           console.error("[PASS WEBHOOK] fulfill threw:", fulfillErr.message);
           r = { ok: false, error: fulfillErr.message };
         }
-        if (!r.ok) {
+        if (!r.ok && r.code !== "PRODUCT_DISCONTINUED") {
           console.error("[PASS WEBHOOK] fulfill failed:", r.error);
           try {
             fulfillmentQueue.enqueue({
@@ -582,7 +582,7 @@ router.post("/stripe/webhook", async (req, res) => {
           console.error("[PASS WEBHOOK] fulfill threw:", fulfillErr.message);
           rs = { ok: false, error: fulfillErr.message };
         }
-        if (!rs.ok) {
+        if (!rs.ok && rs.code !== "PRODUCT_DISCONTINUED") {
           console.error("[PASS WEBHOOK] fulfill failed:", rs.error);
           try {
             fulfillmentQueue.enqueue({

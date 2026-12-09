@@ -8,12 +8,10 @@ const crypto = require("crypto");
 const { getDb } = require("../services/database");
 const { authenticateToken } = require("../middleware/auth");
 const { resolveDistrict } = require("../services/district");
-const passes = require("../services/passes");
-const passDeduction = require("../services/pass-deduction");
-const familyWallet = require("../services/family-wallet");
 const { audit } = require("../services/audit");
-const { resolvePrivateUnits } = require("../utils/private-units");
 const { validatePrivatePrice } = require("../utils/private-pricing");
+const { hkdToCredits } = require("../utils/credits-cost");
+const creditLedger = require("../services/credit-ledger");
 
 const router = express.Router();
 
@@ -45,6 +43,14 @@ function ensureSchema(db) {
   if (!bcols.includes("health_focus")) db.exec("ALTER TABLE bookings ADD COLUMN health_focus TEXT");
   const ccols = db.prepare("PRAGMA table_info(classes)").all().map((c) => c.name);
   if (!ccols.includes("is_private")) db.exec("ALTER TABLE classes ADD COLUMN is_private INTEGER DEFAULT 0");
+  const schedCols = db.prepare("PRAGMA table_info(class_schedules)").all().map((c) => c.name);
+  if (schedCols.length) {
+    if (!schedCols.includes("coach_id")) db.exec("ALTER TABLE class_schedules ADD COLUMN coach_id TEXT");
+    if (!schedCols.includes("created_by_coach_id")) db.exec("ALTER TABLE class_schedules ADD COLUMN created_by_coach_id TEXT");
+    if (!schedCols.includes("coach_override_id")) db.exec("ALTER TABLE class_schedules ADD COLUMN coach_override_id TEXT");
+    if (!schedCols.includes("booking_open")) db.exec("ALTER TABLE class_schedules ADD COLUMN booking_open INTEGER DEFAULT 1");
+    if (!schedCols.includes("district")) db.exec("ALTER TABLE class_schedules ADD COLUMN district TEXT");
+  }
   const scols = db.prepare("PRAGMA table_info(coach_availability_slots)").all().map((c) => c.name);
   if (!scols.includes("class_id")) db.exec("ALTER TABLE coach_availability_slots ADD COLUMN class_id TEXT");
   if (!scols.includes("schedule_id")) db.exec("ALTER TABLE coach_availability_slots ADD COLUMN schedule_id TEXT");
@@ -69,25 +75,6 @@ function canAccessAttendee(db, requesterId, attendeeId) {
     .get(attendeeId, requesterId);
 }
 
-function findPrivatePass(db, requesterId, attendeeId) {
-  if (attendeeId === requesterId) return familyWallet.findApplicablePass(db, attendeeId);
-  const p = db
-    .prepare(
-      `SELECT up.*, fg.owner_user_id, u.name AS owner_name
-         FROM family_members fm
-         JOIN family_groups fg ON fg.id=fm.family_group_id
-         JOIN user_passes up ON up.family_group_id=fg.id
-         JOIN users u ON u.id=fg.owner_user_id
-        WHERE fm.member_user_id=? AND fg.owner_user_id=?
-          AND COALESCE(fm.can_consume_pass,1)=1
-          AND up.status='active' AND up.remaining_credits>0
-          AND datetime(up.expires_at)>datetime('now')
-        ORDER BY datetime(up.expires_at) ASC LIMIT 1`,
-    )
-    .get(attendeeId, requesterId);
-  return p ? { pass: p, source: "family" } : null;
-}
-
 router.post("/coach/slots/batch-create", authenticateToken, (req, res) => {
   const db = getDb();
   let inTx = false;
@@ -109,8 +96,8 @@ router.post("/coach/slots/batch-create", authenticateToken, (req, res) => {
     const price = priceCheck.price_cents;
     const maxAttendees = Number(b.max_attendees || 1);
     if (![1, 2].includes(maxAttendees)) return res.status(400).json({ success: false, error: "私人時段只支援 1 對 1 或 1 對 2" });
-    // 🔒 扣堂數由伺服器規則決定（一對一 3 堂／一對二 2 堂／位），唔信前端
-    const units = resolvePrivateUnits(maxAttendees, b.pass_units_required);
+    // 新私人時段用 Credits（價錢 ÷ 10），不再扣 Pass 堂數。欄位留 0，避免舊客戶端當成扣堂數。
+    const units = 0;
     const district = resolveDistrict(String(b.district || "") + " " + venueName) || String(b.district || "");
     const title = String(b.course_title || "一對一專屬痛症／體適能指導").slice(0, 60);
 
@@ -241,7 +228,7 @@ router.get("/public/explore/private-slots", (req, res) => {
       district: req.query.district,
       date: req.query.date,
       coachId: req.query.coach_id,
-    });
+    }).map((s) => ({ ...s, credits: hkdToCredits(Number(s.price_cents) / 100) }));
     res.json({ success: true, slots: rows });
   } catch (e) {
     console.error("[PRIVATE] list:", e.message);
@@ -254,8 +241,6 @@ router.post("/bookings/book-private-slot", authenticateToken, (req, res) => {
   let inTx = false;
   try {
     ensureSchema(db);
-    passes.ensureSchema(db);
-    passDeduction.ensureSchema(db);
     const b = req.body || {};
     const slotId = String(b.slot_id || "");
     const attendeeId = String(b.attendee_user_id || req.user.id);
@@ -277,36 +262,11 @@ router.post("/bookings/book-private-slot", authenticateToken, (req, res) => {
       .get(slotId, attendeeId);
     if (duplicate) return res.status(409).json({ success: false, error: "已預約此時段", code: "ALREADY_BOOKED" });
 
-    const applicable = findPrivatePass(db, req.user.id, attendeeId);
-    // 🔒 一對一每節扣 3 堂（舊 slot 設 2 堂會自動升級，唔會少收）
-    const need = resolvePrivateUnits(slot.max_attendees, slot.pass_units_required);
-
-    // Phase 4.5：FIFO 跨卡扣堂 —— 舊卡（快到期）先用盡，自動接第二張卡
-    const fam = db
-      .prepare(
-        `SELECT fm.family_group_id FROM family_members fm
-           JOIN family_groups fg ON fg.id = fm.family_group_id
-          WHERE fm.member_user_id = ? AND fg.owner_user_id = ? AND COALESCE(fm.can_consume_pass,1)=1
-          LIMIT 1`,
-      )
-      .get(attendeeId, req.user.id);
-    const familyGroupId = attendeeId === req.user.id ? null : fam && fam.family_group_id ? fam.family_group_id : null;
-
-    let planned = null;
-    try {
-      planned = passDeduction.planPassDeduction(db, { userId: attendeeId, familyGroupId, units: need });
-    } catch (e) {
-      if (e.code !== "INSUFFICIENT_CREDITS") throw e;
-      return res.status(400).json({
-        success: false,
-        error: `此私人時段需 ${need} 堂 Pass，目前餘額不足`,
-        code: "INSUFFICIENT_PASS_UNITS",
-        remaining_credits: e.available,
-        required: need,
-      });
-    }
-    if (!applicable && !planned.plan.length) {
-      return res.status(400).json({ success: false, error: "沒有有效 Pass", code: "NO_PASS", has_pass: false });
+    const priceCents = Number(slot.price_cents);
+    const priceHkd = priceCents / 100;
+    const creditsCost = hkdToCredits(priceHkd);
+    if (!(creditsCost > 0)) {
+      return res.status(400).json({ success: false, error: "此時段未設定有效價格", code: "PRICE_INVALID" });
     }
 
     db.exec("BEGIN IMMEDIATE");
@@ -331,18 +291,41 @@ router.post("/bookings/book-private-slot", authenticateToken, (req, res) => {
       .get().m || 0;
     const bookingRef = "ZP-" + String(max + 1).padStart(4, "0");
     const bookingId = crypto.randomUUID();
+    let charged;
+    try {
+      charged = creditLedger.applyCredits(db, {
+        userId: req.user.id,
+        credits: -creditsCost,
+        type: "spend",
+        source: "booking",
+        referenceId: bookingId,
+        description: `私人時段預約（${creditsCost} Credits，HK$${priceHkd}）`,
+        actorId: req.user.id,
+      });
+    } catch (e) {
+      db.exec("ROLLBACK");
+      inTx = false;
+      if (e.code === "INSUFFICIENT_CREDITS") {
+        return res.status(400).json({
+          success: false,
+          error: `Credits 不足。此私人時段需 ${creditsCost} Credits（HK$${priceHkd}），目前 ${e.current} Credits。`,
+          code: "INSUFFICIENT_CREDITS",
+          required: creditsCost,
+          current: e.current,
+        });
+      }
+      throw e;
+    }
     db.prepare(
       `INSERT INTO bookings
          (id,booking_reference,user_id,schedule_id,class_id,payment_type,payment_status,status,amount,amount_cents,
           group_size,pass_id,slot_id,units_consumed,health_focus,created_at)
-       VALUES (?,?,?,?,?, 'pass','paid','confirmed',?,?,1,?,?,?,?,datetime('now'))`,
+       VALUES (?,?,?,?,?, 'credits','paid','confirmed',?,?,1,?,?,?,?,datetime('now'))`,
     ).run(
       bookingId, bookingRef, attendeeId, slot.schedule_id, slot.class_id,
-      Number(slot.price_cents) / 100, Number(slot.price_cents),
-      planned.plan[0].passId, slotId, need, String(b.health_focus || "").slice(0, 1000),
+      priceHkd, priceCents,
+      null, slotId, 0, String(b.health_focus || "").slice(0, 1000),
     );
-    passDeduction.applyPlanInTx(db, { plan: planned.plan, bookingId, userId: attendeeId });
-    passDeduction.recordPlanOnBooking(db, bookingId, planned.plan);
     db.exec("COMMIT");
     inTx = false;
     try {
@@ -354,26 +337,22 @@ router.post("/bookings/book-private-slot", authenticateToken, (req, res) => {
         newValues: {
           slot_id: slotId,
           attendee_user_id: attendeeId,
-          pass_id: planned.plan[0].passId,
-          units_consumed: need,
-          pass_plan: planned.plan.map((p) => ({ pass_id: p.passId, units: p.units })),
+          payment_type: "credits",
+          credits_charged: creditsCost,
+          amount_hkd: priceHkd,
         },
         description: `私人時段預約：${slot.title}`,
       });
     } catch (e) {}
-    const after = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(planned.plan[0].passId);
     res.status(201).json({
       success: true,
       booking_id: bookingId,
       booking_reference: bookingRef,
       slot_id: slotId,
-      units_consumed: need,
-      pass: {
-        id: planned.plan[0].passId,
-        source: planned.source,
-        remaining_credits: after ? after.remaining_credits : 0,
-      },
-      pass_plan: planned.plan.map((p) => ({ pass_id: p.passId, units: p.units })),
+      payment_type: "credits",
+      credits_charged: creditsCost,
+      amount_hkd: priceHkd,
+      credits_balance: charged.balance,
     });
   } catch (e) {
     if (inTx) { try { db.exec("ROLLBACK"); } catch (x) {} }

@@ -201,7 +201,7 @@
             <b style="font-size:13.5px">💳 FPS 購卡待確認</b>
             <button class="btn btn-secondary" id="ppoReload" style="min-height:32px;padding:0 10px;font-size:12px">🔄 更新</button>
           </div>
-          <div class="muted" style="font-size:12px;margin:6px 0">學員在 pass.html 提交 FPS 後會在此出現；核實入數按「確認」即自動發 4 堂 Pass（HK$520）。</div>
+          <div class="muted" style="font-size:12px;margin:6px 0">通行證已停售。新的購買不會再發 4 堂 Pass；這裡只供查看歷史訂單。</div>
           <div id="ppoList"><div class="muted" style="font-size:12.5px">載入中…</div></div>
         </div></div>
         <div class="card"><div class="body">
@@ -1346,7 +1346,7 @@
         <button class="btn btn-primary" style="min-height:32px;padding:0 12px;font-size:12px;margin-top:6px" data-ppo="${esc(o.id)}" data-amt="${Number(o.amount_cents) / 100}">✅ 確認入數並發卡</button>
       </div>`).join("");
       box.querySelectorAll("[data-ppo]").forEach((b) => (b.onclick = async () => {
-        if (!confirm(`確認已收到 HK$${b.dataset.amt}？確認後會自動發 4 堂 Pass。`)) return;
+        if (!confirm(`確認已收到 HK$${b.dataset.amt}？通行證已停售，系統會拒絕再發新卡。`)) return;
         b.disabled = true; b.textContent = "⏳ 發卡中";
         const rr = await api.post("/passes/admin/orders/" + encodeURIComponent(b.dataset.ppo) + "/confirm", {});
         if (rr.ok) { toast("✅ 已確認並發卡"); loadPassOrders(); loadPasses(); }

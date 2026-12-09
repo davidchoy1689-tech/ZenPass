@@ -16,6 +16,14 @@ const { writeBlock } = require("../services/blockchain-audit");
 const { sanitizeReceiptImage } = require("../utils/image-sanitize");
 
 const router = express.Router();
+const { refuseDiscontinued } = require("../utils/discontinued-products");
+router.use((req, res, next) => {
+  if (req.method !== "POST") return next();
+  const p = req.path || "";
+  const selling = p === "/" || p === "/create-checkout" || p === "/complete-checkout" || /^\/admin\/[^/]+\/confirm$/.test(p);
+  if (selling) return refuseDiscontinued(res, "membership");
+  return next();
+});
 
 const PLAN_PAY = {
   fps: {
@@ -76,8 +84,12 @@ router.get("/plans", (req, res) => {
     description: all[k].description,
     features: all[k].features || [],
     popular: !!all[k].popular,
+    available: false,
   }));
-  res.json({ success: true, data: { plans: list, pay: PLAN_PAY } });
+  res.json({
+    success: true,
+    data: { plans: list, pay: PLAN_PAY, available: false, discontinued: true },
+  });
 });
 
 // ===== POST /api/membership-orders — 建立會籍訂單（pending）=====

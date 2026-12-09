@@ -15,6 +15,21 @@ const { audit } = require("../services/audit");
 const { requireIdempotency } = require("../middleware/idempotency");
 
 const router = express.Router();
+const { refuseDiscontinued } = require("../utils/discontinued-products");
+router.use((req, res, next) => {
+  if (req.method !== "POST") return next();
+  const p = req.path || "";
+  const selling =
+    p === "/create-checkout" ||
+    p === "/checkout/create-intent" ||
+    p === "/checkout/complete" ||
+    p === "/complete-checkout" ||
+    p === "/fps-order" ||
+    p === "/admin/issue" ||
+    /^\/admin\/orders\/[^/]+\/confirm$/.test(p);
+  if (selling) return refuseDiscontinued(res, "pass");
+  return next();
+});
 const STRIPE_SECRET = process.env.STRIPE_SECRET_KEY;
 const FRONTEND_URL = process.env.CORS_ORIGIN || "http://localhost:3001";
 let stripeClient = null;

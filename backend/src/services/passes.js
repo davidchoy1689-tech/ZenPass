@@ -531,6 +531,11 @@ function fulfillPassPurchase(db, opts) {
 
   const existing = db.prepare("SELECT * FROM user_passes WHERE payment_intent_id = ?").get(pi);
   if (existing) return { ok: true, pass: shape(existing), duplicated: true };
+  return {
+    ok: false,
+    code: "PRODUCT_DISCONTINUED",
+    error: require("../utils/discontinued-products").MESSAGES.pass,
+  };
 
   const user = db.prepare("SELECT id, name, phone FROM users WHERE id = ?").get(userId);
   if (!user) return { ok: false, error: "USER_NOT_FOUND" };

@@ -101,7 +101,7 @@
         const waitHref = c.waitlist_url || ("detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1");
         const action = isFull
           ? `<a class="full-cta" href="${esc(waitHref)}">已滿・加入候補</a>`
-          : `<button data-book="${esc(c.schedule_id)}" data-title="${esc(c.course_title)}">⚡ 一鍵預約搶位</button>`;
+          : `<button data-book="${esc(c.schedule_id)}" data-class="${esc(c.class_id || "")}" data-title="${esc(c.course_title)}">用 Credits 預約</button>`;
         return `<div class="mcard ${c.is_flash_sale ? "flash" : ""} ${isFull ? "is-full" : ""}" id="card-${esc(c.schedule_id)}">
           <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3><span class="dist">${esc(d)}</span></div>
           <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · ${isFull ? "已滿" : ("剩 " + c.remaining_seats + " 位")} · ${c.time_to_start_minutes} 分鐘後</div>
@@ -133,6 +133,11 @@
 
     $("list").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-book]"); if (!b) return;
+      const qs = new URLSearchParams();
+      if (b.dataset.class) qs.set("id", b.dataset.class);
+      if (b.dataset.book) qs.set("sid", b.dataset.book);
+      location.href = "booking.html?" + qs.toString();
+      return;
       if (!api.requireLogin("explore-map.html")) return;
       CURRENT = { schedule_id: b.dataset.book, title: b.dataset.title };
       const me = api.getUser() || {};

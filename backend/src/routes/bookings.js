@@ -26,6 +26,18 @@ const { audit } = require("../services/audit");
 const { hkdToCredits } = require("../utils/credits-cost");
 
 const router = express.Router();
+router.use((req, res, next) => {
+  if (req.method !== "POST") return next();
+  const p = req.path || "";
+  if (p === "/redeem-pass" || p === "/book-with-pass" || /\/redeem-pass$/.test(p) || /\/book-with-pass$/.test(p)) {
+    return res.status(410).json({
+      success: false,
+      code: "PRODUCT_DISCONTINUED",
+      error: "通行證已停售，新預約不可以扣堂。請改用 Credits（堂費 ÷ 10，保留兩位小數）。",
+    });
+  }
+  return next();
+});
 const guestLookupHits = new Map(); // phone -> {count,resetAt}（PDPO：只存短期計數，不存姓名）
 const guestLookupIpHits = new Map(); // ip -> {count,resetAt}（同一 NAT 共用 IP 亦有上限）
 
@@ -127,6 +139,11 @@ router.post(
   unpaidHoldGuard,
   requireIdempotency,
   async (req, res) => {
+    return res.status(410).json({
+      success: false,
+      code: "PRODUCT_DISCONTINUED",
+      error: "通行證已停售，新預約不可以扣堂。請改用 Credits（堂費 ÷ 10，保留兩位小數）。",
+    });
     try {
       const body = req.body || {};
       const passId = String(body.pass_id || body.passId || "").trim();
@@ -185,6 +202,11 @@ router.post(
   scalpGuard,
   requireIdempotency,
   async (req, res) => {
+    return res.status(410).json({
+      success: false,
+      code: "PRODUCT_DISCONTINUED",
+      error: "通行證已停售，新預約不可以扣堂。請改用 Credits（堂費 ÷ 10，保留兩位小數）。",
+    });
     const db = getDb();
     let inTx = false;
     try {

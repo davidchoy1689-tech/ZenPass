@@ -7,9 +7,9 @@ const assert = require("assert");
 
 describe("Credit Conversion (1 Credit = HK$10)", () => {
   // === Conversion formulas ===
-  const hkdToCredits = (hkd) => Math.max(3, Math.round(hkd / 10));
+  const { hkdToCredits } = require("../../backend/src/utils/credits-cost");
   const creditsToHkd = (credits) => Math.max(0, credits * 10);
-  const topupCredits = (amount) => Math.floor(amount / 10);
+  const topupCredits = (amount) => hkdToCredits(amount);
 
   it("HKD 170 → 17 credits", () => {
     assert.strictEqual(topupCredits(170), 17);
@@ -20,14 +20,20 @@ describe("Credit Conversion (1 Credit = HK$10)", () => {
   it("HKD 250 → 25 credits", () => {
     assert.strictEqual(topupCredits(250), 25);
   });
+  it("HKD 25 → 2.5 credits", () => {
+    assert.strictEqual(topupCredits(25), 2.5);
+  });
   it("HKD 550 → 55 credits", () => {
     assert.strictEqual(topupCredits(550), 55);
+  });
+  it("HKD 555 → 55.5 credits", () => {
+    assert.strictEqual(topupCredits(555), 55.5);
   });
   it("HKD 0 → 0 credits", () => {
     assert.strictEqual(topupCredits(0), 0);
   });
-  it("HKD 15 → 1 credit (floor)", () => {
-    assert.strictEqual(topupCredits(15), 1);
+  it("HKD 15 → 1.5 credits", () => {
+    assert.strictEqual(topupCredits(15), 1.5);
   });
 
   // === Partner auto-conversion (credits_cost from price_hkd) ===

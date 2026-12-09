@@ -49,15 +49,15 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   console.log("── free_cancel（所有 Pass）──");
   db.prepare("INSERT INTO entitlements (id,user_id,key,value,source,valid_until,updated_at) VALUES (?,?,?,?,?,?,datetime('now'))")
     .run("e1", "free_u", "free_cancel", 1, "membership:lite", "2099-12-31 00:00:00");
-  ok(hasEntitlement("free_u", "free_cancel"), "有效 free_cancel");
-  ok(resolveCancellationFeeRate("free_u", 30, 0.5) === 0, "30h 前取消 → 免罰");
-  ok(resolveCancellationFeeRate("free_u", 10, 1) === 1, "10h 前（當日）→ 仍扣 100%（符合『開課前一日』）");
+  ok(hasEntitlement("free_u", "free_cancel"), "歷史 free_cancel 紀錄仍在");
+  ok(resolveCancellationFeeRate("free_u", 30, 0.5) === 0.5, "30h 前取消 → 標準 50%，不再因會籍免罰");
+  ok(resolveCancellationFeeRate("free_u", 10, 1) === 1, "10h 前取消 → 標準 100%");
 
   console.log("── unlimited_cancel（高階/VIP Pass）──");
   db.prepare("INSERT INTO entitlements (id,user_id,key,value,source,valid_until,updated_at) VALUES (?,?,?,?,?,?,datetime('now'))")
     .run("e2", "unlimited_u", "unlimited_cancel", 1, "membership:gold", "2099-12-31 00:00:00");
-  ok(resolveCancellationFeeRate("unlimited_u", 10, 1) === 0, "10h 前取消 → 免罰（無限取消）");
-  ok(resolveCancellationFeeRate("unlimited_u", 30, 0.5) === 0, "30h 前取消 → 免罰");
+  ok(resolveCancellationFeeRate("unlimited_u", 10, 1) === 1, "10h 前取消 → 標準 100%，無限取消已停用");
+  ok(resolveCancellationFeeRate("unlimited_u", 30, 0.5) === 0.5, "30h 前取消 → 標準 50%");
 
   console.log("── 過期 / 無效 ──");
   db.prepare("INSERT INTO entitlements (id,user_id,key,value,source,valid_until,updated_at) VALUES (?,?,?,?,?,?,datetime('now'))")
@@ -76,9 +76,9 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
 
   console.log("── 接線 ──");
   const src = fs.readFileSync(path.join(__dirname, "../src/services/booking-service.js"), "utf8");
-  ok(/resolveCancellationFeeRate\(\s*req\.user\.id/.test(src), "cancelBooking 使用權益計算罰款");
-  ok(/hasEntitlement\(userId, "unlimited_cancel"\)/.test(src), "unlimited_cancel 已接");
-  ok(/hoursUntilClass >= 24 && hasEntitlement\(userId, "free_cancel"\)/.test(src), "free_cancel 只限 ≥24h");
+  ok(/resolveCancellationFeeRate\(\s*req\.user\.id/.test(src), "cancelBooking 仍然經 resolveCancellationFeeRate");
+  ok(!/hasEntitlement\(userId, "unlimited_cancel"\)/.test(src), "unlimited_cancel 不再減免取消費");
+  ok(!/hasEntitlement\(userId, "free_cancel"\)/.test(src), "free_cancel 不再減免取消費");
 
   console.log(fail === 0 ? "\n🎉 全部通過" : `\n❌ ${fail} 項失敗`);
   process.exit(fail === 0 ? 0 : 1);
