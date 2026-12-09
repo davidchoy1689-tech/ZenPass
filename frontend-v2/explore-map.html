@@ -36,17 +36,18 @@
     .mcard .price s{font-size:12.5px;color:#94a3b8;font-weight:600;margin-right:4px}
     .mcard .pass{font-size:12.5px;font-weight:700;color:#64748b}
     .mcard .flash-tag{display:inline-block;background:#fbbf24;color:#78350f;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:800;vertical-align:1px}
-    .actions{display:flex;gap:8px;margin-top:12px;align-items:stretch}
-    .nav-btn,.book-btn,.full-cta{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;border-radius:12px;padding:10px 12px;font-size:15px;font-weight:800;text-decoration:none;text-align:center;touch-action:manipulation}
-    .nav-btn{flex:0 0 auto;border:1.5px solid #0f766e;background:#f0fdfa;color:#0f766e;white-space:nowrap}
-    .book-btn{flex:1 1 auto;border:0;background:#0f766e;color:#fff;cursor:pointer}
-    .full-cta{flex:1 1 auto;background:#e2e8f0;color:#334155}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:stretch}
+    .nav-btn,.book-btn,.full-cta{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;border-radius:12px;padding:10px 8px;font-size:15px;font-weight:800;text-decoration:none;text-align:center;touch-action:manipulation}
+    .nav-btn{flex:1 1 calc(50% - 4px);min-width:0;border:1.5px solid #0f766e;background:#f0fdfa;color:#0f766e;white-space:nowrap}
+    .book-btn{flex:1 1 100%;border:0;background:#0f766e;color:#fff;cursor:pointer}
+    .full-cta{flex:1 1 100%;background:#e2e8f0;color:#334155}
     .empty{font-size:14px;color:#64748b;line-height:1.6;padding:22px 16px;text-align:center;background:#fff;border:1px dashed #d5e0dc;border-radius:16px}
     .empty a{color:#0f766e;font-weight:800}
     .leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.45}
     .leaflet-popup-content b{font-size:14.5px}
     .pin-meta{color:#64748b;margin-top:4px;font-size:12.5px}
-    .leaflet-popup-content a.pin-nav{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;background:#0f766e;color:#fff;font-weight:800;font-size:15px;text-decoration:none}
+    .pin-navs{display:flex;gap:8px;margin-top:10px}
+    .leaflet-popup-content a.pin-nav{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;border-radius:12px;background:#0f766e;color:#fff;font-weight:800;font-size:14px;text-decoration:none;white-space:nowrap}
     .leaflet-bar{border:0;border-radius:12px;overflow:hidden;box-shadow:0 6px 16px rgba(15,23,42,.16)}
     .leaflet-bar a{width:36px;height:36px;line-height:36px}
     .bm{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-end}
@@ -54,7 +55,7 @@
     .bm-sheet{background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
     .bm-sheet select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #e2e8f0;border-radius:10px;font:inherit;font-size:16px}
     .bm-sheet button{width:100%;border:0;border-radius:11px;padding:13px;font:inherit;font-weight:900;margin-top:10px}
-    button:active,a.nav-btn:active,a.full-cta:active,.filters button:active{transform:scale(.98)}
+    button:active,a.nav-btn:active,a.pin-nav:active,a.full-cta:active,.filters button:active{transform:scale(.98)}
     button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
     @media (hover:hover){
       .book-btn:hover{background:#115e59}
@@ -114,15 +115,23 @@
       if (!Number.isFinite(n)) return "";
       return n < 1000 ? Math.round(n) + "m" : (n / 1000).toFixed(1) + "km";
     }
-    function directionsHref(lat, lng) {
+    function directionsHref(lat, lng, provider) {
       const dest = formatCoord(lat) + "," + formatCoord(lng);
+      const origin = hasUserFix && coordsOk(POS.lat, POS.lng) ? formatCoord(POS.lat) + "," + formatCoord(POS.lng) : "";
+      if (provider === "apple") {
+        let url = "https://maps.apple.com/?daddr=" + dest;
+        if (origin) url += "&saddr=" + origin;
+        return url;
+      }
       let url = "https://www.google.com/maps/dir/?api=1&destination=" + dest;
-      if (hasUserFix && coordsOk(POS.lat, POS.lng)) url += "&origin=" + formatCoord(POS.lat) + "," + formatCoord(POS.lng);
+      if (origin) url += "&origin=" + origin;
       return url;
     }
-    function navAnchor(lat, lng, name, className) {
+    function navLinks(lat, lng, name, className) {
       if (!coordsOk(lat, lng)) return "";
-      return `<a class="${className}" href="${esc(directionsHref(lat, lng))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("導航到" + (name || "場地"))}">導航</a>`;
+      const place = name || "場地";
+      const link = (provider, label) => `<a class="${className}" data-nav="${provider}" href="${esc(directionsHref(lat, lng, provider))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("用" + label + "導航到" + place)}">${label}</a>`;
+      return link("apple", "Apple 地圖") + link("google", "Google 地圖");
     }
     function syncUserMarker(lat, lng, accuracyMeters) {
       const ll = [lat, lng];
@@ -204,7 +213,7 @@
           <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3>${distHtml}</div>
           <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · ${isFull ? "已滿" : ("剩 " + c.remaining_seats + " 位")} · ${c.time_to_start_minutes} 分鐘後</div>
           <div class="price">${c.is_flash_sale ? `<s>HK$${c.original_price_cents / 100}</s> HK$${c.effective_price_cents / 100}` : `HK$${c.original_price_cents / 100}`} <span class="pass">或扣 1 堂 Pass</span></div>
-          <div class="actions">${navAnchor(s.latitude, s.longitude, s.studio_name, "nav-btn")}${action}</div>
+          <div class="actions">${navLinks(s.latitude, s.longitude, s.studio_name, "nav-btn")}${action}</div>
         </div>`;
       }).join("")).join("");
       rows.forEach((s) => {
@@ -214,7 +223,7 @@
         const fullN = s.classes.length - availN;
         const distLabel = formatDist(s.distance_meters);
         const distBit = distLabel ? " · " + distLabel : "";
-        const m = L.marker([lat, lng]).addTo(map).bindPopup(`<div class="pin-pop"><b>${esc(s.studio_name)}</b><div class="pin-meta">${availN} 班有位 · ${fullN} 班已滿${distBit}</div>${navAnchor(lat, lng, s.studio_name, "pin-nav")}</div>`);
+        const m = L.marker([lat, lng]).addTo(map).bindPopup(`<div class="pin-pop"><b>${esc(s.studio_name)}</b><div class="pin-meta">${availN} 班有位 · ${fullN} 班已滿${distBit}</div><div class="pin-navs">${navLinks(lat, lng, s.studio_name, "pin-nav")}</div></div>`, { minWidth: 230 });
         m.on("click", () => { const el = document.getElementById("card-" + s.classes[0].schedule_id); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); });
         MARKERS.push(m);
       });
