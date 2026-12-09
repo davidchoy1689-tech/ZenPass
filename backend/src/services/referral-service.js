@@ -1,16 +1,18 @@
 /**
- * referral-service.js — 推薦碼兌換（2026-10-20）
+ * referral-service.js — 推薦碼綁定
  *
- * 雙方各得 5 Credits（≈HK$50），全部經 credit-ledger 入賬，
- * 支援「註冊時帶入、驗證電郵後自動入賬」。
+ * 綁定（包括註冊 pending code、驗證電郵後自動綁定）只記錄為待出席。
+ * 唔會即時入 Credits，亦唔會發 Pass。
+ * 被推薦人第一次出席後，由 referral-rewards.onAttendance 入推薦人 10 Credits。
+ * 忠誠積分（awardPointsOnce）仍然喺綁定時發給推薦人，呢個唔係 Credits。
  */
 const { v4: uuidv4 } = require("uuid");
 const { getDb } = require("./database");
 const { writeBlock } = require("./blockchain-audit");
-const { applyCredits } = require("./credit-ledger");
 const { awardPointsOnce, EARN_RULES } = require("./points");
 
-const REFERRAL_CREDITS = 5;
+const REFERRAL_CREDITS = 10;
+const PENDING_MESSAGE = "推薦碼已記錄。朋友第一次出席後，推薦人會得到 10 Credits。你唔會獲得 Credits 或堂數。";
 
 function redeemCode(userId, code, { requireVerified = true } = {}) {
   const db = getDb();
@@ -32,7 +34,7 @@ function redeemCode(userId, code, { requireVerified = true } = {}) {
     return { status: 400, body: { success: false, error: "你已經用過推薦碼" } };
   }
 
-  // 新推薦計劃（首堂出席派堂）與舊推薦碼（即時 5 Credits）唔可以重複參加
+  // 出席後先入帳嘅推薦，同已經完成嘅舊兌換，唔可以重複參加
   try {
     const joined = db
       .prepare("SELECT id FROM referral_rewards WHERE referee_user_id = ? LIMIT 1")
@@ -52,41 +54,37 @@ function redeemCode(userId, code, { requireVerified = true } = {}) {
       body: {
         success: false,
         code: "EMAIL_NOT_VERIFIED",
-        error: "請先驗證電郵地址，驗證後推薦獎賞會自動入賬。",
+        error: "請先驗證電郵地址。驗證後會記錄推薦碼，朋友第一次出席後，推薦人先會得到 10 Credits。",
       },
     };
   }
 
   const id = uuidv4();
+  const rewardId = uuidv4();
   let pointsAwarded = 0;
+  const me = db.prepare("SELECT phone FROM users WHERE id = ?").get(userId);
+  const phone = String((me && me.phone) || "").replace(/\D/g, "");
+  const referrer = db.prepare("SELECT phone FROM users WHERE id = ?").get(ref.user_id);
+  const referrerPhone = String((referrer && referrer.phone) || "").replace(/\D/g, "");
+  const norm = (p) => {
+    let x = p;
+    if (x.startsWith("852") && x.length === 11) x = x.slice(3);
+    if (x.startsWith("0") && x.length === 9) x = x.slice(1);
+    return x;
+  };
+  if (norm(phone) && norm(phone) === norm(referrerPhone)) {
+    return { status: 400, body: { success: false, code: "SELF_REFERRAL", error: "自己推薦自己（同一電話）唔可以獲得獎賞" } };
+  }
+
+  require("./referral-rewards").ensureSchema(db);
   const tx = db.transaction(() => {
     db.prepare(
-      "INSERT INTO referral_redemptions (id, referrer_id, referred_user_id, code_used, status) VALUES (?, ?, ?, ?, 'completed')",
+      "INSERT INTO referral_redemptions (id, referrer_id, referred_user_id, code_used, status) VALUES (?, ?, ?, ?, 'pending')",
     ).run(id, ref.user_id, userId, c);
-
-    applyCredits(db, {
-      userId,
-      credits: REFERRAL_CREDITS,
-      type: "earn",
-      source: "referral",
-      referenceId: id,
-      description: "使用推薦碼迎新獎賞（5 Credits）",
-    });
     db.prepare(
-      "UPDATE users SET referral_credits_earned = COALESCE(referral_credits_earned,0) + ?, pending_referral_code = NULL WHERE id = ?",
-    ).run(REFERRAL_CREDITS, userId);
-
-    applyCredits(db, {
-      userId: ref.user_id,
-      credits: REFERRAL_CREDITS,
-      type: "earn",
-      source: "referral",
-      referenceId: id,
-      description: "推薦朋友獎賞（5 Credits）",
-    });
-    db.prepare(
-      "UPDATE users SET referral_credits_earned = COALESCE(referral_credits_earned,0) + ? WHERE id = ?",
-    ).run(REFERRAL_CREDITS, ref.user_id);
+      "INSERT INTO referral_rewards (id, referrer_user_id, referee_user_id, referee_phone, status) VALUES (?,?,?,?, 'pending_attendance')",
+    ).run(rewardId, ref.user_id, userId, norm(phone) || "pending", );
+    db.prepare("UPDATE users SET pending_referral_code = NULL WHERE id = ?").run(userId);
   });
   tx();
 
@@ -98,8 +96,9 @@ function redeemCode(userId, code, { requireVerified = true } = {}) {
         referrer_id: ref.user_id,
         referred_user_id: userId,
         code: c,
-        credits_granted_referrer: REFERRAL_CREDITS,
-        credits_granted_referred: REFERRAL_CREDITS,
+        credits_granted_referrer: 0,
+        credits_granted_referred: 0,
+        pending_attendance: true,
       },
     });
   } catch (e) {}
@@ -117,9 +116,10 @@ function redeemCode(userId, code, { requireVerified = true } = {}) {
   return {
     status: 200,
     body: {
-      message: `✅ 推薦碼已使用！你獲得 ${REFERRAL_CREDITS} Credits（≈HK$50），已存入錢包`,
-      bonus: REFERRAL_CREDITS,
-      credits: REFERRAL_CREDITS,
+      message: PENDING_MESSAGE,
+      bonus: 0,
+      credits: 0,
+      status: "pending_attendance",
       referrer_points_awarded: pointsAwarded,
     },
   };
@@ -133,7 +133,7 @@ function autoRedeemPending(userId) {
     const code = row && row.pending_referral_code;
     if (!code) return { redeemed: false };
     const out = redeemCode(userId, code, { requireVerified: false });
-    if (out.status === 200) return { redeemed: true, credits: REFERRAL_CREDITS };
+    if (out.status === 200) return { redeemed: true, pending: true, credits: 0 };
     // 無效／自己碼／已用過 → 清走，避免無限重試
     if ([400, 404].includes(out.status)) {
       db.prepare("UPDATE users SET pending_referral_code = NULL WHERE id = ?").run(userId);

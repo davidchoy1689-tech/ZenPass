@@ -147,7 +147,7 @@
 
   $("shareBtn").onclick = async () => {
     const link = location.origin + "/detail.html?id=07188a59-2a63-44f1-b517-a4b0790196dd&utm_source=legacy_referral&utm_campaign=seed_dec12" + (MY_CODE ? "&ref=" + encodeURIComponent(MY_CODE) : "");
-    const txt = "我喺 ZenPass 開通咗長者運動手冊，教練一對一小班，仲有迎新體驗堂。你登記咗我哋一齊上堂，大家都多 1 堂：" ;
+    const txt = "我喺 ZenPass 開通咗長者運動手冊，教練一對一小班，仲有迎新體驗堂。你登記之後第一次出席，我會得到 10 Credits：" ;
     if (navigator.share) { try { await navigator.share({ text: txt, url: link }); return; } catch (e) {} }
     try { await navigator.clipboard.writeText(txt + " " + link); toast("已複製分享訊息"); } catch (e) { alert(txt + " " + link); }
   };

@@ -122,6 +122,8 @@ function mkBooking(id, uid) {
   const rA = await call(claimH, { user: { id: "u-a", role: "user" }, body: { code: CODE, device_id: "dev-a" } });
   ok(rA.statusCode === 200 && rA.body.status === "pending_attendance", "正常綁定 → pending", rA.body);
   ok(db.prepare("SELECT COUNT(*) c FROM user_passes WHERE user_id IN ('ref1','u-a')").get().c === 0, "綁定時未派堂");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits || 0) === 0, "綁定時推薦人冇入 Credits");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='u-a'").get().credits || 0) === 0, "綁定時被推薦人冇入 Credits");
 
   const rAgain = await call(claimH, { user: { id: "u-a", role: "user" }, body: { code: CODE, device_id: "dev-a" } });
   ok(rAgain.statusCode === 409 && rAgain.body.code === "ALREADY_REFERRED", "重複綁定 → 409", rAgain.body);
@@ -131,19 +133,20 @@ function mkBooking(id, uid) {
   // 老師點名 present：模擬 booking 已 attended
   db.prepare("UPDATE bookings SET status='attended' WHERE id='bk-a1'").run();
   const rew = referral.onAttendance(db, { userId: "u-a", bookingId: "bk-a1" });
-  ok(rew && rew.rewarded === true, "首次出席 → 派堂", rew);
-  const pr = db.prepare("SELECT * FROM user_passes WHERE user_id='ref1' AND notes LIKE '%推薦獎賞%'").get();
-  const pe = db.prepare("SELECT * FROM user_passes WHERE user_id='u-a' AND notes LIKE '%首堂%'").get();
-  ok(pr && Number(pr.remaining_credits) === 1, "推薦人 +1 堂");
-  ok(pe && Number(pe.remaining_credits) === 1, "被推薦人 +1 堂");
+  ok(rew && rew.rewarded === true && rew.referrer_credits === 10 && rew.referee_credits === 0, "首次出席 → 推薦人 +10", rew);
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits) === 10, "推薦人 Credits +10");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='u-a'").get().credits || 0) === 0, "被推薦人 Credits +0");
+  ok(db.prepare("SELECT COUNT(*) c FROM user_passes WHERE user_id IN ('ref1','u-a')").get().c === 0, "出席獎賞唔發 Pass");
   const rw = db.prepare("SELECT * FROM referral_rewards WHERE referee_user_id='u-a'").get();
   ok(rw.status === "rewarded" && rw.qualifying_booking_id === "bk-a1" && rw.rewarded_at, "獎賞紀錄 rewarded + 班次");
   const auditRow = db.prepare("SELECT * FROM audit_log WHERE action_type='referral.reward_issued'").get();
   ok(!!auditRow, "寫入 audit_log");
+  const ledger = db.prepare("SELECT user_id, credits, source FROM credit_transactions WHERE source='referral'").all();
+  ok(ledger.length === 1 && ledger[0].user_id === "ref1" && Number(ledger[0].credits) === 10, "流水只入推薦人 10", ledger);
 
   const rew2 = referral.onAttendance(db, { userId: "u-a", bookingId: "bk-a1" });
-  ok(rew2 === null, "重複 hook 唔會再派");
-  ok(db.prepare("SELECT COUNT(*) c FROM user_passes WHERE user_id='u-a'").get().c === 1, "只有 1 張獎賞 pass");
+  ok(rew2 === null, "第二次出席唔會再入");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits) === 10, "推薦人仍然 10 Credits");
 
   console.log("🧪 5. 非首次出席 / 缺席");
   mkUser("u-b", "黃伯", "94444444");
@@ -153,6 +156,17 @@ function mkBooking(id, uid) {
   const notFirst = referral.onAttendance(db, { userId: "u-b", bookingId: "bk-b1" });
   ok(notFirst === null, "非首次出席 → 不派");
   ok(db.prepare("SELECT status FROM referral_rewards WHERE id='rr-b'").get().status === "pending_attendance", "維持 pending");
+
+  console.log("🧪 5b. 舊制已派過唔會再派");
+  mkUser("u-old", "舊學員", "97777777");
+  db.prepare("INSERT INTO referral_redemptions (id, referrer_id, referred_user_id, code_used, status) VALUES ('old-1','ref1','u-old','ZPOLD','completed')").run();
+  db.prepare("INSERT INTO referral_rewards (id,referrer_user_id,referee_user_id,referee_phone,status) VALUES ('rr-old','ref1','u-old','97777777','pending_attendance')").run();
+  mkBooking("bk-old", "u-old");
+  const beforeOld = Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits);
+  const oldPay = referral.onAttendance(db, { userId: "u-old", bookingId: "bk-old" });
+  ok(oldPay && oldPay.rewarded === false && oldPay.reason === "ALREADY_REWARDED", "舊 redemption 已完成 → 唔再派", oldPay);
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits) === beforeOld, "舊單出席唔加 Credits");
+  ok(db.prepare("SELECT status, reject_reason FROM referral_rewards WHERE id='rr-old'").get().reject_reason === "ALREADY_REWARDED", "標記 ALREADY_REWARDED");
 
   console.log("🧪 6. 每月上限 4 次");
   for (let i = 0; i < 4; i++) {
@@ -186,7 +200,9 @@ function mkBooking(id, uid) {
   ok(/autocomplete="one-time-code"/.test(otpPage), "支援手機自動填入驗證碼");
   ok(/電話驗證碼登入暫未開放/.test(login) && !/href="login-otp\.html"/.test(login), "SMS 未開：登入頁顯示 OTP 暫停");
   ok(/我的堂數存簿/.test(hb) && /student\/referral\/summary/.test(hb), "手冊有堂數存簿");
+  ok(/10 Credits/.test(hb) && !/各得 1 堂/.test(hb), "手冊寫推薦人得 10 Credits");
   ok(/&ref=/.test(wel) && /referral\/claim-code/.test(wel), "迎新頁帶推薦碼");
+  ok(/10 Credits/.test(wel) && !/大家都多 1 堂/.test(wel), "迎新分享文案係 10 Credits");
 
   console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
   process.exit(bad === 0 ? 0 : 1);

@@ -52,9 +52,9 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(db.prepare("SELECT credits FROM users WHERE id='new'").get().credits === 0, "未驗證唔會加 credits");
 
   const okRes = call("newok");
-  ok(okRes.statusCode === 200, "已驗證可兌換");
-  ok(db.prepare("SELECT credits FROM users WHERE id='newok'").get().credits === 5, "新人 +5 credits");
-  ok(db.prepare("SELECT credits FROM users WHERE id='ref'").get().credits === 5, "推薦人 +5 credits");
+  ok(okRes.statusCode === 200 && okRes.body.status === "pending_attendance", "已驗證只記錄待出席", okRes.body);
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='newok'").get().credits) === 0, "綁定時新人 0 credits");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref'").get().credits) === 0, "綁定時推薦人 0 credits");
 
   const again = call("newok");
   ok(again.statusCode === 400, "同一用戶不可重複兌換");

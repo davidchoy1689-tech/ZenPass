@@ -6,17 +6,18 @@
  *  - 同一裝置曾屬推薦人 → 400（device fingerprint）
  *  - 一個學員只可以被推薦一次
  *  - 推薦人每月最多 4 次獎賞（REFERRAL_MONTHLY_CAP）
- *  - 只有被推薦人「生涯首次出席（present/late）」才觸發，雙方各 +1 堂
- *  - 所有派堂寫 audit_log，pass 紀錄保留（唔可以 DELETE）
+ *  - 只有被推薦人「生涯首次出席（present/late）」才觸發
+ *  - 只入推薦人 Credits 餘額 10（credit-ledger，source referral）；被推薦人冇獎賞、唔發 Pass
+ *  - 舊制已經派過嘅 redemption 唔會再派
  */
 const crypto = require("crypto");
 const { getDb } = require("./database");
 const passes = require("./passes");
 const { audit } = require("./audit");
+const { applyCredits } = require("./credit-ledger");
 
 const MONTHLY_CAP = Math.max(1, Number(process.env.REFERRAL_MONTHLY_CAP) || 4);
-const REWARD_CREDITS = 1;
-const REWARD_VALID_DAYS = 60;
+const REWARD_CREDITS = 10;
 
 function ensureSchema(db) {
   db.exec(`
@@ -170,7 +171,7 @@ function claimCode(userId, code, { deviceId = "", ip = "" } = {}) {
       referral_id: id,
       status: "pending_attendance",
       referrer_name: referrer.name,
-      message: "已綁定推薦碼！完成第一堂出席後，你同推薦人各得 1 堂。",
+      message: "已綁定推薦碼。你第一次出席後，推薦人會得到 10 Credits。你唔會獲得 Credits 或堂數。",
     },
   };
 }
@@ -222,37 +223,49 @@ function onAttendance(db, { userId, bookingId }) {
       return { rewarded: false, reason: "MONTHLY_CAP" };
     }
 
-    const referee = db.prepare("SELECT id, name, phone FROM users WHERE id = ?").get(userId);
-    const refundeeName = (referee && referee.name) || "學員";
-    const refPhone = normalizePhone(rawPhoneOf(referee, row.referee_phone));
-
-    const rPass = passes.issuePass(db, {
-      userId: referrer.id,
-      phone: referrer.phone,
-      studentName: referrer.name || "推薦人",
-      totalCredits: REWARD_CREDITS,
-      pricePaid: 0,
-      validDays: REWARD_VALID_DAYS,
-      notes: `🎁 推薦獎賞：${refundeeName} 首次出席`,
-      createdBy: "system:referral",
-    });
-    const ePass = passes.issuePass(db, {
-      userId: userId,
-      phone: refPhone,
-      studentName: refundeeName,
-      totalCredits: REWARD_CREDITS,
-      pricePaid: 0,
-      validDays: REWARD_VALID_DAYS,
-      notes: "🎁 首堂出席獎賞（推薦計劃）",
-      createdBy: "system:referral",
-    });
-    if (!rPass.ok || !ePass.ok) {
-      throw new Error(`發放通行證失敗: ${(rPass.error || ePass.error) || "UNKNOWN"}`);
+    // 舊推薦碼已經即時入過帳（status=completed）→ 唔好再派 10 Credits
+    let oldPaid = null;
+    try {
+      oldPaid = db
+        .prepare(
+          "SELECT id FROM referral_redemptions WHERE referred_user_id = ? AND status = 'completed'",
+        )
+        .get(userId);
+    } catch (e) {}
+    if (oldPaid) {
+      db.prepare(
+        "UPDATE referral_rewards SET status='rejected', reject_reason='ALREADY_REWARDED' WHERE id = ? AND status='pending_attendance'",
+      ).run(row.id);
+      return { rewarded: false, reason: "ALREADY_REWARDED" };
     }
 
-    db.prepare(
-      "UPDATE referral_rewards SET status='rewarded', qualifying_booking_id=?, rewarded_at=datetime('now') WHERE id = ? AND status='pending_attendance'",
-    ).run(bookingId, row.id);
+    const claim = db
+      .prepare(
+        "UPDATE referral_rewards SET status='rewarded', qualifying_booking_id=?, rewarded_at=datetime('now') WHERE id = ? AND status='pending_attendance'",
+      )
+      .run(bookingId, row.id);
+    if (!claim.changes) return null;
+
+    const referee = db.prepare("SELECT id, name FROM users WHERE id = ?").get(userId);
+    const refereeName = (referee && referee.name) || "學員";
+    applyCredits(db, {
+      userId: referrer.id,
+      credits: REWARD_CREDITS,
+      type: "earn",
+      source: "referral",
+      referenceId: row.id,
+      description: `推薦朋友首次出席（${refereeName}，${REWARD_CREDITS} Credits）`,
+    });
+    try {
+      db.prepare(
+        "UPDATE users SET referral_credits_earned = COALESCE(referral_credits_earned,0) + ? WHERE id = ?",
+      ).run(REWARD_CREDITS, referrer.id);
+    } catch (e) {}
+    try {
+      db.prepare(
+        "UPDATE referral_redemptions SET status='completed' WHERE referred_user_id=? AND status='pending'",
+      ).run(userId);
+    } catch (e) {}
 
     try {
       audit({
@@ -264,22 +277,18 @@ function onAttendance(db, { userId, bookingId }) {
           referrer_user_id: referrer.id,
           referee_user_id: userId,
           booking_id: bookingId,
-          referrer_pass_id: rPass.pass.id,
-          referee_pass_id: ePass.pass.id,
+          credits: REWARD_CREDITS,
+          referee_credits: 0,
         },
-        description: "親友首次出席，雙方各獲 1 堂",
+        description: `親友首次出席，推薦人獲得 ${REWARD_CREDITS} Credits`,
       });
     } catch (e) {}
 
-    return { rewarded: true, referrer_pass: rPass.pass.id, referee_pass: ePass.pass.id };
+    return { rewarded: true, credits: REWARD_CREDITS, referrer_credits: REWARD_CREDITS, referee_credits: 0 };
   } catch (e) {
     console.error("[REFERRAL] onAttendance:", e.message);
     return { rewarded: false, reason: "ERROR", error: e.message };
   }
-}
-
-function rawPhoneOf(referee, fallback) {
-  return (referee && referee.phone) || fallback || "";
 }
 
 /** 學員端：我的推薦摘要（碼、待處理、已獎賞、堂數） */

@@ -102,7 +102,7 @@
       if (r.ok && r.data) {
         if (r.data.token) api.setToken(r.data.token);
         if (r.data.user) api.setUser(r.data.user);
-        // 推薦碼已交後端排隊，驗證電郵後自動入賬
+        // 推薦碼已交後端排隊。驗證電郵後只記錄，第一次出席先入推薦人 10 Credits。
         try { localStorage.removeItem("zp_ref"); } catch (e) {}
         location.href = next;
       } else {
