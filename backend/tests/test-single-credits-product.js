@@ -146,7 +146,7 @@ const server = app.listen(0, async () => {
     ok(/hkdToCredits\(priceCents \/ 100\)/.test(schedSrc) && !/Math\.round\(priceCents \/ 1000\)/.test(schedSrc), "教練開班 credits_cost 用 2 位小數");
     ok(/hkdToCredits\(price \/ 100\)/.test(merchSrc) && !/Math\.round\(price \/ 1000\)/.test(merchSrc), "商戶拋售 credits_cost 用 2 位小數");
 
-    const day = new Date(Date.now() + 3 * 86400000 + 8 * 3600000).toISOString().slice(0, 10);
+    const day = new Date(Date.now() + 6 * 86400000 + 8 * 3600000).toISOString().slice(0, 10);
     const made = await call("POST", "/api/coach/slots/batch-create", {
       venue_name: "測試館",
       district: "灣仔",
