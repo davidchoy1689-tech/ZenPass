@@ -40,7 +40,7 @@ router.get("/my", authenticateToken, (req, res) => {
   }
 });
 
-// ===== GET /api/loyalty/discount — 我嘅 top-up 折扣 =====
+// ===== GET /api/loyalty/discount — 增值折扣（已取消，一律 0）=====
 router.get("/discount", authenticateToken, (req, res) => {
   try {
     const discountPercent = getTopUpDiscount(req.user.id);

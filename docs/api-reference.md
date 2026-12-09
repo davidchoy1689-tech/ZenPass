@@ -683,8 +683,7 @@ Clear cookie `zenpass-token`.
       "min_bookings": 5,
       "max_bookings": 9,
       "benefits": [
-        { "icon": "🎯", "text": "優先預約權" },
-        { "icon": "💵", "text": "Top-up 95折 (5% off)" }
+        { "icon": "🎯", "text": "優先預約權" }
       ],
       "next_tier": "gold"
     },
@@ -696,7 +695,6 @@ Clear cookie `zenpass-token`.
       "max_bookings": 19,
       "benefits": [
         { "icon": "🎯", "text": "優先預約權" },
-        { "icon": "💵", "text": "Top-up 9折 (10% off)" },
         { "icon": "⏰", "text": "早鳥 24 小時優先預約" }
       ],
       "next_tier": "vip"
@@ -709,7 +707,6 @@ Clear cookie `zenpass-token`.
       "max_bookings": "Infinity",
       "benefits": [
         { "icon": "🎯", "text": "優先預約權" },
-        { "icon": "💵", "text": "Top-up 9折 (10% off)" },
         { "icon": "⏰", "text": "早鳥 24 小時優先預約" },
         { "icon": "🎧", "text": "專屬客服" },
         { "icon": "🎫", "text": "每月免費 Guest Pass 1 張" }
@@ -724,9 +721,9 @@ Clear cookie `zenpass-token`.
 | Tier | Monthly Bookings | Top-up Discount |
 |------|-----------------|-----------------|
 | 🥉 Bronze | 0-4 | 0% |
-| 🥈 Silver | 5-9 | 5% |
-| 🥇 Gold | 10-19 | 10% |
-| 👑 VIP | 20+ | 10% |
+| 🥈 Silver | 5-9 | 0% |
+| 🥇 Gold | 10-19 | 0% |
+| 👑 VIP | 20+ | 0% |
 
 #### `GET /api/loyalty/my` — 用戶 Tier 資訊
 

@@ -197,7 +197,9 @@ function money2(value) {
 
 /**
  * 自訂金額 Credits 增值。同一 Stripe session 只入賬一次。
- * Credits = 購買價值 ÷ 10（2 位小數），唔用已停用嘅套餐贈送。
+ * Credits = metadata 購買價值 ÷ 10（2 位小數）。
+ * 實付以 session metadata 的 payable_hkd 對 Stripe amount_total，唔好改成「一律全額」，
+ * 否則已開出、帶舊折扣嘅 Checkout 會對不上數。新單的 payable 已等於輸入金額。
  */
 function grantCreditsTopup(session) {
   const db = getDb();

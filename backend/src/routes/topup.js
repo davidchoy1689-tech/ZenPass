@@ -282,7 +282,7 @@ function executeAutoTopup(userId, bundleType, threshold, trigger = "auto") {
 
     const bundle = BUNDLES[bundleType] || BUNDLES.standard;
     const creditsToAdd = bundle.credits;
-    // 會員等級增值折扣（銀 5% / 金、VIP 10%）
+    // 自動增值已停售。報價不再打折，實付等於套餐標價。
     const quote = applyTopUpDiscount(bundle.price, userId);
     const amountPaid = quote.payable_hkd;
 

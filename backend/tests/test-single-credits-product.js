@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 學生只有 Credits：
- *   HK$25 增值 = 2.5 Credits（折扣唔減入賬）
+ *   HK$25 增值 = 2.5 Credits（任何等級都全額收費）
  *   HK$555 私人時段保持 HK$555／55.5 Credits，預約扣 Credits 唔扣 Pass
  *   通行證、點數包、月費會籍唔可以新買
  */
@@ -104,6 +104,10 @@ const server = app.listen(0, async () => {
     const quote = await call("GET", "/api/credits/packages?amount=25");
     ok(quote.status === 200 && quote.data.data.quote.credits === 2.5, "報價 2.5", quote.data && quote.data.data && quote.data.data.quote);
     ok(!quote.data.data.packages.length, "不再提供預設套餐金額");
+    const quoteSilver = await call("GET", "/api/credits/packages?amount=100", null, "silver");
+    const sq = quoteSilver.data && quoteSilver.data.data && quoteSilver.data.data.quote;
+    ok(quoteSilver.status === 200 && sq && sq.payable_hkd === 100 && sq.discount_percent === 0 && sq.credits === 10, "銀牌都係全額 HK$100 = 10 Credits", sq);
+    ok(quoteSilver.data.data.discount_percent === 0, "方案折扣 0%");
 
     const top = await call("POST", "/api/credits/topup", { amount: 25, method: "fps", reference: "FPS25TEST" }, "stu");
     ok(top.status === 403 && top.data.code === "FPS_PAYME_PAUSED", "新 FPS 增值被暫停", top.data);
@@ -119,7 +123,7 @@ const server = app.listen(0, async () => {
     ok(conf.status === 200 && conf.data.credits_added === 2.5, "確認舊單入賬 2.5", conf.data);
     ok(Number(db.prepare("SELECT credits FROM users WHERE id='stu'").get().credits) === 2.5, "餘額 2.5");
 
-    console.log("🧪 會員折扣只減實付");
+    console.log("🧪 舊折扣單仍按落單時的 Credits 入賬");
     db.prepare(
       `INSERT INTO credit_topup_orders (id, user_id, amount_hkd, original_amount_hkd, discount_percent, credits, bonus_credits, method, reference, status)
        VALUES ('ord100','silver',95,100,5,10,0,'fps','FPS100SILVER','pending')`,

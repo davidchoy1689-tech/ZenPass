@@ -36,12 +36,12 @@ const PAY_INFO = {
 };
 
 function creditsFor(amount) {
-  // 購買價值（會員折扣前）÷ 10，保留 2 位小數。HK$25 → 2.5。唔好用 Math.floor。
-  // 舊套餐嘅額外贈送已停；會員等級只減實付，唔減 Credits。
+  // 輸入金額 ÷ 10，保留 2 位小數。HK$25 → 2.5。唔好用 Math.floor。
+  // 舊套餐嘅額外贈送已停。會員等級唔再減實付。
   return { credits: hkdToCredits(amount), bonus: 0 };
 }
 
-// ===== GET /api/credits/packages — 增值方案（公開；登入後套用會員等級折扣）=====
+// ===== GET /api/credits/packages — 增值報價（實付 = 輸入金額，冇會員折扣）=====
 router.get("/packages", optionalAuth, (req, res) => {
   const userId = req.user && req.user.id;
   const pct = userId ? require("../services/loyalty").getTopUpDiscount(userId) : 0;
@@ -97,8 +97,7 @@ router.post("/topup", authenticateToken, (req, res) => {
     }
 
     const db = getDb();
-    // 會員等級增值折扣（銀 5% / 金、鉑金 10%）只減實付，唔減 Credits。
-    // Credits 用購買價值（折扣前、四捨五入到分）÷ 10。
+    // 新單實付等於輸入金額。Credits = 輸入金額 ÷ 10。
     const q = applyTopUpDiscount(amt, req.user.id);
     const { credits, bonus } = creditsFor(q.original_amount_hkd);
     const id = uuidv4();

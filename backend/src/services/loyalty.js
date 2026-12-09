@@ -25,9 +25,7 @@ const TIERS = {
     icon: "🥈",
     min_bookings: 5,
     max_bookings: 9,
-    benefits: [
-      { icon: "💵", text: "Top-up 95折 (5% off)" },
-    ],
+    benefits: [],
     next_tier: "gold",
   },
   gold: {
@@ -36,9 +34,7 @@ const TIERS = {
     icon: "🥇",
     min_bookings: 10,
     max_bookings: 19,
-    benefits: [
-      { icon: "💵", text: "Top-up 9折 (10% off)" },
-    ],
+    benefits: [],
     next_tier: "vip",
   },
   vip: {
@@ -48,7 +44,6 @@ const TIERS = {
     min_bookings: 20,
     max_bookings: Infinity,
     benefits: [
-      { icon: "💵", text: "Top-up 9折 (10% off)" },
       { icon: "🎧", text: "專屬客服" },
       { icon: "🎫", text: "每月 1 次免費邀請朋友（健康諮詢／身體評估）" },
     ],
@@ -346,37 +341,23 @@ function resetUserTierToAuto(userId, adminId = null) {
 }
 
 /**
- * 頂層優惠計算（用於 top-up 折扣）
- * @param {string} userId
- * @param {number} amount
- * @returns {number} 折扣百分比
+ * 增值不再按會員等級打折。銅／銀／金／鉑金仍然存在，但實付等於輸入金額。
+ * @returns {number} 一律 0
  */
-function getTopUpDiscount(userId) {
-  const db = getDb();
-  const user = db.prepare("SELECT loyalty_tier FROM users WHERE id = ?").get(userId);
-  if (!user) return 0;
-
-  const tier = user.loyalty_tier || "bronze";
-  switch (tier) {
-    case "vip": return 10;
-    case "gold": return 10;
-    case "silver": return 5;
-    default: return 0;
-  }
+function getTopUpDiscount() {
+  return 0;
 }
 
 /**
- * 增值折扣报价（單一來源：前台顯示、落單、auto top-up 共用）
+ * 增值報價。payable 等於輸入金額（四捨五入到分），discount_percent 一律 0。
  * @returns {{original_amount_hkd:number, discount_percent:number, payable_hkd:number}}
  */
-function applyTopUpDiscount(amount, userId) {
-  const pct = userId ? getTopUpDiscount(userId) : 0;
+function applyTopUpDiscount(amount) {
   const original = Math.round(Number(amount) * 100) / 100;
-  const payable = Math.round(original * (100 - pct)) / 100;
   return {
     original_amount_hkd: original,
-    discount_percent: pct,
-    payable_hkd: payable,
+    discount_percent: 0,
+    payable_hkd: original,
   };
 }
 

@@ -662,16 +662,16 @@ function testLoyaltyService() {
     assertEqual(getTopUpDiscount("1001"), 0, "Bronze = 0%");
   });
 
-  test("Top-up discount: user-1002 (silver) = 5%", () => {
-    assertEqual(getTopUpDiscount("1002"), 5, "Silver = 5%");
+  test("Top-up discount: user-1002 (silver) = 0%", () => {
+    assertEqual(getTopUpDiscount("1002"), 0, "Silver = 0%");
   });
 
-  test("Top-up discount: user-1003 (gold) = 10%", () => {
-    assertEqual(getTopUpDiscount("1003"), 10, "Gold = 10%");
+  test("Top-up discount: user-1003 (gold) = 0%", () => {
+    assertEqual(getTopUpDiscount("1003"), 0, "Gold = 0%");
   });
 
-  test("Top-up discount: user-1004 (vip) = 10%", () => {
-    assertEqual(getTopUpDiscount("1004"), 10, "VIP = 10%");
+  test("Top-up discount: user-1004 (vip) = 0%", () => {
+    assertEqual(getTopUpDiscount("1004"), 0, "VIP = 0%");
   });
 
   test("Top-up discount: unknown user returns 0", () => {
@@ -692,9 +692,9 @@ function testLoyaltyService() {
     assertEqual(result.tier, "silver");
     assertEqual(result.tier_info.name, "銀牌");
     assertEqual(result.booking_count, 6);
-    assertOk(result.benefits.length > 0, "Has benefits");
+    assertEqual(result.benefits.length, 0, "銀牌唔再有增值折扣");
     const topupBenefit = result.benefits.find(b => b.text.includes("Top-up"));
-    assertOk(topupBenefit, "Has Top-up benefit");
+    assertEqual(topupBenefit, undefined, "冇 Top-up 權益");
   });
 
   test("updateUserTier: Gold with 15 bookings", () => {
@@ -709,7 +709,8 @@ function testLoyaltyService() {
     assertEqual(result.tier, "vip");
     assertEqual(result.tier_info.name, "鉑金");
     assertEqual(result.booking_count, 25);
-    assertOk(result.benefits.length >= 3, "鉑金會員有 3+ benefits");
+    assertOk(result.benefits.length >= 2, "鉑金仍有專屬客服同邀請朋友");
+    assertEqual(result.benefits.find(b => b.text.includes("Top-up")), undefined, "鉑金冇增值折扣");
     const guestPass = result.benefits.find(b => b.text.includes("邀請朋友"));
     assertOk(guestPass, "VIP has 邀請朋友 benefit");
   });
