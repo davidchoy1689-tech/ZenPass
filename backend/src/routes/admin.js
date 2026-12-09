@@ -2710,7 +2710,7 @@ router.post("/schedules/:sid/cancel", authenticateToken, requirePermission("ops.
             reason: `課程取消全額退款：${reason}`,
             initiatedBy: req.user.id,
             approvedBy: req.user.id,
-            method: b.payment_method || "fps",
+            method: b.payment_method || (b.stripe_payment_intent_id ? "stripe" : "fps"),
           });
           if (out && out.success) refunded++;
         } catch (e) {

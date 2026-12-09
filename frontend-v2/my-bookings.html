@@ -295,7 +295,9 @@
         if (e.key === "Escape") { e.preventDefault(); close(); }
       };
       document.addEventListener("keydown", kd);
-      const wrapped = () => { document.removeEventListener("keydown", kd); close(); };
+      // 「確認取消」會 close(true)。唔轉發參數的話 Promise 會係空，取消請求唔會送出。
+      // Escape 仍然直接 close()，唔帶 true，所以唔會取消。
+      const wrapped = (...args) => { document.removeEventListener("keydown", kd); close(...args); };
       setTimeout(() => { const btn = o.querySelector("button"); if (btn) btn.focus(); }, 40);
       return wrapped;
     }
