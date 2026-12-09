@@ -2105,13 +2105,15 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
   if (booking.payment_status === "paid" && booking.amount > 0 && !_nonCash) {
     const refundAmount = Math.round(booking.amount * (1 - feeRate) * 100) / 100;
     if (refundAmount > 0) try {
+      // 已寫明 fps／payme 就照人手退款。只有方式空白但有 Stripe intent 先當卡退款。
+      const refundMethod = booking.payment_method || (booking.stripe_payment_intent_id ? "stripe" : "fps");
       const refundResult = processRefund({
         bookingId: req.params.id,
         amount: refundAmount,
         reason: feeRate > 0 ? `用戶取消預約（扣 ${feeRate * 100}%）` : "用戶取消預約",
         initiatedBy: req.user.id,
         approvedBy: "system",
-        method: booking.payment_method || "fps",
+        method: refundMethod,
       });
       console.log("[REFUND] Auto-refund:", refundResult.refund_id);
 
@@ -2126,7 +2128,7 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
               user_id: req.user.id,
               amount: refundAmount,
               currency: "HKD",
-              payment_method: booking.payment_method || "fps",
+              payment_method: refundMethod,
               reason: "用戶取消預約",
               initiated_by: req.user.id,
               approved_by: "system",

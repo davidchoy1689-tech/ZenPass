@@ -115,7 +115,9 @@ function processRefund({
 
     // 3. Create refund log
     const refundId = uuidv4();
-    const payMethod = method || booking.payment_method || "fps";
+    // 舊卡單可能只有 stripe_payment_intent_id、payment_method 空白。
+    // 空白先當 FPS 會走進人手轉賬，唔會退回原卡。已有方式（fps／payme／stripe）維持原樣。
+    const payMethod = method || booking.payment_method || (booking.stripe_payment_intent_id ? "stripe" : "fps");
     const stripeRefund = isStripeRefund(payMethod);
     const instant = isInstantRefund(payMethod) && !stripeRefund;
     const refundStatus = instant ? "completed" : "pending";

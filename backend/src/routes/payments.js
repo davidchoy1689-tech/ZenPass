@@ -361,7 +361,7 @@ async function completeStripePayment(req, res, bookingIds, paymentIntentId, paid
 
       if (booking.status === "cancelled" && booking.payment_status !== "refunded") {
         try {
-          db.prepare("UPDATE bookings SET payment_status='paid', stripe_payment_intent_id=? WHERE id=?").run(paymentIntentId, id);
+          db.prepare("UPDATE bookings SET payment_status='paid', payment_method='stripe', stripe_payment_intent_id=? WHERE id=?").run(paymentIntentId, id);
           require("../services/refund").processRefund({
             bookingId: id,
             amount: Number(booking.amount) || 0,
@@ -380,8 +380,9 @@ async function completeStripePayment(req, res, bookingIds, paymentIntentId, paid
         continue;
       }
 
+      // 卡付款成功要寫低 payment_method，否則之後取消會把空白當成 FPS 人手退款。
       const upd = db.prepare(
-        `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', stripe_payment_intent_id = ?
+        `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_method = 'stripe', stripe_payment_intent_id = ?
          WHERE id = ? AND user_id = ? AND status = 'pending_payment'`,
       ).run(paymentIntentId, id, req.user.id);
 
@@ -629,7 +630,7 @@ router.post("/stripe/webhook", async (req, res) => {
           if (booking.status === "cancelled" && booking.payment_status !== "refunded") {
             try {
               db.prepare(
-                "UPDATE bookings SET payment_status='paid', stripe_payment_intent_id=? WHERE id=?",
+                "UPDATE bookings SET payment_status='paid', payment_method='stripe', stripe_payment_intent_id=? WHERE id=?",
               ).run(paymentIntentId, id);
               const out = require("../services/refund").processRefund({
                 bookingId: id,
@@ -658,7 +659,7 @@ router.post("/stripe/webhook", async (req, res) => {
 
           if (booking.status === "pending_payment") {
             db.prepare(
-              `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', stripe_payment_intent_id = ?
+              `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_method = 'stripe', stripe_payment_intent_id = ?
                WHERE id = ? AND status = 'pending_payment'`,
             ).run(paymentIntentId, id);
 
