@@ -99,7 +99,7 @@ ok(w.title === "身心伸展班 十月份A班2026", "粗體 *…* 已清除，�
 ok(w.schedules.length === 4, "4 個日期 → 4 堂（唔會同「逢星期二」重複排）");
 ok(w.schedules[0].start_time === "2026-10-06T04:00:00.000Z", "首堂 6/10 12:00 HKT");
 ok(w.schedules[3].start_time === "2026-10-27T04:00:00.000Z", "第 4 堂 27/10");
-ok(w.price_hkd === 95 && w.credits_cost === 10, "取「每堂 $95」而唔係總數 $380");
+ok(w.price_hkd === 95 && w.credits_cost === 9.5, "取「每堂 $95」而唔係總數 $380（9.5 credits）");
 ok(w.duration === 120, "12:00-14:00 → 120 分鐘");
 ok(w.venue_name === "楓樹窩體育館（活動室）", "地點去掉粗體標記");
 ok(w.category === "伸展", "分類＝伸展");

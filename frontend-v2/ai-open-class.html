@@ -254,7 +254,9 @@
 
   $("fPrice").addEventListener("input", function () {
     var p = Number($("fPrice").value) || 0;
-    $("fCredits").value = p ? Math.round(p / 10) : 0;
+    if (!p) { $("fCredits").value = 0; return; }
+    var v = Math.round((p / 10) * 100) / 100;
+    $("fCredits").value = String(parseFloat(v.toFixed(2)));
   });
 
   $("btnParse").onclick = async function () {

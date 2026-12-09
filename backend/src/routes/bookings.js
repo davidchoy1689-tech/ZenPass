@@ -23,6 +23,7 @@ const passesService = require("../services/passes");
 const passDeduction = require("../services/pass-deduction");
 const familyWallet = require("../services/family-wallet");
 const { audit } = require("../services/audit");
+const { hkdToCredits } = require("../utils/credits-cost");
 
 const router = express.Router();
 const guestLookupHits = new Map(); // phone -> {count,resetAt}（PDPO：只存短期計數，不存姓名）
@@ -465,7 +466,7 @@ router.post(
 
       const results = [];
       let promoRedeemed = false;
-      const promoCr = batchPromo ? Math.round((batchPromo.final_price / 10) * 10) / 10 : null;
+      const promoCr = batchPromo ? hkdToCredits(batchPromo.final_price) : null;
       for (const it of items) {
         const isSingle = (it.paymentType || "single") === "single";
         const isCredits = it.paymentType === "credits";

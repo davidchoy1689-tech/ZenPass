@@ -16,6 +16,7 @@
  */
 const { v4: uuidv4 } = require("uuid");
 const { getDb } = require("./database");
+const { hkdToCredits, normalizeCreditsCost, roundCredits } = require("../utils/credits-cost");
 
 const DEFAULT_MIN_QUORUM = 2;
 const QUORUM_WINDOW_HOURS = 12;
@@ -177,12 +178,12 @@ function refundBooking(db, bk) {
 
   if (bk.payment_type === "credits") {
     let credits = 0;
-    if (Number(bk.amount) > 0) credits = money(Number(bk.amount) / 10);
+    if (Number(bk.amount) > 0) credits = hkdToCredits(bk.amount);
     else {
-      const cls = db.prepare("SELECT credits_cost FROM classes WHERE id = ?").get(bk.class_id);
-      credits = Number(cls && cls.credits_cost) || 0;
+      const cls = db.prepare("SELECT credits_cost, price_hkd FROM classes WHERE id = ?").get(bk.class_id);
+      credits = normalizeCreditsCost(cls && cls.credits_cost, cls && cls.price_hkd);
     }
-    credits = Math.round(credits * 10) / 10;
+    credits = roundCredits(credits);
     if (credits > 0) {
       try {
         require("./credit-ledger").applyCredits(db, {

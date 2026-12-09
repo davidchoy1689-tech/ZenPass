@@ -12,6 +12,7 @@ const os = require("os");
 const path = require("path");
 
 const HK_OFFSET_MS = 8 * 3600 * 1000;
+const { hkdToCredits } = require("../utils/credits-cost");
 
 // 運動關鍵字 → 分類 / sport_slug（同 data/sport icons 對應）
 const SPORTS = [
@@ -381,7 +382,7 @@ function parseClassText(rawText, opts) {
     duration: durationMin || 60,
     max_participants: capacity || 15,
     price_hkd: price || 0,
-    credits_cost: price ? Math.round(price / 10) : 0,
+    credits_cost: price ? hkdToCredits(price) : 0,
     venue_name: venue,
     venue_address: venue,
     district,

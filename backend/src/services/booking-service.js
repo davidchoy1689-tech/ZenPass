@@ -18,6 +18,12 @@ const { resolvePrivateUnits, classIsPrivate, hasColumn } = require("../utils/pri
 const { parseDbTime, localPartsOf, HK_TZ } = require("../utils/tz");
 const settingsSvc = require("./settings-service");
 const demoMode = require("./demo-mode");
+const {
+  normalizeCreditsCost,
+  atLeastPriceCredits,
+  roundCredits,
+  hkdToCredits,
+} = require("../utils/credits-cost");
 
 
 /**
@@ -143,7 +149,7 @@ function trialParams(db) {
 function trialCreditsCost(classCredits, db) {
   const base = Number(classCredits) || 12;
   const rate = trialParams(db).discount;
-  return Math.max(0.1, Math.round(base * rate * 10) / 10);
+  return Math.max(0.01, roundCredits(base * rate));
 }
 
 // ==================== Penalty Consent ====================
@@ -1108,8 +1114,8 @@ function createBooking(req, options = {}) {
     amount = v.final_price;
     promoFinalPrice = Number(v.final_price) || 0;
     promoApply = v.promo;
-    // 用 credits 付款：扣折後 credits（$95 → 9.5cr），保留 1 位小數
-    if (payment_type === "credits") creditsOverride = Math.round((v.final_price / 10) * 10) / 10;
+    // 用 credits 付款：扣折後應付金額 ÷ 10（$95 → 9.5；$72.5 → 7.25），保留 2 位小數
+    if (payment_type === "credits") creditsOverride = hkdToCredits(v.final_price);
   }
 
   // 4-9. 原子化：釋放過期 hold → 佔位 → 重複檢查 → 扣款 → 寫 booking row
@@ -1194,49 +1200,44 @@ function createBooking(req, options = {}) {
 
     // 7. Payment processing
     if (payment_type === "credits") {
-      // 🛡️ 防免費預約：課程 credits_cost 若為 0（舊資料／漏填），用 price_hkd / 10 補返
-      const rawCost =
-        creditsOverride != null
-          ? Number(creditsOverride)
-          : Number(clsPricing && clsPricing.credits_cost) || 0;
-      const baseCostInit =
-        rawCost > 0
-          ? rawCost
-          : require("../utils/credits-cost").normalizeCreditsCost(
-              rawCost,
-              clsPricing && clsPricing.price_hkd,
-            );
-      // 🔒 私人時段：credits 成本最少 = 價錢（1 credit = HK$10），
+      // 應付港幣 ÷ 10，保留 2 位小數。
+      // 舊資料 credits_cost = Math.round(price/10)（$145 存成 15）唔可以覆蓋 price/10。
+      // credits_cost 為 0／空仍然用價錢，唔會變免費。人手設定而且唔係舊四捨五入嘅值保留。
+      const priceHkd = Number(clsPricing && clsPricing.price_hkd) || 0;
+      const storedRaw = Number(clsPricing && clsPricing.credits_cost) || 0;
+      const normalizedStored = storedRaw > 0 ? normalizeCreditsCost(storedRaw, priceHkd) : 0;
+      // 優惠碼可以令應付變成 0。0 係有效 override；冇傳 override 先至用正價。
+      const hasOverride = creditsOverride != null && Number.isFinite(Number(creditsOverride));
+      const override = hasOverride ? roundCredits(Number(creditsOverride)) : null;
+      let baseCost = override != null && override > 0
+        ? override
+        : (normalizedStored > 0 ? normalizedStored : normalizeCreditsCost(0, priceHkd));
+      // 🔒 私人時段：credits 成本最少 = 價錢（1 credit = HK$10，2 位小數），
       // 防「HK$280 私人班用 3 credits（HK$30）就買到」
-      let baseCost = baseCostInit;
       const privClass = classIsPrivate(db, class_id);
       if (privClass.isPrivate) {
-        const floor = require("../utils/credits-cost").atLeastPriceCredits(
-          baseCost,
-          clsPricing && clsPricing.price_hkd,
-        );
+        const floor = atLeastPriceCredits(baseCost, priceHkd);
         if (floor > baseCost) {
           console.warn(
-            `⚑ [CREDITS] private class ${class_id} credits_cost=${baseCost} < 價錢 ${clsPricing && clsPricing.price_hkd}，已用 ${floor} credits`,
+            `⚑ [CREDITS] private class ${class_id} credits_cost=${baseCost} < 價錢 ${priceHkd}，已用 ${floor} credits`,
           );
           baseCost = floor;
         }
       }
-      if (rawCost <= 0 && baseCost > 0) {
+      if (storedRaw <= 0 && !(override > 0) && baseCost > 0) {
         console.warn(
-          `⚠️ [CREDITS] class ${class_id} credits_cost=${rawCost} 但 price=${clsPricing && clsPricing.price_hkd}，已用 ${baseCost} credits 計價`,
+          `⚠️ [CREDITS] class ${class_id} credits_cost=${storedRaw} 但 price=${priceHkd}，已用 ${baseCost} credits 計價`,
         );
       }
       // 三人同行：先計 3 位總額（8 折），優惠碼只折一次（唔好被 ×2.4 放大）
-      // 注意：有優惠碼時 baseCost 已被 creditsOverride 取代，要用正價 credits_cost 計總額
-      const listCost = Number(clsPricing && clsPricing.credits_cost) || baseCost;
-      const grossUnit = creditsOverride != null ? Math.max(listCost, Number(creditsOverride)) : baseCost;
-      const promoDiscountCr =
-        creditsOverride != null ? Math.max(0, listCost - Number(creditsOverride)) : 0;
-      const groupCost =
-        Math.round(
-          (grossUnit * groupSize * (groupSize === 3 ? 0.8 : 1) - promoDiscountCr) * 10,
-        ) / 10;
+      // 有優惠碼時正價用正規化後嘅 credits（舊整數 15 → 14.5），唔好用未修正嘅儲存值。
+      // credits_cost 為 0 時沿用今次 baseCost，同以前「冇正價就用 override」一致。
+      const listCost = normalizedStored > 0 ? normalizedStored : baseCost;
+      const grossUnit = override != null ? Math.max(listCost, override) : baseCost;
+      const promoDiscountCr = override != null ? Math.max(0, listCost - override) : 0;
+      const groupCost = roundCredits(
+        grossUnit * groupSize * (groupSize === 3 ? 0.8 : 1) - promoDiscountCr,
+      );
       const result = deductCredits(db, req.user.id, class_id, groupCost, {
         source: "booking",
         referenceId: bookingId,
@@ -1254,7 +1255,10 @@ function createBooking(req, options = {}) {
 
     // 🎁 迎新半價：扣一半 credits（每次新用戶只限一次）
     if (payment_type === "membership_trial") {
-      const baseCredits = Number(clsPricing && clsPricing.credits_cost) || 12;
+      const baseCredits = normalizeCreditsCost(
+        Number(clsPricing && clsPricing.credits_cost) || 0,
+        clsPricing && clsPricing.price_hkd,
+      ) || 12;
       const half = trialCreditsCost(baseCredits, db);
       const result = deductCredits(db, req.user.id, class_id, half, {
         source: "trial",
@@ -1366,7 +1370,7 @@ function createBooking(req, options = {}) {
   const creditConversion = {
     version: 2,
     rate: "1 Credit = HK$10",
-    formula: "credits = floor(hkd / 10), actual = credits * 10",
+    formula: "credits = round(hkd / 10, 2dp), 1 Credit = HK$10",
     effective_from: "2026-07-05",
   };
 
@@ -1385,7 +1389,7 @@ function createBooking(req, options = {}) {
       credit_conversion: creditConversion,
       calculation: classInfo?.credits_cost
         ? `${classInfo.credits_cost}cr × HK$10 = HK$${classInfo.credits_cost * 10}`
-        : `HK$${amount || 0} ÷ 10 = ${Math.floor((amount || 0) / 10)}cr`,
+        : `HK$${amount || 0} ÷ 10 = ${hkdToCredits(amount || 0)}cr`,
     },
   });
 
@@ -2028,22 +2032,20 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
     autoNotifyOnCancel(booking.schedule_id);
   } catch (e) {}
 
-  // Refund credits（按實際扣除嘅 credits 退，優惠價如 $95 → 9.5cr）
+  // Refund credits（按今次實付港幣 ÷ 10 退，2 位小數。$145 → 14.5；50% → 7.25）
   if (booking.payment_type === "credits") {
     const classData = db
-      .prepare("SELECT credits_cost FROM classes WHERE id = ?")
+      .prepare("SELECT credits_cost, price_hkd FROM classes WHERE id = ?")
       .get(booking.class_id);
-    const refundCredits =
-      (booking.amount > 0
-        ? Math.round((booking.amount / 10) * 10) / 10
-        : classData
-          ? classData.credits_cost
-          : 0) * (1 - feeRate);
-    const _refundCredits = Math.round(refundCredits * 10) / 10;
-    if (_refundCredits > 0) {
+    const chargedCredits =
+      Number(booking.amount) > 0
+        ? hkdToCredits(booking.amount)
+        : normalizeCreditsCost(classData && classData.credits_cost, classData && classData.price_hkd);
+    const refundCredits = roundCredits(chargedCredits * (1 - feeRate));
+    if (refundCredits > 0) {
       require("./credit-ledger").applyCredits(db, {
         userId: req.user.id,
-        credits: _refundCredits,
+        credits: refundCredits,
         type: "refund",
         source: "cancel",
         referenceId: booking.id,
@@ -2052,8 +2054,8 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
     }
     if (feeRate > 0) {
       try {
-        const full = classData ? classData.credits_cost : 0;
-        const forfeited = Math.round(full * feeRate * 10) / 10;
+        const full = chargedCredits;
+        const forfeited = roundCredits(Math.max(0, chargedCredits - refundCredits));
         // 🧾 記錄被沒收嘅 Credits（booking.cancellation_fee 只計現金，Credits 另存）
         db.prepare("UPDATE bookings SET credits_forfeited = ? WHERE id = ?").run(forfeited, booking.id);
         db.prepare(

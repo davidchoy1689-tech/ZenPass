@@ -9,11 +9,13 @@
  */
 
 const { v4: uuidv4 } = require("uuid");
+const { roundCredits } = require("../utils/credits-cost");
 
 const VALID_TYPES = ["earn", "spend", "refund", "adjust"];
 
+/** 流水金額同結餘保留 2 位小數（7.25 唔可以變成 7.3）。名稱 round1 保留俾現有 require。 */
 function round1(n) {
-  return Math.round(Number(n || 0) * 10) / 10;
+  return roundCredits(n);
 }
 
 /**
@@ -87,4 +89,4 @@ function listCreditTransactions(db, userId, { limit = 50, offset = 0, type = nul
   return db.prepare(sql).all(...params);
 }
 
-module.exports = { applyCredits, listCreditTransactions, round1 };
+module.exports = { applyCredits, listCreditTransactions, round1, roundCredits };

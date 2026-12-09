@@ -17,6 +17,7 @@ const {
   loadCorrections,
   applyCorrections,
 } = require("../services/ai-class-parser");
+const { normalizeCreditsCost } = require("../utils/credits-cost");
 
 const router = express.Router();
 
@@ -150,7 +151,7 @@ router.post("/create", authenticateToken, requireCoachOrAdmin, (req, res) => {
         .get().m || 0;
     const clRef = "CL-" + String(maxRef + 1).padStart(4, "0");
     const maxP = Number(d.max_participants) || 15;
-    const creditsCost = Number(d.credits_cost) || Math.round(price / 10);
+    const creditsCost = normalizeCreditsCost(d.credits_cost, price);
 
     const tx = db.transaction(() => {
       db.prepare(

@@ -989,7 +989,8 @@ router.post("/classes", authenticateToken, (req, res) => {
     }
 
     const finalPrice = Number(price_hkd) || 0;
-    const credits = Number(credits_cost) || Math.max(3, Math.round(finalPrice / 10));
+    // 合作教練開班維持最少 3 Credits；只把 price/10 由整數四捨五入改成 2 位小數。
+    const credits = Number(credits_cost) || Math.max(3, require("../utils/credits-cost").hkdToCredits(finalPrice));
     const classId = uuidv4();
 
     db.prepare(
