@@ -366,13 +366,13 @@ router.post("/credits", authenticateToken, (req, res) => {
 
 // ===== GET /api/memberships/credits/packages — 點數套餐 =====
 router.get("/credits/packages", (req, res) => {
-  const packages = [
-    { credits: 10, bonus: 2, price: 100, label: "輕量包" },
-    { credits: 50, bonus: 12, price: 500, label: "標準包", popular: false },
-    { credits: 100, bonus: 30, price: 1000, label: "超值包", popular: true },
-    { credits: 200, bonus: 70, price: 2000, label: "尊尚包" },
-  ];
-  res.json({ packages });
+  res.json({
+    packages: [],
+    discontinued: true,
+    code: "PRODUCT_DISCONTINUED",
+    error: "預設點數套餐已停售。請到增值頁輸入自訂金額（HK$20–20,000）。",
+    custom: { min_hkd: 20, max_hkd: 20000, rate: "HK$10 = 1 credit" },
+  });
 });
 
 // ===== POST /api/memberships/stripe-subscribe — ⛔ 已停用（2026-10-20）=====

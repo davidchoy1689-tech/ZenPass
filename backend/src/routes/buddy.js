@@ -10,6 +10,18 @@ const familyWallet = require("../services/family-wallet");
 const { audit } = require("../services/audit");
 
 const router = express.Router();
+const { refuseDiscontinued } = require("../utils/discontinued-products");
+router.use((req, res, next) => {
+  if (req.method !== "POST") return next();
+  const p = req.path || "";
+  const selling =
+    /\/buddy\/create-group$/.test(p) ||
+    /\/buddy\/complete-create$/.test(p) ||
+    /\/buddy\/complete-join$/.test(p) ||
+    /\/buddy\/[^/]+\/join$/.test(p);
+  if (selling) return refuseDiscontinued(res, "buddy");
+  return next();
+});
 const STRIPE_SECRET = process.env.STRIPE_SECRET_KEY;
 const FRONTEND_URL = process.env.CORS_ORIGIN || "http://localhost:3001";
 const BUDDY_PRICE = 46000;

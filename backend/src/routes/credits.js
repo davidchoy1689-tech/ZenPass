@@ -15,6 +15,8 @@ const { getDb } = require("../services/database");
 const { writeBlock } = require("../services/blockchain-audit");
 const { applyTopUpDiscount } = require("../services/loyalty");
 const { sanitizeReceiptImage } = require("../utils/image-sanitize");
+const { hkdToCredits } = require("../utils/credits-cost");
+const { refuseDiscontinued } = require("../utils/discontinued-products");
 
 const router = express.Router();
 
@@ -33,37 +35,40 @@ const PAY_INFO = {
   },
 };
 
-const BONUS_TIERS = [
-  { min: 1000, bonus: 30 },
-  { min: 500, bonus: 12 },
-  { min: 100, bonus: 2 },
-];
-
 function creditsFor(amount) {
-  const credits = Math.floor(Number(amount) / 10); // HK$10 = 1 credit
-  const tier = BONUS_TIERS.find((t) => credits >= t.min);
-  return { credits, bonus: tier ? tier.bonus : 0 };
+  // 購買價值（會員折扣前）÷ 10，保留 2 位小數。HK$25 → 2.5。唔好用 Math.floor。
+  // 舊套餐嘅額外贈送已停；會員等級只減實付，唔減 Credits。
+  return { credits: hkdToCredits(amount), bonus: 0 };
 }
 
 // ===== GET /api/credits/packages — 增值方案（公開；登入後套用會員等級折扣）=====
 router.get("/packages", optionalAuth, (req, res) => {
   const userId = req.user && req.user.id;
-  const list = [100, 250, 550, 1000].map((amount) => {
-    const { credits, bonus } = creditsFor(amount);
-    const q = applyTopUpDiscount(amount, userId);
-    return {
-      amount_hkd: amount, // 原價（購買價值）
+  const pct = userId ? require("../services/loyalty").getTopUpDiscount(userId) : 0;
+  let quote = null;
+  if (req.query.amount != null && req.query.amount !== "") {
+    const q = applyTopUpDiscount(req.query.amount, userId);
+    const { credits, bonus } = creditsFor(q.original_amount_hkd);
+    quote = {
+      amount_hkd: q.original_amount_hkd,
       original_amount_hkd: q.original_amount_hkd,
       discount_percent: q.discount_percent,
-      payable_hkd: q.payable_hkd, // 實付（會員折扣後）
+      payable_hkd: q.payable_hkd,
       credits,
       bonus_credits: bonus,
-      total_credits: credits + bonus,
+      total_credits: Math.round((credits + bonus) * 100) / 100,
     };
-  });
+  }
   res.json({
     success: true,
-    data: { packages: list, rate: "HK$10 = 1 credit", pay: PAY_INFO },
+    data: {
+      packages: [],
+      custom: { min_hkd: 20, max_hkd: 20000 },
+      rate: "HK$10 = 1 credit（保留 2 位小數）",
+      discount_percent: pct,
+      quote,
+      pay: PAY_INFO,
+    },
   });
 });
 
@@ -84,9 +89,10 @@ router.post("/topup", authenticateToken, (req, res) => {
     }
 
     const db = getDb();
-    const { credits, bonus } = creditsFor(amt);
-    // 會員等級增值折扣（銀 5% / 金、VIP 10%）— 伺服器計算，唔信前端
+    // 會員等級增值折扣（銀 5% / 金、鉑金 10%）只減實付，唔減 Credits。
+    // Credits 用購買價值（折扣前、四捨五入到分）÷ 10。
     const q = applyTopUpDiscount(amt, req.user.id);
+    const { credits, bonus } = creditsFor(q.original_amount_hkd);
     const id = uuidv4();
 
     db.prepare(
@@ -142,16 +148,20 @@ const PASS_PACKS = {
 };
 
 router.get("/pass-packs", (req, res) => {
-  const packs = Object.values(PASS_PACKS).map((p) => ({
-    ...p,
-    total_credits: p.credits + p.bonus,
-    per_class_hkd: Math.round(p.amount_hkd / p.classes),
-  }));
-  res.json({ success: true, data: { packs, pay: PAY_INFO } });
+  res.json({
+    success: true,
+    data: { packs: [], pay: PAY_INFO, discontinued: true },
+    ...refuseBody(),
+  });
 });
+
+function refuseBody() {
+  return require("../utils/discontinued-products").discontinuedBody("pack");
+}
 
 // ===== POST /api/credits/create-checkout — Stripe 付款頁（點數包）=====
 router.post("/create-checkout", authenticateToken, async (req, res) => {
+  return refuseDiscontinued(res, "pack");
   try {
     const so = require("../services/stripe-orders");
     const pack = so.resolvePack((req.body || {}).pack_id || (req.body || {}).pack);
@@ -190,6 +200,7 @@ router.post("/create-checkout", authenticateToken, async (req, res) => {
 
 // ===== POST /api/credits/complete-checkout — 回跳即時入賬（webhook 亦會走同一 service）=====
 router.post("/complete-checkout", authenticateToken, async (req, res) => {
+  return refuseDiscontinued(res, "pack");
   try {
     const sessionId = String((req.body || {}).session_id || "");
     if (!sessionId) return res.status(400).json({ success: false, error: "缺少 session_id" });
@@ -210,6 +221,7 @@ router.post("/complete-checkout", authenticateToken, async (req, res) => {
 });
 
 router.post("/pass-order", authenticateToken, (req, res) => {
+  return refuseDiscontinued(res, "pack");
   try {
     const { pack, method = "fps", reference } = req.body || {};
     const p = PASS_PACKS[String(pack || "")];
@@ -290,6 +302,10 @@ router.post("/admin/:id/confirm", authenticateToken, requireAdmin, (req, res) =>
   if (!order) return res.status(404).json({ success: false, error: "增值單不存在" });
   if (order.status !== "pending") return res.status(409).json({ success: false, error: "此單已處理" });
 
+  if (String(order.note || "").startsWith("pass:")) {
+    return refuseDiscontinued(res, "pack");
+  }
+
   const actual = req.body && req.body.actual_amount ? Number(req.body.actual_amount) : Number(order.amount_hkd);
   if (!actual || actual <= 0) return res.status(400).json({ success: false, error: "金額無效" });
 
@@ -303,10 +319,12 @@ router.post("/admin/:id/confirm", authenticateToken, requireAdmin, (req, res) =>
     });
   }
 
-  // Credits 以落單時嘅購買價值為準（折扣只影響實付金額，唔會減少 credits）
-  const credits = Number(order.credits) || 0;
-  const bonus = Number(order.bonus_credits) || 0;
-  const total = credits + bonus;
+  // Credits 以落單時嘅購買價值為準（折扣只影響實付金額，唔會減少 credits）。
+  // 確認時再按購買價值 ÷ 10（2 位小數）計一次，避免舊單用 Math.floor 存少咗。
+  const purchase = Number(order.original_amount_hkd);
+  const credits = purchase > 0 ? hkdToCredits(purchase) : (Number(order.credits) || 0);
+  const bonus = 0;
+  const total = credits;
 
   try {
     const tx = db.transaction(() => {
@@ -372,3 +390,4 @@ router.post("/admin/:id/reject", authenticateToken, requireAdmin, (req, res) => 
 });
 
 module.exports = router;
+module.exports.creditsFor = creditsFor;

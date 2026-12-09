@@ -405,15 +405,21 @@
       <div style="flex:1"><label>至</label><input type="time" id="pvEnd" value="18:00"></div></div>
       <label>場地</label><select id="pvVenue">${opts || '<option value="">（未有場地範本）</option>'}</select>
       <label>分區</label><input id="pvDistrict" placeholder="例：葵青">
-      <div style="display:flex;gap:8px"><div style="flex:1"><label>每節 HK$（500–600）</label><input type="number" id="pvPrice" min="500" max="600" step="10" value="550"></div>
-      <div style="flex:1"><label>每節扣堂（一對一 3 堂）</label><input type="number" id="pvUnits" min="3" max="6" value="3" readonly title="一對一固定扣 3 堂"></div></div>
-      <div style="font-size:12px;color:#64748b;margin-top:6px">每小時自動切一節；例 15:00–18:00 = 3 個私人時段。<br>💰 建議價 HK$550（55 credits）；可自行定 HK$500–600。</div>
+      <div style="display:flex;gap:8px"><div style="flex:1"><label>每節 HK$（500–600）</label><input type="number" id="pvPrice" min="500" max="600" step="0.1" value="550"></div>
+      <div style="flex:1"><label>扣 Credits（價錢 ÷ 10）</label><input id="pvCredits" readonly value="55"></div></div>
+      <div style="font-size:12px;color:#64748b;margin-top:6px">每小時自動切一節；例 15:00–18:00 = 3 個私人時段。<br>💰 輸入幾多就收幾多。HK$555 = 55.5 Credits，不會改成整數 Credit 價錢。範圍 HK$500–600。</div>
       <button class="s-sub" id="pvGo">🚀 批次發布</button>
       <div id="pvMsg" style="font-size:12.5px;color:#b45309;margin-top:8px"></div>`;
     $("sheet").classList.add("on");
     const d = new Date(); d.setDate(d.getDate() + 2);
     $("pvDate").value = ymd(d);
     $("pvVenue").onchange = () => { $("pvDistrict").value = $("pvVenue").selectedOptions[0].dataset.d || ""; };
+    const syncCredits = () => {
+      const hkd = Number($("pvPrice").value);
+      $("pvCredits").value = hkd > 0 ? String(Math.round(hkd / 10 * 100) / 100) : "";
+    };
+    $("pvPrice").addEventListener("input", syncCredits);
+    syncCredits();
     $("pvGo").onclick = async () => {
       const date = $("pvDate").value, start = $("pvStart").value, end = $("pvEnd").value;
       if (!date || !start || !end) return ($("pvMsg").textContent = "請選擇日期時間");
@@ -435,7 +441,6 @@
         date,
         time_ranges: ranges,
         price_cents: Math.round(Number($("pvPrice").value) * 100),
-        pass_units_required: Number($("pvUnits").value),
         max_attendees: 1,
       });
       btn.disabled = false; btn.textContent = "🚀 批次發布";

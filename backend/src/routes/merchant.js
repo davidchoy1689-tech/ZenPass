@@ -7,6 +7,7 @@ const { getDb } = require("../services/database");
 const { authenticateToken } = require("../middleware/auth");
 const { resolveDistrict } = require("../services/district");
 const { audit } = require("../services/audit");
+const { hkdToCredits } = require("../utils/credits-cost");
 const studioLedger = require("../services/studio-ledger");
 const coachScheduling = require("../routes/coach-scheduling");
 
@@ -203,7 +204,7 @@ router.post("/merchant/schedules/push-capacity", authenticateToken, (req, res) =
           status,booking_open,created_at,updated_at)
        VALUES (?,?,?, 'studio', ?,?,?,?,?, ?,?,?,?,?,?, 'active',1,datetime('now'),datetime('now'))`,
     ).run(
-      classId, coachId, title, duration, capacity, price / 100, price, Math.max(1, Math.round(price / 1000)),
+      classId, coachId, title, duration, capacity, price / 100, price, hkdToCredits(price / 100),
       studio.studio_name, studio.address, studio.district,
       String(b.target_audience_label || "大眾體適能"),
       String(b.target_audience_enum || "general_fitness"),

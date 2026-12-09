@@ -22,7 +22,7 @@
 <body class="zp-wide">
   <div class="topbar" data-zp-topbar data-title="推薦朋友" data-zp-back="my.html"></div>
   <div class="wrap">
-    <p class="muted center">推薦朋友一齊玩！朋友用你嘅碼，<b>你同朋友各得 5 credits（≈HK$50）</b> 🎉</p>
+    <p class="muted center">推薦朋友一齊玩！朋友用你嘅碼並完成<b>第一次出席</b>後，<b>你會得到 10 Credits</b>。朋友唔會因此獲得 Credits。</p>
     <div class="card" style="margin:12px 0"><div class="body center">
       <div class="muted" style="font-size:13px">你嘅推薦碼</div>
       <div id="code" style="font-size:28px;font-weight:800;letter-spacing:3px;color:var(--brand-600);margin:6px 0">…</div>
@@ -51,7 +51,7 @@
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=6"></script>
   <script>
-    const shareText = (code) => `我一齊玩緊 ZenPass 禪流！用我嘅推薦碼 ${code}，你我各得 5 Credits（≈HK$50）🎉 https://zenpass.hk/register.html?ref=${code}`;
+    const shareText = (code) => `我一齊玩緊 ZenPass 禪流！用我嘅推薦碼 ${code} 登記，你第一次出席之後我會得到 10 Credits 🎉 https://zenpass.hk/register.html?ref=${code}`;
     let myCode = "";
     async function load() {
       const r = await api.get("/referral/my-code");

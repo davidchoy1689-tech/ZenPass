@@ -948,8 +948,8 @@
     <div class="ref-banner" id="refBanner">
       <div class="ref-ic"></div>
       <div class="ref-tx">
-        <b>推薦好友一同體驗，各得 HK$50 優惠券！</b>
-        <p>分享你的專屬連結，好友首次預約你即可獲得 HK$50 Pass 扣減金。</p>
+        <b>推薦好友一同體驗，朋友第一次出席後你得 10 Credits！</b>
+        <p>分享你的專屬連結。朋友完成第一次出席後，10 Credits 會入你的 Credits 餘額。朋友唔會因此獲得 Credits。</p>
       </div>
       <button class="btn btn-primary ref-btn" id="refShare" type="button">立即分享給朋友</button>
     </div>
@@ -1076,7 +1076,7 @@
           var rr = await api.get("/referral/my-code");
           var code = (rr.data && rr.data.code) || "";
           var url = location.origin + "/referral.html?code=" + encodeURIComponent(code);
-          var text = "我用緊 ZenPass 玩新興運動，用我推薦碼 " + code + "，大家都有 Credits 送！";
+          var text = "我用緊 ZenPass 玩新興運動，用我推薦碼 " + code + "。你第一次出席之後，我會得到 10 Credits。";
           if (navigator.share) {
             await navigator.share({ title: "ZenPass 禪流", text: text, url: url });
           } else if (navigator.clipboard) {
@@ -1111,7 +1111,7 @@
           if (heroAuth) {
             heroAuth.style.display = "";
             heroAuth.innerHTML =
-              '<a class="btn btn-primary btn-block" href="referral.html">🎁 邀請朋友註冊，雙方各得 HK$50 →</a>' +
+              '<a class="btn btn-primary btn-block" href="referral.html">🎁 邀請朋友，第一次出席後你得 10 Credits →</a>' +
               '<a class="hero-auth-alt" href="explore.html">或者直接搵堂預約</a>';
           }
           // 迎新優惠每個帳戶限一次

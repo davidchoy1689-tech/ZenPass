@@ -56,6 +56,11 @@ function grantCreditsPack(session) {
     return { ok: false, error: "AMOUNT_MISMATCH", expected: pack.amount_hkd * 100, got: session.amount_total };
   }
   if (alreadyGranted(db, sessionId)) return { ok: true, already: true };
+  return {
+    ok: false,
+    code: "PRODUCT_DISCONTINUED",
+    error: require("../utils/discontinued-products").MESSAGES.pack,
+  };
 
   const total = pack.credits + pack.bonus;
   const orderId = uuidv4();
@@ -125,6 +130,11 @@ function grantMembership(session) {
   if (!userId || !planKey) return { ok: false, error: "MISSING_META" };
   if (session.payment_status !== "paid") return { ok: false, error: "NOT_PAID" };
   if (alreadyGranted(db, sessionId)) return { ok: true, already: true };
+  return {
+    ok: false,
+    code: "PRODUCT_DISCONTINUED",
+    error: require("../utils/discontinued-products").MESSAGES.membership,
+  };
 
   // 訂單必須存在（建立 session 時已寫入 pending 單）
   const order = db.prepare("SELECT * FROM membership_orders WHERE reference = ? ORDER BY created_at DESC LIMIT 1").get(sessionId);

@@ -44,24 +44,33 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   db.prepare("UPDATE users SET pending_referral_code='ZPABCD1234' WHERE id='new1'").run();
   db.prepare("UPDATE users SET email_verified=1 WHERE id='new1'").run();
   const auto = autoRedeemPending("new1");
-  ok(auto.redeemed === true, "驗證後自動兌換成功");
+  ok(auto.redeemed === true && auto.credits === 0, "驗證後只記錄待出席，唔入 Credits");
 
   const u1 = db.prepare("SELECT credits, referral_credits_earned, pending_referral_code FROM users WHERE id='new1'").get();
   const u2 = db.prepare("SELECT credits, referral_credits_earned FROM users WHERE id='ref1'").get();
-  ok(Number(u1.credits) === 5 && Number(u1.referral_credits_earned) === 5, `新人 +5 credits（got ${u1.credits}）`);
-  ok(Number(u2.credits) === 5 && Number(u2.referral_credits_earned) === 5, `推薦人 +5 credits（got ${u2.credits}）`);
+  ok(Number(u1.credits) === 0 && Number(u1.referral_credits_earned || 0) === 0, `綁定時新人 0 credits（got ${u1.credits}）`);
+  ok(Number(u2.credits) === 0 && Number(u2.referral_credits_earned || 0) === 0, `綁定時推薦人 0 credits（got ${u2.credits}）`);
   ok(u1.pending_referral_code === null, "pending code 已清除");
 
   const red = db.prepare("SELECT * FROM referral_redemptions WHERE referred_user_id='new1'").get();
-  ok(!!red, "有 referral_redemptions 記錄");
-  const tx = db.prepare("SELECT type, credits, description FROM credit_transactions WHERE source='referral' ORDER BY rowid").all();
-  ok(tx.length === 2 && Number(tx[0].credits) === 5 && Number(tx[1].credits) === 5, `credits 流水有 2 筆各 5（got ${tx.length}）`);
-  ok(tx.some((t) => /迎新/.test(t.description)) && tx.some((t) => /推薦朋友/.test(t.description)), "流水描述清晰");
+  ok(red && red.status === "pending", "redemption 係 pending，未完成派獎");
+  const pending = db.prepare("SELECT status FROM referral_rewards WHERE referee_user_id='new1'").get();
+  ok(pending && pending.status === "pending_attendance", "rewards 待出席");
+  ok(db.prepare("SELECT COUNT(*) c FROM credit_transactions WHERE source='referral'").get().c === 0, "綁定時冇 Credits 流水");
+
+  db.exec("CREATE TABLE IF NOT EXISTS partner_venues (id TEXT PRIMARY KEY, name TEXT, status TEXT)");
+  db.prepare("INSERT INTO classes (id, coach_id, title, category, duration, price_hkd, status) VALUES ('c','ref1','t','fitness',60,100,'active')").run();
+  db.prepare("INSERT INTO class_schedules (id, class_id, start_time, end_time, max_participants) VALUES ('s','c',datetime('now','+1 day'),datetime('now','+1 day','+1 hour'),10)").run();
+  db.prepare("INSERT INTO bookings (id, booking_reference, user_id, schedule_id, class_id, status, payment_status) VALUES ('bk-new1','R1','new1','s','c','confirmed','paid')").run();
+  const paid = require("../src/services/referral-rewards").onAttendance(db, { userId: "new1", bookingId: "bk-new1" });
+  ok(paid && paid.referrer_credits === 10 && paid.referee_credits === 0, "首次出席只入推薦人 10", paid);
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits) === 10, "推薦人 +10");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='new1'").get().credits) === 0, "新人仍然 0");
 
   // 再 autoRedeem（已冇 pending）→ 不重複
   const auto2 = autoRedeemPending("new1");
-  ok(auto2.redeemed === false, "唔會重複入賬");
-  ok(Number(db.prepare("SELECT credits FROM users WHERE id='new1'").get().credits) === 5, "credits 仍然 5");
+  ok(auto2.redeemed === false, "唔會重複綁定");
+  ok(Number(db.prepare("SELECT credits FROM users WHERE id='ref1'").get().credits) === 10, "推薦人仍然 10");
 
   // 自己推薦碼
   const self = redeemCode("ref1", "ZPABCD1234", { requireVerified: false });

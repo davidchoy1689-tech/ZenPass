@@ -87,7 +87,7 @@
       <button class="r-filter" data-f="unmarked">未簽到</button>
       <button class="r-filter" data-f="excused">請假</button>
     </div>
-    <button class="wi-btn" id="walkinBtn" type="button">⚡ 現場 Walk-in 補錄（扣堂／現金／FPS）</button>
+    <button class="wi-btn" id="walkinBtn" type="button">⚡ 現場 Walk-in 補錄（現金／FPS）</button>
     <div class="wi-mask" id="wiMask">
       <div class="wi-card">
         <h3>⚡ 現場長者 Walk-in</h3>
@@ -100,9 +100,9 @@
         <div id="wiInfo" class="wi-info"></div>
         <label>學員姓名</label>
         <input type="text" id="wiName" maxlength="40" placeholder="例如：陳大文" autocomplete="off" />
-        <label>扣堂／支付方式</label>
+        <label>支付方式（不再扣通行證堂數）</label>
         <div class="wi-pay">
-          <label id="wiPassWrap" style="display:none"><input type="radio" name="wiPay" value="pass" /> 🎫 扣 1 堂 Pass <span id="wiPassLeft"></span></label>
+          <label id="wiPassWrap" hidden><input type="radio" name="wiPay" value="pass" disabled /> 🎫 扣堂已停用 <span id="wiPassLeft"></span></label>
           <label><input type="radio" name="wiPay" value="cash" checked /> 💵 現金</label>
           <label><input type="radio" name="wiPay" value="fps_direct" /> 📲 現場 FPS</label>
         </div>
@@ -480,17 +480,13 @@
     if (d.exists) {
       if (d.name) $("wiName").value = d.name;
       const passLine = d.pass_remaining > 0
-        ? `🎫 可用堂數：<b>剩 ${d.pass_remaining} 堂</b>`
-        : "🎫 可用堂數：冇剩餘 Pass";
+        ? `歷史 Pass 剩 ${d.pass_remaining} 堂（新預約已不可扣堂）`
+        : "";
       $("wiInfo").innerHTML = `<div>👤 <b>${esc(d.name)}</b>${d.is_own_student ? '<span class="own">👑 自有學生</span>' : ""}</div>
-        <div>${passLine}</div>
+        ${passLine ? `<div>${passLine}</div>` : ""}
         ${d.health_notes ? `<div class="risk">⚠️ 舊患：${esc(d.health_notes)}</div>` : ""}`;
       $("wiInfo").className = "wi-info on";
-      if (d.pass_remaining > 0) {
-        $("wiPassWrap").style.display = "flex";
-        $("wiPassLeft").textContent = "（餘 " + d.pass_remaining + " 堂）";
-        document.querySelector('input[name="wiPay"][value="pass"]').checked = true;
-      }
+      document.querySelector('input[name="wiPay"][value="cash"]').checked = true;
     } else {
       $("wiInfo").innerHTML = `<div>🆕 新學員：系統會即時開戶，之後可登入查閱手冊。</div>`;
       $("wiInfo").className = "wi-info on";

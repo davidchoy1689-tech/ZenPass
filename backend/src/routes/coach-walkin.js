@@ -193,10 +193,14 @@ function handleWalkIn(req, res) {
       } catch (e) {}
       const usable = (alloc && alloc.pass) || passes.listActiveForUser(db, { id: u.id, phone })[0] || null;
       let method = rawMethod;
-      if (!method) method = usable ? "pass" : "cash";
       if (method === "fps_direct") method = "fps";
-      if (!["pass", "cash", "fps"].includes(method)) method = "cash";
-      if (method === "pass" && !usable) method = "cash";
+      if (method === "pass") {
+        const e = new Error("通行證已停售，新預約不可以扣堂。請改收現金或 FPS，或請學員用 Credits 預約。");
+        e.statusCode = 410;
+        e.code = "PRODUCT_DISCONTINUED";
+        throw e;
+      }
+      if (!method || method !== "fps") method = "cash";
 
       const amount =
         method === "pass" ? 0 : Number(b.amount) > 0 ? Number(b.amount) : Number(s.price_hkd || 0);
@@ -216,10 +220,6 @@ function handleWalkIn(req, res) {
       if (bcols.includes("pass_id")) { fields.push("pass_id"); vals.push(method === "pass" ? usable.id : null); }
       if (bcols.includes("created_at")) { fields.push("created_at"); vals.push(now); }
       db.prepare(`INSERT INTO bookings (${fields.join(",")}) VALUES (${fields.map(() => "?").join(",")})`).run(...vals);
-
-      if (method === "pass") {
-        passes.redeemInTx(db, { passId: usable.id, bookingId: bid, userId: u.id });
-      }
 
       const aid = crypto.randomUUID();
       if (acols.includes("checkin_time")) {
@@ -312,7 +312,7 @@ function handleWalkIn(req, res) {
       ...out,
     });
   } catch (e) {
-    if (e.statusCode === 409 || e.statusCode === 400) {
+    if (e.statusCode === 409 || e.statusCode === 400 || e.statusCode === 410) {
       return res.status(e.statusCode).json({ success: false, code: e.code || null, error: e.message, ...(e.meta || {}) });
     }
     console.error("[WALKIN]", e.message);

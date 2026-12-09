@@ -35,12 +35,13 @@ ok(resolvePrivateUnits(1, 4) === 4, "教練設更高（4 堂）→ 保留 4，�
 ok(resolvePrivateUnits(2, 0) === 2, "一對二 → 2 堂");
 ok(Number.isInteger(unitsForPrivate(1)), "回傳整數");
 
-console.log("\n🧪 2. 建 slot：伺服器覆寫前端數字");
+console.log("\n🧪 2. 建 slot：不再扣 Pass 堂數");
 const slotSrc = fs.readFileSync(path.join(__dirname, "../src/routes/private-slots.js"), "utf8");
-ok(/const units = resolvePrivateUnits\(maxAttendees, b\.pass_units_required\)/.test(slotSrc), "建立時用規則計，唔信前端");
-ok(/const need = resolvePrivateUnits\(slot\.max_attendees, slot\.pass_units_required\)/.test(slotSrc), "預約時再核一次（防舊 slot / 改 DB）");
+ok(/hkdToCredits\(priceHkd\)/.test(slotSrc), "預約按價錢 ÷ 10 扣 Credits");
+ok(/'credits','paid','confirmed'/.test(slotSrc), "私人預約 payment_type = credits");
+ok(!/resolvePrivateUnits\(maxAttendees, b\.pass_units_required\)/.test(slotSrc), "建立時不再用扣堂規則");
 
-console.log("\n🧪 3. 真 booking：一對一扣 3 堂");
+console.log("\n🧪 3. 新預約不再扣 Pass 堂數");
 // 測試 DB 補 is_private（生產由 private-slots.js 的 idempotent migration 加）
 const ccols = db.prepare("PRAGMA table_info(classes)").all().map((c) => c.name);
 if (!ccols.includes("is_private")) db.exec("ALTER TABLE classes ADD COLUMN is_private INTEGER DEFAULT 0");
@@ -67,19 +68,21 @@ ok(!!passId, "已發 8 堂 pass", p);
 const before = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
 
 const res = bookingService.createBooking({ user: { id: "stu1" }, body: { schedule_id: "sch_priv1", class_id: "priv1", payment_type: "pass", pass_id: passId, penalty_consent: true }, ip: "127.0.0.1", headers: {} });
-const status = res && res.body ? res.status : 201;
-ok(status === 201 || status === 200, "私人班 pass 預約成功（" + status + "）", res && res.body);
+const status = res && res.status;
+ok(status === 410 && res.body && res.body.code === "PRODUCT_DISCONTINUED", "私人班 pass 預約被拒絕（" + status + "）", res && res.body);
 const after = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
-ok(before - after === 3, `扣堂 = ${before - after} 堂（應為 3）`);
-const bk = db.prepare("SELECT id,units_consumed FROM bookings WHERE schedule_id='sch_priv1' ORDER BY created_at DESC LIMIT 1").get();
-ok(bk && Number(bk.units_consumed) === 3, `bookings.units_consumed = ${bk && bk.units_consumed}`);
-const red = db.prepare("SELECT credits FROM pass_redemptions WHERE booking_id=?").get(bk && bk.id);
-ok(red && Number(red.credits) === 3, `pass_redemptions.credits = ${red && red.credits}`);
+ok(before === after, `堂數不變 ${before} → ${after}`);
 
-console.log("\n🧪 4. 取消 → 全數退還 3 堂");
-passes.restoreInTx(db, { passId, bookingId: bk.id });
-const rest = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
-ok(rest === before, `退還後 = ${rest} 堂（原本 ${before}）`);
+console.log("\n🧪 4. 改用 Credits 扣價錢 ÷ 10");
+db.prepare("UPDATE users SET credits = 40 WHERE id = 'stu1'").run();
+const c0 = Number(db.prepare("SELECT credits FROM users WHERE id='stu1'").get().credits);
+const resCr = bookingService.createBooking({ user: { id: "stu1" }, body: { schedule_id: "sch_priv1", class_id: "priv1", payment_type: "credits", penalty_consent: true }, ip: "127.0.0.1", headers: {} });
+const stCr = resCr && resCr.status;
+ok(stCr === 201 || stCr === 200, "私人班 Credits 預約成功（" + stCr + "）", resCr && resCr.body);
+const c1 = Number(db.prepare("SELECT credits FROM users WHERE id='stu1'").get().credits);
+ok(Math.round((c0 - c1) * 100) / 100 === 28, `扣 ${c0 - c1} credits（HK$280 = 28）`);
+const passStill = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
+ok(passStill === before, "Pass 堂數仍然冇扣");
 
 console.log("\n🧪 5. 一般團體班不受影響");
 db.prepare(
@@ -92,10 +95,10 @@ db.prepare(
 ).run(start, end);
 const before2 = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
 const res2 = bookingService.createBooking({ user: { id: "stu1" }, body: { schedule_id: "sch_grp1", class_id: "grp1", payment_type: "pass", pass_id: passId, penalty_consent: true }, ip: "127.0.0.1", headers: {} });
-const st2 = res2 && res2.body ? res2.status : 201;
-ok(st2 === 201 || st2 === 200, "團體班 pass 預約成功", res2 && res2.error);
+const st2 = res2 && res2.status;
+ok(st2 === 410 && res2.body && res2.body.code === "PRODUCT_DISCONTINUED", "團體班 pass 預約被拒絕", res2 && res2.body);
 const after2 = db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(passId).remaining_credits;
-ok(before2 - after2 === 1, `團體班扣 ${before2 - after2} 堂（應為 1）`);
+ok(before2 === after2, `團體班冇扣堂（${before2} → ${after2}）`);
 
 console.log("\n🧪 6. 修補：私人班 credits 成本唔可以低過價錢");
 const cc = require("../src/utils/credits-cost");
@@ -140,6 +143,10 @@ ok(!pp.validatePrivatePrice(db, 61000).ok, "HK$610（61 credits）→ 拒絕");
 ok(!pp.validatePrivatePrice(db, 28000).ok, "舊價 HK$280 → 拒絕");
 const okPrice = pp.validatePrivatePrice(db, 53000);
 ok(okPrice.ok && okPrice.credits === 53 && okPrice.price_cents === 53000, "教練自定 HK$530 → 53 credits");
+const odd = pp.validatePrivatePrice(db, 55500);
+ok(odd.ok && odd.credits === 55.5 && odd.price_cents === 55500, "HK$555 保持 HK$555 同 55.5 credits", odd);
+ok(!pp.validatePrivatePrice(db, 49950).ok, "HK$499.50（49.95 credits）唔會被進位進帶");
+ok(!pp.validatePrivatePrice(db, 60440).ok, "HK$604.40（60.44 credits）唔會被捨入留喺帶內");
 ok(/定價必須 HK\$500–600/.test(pp.validatePrivatePrice(db, 28000).error || ""), "錯誤訊息講明帶範圍");
 // 帶可由 platform_settings 調整
 db.exec("CREATE TABLE IF NOT EXISTS platform_settings (key TEXT PRIMARY KEY, value TEXT)");
@@ -152,9 +159,11 @@ ok(pp.validatePrivatePrice(db, 65000).ok, "調帶後 HK$650（65 credits）→ �
 console.log("\n🧪 8. 前端文案一致");
 const ex = fs.readFileSync(path.join(__dirname, "../../frontend-v2/explore.html"), "utf8");
 const cs = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-schedule.html"), "utf8");
-ok(/一對一專屬（扣 3 堂）/.test(ex), "explore 切換鈕寫「扣 3 堂」");
+ok(/一對一專屬（Credits）/.test(ex), "explore 私人時段改為 Credits");
 ok(!/扣 2 堂/.test(ex), "explore 已清除「扣 2 堂」");
-ok(/id="pvUnits"[^>]*value="3"/.test(cs), "教練開 slot 預設 3 堂");
+ok(!/扣 3 堂/.test(ex), "explore 已清除「扣 3 堂」");
+ok(/id="pvCredits"/.test(cs), "教練開 slot 顯示 Credits（價錢 ÷ 10）");
+ok(!/id="pvUnits"/.test(cs), "教練開 slot 不再叫人填扣堂數");
 
 console.log(`\n📊 結果: ${pass} passed / ${bad} failed`);
 process.exit(bad ? 1 : 0);

@@ -74,10 +74,7 @@ router.get("/config", authenticateToken, (req, res) => {
       .get(req.user.id);
 
     const pct = getTopUpDiscount(req.user.id);
-    const bundles = Object.entries(BUNDLES).map(([key, b]) => {
-      const q = applyTopUpDiscount(b.price, req.user.id);
-      return { key, label: b.label, credits: b.credits, price: b.price, payable_hkd: q.payable_hkd };
-    });
+    const bundles = [];
 
     if (!config) {
       // Return defaults
@@ -88,6 +85,8 @@ router.get("/config", authenticateToken, (req, res) => {
         bundle: { ...BUNDLES.standard, payable_hkd: applyTopUpDiscount(BUNDLES.standard.price, req.user.id).payable_hkd },
         discount_percent: pct,
         bundles,
+        discontinued: true,
+        message: "自動增值套餐已停售。請到增值頁輸入自訂金額。",
         created_at: null,
         updated_at: null,
       });
@@ -101,6 +100,8 @@ router.get("/config", authenticateToken, (req, res) => {
       bundle: { ...current, payable_hkd: applyTopUpDiscount(current.price, req.user.id).payable_hkd },
       discount_percent: pct,
       bundles,
+      discontinued: true,
+      message: "自動增值套餐已停售。請到增值頁輸入自訂金額。",
       created_at: config.created_at,
       updated_at: config.updated_at,
     });

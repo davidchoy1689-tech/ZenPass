@@ -32,11 +32,15 @@
   <div class="topbar" data-zp-topbar data-title="會員計劃" data-zp-back="my.html"></div>
 
   <div class="wrap">
-    <p class="muted">用 Credits 玩盡所有課程，月費越高、每堂越平。</p>
+    <p class="muted">月費會籍已停售。取消一律按標準政策：開課前 72 小時或以上 0%、24–72 小時 50%、不足 24 小時 100%。不再有會籍免費取消或高峰附加費豁免。</p>
     <div id="current"></div>
-    <div class="stack" id="plans"><div class="card"><div class="body muted">載入中…</div></div></div>
+    <div class="stack" id="plans"><div class="card"><div class="body">
+      <b>不再發售月費會籍</b>
+      <p class="muted" style="margin:6px 0 10px">不會再開通輕量／標準／高階／VIP，也不會再每月送 Credits。請用 Credits 自訂金額增值。</p>
+      <a class="btn btn-primary btn-block" href="buy-credits.html">去增值 Credits</a>
+    </div></div></div>
     <div class="spacer"></div>
-    <div class="banner">ℹ️ 會籍權益：有效會籍可免費取消至開課前 24 小時。未持會籍仍按開課前 72 小時全退、24–72 小時退 50%、不足 24 小時不退。</div>
+    <div class="banner">取消政策（所有人相同）：開課前 72 小時或以上免費，24–72 小時收 50%，不足 24 小時收 100%。</div>
     <div class="spacer"></div>
   </div>
 
@@ -58,13 +62,6 @@
       </div></div>`;
     }
     async function load() {
-      const r = await api.get("/membership-orders/plans");
-      const plansObj = (r.data && r.data.data && r.data.data.plans) || (r.data && r.data.plans) || {};
-      const plans = Array.isArray(plansObj) ? Object.fromEntries(plansObj.map(x => [x.key, x])) : plansObj;
-      planList = Object.keys(plans).map(k => Object.assign({ key: k }, plans[k]));
-      document.getElementById("plans").innerHTML = planList.length ? planList.map(card).join("")
-        : '<div class="card"><div class="body muted">暫無計劃。</div></div>';
-      document.querySelectorAll("#plans [data-plan]").forEach(b => b.onclick = () => subscribe(b.dataset.plan));
       if (api.isLoggedIn()) {
         const my = await api.get("/memberships/my");
         const cur = my.data && my.data.current;
@@ -79,10 +76,12 @@
             dedicated_support: "專屬客服",
             premium_peak: "高峰時段彈性",
           };
+          const retired = { free_cancel: 1, unlimited_cancel: 1, premium_peak: 1 };
           const perks = (Array.isArray(cur.entitlements) ? cur.entitlements : [])
+            .filter(k => !retired[k])
             .map(k => `<span style="display:inline-block;font-size:11.5px;font-weight:700;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:3px 9px;margin:6px 6px 0 0">✓ ${esc(ENT[k] || k)}</span>`)
             .join("");
-          let html = `<div class="banner">👑 現時會籍：<b>${esc(cur.type)}</b>${cur.expires_at ? "（到期 " + String(cur.expires_at).slice(0, 10) + "）" : ""}</div>`;
+          let html = `<div class="banner">👑 現有會籍紀錄：<b>${esc(cur.type)}</b>${cur.expires_at ? "（到期 " + String(cur.expires_at).slice(0, 10) + "）" : ""}。取消同高峰附加費已改用標準規則，不會再每月入 Credits。</div>`;
           if (perks) html += `<div style="margin-top:2px">${perks}</div>`;
           const act = hist.find(m => m.status === "active");
           if (act) {

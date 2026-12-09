@@ -974,6 +974,16 @@ function createBooking(req, options = {}) {
   if (!ALLOWED_PAYMENT_TYPES.includes(payment_type)) {
     return { status: 400, body: { success: false, error: "付款方式無效" } };
   }
+  if (payment_type === "pass") {
+    return {
+      status: 410,
+      body: {
+        success: false,
+        code: "PRODUCT_DISCONTINUED",
+        error: "通行證已停售，新預約不可以扣堂。請改用 Credits（堂費 ÷ 10，保留兩位小數）。",
+      },
+    };
+  }
 
   // 👥 三人同行（2026-10-20）：只限單次付款／Credits
   const groupSize = Number(req.body.group_size) === 3 ? 3 : 1;
@@ -1321,9 +1331,16 @@ function createBooking(req, options = {}) {
     );
     if (promoApply) redeemPromo(db, promoApply.id, req.user.id, bookingId, amount);
 
-    // 🎫 扣堂（同一 transaction：扣唔到就成張單回滾，唔會出現「有 booking 冇扣堂」）
+    // 🎫 新預約不再扣 Pass 堂數。上面已拒絕 payment_type=pass；這裡再擋一次，避免扣堂。
     if (payment_type === "pass") {
-      // 🔒 一對一私人時段扣 3 堂（1 對 2 每位 2 堂），其餘一律 1 堂
+      throw new BookingFlowError({
+        status: 410,
+        body: {
+          success: false,
+          code: "PRODUCT_DISCONTINUED",
+          error: "通行證已停售，新預約不可以扣堂。請改用 Credits（堂費 ÷ 10，保留兩位小數）。",
+        },
+      });
       const priv = classIsPrivate(db, class_id);
       const passUnits = priv.isPrivate ? resolvePrivateUnits(priv.maxAttendees, null) : 1;
       passes.redeemUnitsInTx(db, { passId, userId: req.user.id, bookingId, units: passUnits });
@@ -1705,15 +1722,9 @@ function cancellationFeeRate(hoursUntil, db) {
  * - free_cancel（所有 Pass，符合「開課前 3 日免費取消」）→ ≥72 小時免罰（<72 小時仍可免罰，屬 Pass 權益）
  * 未持有有效會籍 → 按原本政策收費
  */
-function resolveCancellationFeeRate(userId, hoursUntilClass, baseRate) {
-  if (!baseRate || baseRate <= 0) return 0;
-  try {
-    const { hasEntitlement } = require("./membership-catalog");
-    if (hasEntitlement(userId, "unlimited_cancel")) return 0;
-    if (hoursUntilClass >= 24 && hasEntitlement(userId, "free_cancel")) return 0;
-  } catch (e) {
-    console.error("⚠️ Entitlement check failed (cancel):", e.message);
-  }
+function resolveCancellationFeeRate(_userId, _hoursUntilClass, baseRate) {
+  // 會籍 free_cancel / unlimited_cancel 已停用。所有人用標準政策：
+  // ≥72 小時 0%、24–72 小時 50%、不足 24 小時 100%。
   return baseRate;
 }
 
@@ -1820,6 +1831,14 @@ function cancelBooking(req) {
   return _processNormalCancel(db, booking, reason, req, feeRate);
 }
 
+function releasePrivateSlot(db, booking) {
+  if (!booking || !booking.slot_id) return;
+  try {
+    db.prepare("UPDATE coach_availability_slots SET status='available' WHERE id=? AND status='booked'").run(booking.slot_id);
+    db.prepare("UPDATE class_schedules SET status='available', booking_open=1 WHERE id=?").run(booking.schedule_id);
+  } catch (e) {}
+}
+
 function _processLateCancel(db, booking, hoursUntilClass, reason, req) {
   db.prepare(
     "UPDATE bookings SET status = 'cancelled', cancel_reason = ?, cancelled_at = datetime('now') WHERE id = ?",
@@ -1827,6 +1846,7 @@ function _processLateCancel(db, booking, hoursUntilClass, reason, req) {
   db.prepare(
     "UPDATE class_schedules SET enrolled_count = MAX(0, enrolled_count - ?) WHERE id = ?",
   ).run(Number(booking.group_size) || 1, booking.schedule_id);
+  releasePrivateSlot(db, booking);
 
   // Notify waitlist
   try {
@@ -2025,6 +2045,7 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
   db.prepare(
     "UPDATE class_schedules SET enrolled_count = MAX(0, enrolled_count - ?) WHERE id = ?",
   ).run(Number(booking.group_size) || 1, booking.schedule_id);
+  releasePrivateSlot(db, booking);
 
   // Notify waitlist
   try {

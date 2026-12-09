@@ -355,7 +355,7 @@ router.post("/register", (req, res) => {
       console.error("guest merge detect failed:", e.message);
     }
 
-    // 🎁 推薦碼：註冊時帶入，驗證電郵後自動入賬
+    // 🎁 推薦碼：註冊時只排隊。驗證電郵後記錄為待出席，第一次出席先入推薦人 10 Credits。
     const refCode = String(ref || "").trim();
     if (refCode) {
       const rc = db.prepare("SELECT user_id FROM referral_codes WHERE code = ?").get(refCode);
@@ -687,13 +687,15 @@ router.get("/verify-email", (req, res) => {
 
     db.prepare("UPDATE users SET email_verified = 1, verification_token = NULL, verification_token_expires = NULL WHERE id = ?").run(user.id);
 
-    // 🎁 自動兌換註冊時帶入嘅推薦碼（雙方各 5 Credits）
+    // 🎁 驗證後只綁定推薦碼，唔會即時入 Credits
     const rr = require("../services/referral-service").autoRedeemPending(user.id);
 
     res.json({
-      message: rr.redeemed ? "✅ 電郵已驗證，推薦獎賞 5 Credits 已存入錢包" : "✅ 電郵已驗證成功",
+      message: rr.redeemed
+        ? "✅ 電郵已驗證。推薦碼已記錄，朋友第一次出席後，推薦人會得到 10 Credits。"
+        : "✅ 電郵已驗證成功",
       referral_redeemed: !!rr.redeemed,
-      referral_credits: rr.redeemed ? 5 : 0,
+      referral_credits: 0,
     });
   } catch (err) {
     res.status(500).json({ success: false, error: "驗證失敗" });
@@ -734,14 +736,16 @@ router.post("/verify-code", authenticateToken, verifyCodeLimiter, (req, res) => 
          verification_token = NULL, verification_token_expires = NULL WHERE id = ?`,
     ).run(req.user.id);
 
-    // 🎁 自動兌換推薦碼
+    // 🎁 驗證後只綁定推薦碼，唔會即時入 Credits
     const rr2 = require("../services/referral-service").autoRedeemPending(req.user.id);
 
     res.json({
       success: true,
-      message: rr2.redeemed ? "✅ 電郵驗證成功，推薦獎賞 5 Credits 已存入錢包" : "✅ 電郵驗證成功",
+      message: rr2.redeemed
+        ? "✅ 電郵驗證成功。推薦碼已記錄，朋友第一次出席後，推薦人會得到 10 Credits。"
+        : "✅ 電郵驗證成功",
       referral_redeemed: !!rr2.redeemed,
-      referral_credits: rr2.redeemed ? 5 : 0,
+      referral_credits: 0,
     });
   } catch (err) {
     console.error("verify-code error:", err.message);

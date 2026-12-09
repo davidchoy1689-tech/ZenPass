@@ -67,10 +67,10 @@ const ok = (c, m) => {
   ok(on.surcharge === 1.8, "附加費 1.8 cr");
   ok(applyPeakSurcharge(db, "u1", 12, offPeakTime).cost === 12, "離峰時段唔加價");
 
-  // ── premium_peak 豁免 ──
+  // ── 會籍 premium_peak 不再豁免 ──
   grantEntitlements("u2", "standard", new Date(Date.now() + 30 * 86400000).toISOString());
   const waived = applyPeakSurcharge(db, "u2", 12, peakTime);
-  ok(waived.cost === 12 && waived.waived === true, "有 premium_peak 權益 → 豁免附加費");
+  ok(waived.cost === 13.8 && waived.waived === false, "有 premium_peak 權益都要付高峰附加費");
 
   // ── 實際扣點整合 ──
   const r1 = deductCredits(db, "u1", "c1", null, {

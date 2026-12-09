@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require("uuid");
 const { getDb } = require("../services/database");
 const { authenticateToken } = require("../middleware/auth");
 const { resolveDistrict } = require("../services/district");
+const { hkdToCredits } = require("../utils/credits-cost");
 
 const router = express.Router();
 
@@ -192,7 +193,7 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
     let classId = cls ? cls.id : uuidv4();
     if (!cls) {
       const duration = Math.max(1, Math.round((end - start) / 60000));
-      const credits = Math.max(1, Math.round(priceCents / 1000));
+      const credits = hkdToCredits(priceCents / 100);
       db.prepare(
         `INSERT INTO classes
            (id,coach_id,title,description,category,duration,max_participants,price_hkd,price_hkd_cents,credits_cost,
@@ -217,9 +218,10 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
         district || null,
       );
     } else {
+      const credits = hkdToCredits(priceCents / 100);
       db.prepare(
-        "UPDATE classes SET booking_open=1, status='active', target_audience_enum=?, target_audience_label=?, max_participants=?, price_hkd=?, price_hkd_cents=? WHERE id=?",
-      ).run(audience, label, capacity, priceCents / 100, priceCents, classId);
+        "UPDATE classes SET booking_open=1, status='active', target_audience_enum=?, target_audience_label=?, max_participants=?, price_hkd=?, price_hkd_cents=?, credits_cost=? WHERE id=?",
+      ).run(audience, label, capacity, priceCents / 100, priceCents, credits, classId);
     }
 
     const scheduleId = uuidv4();

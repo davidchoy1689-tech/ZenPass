@@ -115,17 +115,17 @@
     const my = d.my_referral;
     const recent = (d.recent || []).find((r) => r.status === "rewarded");
     const link = location.origin + "/detail.html?id=07188a59-2a63-44f1-b517-a4b0790196dd&utm_source=friend_referral" + (d.code ? "&ref=" + encodeURIComponent(d.code) : "");
-    const msg = `我喺 ZenPass 做運動，教練一對一小班。你用我條連結登記，完成第一堂之後，我哋各多 1 堂：${link}`;
+    const msg = `我喺 ZenPass 做運動，教練一對一小班。你用我條連結登記，完成第一堂出席之後，我會得到 10 Credits：${link}`;
     $("wallet").innerHTML = `
       <div class="wallet">
         <div class="wallet-top"><span class="wallet-num">${bal}</span><span class="wallet-lbl">堂 · 我的堂數存簿</span></div>
         <div class="wallet-sub">剩餘堂數會喺預約時自動扣減；取消／請假會自動退回。</div>
-        ${recent ? `<div class="wallet-reward">🎁 親友 ${esc(recent.name)} 已出席，為你帶來 +1 堂獎賞！</div>` : ""}
-        ${my && my.status === "pending_attendance" ? `<div class="wallet-sub">⏳ ${esc(my.referrer_name)} 推薦咗你，完成第一堂出席後雙方各得 1 堂。</div>` : ""}
-        ${my && my.status === "rewarded" ? `<div class="wallet-reward">✅ 你已完成首堂，推薦獎賞已入帳。</div>` : ""}
+        ${recent ? `<div class="wallet-reward">🎁 親友 ${esc(recent.name)} 已出席，你獲得 10 Credits。</div>` : ""}
+        ${my && my.status === "pending_attendance" ? `<div class="wallet-sub">⏳ ${esc(my.referrer_name)} 推薦咗你。你完成第一堂出席後，推薦人會得到 10 Credits。你唔會獲得 Credits。</div>` : ""}
+        ${my && my.status === "rewarded" ? `<div class="wallet-reward">✅ 你已完成首堂。推薦人的 10 Credits 已入帳。</div>` : ""}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
           <a class="wallet-btn" href="my-bookings.html">預約用堂</a>
-          <button class="wallet-btn" id="refShare" style="background:#fff;color:#065F46;border:1.5px solid #A7F3D0">💬 推薦朋友 · 各得 1 堂</button>
+          <button class="wallet-btn" id="refShare" style="background:#fff;color:#065F46;border:1.5px solid #A7F3D0">💬 推薦朋友 · 出席後你得 10 Credits</button>
         </div>
         <div class="wallet-sub" style="margin-top:8px">已推薦 ${Number(d.stats?.invited) || 0} 人 · 已獎賞 ${Number(d.stats?.rewarded) || 0} 次（每月上限 ${Number(d.stats?.monthly_cap) || 4} 次）</div>
       </div>`;

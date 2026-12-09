@@ -1711,6 +1711,10 @@
     // 🎫 4 堂通行證：偵測 → 顯示扣堂卡（Step 2 直接用，$0 跳過付款）
     function updateUpsell() {
       const el = $("passUpsell");
+      if (el) el.hidden = true;
+      const card = $("passRedeem");
+      if (card) card.hidden = true;
+      return;
       if (!el || !cls) return;
       if (activePass) { el.hidden = true; return; }
       // 只喺「揀 1–4 堂」而且「買卡真係平過逐堂付」先賣卡，
@@ -1733,6 +1737,10 @@
       }
     }
     async function loadPass() {
+      activePass = null;
+      if ($("passRedeem")) $("passRedeem").hidden = true;
+      if ($("passUpsell")) $("passUpsell").hidden = true;
+      return;
       if (DEMO_PASS) {
         activePass = mockPass();
         $("passRedeem").hidden = false;
