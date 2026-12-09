@@ -23,6 +23,7 @@ const express = require("express");
 const { getDb } = require("../services/database");
 const { authenticateToken } = require("../middleware/auth");
 const { audit } = require("../services/audit");
+const { hkdToCredits, normalizeCreditsCost, roundCredits } = require("../utils/credits-cost");
 const quorum = require("../services/quorum-worker");
 
 const router = express.Router();
@@ -77,11 +78,12 @@ function refundDestination(bk, db) {
   if (bk.pass_id) return { method: "pass", label: "原路退回 Pass 1 堂" };
   if (bk.payment_type === "credits") {
     let credits = 0;
-    if (Number(bk.amount) > 0) credits = Math.round((Number(bk.amount) / 10) * 10) / 10;
+    if (Number(bk.amount) > 0) credits = hkdToCredits(bk.amount);
     else {
-      const c = db.prepare("SELECT credits_cost FROM classes WHERE id=?").get(bk.class_id);
-      credits = Math.round((Number(c && c.credits_cost) || 0) * 10) / 10;
+      const c = db.prepare("SELECT credits_cost, price_hkd FROM classes WHERE id=?").get(bk.class_id);
+      credits = normalizeCreditsCost(c && c.credits_cost, c && c.price_hkd);
     }
+    credits = roundCredits(credits);
     return { method: "credits", credits, label: `全額退回 ${credits} Credits` };
   }
   if (bk.payment_status === "paid" && Number(bk.amount) > 0) {

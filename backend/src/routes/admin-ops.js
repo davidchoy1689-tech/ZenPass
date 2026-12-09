@@ -12,6 +12,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { getDb } = require("../services/database");
 const { authenticateToken, requireAdmin, hasMinimumRole } = require("../middleware/auth");
+const { hkdToCredits } = require("../utils/credits-cost");
 
 const router = express.Router();
 
@@ -221,7 +222,7 @@ router.post("/weather-cancel", authenticateToken, requireAdmin, requireOpsRole, 
             try {
               const { creditWallet } = require("../services/wallet-service");
               const amt = Number(b.amount) || 0;
-              const credits = Math.round((amt / 10) * 10) / 10;
+              const credits = hkdToCredits(amt);
               if (credits > 0) {
                 creditWallet({
                   userId: b.user_id, amount: credits, type: "refund",

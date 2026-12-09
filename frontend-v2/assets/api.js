@@ -204,7 +204,13 @@
   // helpers
   window.api = api;
   window.esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  window.cr = (hkd) => (hkd == null ? "" : String(Math.round((Number(hkd) / 10) * 10) / 10)); // price_hkd → credits（$95→9.5cr，保留 1 位小數）
+  // price_hkd → credits。最多 2 位小數，唔強制尾零（$145→14.5，$72.5→7.25，$140→14）。
+  window.cr = (hkd) => {
+    if (hkd == null || hkd === "") return "";
+    const v = Math.round((Number(hkd) / 10) * 100) / 100;
+    if (!Number.isFinite(v)) return "";
+    return String(parseFloat(v.toFixed(2)));
+  };
   window.hkd = (n) => (n == null ? "" : "HK$" + Number(n).toLocaleString());
   // ── 時間正規化（2026-11-13 統一）────────────────────────────────
   // DB 內有兩種格式：帶 Z（UTC）同無時區（舊資料）。無時區一律當 UTC，

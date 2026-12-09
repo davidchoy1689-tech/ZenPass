@@ -660,7 +660,7 @@ function createCourse(userId, body) {
   const cid = coach_id || userId;
   const computedCredits = credits_cost
     ? Number(credits_cost)
-    : Math.max(3, Math.round(price_hkd / 10));
+    : Math.max(3, require("../utils/credits-cost").hkdToCredits(price_hkd));
   const finalPrice = price_hkd ? Number(price_hkd) : 0;
   // 自動分區：標準化為香港 18 區名（場地登記 district 優先，其次地址／場地名）
   let district = "";
