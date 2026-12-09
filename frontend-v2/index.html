@@ -814,18 +814,6 @@
       <button class="promo" id="copyPromo" type="button"> 領取</button>
     </div>
 
-    <!-- Phase 5.2-UI：家庭共享通票價值模組 -->
-    <section class="fam-hero" id="familyShareSection" aria-labelledby="famTitle">
-      <span class="fh-tag">全港首創</span>
-      <h2 id="famTitle">一張 Pass，全家共用</h2>
-      <p class="lead">子女線上買單，父母落樓做運動 —— 免帶手機、免裝 App，報電話尾 4 位即可核銷。</p>
-      <div class="fam-steps">
-        <div class="fam-step"><div class="ic"></div><b>1. 線上購卡</b><span>HK$520 包 4 堂</span></div>
-        <div class="fam-step"><div class="ic">👨‍👩‍👧</div><b>2. 綁定長者</b><span>輸入父母電話即通</span></div>
-        <div class="fam-step"><div class="ic">👵</div><b>3. 報尾數上課</b><span>免裝 App 零難度</span></div>
-      </div>
-      <a class="fam-cta" href="pass.html#familyPassCard">立即為家人開啟健康通票 · HK$520 →</a>
-    </section>
 
     <div class="section-title"> 按場景搵堂</div>
     <div class="hscroll" id="scenes">
@@ -1027,6 +1015,7 @@
     }
     document.addEventListener("DOMContentLoaded", function () { hydrateImages(document); });
   </script>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=6"></script>
   <script src="assets/sport-icons.js?v=16"></script>
@@ -1335,7 +1324,7 @@
               '<p class="hot-meta" style="font-weight:600;color:var(--text)">' + esc(when(c.start_time, c.end_time)) + '</p>' +
               '<p class="hot-meta">' + esc(c.venue_name || c.district || "地點待定") + ' · ' + esc(c.coach_name || "教練待定") + '</p>' +
               '<div class="hot-foot">' +
-                '<p class="hot-price"><b>HK$' + (Number(c.price_cents || 0) / 100) + '</b><span class="hot-trial">/ 位</span></p>' +
+                '<p class="hot-price"><b>' + (window.ZenPassCredits ? ZenPassCredits.formatCredits(ZenPassCredits.classFeeCredits(c)) : "") + '</b><span class="hot-trial">Credits / 位</span></p>' +
                 '<span class="btn ' + (isFull ? "btn-secondary" : "btn-primary") + ' hot-cta">' + (isFull ? "已滿・加入候補" : "立即預約") + '</span>' +
               '</div>' +
               '<p class="hot-meta ' + st.cls + '" style="margin-top:4px">' + esc(st.txt) + '</p>' +
@@ -1386,7 +1375,7 @@
               '<p class="hot-meta">' + esc(c.venue_name || c.district || "") + ' · ' + (c.duration || 60) + ' 分鐘' +
                 (leftTxt ? ' <span class="' + leftCls + '">· ' + leftTxt + '</span>' : '') + '</p>' +
               '<div class="hot-foot">' +
-                '<p class="hot-price"><b>' + hkd(Number(c.price_hkd) || 0) + '</b><span class="hot-trial">/ 位</span></p>' +
+                '<p class="hot-price"><b>' + (window.ZenPassCredits ? ZenPassCredits.formatCredits(ZenPassCredits.classFeeCredits(c)) : "") + '</b><span class="hot-trial">Credits / 位</span></p>' +
                 '<span class="btn ' + (left !== null && left <= 0 ? "btn-secondary" : "btn-primary") + ' hot-cta">' + (left !== null && left <= 0 ? "已滿・加入候補" : "立即留位") + '</span>' +
               '</div>' +
             '</div></a>';
@@ -1462,7 +1451,8 @@
             ? "detail.html?id=" + encodeURIComponent(c.id) + "&waitlist=1"
             : "booking.html?id=" + encodeURIComponent(c.id) + (sch.id ? "&sid=" + encodeURIComponent(sch.id) : "");
           var price = Number(c.price_hkd) || 0;
-          var final = promo ? Math.round(price * 0.5) : price;
+          var baseCr = window.ZenPassCredits ? ZenPassCredits.classFeeCredits(c) : 0;
+          var finalCr = promo && price && window.ZenPassCredits ? ZenPassCredits.promoFeeCredits(price * 0.5) : baseCr;
           var rating = Number(c.rating_avg || c.rating || 0) || 0;
           var reviews = Number(c.review_count || 0) || 0;
           var leftTxt = fullWait
@@ -1488,9 +1478,9 @@
                 ? '<p class="hot-rating">⭐ ' + esc(String(Number(rating).toFixed(1))) + ' <span>(' + esc(String(reviews)) + ' 評價)</span></p>'
                 : '<p class="hot-rating" style="color:var(--text-muted)">🆕 新上架 · 歡迎成為第一位學員</p>') +
               '<p class="hot-meta">' + esc(c.venue_name || c.district || "") + ' · ' + (c.duration || 60) + ' 分鐘' + leftTxt + '</p>' +
-              '<p class="anchor-line">🎟️ 單堂 ' + hkd(price) + ' · 通票兌換 1 堂（折合 $130）</p>' +
-              '<p class="hot-price"><b>' + hkd(price) + '</b>' +
-                (promo && price ? '<span class="hot-trial">迎新半價 ' + hkd(final) + '</span>' : '') +
+              '<p class="hot-price">' + (promo && price && finalCr < baseCr
+                ? '<s>' + ZenPassCredits.creditsLabel(baseCr) + '</s> <b>' + ZenPassCredits.creditsLabel(finalCr) + '</b>'
+                : '<b>' + (window.ZenPassCredits ? ZenPassCredits.creditsLabel(baseCr) : "") + '</b>') +
               '</p>' +
               '<span class="btn ' + (fullWait ? "btn-secondary" : "btn-primary") + ' btn-block hot-cta">' + (fullWait ? "已滿・加入候補" : "立即預約") + '</span>' +
             '</div></a>';
@@ -2245,7 +2235,7 @@
         var c = list[0];
         var f = fmt(c.start_time);
         var img = c.image_url || "assets/img/covers/" + (c.sport_slug || "generic") + ".jpg";
-        var price = c.price_cents ? Math.round(c.price_cents/100) : null;
+        var price = window.ZenPassCredits ? ZenPassCredits.formatCredits(ZenPassCredits.classFeeCredits(c)) : "";
         box.innerHTML = ''
           + '<div class="hn-media">'
           +   '<span class="hn-tag">⏱ 下一個開班</span>'
@@ -2259,7 +2249,7 @@
           +   '<div class="hn-t">'+esc(c.course_title)+'</div>'
           +   '<div class="hn-m">🗓 '+(f?f.d+" "+f.t:"時間待定")+'<br>'+esc(c.venue_name||"地點待定")+' · '+(Number(c.remaining_seats||0)<=0?"已滿":Number(c.remaining_seats||0)<=3?"只剩 "+Number(c.remaining_seats||0)+" 位":"剩 "+Number(c.remaining_seats||0)+" 位")+'</div>'
           +   '<div class="hn-foot">'
-          +     '<div class="hn-price">'+(price?("HK$"+price):"—")+' <small>/ 單堂</small></div>'
+          +     '<div class="hn-price">'+(price?(price+" Credits"):"—")+' <small>/ 單堂</small></div>'
           +     '<a class="hn-go" href="'+((Number(c.is_demo)!==1 && Number(c.remaining_seats||0)<=0)?("detail.html?id="+encodeURIComponent(c.class_id||"")+"&waitlist=1"):("booking.html?id="+encodeURIComponent(c.class_id||"")+"&sid="+encodeURIComponent(c.schedule_id||"")))+'">'+(Number(c.remaining_seats||0)<=0?"已滿・加入候補 →":"立即報名 →")+'</a>'
           +   '</div>'
           + '</div>';

@@ -72,6 +72,54 @@ function atLeastPriceCredits(creditsCost, priceHkd) {
   return roundCredits(Math.max(credits, byPrice));
 }
 
+/**
+ * 學生預約實際會扣嘅 Credits。同 booking-service 嘅 credits 路徑：
+ * 人手調價優先，然後 normalizeCreditsCost（舊四捨五入整數改回 price/10），
+ * 私人班再用 atLeastPriceCredits 抬到唔低過價錢。
+ * 顯示用呢個數，先至同扣數一致。
+ */
+function chargeCredits(row) {
+  const src = row || {};
+  const manual = Number(src.manual_credits_cost);
+  const isManual = Number.isFinite(manual) && manual > 0;
+  const storedRaw = isManual ? manual : Number(src.credits_cost) || 0;
+  let priceHkd = 0;
+  if (isManual) {
+    priceHkd = src.manual_price_hkd != null && src.manual_price_hkd !== ""
+      ? Number(src.manual_price_hkd)
+      : manual * 10;
+  } else if (src.price_hkd != null && src.price_hkd !== "") {
+    priceHkd = Number(src.price_hkd) || 0;
+  } else if (src.price_cents != null && src.price_cents !== "") {
+    priceHkd = Number(src.price_cents) / 100;
+  } else if (src.original_price_cents != null && src.original_price_cents !== "") {
+    priceHkd = Number(src.original_price_cents) / 100;
+  }
+  const normalizedStored = storedRaw > 0 ? normalizeCreditsCost(storedRaw, priceHkd) : 0;
+  let base = normalizedStored > 0 ? normalizedStored : normalizeCreditsCost(0, priceHkd);
+  const priv = src.is_private === 1 || src.is_private === true || src.is_private === "1";
+  if (priv) base = atLeastPriceCredits(base, priceHkd);
+  return base;
+}
+
+/** 公開列表要計 chargeCredits 時，舊庫可能未有人手調價欄。缺欄回 NULL。 */
+function creditSourceSql(db, alias) {
+  const a = alias || "c";
+  let names = [];
+  try {
+    names = db.prepare("PRAGMA table_info(classes)").all().map((c) => c.name);
+  } catch (e) {}
+  const has = (n) => names.includes(n);
+  const col = (n, out) => (has(n) ? `${a}.${n} AS ${out}` : `NULL AS ${out}`);
+  return [
+    col("price_hkd", "price_hkd_raw"),
+    col("credits_cost", "credits_cost_raw"),
+    col("manual_credits_cost", "manual_credits_cost"),
+    col("manual_price_hkd", "manual_price_hkd"),
+    col("is_private", "is_private"),
+  ].join(", ");
+}
+
 module.exports = {
   roundCredits,
   hkdToCredits,
@@ -79,4 +127,6 @@ module.exports = {
   normalizeCreditsCost,
   creditsForPrice,
   atLeastPriceCredits,
+  chargeCredits,
+  creditSourceSql,
 };

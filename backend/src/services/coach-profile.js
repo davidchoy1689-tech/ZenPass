@@ -9,6 +9,8 @@
  *  - is_offpeak 一律用 HKT 計算（DB 存 UTC）
  */
 
+const { creditSourceSql } = require("../utils/credits-cost");
+
 const SERVICE_LABELS = {
   stretching: "深層伸展／痛症舒緩",
   senior_fitness: "銀髮樂齡體適能",
@@ -208,6 +210,7 @@ function getPublicProfile(db, slug) {
   const upcoming = db
     .prepare(
       `SELECT cs.id AS schedule_id, c.id AS class_id, c.title, c.category, c.price_hkd,
+              ${creditSourceSql(db)},
               cs.start_time, cs.end_time, cs.max_participants, cs.enrolled_count,
               COALESCE(cs.intensity_level,'moderate') AS intensity_level,
               c.venue_name, c.district, c.course_type
@@ -231,6 +234,10 @@ function getPublicProfile(db, slug) {
         intensity_label: INTENSITY_LABELS[r.intensity_level] || INTENSITY_LABELS.moderate,
         is_offpeak: isOffpeak(r.start_time),
         price_hkd: Number(r.price_hkd) || 0,
+        credits_cost: r.credits_cost_raw,
+        manual_credits_cost: r.manual_credits_cost,
+        manual_price_hkd: r.manual_price_hkd,
+        is_private: r.is_private,
         seats_left: cap ? Math.max(0, cap - taken) : null,
         venue_name: r.venue_name || "",
         district: r.district || "",

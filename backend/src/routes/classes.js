@@ -313,7 +313,7 @@ router.get("/featured", cache(30), (req, res) => {
       .prepare(
         `
       SELECT c.id, c.title, c.category, c.district, c.venue_name, c.venue_address, c.coach_id,
-             c.price_hkd, ${col("credits_cost")}, ${col("duration")}, ${col("image_url")},
+             c.price_hkd, ${col("credits_cost")}, ${col("manual_credits_cost")}, ${col("manual_price_hkd")}, ${col("is_private")}, ${col("duration")}, ${col("image_url")},
              ${col("photos_gallery")}, ${col("difficulty")}, ${col("target_audience")},
              ${col("sport_slug")},
              u.name AS coach_name, u.coach_slug AS coach_slug,

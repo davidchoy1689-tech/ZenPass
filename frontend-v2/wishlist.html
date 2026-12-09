@@ -31,6 +31,7 @@
     <div class="spacer"></div>
   </div>
   <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=6"></script>
   <script>
@@ -44,7 +45,7 @@
       document.getElementById("list").innerHTML = list.length ? list.map(w => `
         <div class="row">
           <div><b>${esc(w.title || "課程")}</b>
-            <div class="muted" style="font-size:12px">${esc(w.category || "")} · ${w.price_hkd ? hkd(w.price_hkd) : ((w.credits_cost||0)+" cr")}${w.venue_name ? " · " + esc(w.venue_name) : ""}</div></div>
+            <div class="muted" style="font-size:12px">${esc(w.category || "")} · ${window.ZenPassCredits ? ZenPassCredits.creditsLabel(ZenPassCredits.classFeeCredits(w)) : ""}${w.venue_name ? " · " + esc(w.venue_name) : ""}</div></div>
           <div style="white-space:nowrap">
             <a class="btn btn-primary mini" href="class-detail.html?id=${encodeURIComponent(w.class_id)}" style="min-height:34px;padding:0 12px;font-size:13px">預約</a>
             <button class="btn btn-secondary mini" onclick="removeW('${esc(w.class_id)}')" style="min-height:34px;padding:0 12px;font-size:13px">移除</button>
