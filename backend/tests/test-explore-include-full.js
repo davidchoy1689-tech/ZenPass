@@ -230,7 +230,7 @@ const heroFetch = indexHtml.match(/fetch\("(\/api\/public\/explore\/classes\?lim
 ok(heroFetch && heroFetch[1] === "/api/public/explore/classes?limit=6", "下一個開班維持 limit=6 且不傳 include_full", heroFetch && heroFetch[1]);
 ok(exploreHtml.includes("limit=16&include_full=1&sort=available_first") && exploreHtml.includes("班有位 · ") && exploreHtml.includes("班已滿"), "探索頁 limit 16、計數文案、include_full");
 ok(/private-slots/.test(exploreHtml) && /data-private-book/.test(exploreHtml), "私人時段模式維持");
-ok(mapHtml.includes("include_full=1") && mapHtml.includes("已滿・加入候補") && mapHtml.includes("一鍵預約搶位"), "地圖傳 include_full，滿額與有位 CTA 並存");
+ok(mapHtml.includes("include_full=1") && mapHtml.includes("已滿・加入候補") && mapHtml.includes("用 Credits 預約"), "地圖傳 include_full，滿額與有位 CTA 並存");
 ok(/class="full-cta"/.test(mapHtml) && !/full-cta[^>]*data-book/.test(mapHtml), "滿額卡唔用 data-book");
 const auto = detailHtml.slice(detailHtml.indexOf("function autoWaitlist"));
 ok(/get\("sid"\)/.test(auto) && /String\(x\.id\) === String\(sidQ\)/.test(auto), "detail 有 sid 時優先該時段");
