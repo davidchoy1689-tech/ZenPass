@@ -23,7 +23,8 @@ ok(/仍然處理緊/.test(booking), "慢回應會改文案，唔係一直處理�
 ok(/撳下面先會鎖定名額/.test(booking), "未落單前唔話名額已保留");
 ok(/\/guest\/payment-methods/.test(booking), "跟伺服器決定訪客可唔可以用卡");
 ok(!/aria-label="八達通/.test(footer) && !/aria-label="AlipayHK/.test(footer), "頁尾唔再宣傳八達通／AlipayHK");
-ok(/aria-label="轉數快 FPS"/.test(footer) && /aria-label="PayMe"/.test(footer), "頁尾保留 FPS 同 PayMe");
+ok(!/aria-label="轉數快 FPS"/.test(footer) && !/aria-label="PayMe"/.test(footer), "頁尾唔再提供 FPS 同 PayMe");
+ok(/轉數快 FPS 同 PayMe 已暫停/.test(footer), "頁尾講明 FPS／PayMe 已暫停");
 ok(/zp-pay-card/.test(footer) && /data-pay-card/.test(footer) && /methods\.card !== true/.test(footer), "信用卡標誌預設收起，Stripe 開通先顯示");
 ok(!/八達通銀包/.test(booking), "轉數快說明唔再叫人開八達通銀包");
 ok(fs.existsSync(path.join(root, "frontend-v2/contact.html")) && fs.existsSync(path.join(root, "frontend-v2/refund.html")), "有公開聯絡同退款頁");
@@ -41,7 +42,7 @@ app.use("/api/guest", require("../src/routes/guest"));
 const server = app.listen(0, async () => {
   const base = "http://127.0.0.1:" + server.address().port;
   const methods = await fetch(base + "/api/guest/payment-methods").then((r) => r.json());
-  ok(methods.success && methods.methods.fps && methods.methods.payme && methods.methods.card === false, "未設定 Stripe：只有 FPS／PayMe", JSON.stringify(methods));
+  ok(methods.success && methods.methods.fps === false && methods.methods.payme === false && methods.methods.card === false && methods.fps_payme === "paused", "未設定 Stripe：FPS／PayMe 暫停，信用卡未開", JSON.stringify(methods));
   const checkout = await fetch(base + "/api/guest/stripe/create-checkout", {
     method: "POST",
     headers: { "content-type": "application/json" },

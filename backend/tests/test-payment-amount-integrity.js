@@ -59,34 +59,37 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   const r2 = await call(confirm, { id: "u1", role: "user" }, { session_id: "cs_fake", booking_id: "b1" });
   ok(r2.statusCode === 503 && db.prepare("SELECT status FROM bookings WHERE id='b1'").get().status === "pending_payment", "無 Stripe key → 503 且 booking 保持待付款");
 
-  // 3. FPS 唔信 client amount，且不可處理他人 booking
+  // 3. 新 FPS／PayMe 提交被暫停，唔寫參考、唔改金額、唔降級舊單
   const fps = get("/fps");
+  db.prepare("UPDATE bookings SET fps_reference='OLD-FPS' WHERE id='b2'").run();
   const r3 = await call(fps, { id: "u1", role: "user" }, { booking_id: "b1", fps_reference: "REF123", amount: 1 });
-  ok(r3.statusCode === 200, "FPS 提交成功");
-  const b1 = db.prepare("SELECT amount, fps_reference FROM bookings WHERE id='b1'").get();
-  ok(b1.amount === 150, "booking.amount 保持 150（唔係 client 1）");
-  const tx = db.prepare("SELECT amount FROM transactions WHERE fps_reference='REF123'").get();
-  ok(tx && tx.amount === 150, "交易金額 = 150");
+  ok(r3.statusCode === 403 && r3.body.code === "FPS_PAYME_PAUSED", "新 FPS 提交被暫停");
+  const b1 = db.prepare("SELECT amount, fps_reference, status FROM bookings WHERE id='b1'").get();
+  ok(b1.amount === 150 && !b1.fps_reference && b1.status === "pending_payment", "FPS 冇改金額、冇寫參考、狀態不變");
+  ok(!db.prepare("SELECT amount FROM transactions WHERE fps_reference='REF123'").get(), "冇新增 FPS 交易");
 
   const r4 = await call(fps, { id: "u2", role: "user" }, { booking_id: "b1", fps_reference: "HACK", amount: 150 });
-  ok(r4.statusCode === 404, "其他用戶不可提交他人 booking 的付款");
+  ok(r4.statusCode === 403 && r4.body.code === "FPS_PAYME_PAUSED", "其他人的 FPS 提交同樣暫停，唔會改到單");
+  ok(db.prepare("SELECT fps_reference FROM bookings WHERE id='b2'").get().fps_reference === "OLD-FPS", "舊 FPS 參考保留");
 
-  // 4. PayMe 同樣
+  // 4. PayMe 同樣暫停
   const payme = get("/payme");
   const r5 = await call(payme, { id: "u1", role: "user" }, { booking_id: "b1", payme_reference: "PM123", amount: 1 });
-  ok(r5.statusCode === 200, "PayMe 提交成功");
+  ok(r5.statusCode === 403 && r5.body.code === "FPS_PAYME_PAUSED", "新 PayMe 提交被暫停");
+  ok(db.prepare("SELECT amount, payme_reference FROM bookings WHERE id='b1'").get().payme_reference == null, "PayMe 冇寫參考，金額仍在");
   ok(db.prepare("SELECT amount FROM bookings WHERE id='b1'").get().amount === 150, "PayMe 後 amount 仍 150");
 
-  // 5. 已確認／已取消嘅單唔可以再提交付款（防降級）
+  // 5. 已確認／已取消嘅單唔會被新提交改狀態
   db.prepare("UPDATE bookings SET status='confirmed', payment_status='paid' WHERE id='b1'").run();
   const r6 = await call(fps, { id: "u1", role: "user" }, { booking_id: "b1", fps_reference: "REF999" });
-  ok(r6.statusCode === 409 && r6.body.code === "ALREADY_CONFIRMED", "已確認單再提交 FPS → 409");
+  ok(r6.statusCode === 403 && r6.body.code === "FPS_PAYME_PAUSED", "已確認單再提交 FPS 被暫停");
   ok(db.prepare("SELECT status FROM bookings WHERE id='b1'").get().status === "confirmed", "已確認單狀態冇被降回 pending_payment");
 
   db.prepare("UPDATE bookings SET status='cancelled', payment_status='refunded' WHERE id='b2'").run();
   const r7 = await call(payme, { id: "u2", role: "user" }, { booking_id: "b2", payme_reference: "PM999" });
-  ok(r7.statusCode === 409 && r7.body.code === "BOOKING_CANCELLED", "已取消單再提交 PayMe → 409");
-  ok(db.prepare("SELECT status FROM bookings WHERE id='b2'").get().status === "cancelled", "已取消單狀態不變");
+  ok(r7.statusCode === 403 && r7.body.code === "FPS_PAYME_PAUSED", "已取消單再提交 PayMe 被暫停");
+  ok(db.prepare("SELECT status, fps_reference FROM bookings WHERE id='b2'").get().status === "cancelled", "已取消單狀態不變");
+  ok(db.prepare("SELECT fps_reference FROM bookings WHERE id='b2'").get().fps_reference === "OLD-FPS", "已取消舊 FPS 參考仍在");
 
   const src = fs.readFileSync(path.join(__dirname, "../src/routes/payments.js"), "utf8");
   ok(/金額一律由伺服器按 booking 計算/.test(src), "checkout 有伺服器計價");

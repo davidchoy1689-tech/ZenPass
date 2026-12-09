@@ -168,7 +168,7 @@ console.log("\n🧪 13. 課程詳情頁（骨架屏／安心標籤／貨幣文�
   ok("樂齡安心標籤 4 枚", /🪑 全程椅子輔助/.test(detail) && /🩺 關節友善・零基礎/.test(detail) && /📋 每堂點名・絕不硬銷/.test(detail));
   ok("標籤只對長者／樂齡班顯示", /isElder = \/長者\|樂齡\|senior\/i/.test(detail));
   ok("已移除 1 Credit = HK$10", !/1 Credit = HK\$10/.test(detail));
-  ok("付款文案改用 FPS／通行卡", /支援 FPS 轉數快 \/ PayMe，或以「樂齡 4 堂通行卡」扣堂/.test(detail));
+  ok("付款文案係信用卡或 Credits", /信用卡即時確認，或已有餘額時用 Credits 扣點/.test(detail));
   ok("價格副標唔再用 credits", !/約 " \+ Math\.round\(price \/ 10\) \+ " credits/.test(detail));
   ok("樂齡班先顯示可扣通行卡", /可扣通行卡/.test(detail));
   ok("時段只剩 N 位", /只剩 ['"] \+ left \+ ['"] 位/.test(detail));
@@ -293,7 +293,7 @@ console.log("\n🧪 18. 鎖位倒數跟後台設定（2026-11-28 修正）");
   ok("付款倒數唔再固定 30 分鐘", /holdMinLeft\(holdUntil\) \|\| holdCfgMin\(\)/.test(book) && !/startHoldCountdown\("payCountdown", showTimeoutModal\);/.test(book));
   ok("Step 3 倒數用 holdCfgMin", /startHoldCountdown\("countdown", showTimeoutModal, holdCfgMin\(\)\)/.test(book));
   ok("續付用伺服器 hold_until", /hold_until: existing\.hold_until \|\| null/.test(bkSvc));
-  ok("訪客重新鎖定會延長 hold_until（唔止改 created_at）", /hold_until = datetime\('now', '\+' \|\| \? \|\| ' minutes'\)/.test(guest));
+  ok("訪客重新鎖定會延長 hold_until（唔止改 created_at）", /hold_until = CASE/.test(guest) && /datetime\('now', '\+' \|\| \? \|\| ' minutes'\)/.test(guest));
   ok("訪客 relock 回傳 hold_minutes", /bookings: guestBookings\(db, s\.id\), hold_minutes: mins/.test(guest));
 }
 

@@ -218,6 +218,16 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
       });
     }
 
+    let aligned;
+    try {
+      aligned = require("../services/stripe-hold").alignCheckoutExpiry(dbPre, ids);
+    } catch (alignErr) {
+      if (alignErr.status) {
+        return res.status(alignErr.status).json({ success: false, code: alignErr.code, error: alignErr.message });
+      }
+      throw alignErr;
+    }
+
     const amount = Math.round(rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) * 100) / 100;
     if (!amount || amount < 1) {
       return res.status(400).json({ success: false, error: "無效金額" });
@@ -241,6 +251,8 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
         dev_intent_id: intentId,
         amount,
         fee: feeInfo,
+        expires_at: aligned.expiresAtUnix,
+        hold_until: aligned.holdUntil,
         message: "Stripe 未設定，開發模式：直接 confirm 即可",
       });
     }
@@ -262,6 +274,7 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
           quantity: 1,
         },
       ],
+      expires_at: aligned.expiresAtUnix,
       metadata: {
         booking_id: ids[0] || "",
         booking_ids: ids.join(","),
@@ -270,8 +283,8 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
         stripe_fee: String(feeInfo.fee),
         net_amount: String(feeInfo.net),
       },
-      success_url: `${FRONTEND_URL}/my-bookings.html?stripe=success&session_id={CHECKOUT_SESSION_ID}&booking_id=${booking_id || ""}`,
-      cancel_url: `${FRONTEND_URL}/booking.html?stripe=cancel&booking_id=${booking_id || ""}`,
+      success_url: `${FRONTEND_URL}/my-bookings.html?stripe=success&session_id={CHECKOUT_SESSION_ID}&booking_id=${ids[0] || ""}`,
+      cancel_url: `${FRONTEND_URL}/booking.html?stripe=cancel&booking_id=${ids[0] || ""}`,
     });
 
     res.json({
@@ -280,6 +293,8 @@ router.post("/stripe/create-checkout", authenticateToken, async (req, res) => {
       dev_mode: false,
       amount,
       fee: feeInfo,
+      expires_at: aligned.expiresAtUnix,
+      hold_until: aligned.holdUntil,
     });
   } catch (err) {
     console.error("Stripe Checkout 錯誤:", err);
@@ -546,6 +561,15 @@ router.post("/stripe/webhook", async (req, res) => {
         }
         return res.status(200).json({ received: true });
       }
+      if (session.metadata && session.metadata.kind === "credits_topup") {
+        try {
+          const r = require("../services/stripe-orders").grantCreditsTopup(session);
+          if (!r.ok) console.error("[CREDITS TOPUP WEBHOOK]", r.error);
+        } catch (e) {
+          console.error("[CREDITS TOPUP WEBHOOK]", e.message);
+        }
+        return res.status(200).json({ received: true });
+      }
       if (session.metadata && (session.metadata.kind === "credits_pack" || session.metadata.kind === "membership")) {
         try {
           const so = require("../services/stripe-orders");
@@ -756,6 +780,7 @@ router.post("/stripe/webhook", async (req, res) => {
 
 // ===== POST /api/payments/fps — 轉數快付款 (需 Admin 確認) =====
 router.post("/fps", authenticateToken, (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const { booking_id, fps_reference } = req.body;
     // 🧼 收據圖片清洗（magic byte 驗證 + 移除 EXIF／GPS metadata + 5MB 上限）
@@ -893,6 +918,7 @@ router.post("/fps", authenticateToken, (req, res) => {
 
 // ===== POST /api/payments/payme — PayMe 付款 (需 Admin 確認) =====
 router.post("/payme", authenticateToken, (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const { booking_id, payme_reference } = req.body;
     // 🧼 收據圖片清洗（同 FPS 一致）
@@ -1044,19 +1070,21 @@ router.get("/gateways", (req, res) => {
         id: "fps",
         name: "轉數快 FPS",
         icon: "🏦",
-        description: "FPS 即時轉帳 · 零手續費",
-        fee_info: { fee: 0, label: "免手續費" },
+        description: "轉數快已暫停，學員請用信用卡",
+        fee_info: { fee: 0, label: "已暫停" },
         account: "741-293856-838 (HSBC)",
-        enabled: true,
+        enabled: false,
+        paused: true,
       },
       {
         id: "payme",
         name: "PayMe",
         icon: "💚",
-        description: "PayMe 掃碼付款 · 零手續費",
-        fee_info: { fee: 0, label: "免手續費" },
+        description: "PayMe 已暫停，學員請用信用卡",
+        fee_info: { fee: 0, label: "已暫停" },
         account: "9492 5828",
-        enabled: true,
+        enabled: false,
+        paused: true,
       },
     ],
   });
@@ -1096,7 +1124,28 @@ router.post("/create-payment-intent", authenticateToken, async (req, res) => {
       return res.status(400).json({ success: false, error: "無效金額" });
     }
 
-    // 如果沒 Stripe key，fallback 做本地 mock（FPS/PayMe QR）
+    let aligned;
+    try {
+      aligned = require("../services/stripe-hold").alignCheckoutExpiry(db, ids);
+    } catch (alignErr) {
+      if (alignErr.status) {
+        return res.status(alignErr.status).json({ success: false, code: alignErr.code, error: alignErr.message });
+      }
+      throw alignErr;
+    }
+
+    // PaymentIntent 冇 expires_at，唔可以同 10 分鐘席位對齊。有 Stripe 時只開 Checkout。
+    if (getStripe()) {
+      return res.status(400).json({
+        success: false,
+        code: "USE_STRIPE_CHECKOUT",
+        error: "請用信用卡付款頁完成。付款頁會同席位一齊到期，過時唔可以再付。",
+        expires_at: aligned.expiresAtUnix,
+        hold_until: aligned.holdUntil,
+      });
+    }
+
+    // 如果沒 Stripe key，fallback 做本地 mock
     if (!getStripe()) {
       console.log("⚠️ Stripe not configured for PaymentIntent, returning mock");
       return res.json({
@@ -1105,7 +1154,7 @@ router.post("/create-payment-intent", authenticateToken, async (req, res) => {
         amount,
         booking_id: booking_id || null,
         booking_ids: ids,
-        message: "Stripe 未設定，請使用 FPS 或 PayMe 付款",
+        message: "Stripe 未設定，信用卡暫未開放。轉數快同 PayMe 已暫停。",
       });
     }
 
@@ -1150,6 +1199,9 @@ router.post(
         return res
           .status(400)
           .json({ error: "缺少必要資料（booking_id, payment_method）" });
+      }
+      if (payment_method === "fps" || payment_method === "payme") {
+        return require("../services/student-manual-pay").rejectPaused(res);
       }
 
       const db = getDb();

@@ -47,6 +47,13 @@ const call = (h, { body = {}, user = null, params = {}, query = {} }) => new Pro
   const userTry = await call(walkin, { user: { id: "u1", role: "user" }, body: { session_id: "s2", student_name: "陳大文", contact_phone: "98765432" } });
   ok(userTry.statusCode === 403, "學員 → 403");
 
+  require("../src/services/coach-students").ensureSchema(db);
+  const addRoster = (id, phone, name) => db.prepare(
+    "INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, token, status) VALUES (?,?,?,?,?, 'pending')",
+  ).run(id, "coach", name, phone, id + "-token-" + "a".repeat(40));
+  addRoster("iv-chan", "98765432", "陳大文");
+  addRoster("iv-lee", "91234567", "李婆婆");
+
   console.log("🧪 2. 額滿硬擋");
   const full = await call(walkin, { user: { id: "coach", role: "coach" }, body: { session_id: "s1", student_name: "陳大文", contact_phone: "98765432", payment_method: "cash" } });
   ok(full.statusCode === 409 && full.body.code === "CLASS_FULL", "8/8（此班 2/2）→ 409 CLASS_FULL", full.body);
@@ -65,7 +72,9 @@ const call = (h, { body = {}, user = null, params = {}, query = {} }) => new Pro
 
   console.log("🧪 4. 重複電話重用帳號");
   const r2 = await call(walkin, { user: { id: "coach", role: "coach" }, body: { session_id: "s2", student_name: "陳大文", contact_phone: "98765432", payment_method: "fps_direct" } });
-  ok(r2.statusCode === 409 && r2.body.code === "ALREADY_BOOKED", "同一人重複補錄 → 409", r2.body);
+  ok(r2.statusCode === 403 && r2.body.code === "FPS_PAYME_PAUSED", "現場 FPS 暫停", r2.body);
+  const r2b = await call(walkin, { user: { id: "coach", role: "coach" }, body: { session_id: "s2", student_name: "陳大文", contact_phone: "98765432", payment_method: "cash" } });
+  ok(r2b.statusCode === 409 && r2b.body.code === "ALREADY_BOOKED", "同一人重複補錄 → 409", r2b.body);
   ok(db.prepare("SELECT COUNT(*) c FROM users WHERE phone='98765432'").get().c === 1, "唔會重複建帳號");
   const r3 = await call(walkin, { user: { id: "coach", role: "coach" }, body: { session_id: "s2", student_name: "李婆婆", contact_phone: "91234567", payment_method: "cash" } });
   ok(r3.statusCode === 201 && r3.body.amount === 140, "第二位（另一電話）成功", r3.body);
@@ -87,24 +96,22 @@ const call = (h, { body = {}, user = null, params = {}, query = {} }) => new Pro
   ok(lk.body.is_own_student === true && /膝蓋手術/.test(lk.body.health_notes), "lookup 見到自有＋舊患", lk.body);
 
   const r4 = await call(walkin, { user: { id: "coach", role: "coach" }, body: { session_id: "s2", student_name: "黃志明", contact_phone: "93334444", payment_method: "pass", notes: "膝部活動度良好" } });
-  ok(r4.statusCode === 201 && r4.body.payment_method === "pass" && r4.body.amount === 0, "扣 Pass 入場", r4.body);
-  ok(db.prepare("SELECT remaining_credits FROM user_passes WHERE id='wp1'").get().remaining_credits === 1, "Pass 2→1");
-  ok(!!db.prepare("SELECT 1 FROM pass_redemptions WHERE pass_id='wp1' AND booking_id=?").get(r4.body.booking_id), "有 redemption 紀錄");
-  ok(!!db.prepare("SELECT 1 FROM student_handbooks WHERE booking_id=?").get(r4.body.booking_id), "備註寫入手冊");
+  ok(r4.statusCode === 410 && r4.body.code === "PRODUCT_DISCONTINUED", "現場唔可以再扣 Pass", r4.body);
+  ok(db.prepare("SELECT remaining_credits FROM user_passes WHERE id='wp1'").get().remaining_credits === 2, "舊 Pass 堂數冇被扣");
 
   console.log("🧪 5. 計入月結");
   const { buildMonthlyBreakdown } = require("../src/routes/coach-earnings");
   const m = buildMonthlyBreakdown(db, "coach", "2026-12");
-  ok(m.total_sessions === 1, "1 個班次", m.total_sessions);
+  ok(m.total_sessions === 0, "現金 walk-in 唔開出糧班次", m.total_sessions);
   const row2 = m.sessions_breakdown.find((x) => x.session_id === "s2");
   // 2026-11-15 David 決定：現場現金 walk-in 平台唔出糧 → 只計非現金學員
-  ok(row2 && row2.attended_count === 1, "出席只計 1 人（2 位現金客唔計出糧）", row2 && row2.attended_count);
-  ok(m.total_earned === 140, "自有學生 100% = $140（現金客零出糧）", m.total_earned);
+  ok(row2 && row2.attended_count === 0, "現場現金唔計入出糧出席", row2 && row2.attended_count);
+  ok(m.total_earned === 0, "現金客零出糧", m.total_earned);
 
   console.log("🧪 6. 前端檢查");
   ok(/walkinBtn/.test(roster) && /schedules\/.*walkin/.test(roster), "點名冊有現場補錄掣 + API");
   ok(/wiLookup/.test(roster) && /students\/lookup/.test(roster), "現場電話辨識");
-  ok(/扣 1 堂 Pass/.test(roster) && /CLASS_FULL/.test(roster), "扣堂＋滿額確認");
+  ok(/扣堂已停用/.test(roster) && /CLASS_FULL/.test(roster), "扣堂已停用，滿額仍然要確認");
   ok(/r-danger/.test(roster) && /舊患注意/.test(roster), "健康高危紅色徽章");
   ok(/心臟\|心管\|血壓\|手術\|膝/.test(roster), "關鍵字判定（心臟／血壓／膝／手術）");
   ok(/hb-qbtn/.test(handbook) && /快速全班套用/.test(handbook), "手冊批次套用工具列");

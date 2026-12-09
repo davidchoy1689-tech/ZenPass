@@ -41,6 +41,55 @@ function mayTeach(s, user) {
   return isAdmin || s.coach_id === user.id || s.coach_override_id === user.id;
 }
 
+/**
+ * 私域學生：
+ *  1. student_coach_affiliations 有效綁定係呢位教練，或
+ *  2. 教練名冊 student_onboarding_invites（未封存，電話或已相認）而且冇綁去第二位教練。
+ * 唔會因為現場輸入任意電話就當自己學生。
+ */
+function resolveOwnPrivateStudent(db, coachId, { phone, userId }) {
+  if (!coachId) return { ok: false, via: "none" };
+  try { require("../services/coach-affiliate").ensureSchema(db); } catch (e) {}
+  try { require("../services/coach-students").ensureSchema(db); } catch (e) {}
+  const affiliationOf = (id) => {
+    if (!id) return null;
+    try {
+      return db.prepare("SELECT origin_coach_id FROM student_coach_affiliations WHERE student_user_id=? AND status='active'").get(id);
+    } catch (e) {
+      return null;
+    }
+  };
+  const aff = affiliationOf(userId);
+  if (aff && aff.origin_coach_id === coachId) return { ok: true, via: "affiliation" };
+  if (aff && aff.origin_coach_id !== coachId) return { ok: false, via: "other_coach" };
+
+  const p = cleanPhone(phone);
+  let invites = [];
+  try {
+    invites = db.prepare(
+      "SELECT id, phone, matched_user_id FROM student_onboarding_invites WHERE coach_id=? AND archived_at IS NULL",
+    ).all(coachId);
+  } catch (e) {
+    invites = [];
+  }
+  const hit = invites.find((row) => (p.length === 8 && cleanPhone(row.phone) === p) || (userId && row.matched_user_id === userId));
+  if (!hit) return { ok: false, via: "none" };
+  const boundId = userId || hit.matched_user_id;
+  const bound = affiliationOf(boundId);
+  if (bound && bound.origin_coach_id !== coachId) return { ok: false, via: "other_coach" };
+  return { ok: true, via: "roster" };
+}
+
+function ownStudentError(via) {
+  const error = via === "other_coach"
+    ? "呢位學員已綁定其他教練，現金只可以記自己嘅私域學生。"
+    : "現金只可以記你自己嘅私域學生。請先喺學生名冊加入這位學員，再記現金。";
+  const e = new Error(error);
+  e.statusCode = 403;
+  e.code = "NOT_OWN_STUDENT";
+  return e;
+}
+
 /** 現場辨識：電話 → 姓名／剩餘 Pass／舊患／是否自有學生 */
 router.get("/students/lookup", authenticateToken, (req, res) => {
   try {
@@ -60,7 +109,10 @@ router.get("/students/lookup", authenticateToken, (req, res) => {
     const user = db
       .prepare("SELECT id, name, phone FROM users WHERE phone=? ORDER BY created_at LIMIT 1")
       .get(phone);
-    if (!user) return res.json({ success: true, exists: false, phone, name: "", passes: [], pass_remaining: 0 });
+    if (!user) {
+      const own = s ? resolveOwnPrivateStudent(db, s.coach_override_id || s.coach_id, { phone, userId: null }).ok : false;
+      return res.json({ success: true, exists: false, phone, name: "", passes: [], pass_remaining: 0, is_own_student: own });
+    }
 
     const list = passes.listActiveForUser(db, { id: user.id, phone });
     const total = list.reduce((sum, p) => sum + (Number(p.remaining_credits) || 0), 0);
@@ -73,7 +125,7 @@ router.get("/students/lookup", authenticateToken, (req, res) => {
         .prepare("SELECT origin_coach_id FROM student_coach_affiliations WHERE student_user_id=? AND status='active'")
         .get(user.id);
       originCoachId = row ? row.origin_coach_id : null;
-      isOwn = !!originCoachId && originCoachId === actualCoachId;
+      isOwn = resolveOwnPrivateStudent(db, actualCoachId, { phone, userId: user.id }).ok;
       try {
         const inv = db
           .prepare(
@@ -153,6 +205,29 @@ function handleWalkIn(req, res) {
         e.statusCode = 400;
         throw e;
       }
+      let method = rawMethod;
+      if (method === "fps_direct") method = "fps";
+      if (method === "pass") {
+        const e = new Error("通行證已停售，新預約不可以扣堂。請改收現金，或請學員用 Credits 預約。");
+        e.statusCode = 410;
+        e.code = "PRODUCT_DISCONTINUED";
+        throw e;
+      }
+      if (method === "fps" || method === "payme") {
+        const e = new Error(require("../services/student-manual-pay").MESSAGE);
+        e.statusCode = 403;
+        e.code = "FPS_PAYME_PAUSED";
+        throw e;
+      }
+      if (method && method !== "cash") {
+        const e = new Error("現場只可以記現金，而且只限這位教練自己嘅私域學生。");
+        e.statusCode = 400;
+        e.code = "CASH_ONLY";
+        throw e;
+      }
+      method = "cash";
+      const own = resolveOwnPrivateStudent(db, actualCoachId, { phone, userId: user && user.id });
+      if (!own.ok) throw ownStudentError(own.via);
 
       const used = db
         .prepare("SELECT COUNT(*) c FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended')")
@@ -172,6 +247,7 @@ function handleWalkIn(req, res) {
           "INSERT INTO users (id, email, name, phone, role, created_at) VALUES (?,?,?,?, 'user', datetime('now'))",
         ).run(uid, `walkin.${phone}.${Date.now()}@guest.zenpass.hk`, name, phone);
         u = { id: uid, name };
+        try { coachAffiliate.bindStudent(db, u.id, actualCoachId); } catch (e) {}
       }
       if (!name) name = u.name || "學員";
 
@@ -192,15 +268,6 @@ function handleWalkIn(req, res) {
         alloc = require("../services/family-wallet").findApplicablePass(db, u.id);
       } catch (e) {}
       const usable = (alloc && alloc.pass) || passes.listActiveForUser(db, { id: u.id, phone })[0] || null;
-      let method = rawMethod;
-      if (method === "fps_direct") method = "fps";
-      if (method === "pass") {
-        const e = new Error("通行證已停售，新預約不可以扣堂。請改收現金或 FPS，或請學員用 Credits 預約。");
-        e.statusCode = 410;
-        e.code = "PRODUCT_DISCONTINUED";
-        throw e;
-      }
-      if (!method || method !== "fps") method = "cash";
 
       const amount =
         method === "pass" ? 0 : Number(b.amount) > 0 ? Number(b.amount) : Number(s.price_hkd || 0);
@@ -307,12 +374,18 @@ function handleWalkIn(req, res) {
       },
       description: `現場補錄學員（${s.title}）`,
     });
+    let qrSecure = null;
+    try { qrSecure = require("../services/booking-qr").make(out.booking_id); } catch (e) {}
     res.status(201).json({
       success: true,
       ...out,
+      status: "confirmed",
+      payment_status: "paid",
+      qr_secure: qrSecure,
+      qr_path: "/api/bookings/" + out.booking_id + "/qr",
     });
   } catch (e) {
-    if (e.statusCode === 409 || e.statusCode === 400 || e.statusCode === 410) {
+    if (e.statusCode === 409 || e.statusCode === 400 || e.statusCode === 410 || e.statusCode === 403) {
       return res.status(e.statusCode).json({ success: false, code: e.code || null, error: e.message, ...(e.meta || {}) });
     }
     console.error("[WALKIN]", e.message);
@@ -326,3 +399,4 @@ router.post("/schedules/:sid/walk-in", authenticateToken, handleWalkIn);
 
 module.exports = router;
 module.exports.handleWalkIn = handleWalkIn;
+module.exports.resolveOwnPrivateStudent = resolveOwnPrivateStudent;

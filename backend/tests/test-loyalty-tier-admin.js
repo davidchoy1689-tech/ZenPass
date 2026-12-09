@@ -41,7 +41,7 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
   ok(out.tier === "gold" && out.manual === true, "設定金牌成功");
   const u1 = db.prepare("SELECT loyalty_tier, loyalty_tier_manual FROM users WHERE id='u1'").get();
   ok(u1.loyalty_tier === "gold" && u1.loyalty_tier_manual === 1, "DB 已寫入 gold + manual=1");
-  ok(getTopUpDiscount("u1") === 10, "折扣即時生效（10%）");
+  ok(getTopUpDiscount("u1") === 0, "改做金牌都冇增值折扣");
 
   const auditRow = db.prepare("SELECT * FROM audit_log WHERE entity_id='u1' AND action_type='loyalty.tier_manual'").get();
   ok(!!auditRow, "寫入 audit_log（可追溯）");

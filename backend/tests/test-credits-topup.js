@@ -43,11 +43,10 @@ ok(index.includes('app.use("/api/credits"'), "route 已 mount");
 
 console.log("── 前端 ──");
 const page = fs.readFileSync(path.join(web, "buy-credits.html"), "utf8");
-ok(page.includes('api.post("/credits/topup"'), "增值頁用新 API");
+ok(page.includes('api.post("/credits/topup-checkout"'), "增值頁用信用卡 Checkout");
+ok(!page.includes('api.post("/credits/topup"'), "增值頁唔再提交 FPS／PayMe 增值單");
 ok(!page.includes('"/memberships/credits"'), "已移除舊「即時加點」呼叫");
-ok(page.includes("741-293856-838"), "顯示 HSBC 收款戶口");
-ok(page.includes("交易參考編號"), "要求填交易參考編號");
-ok(page.includes("管理員核對") && page.includes("才會入帳"), "明確講明要人手確認");
+ok(page.includes("轉數快 FPS 同 PayMe 已暫停"), "講明暫停轉數快／PayMe");
 ok(page.includes("credits/orders"), "顯示增值紀錄");
 
 const admin = fs.readFileSync(path.join(web, "admin.html"), "utf8");
@@ -71,14 +70,13 @@ if (!creditsSrc.includes("香港康樂及體育有限公司")) {
 }
 console.log("  ✅ 收款戶口 = HSBC 741-293856-838 / 香港康樂及體育有限公司");
 
-// PayMe 連結必須正確
-const PAYME = "https://qr.payme.hsbc.com.hk/2/8EKv4B8usVVSSdf2YzLSkm";
-if (!creditsSrc.includes(PAYME)) {
-  console.error("  ❌ PayMe 付款連結唔正確");
+const pausedPage = fs.readFileSync(path.join(web, "buy-credits.html"), "utf8");
+if (pausedPage.includes("qr.payme.hsbc.com.hk") || pausedPage.includes("741-293856-838")) {
+  console.error("  ❌ 增值頁仍然提供 FPS／PayMe 入數資料");
   process.exit(1);
 }
-if (!fs.readFileSync(path.join(web, "buy-credits.html"), "utf8").includes(PAYME)) {
-  console.error("  ❌ 增值頁未顯示 PayMe 連結");
+if (!pausedPage.includes("/credits/topup-checkout") || !pausedPage.includes("/credits/topup-complete")) {
+  console.error("  ❌ 增值頁未接上信用卡入賬");
   process.exit(1);
 }
-console.log("  ✅ PayMe 付款連結正確（API + 增值頁）");
+console.log("  ✅ 增值頁只提供信用卡，成功後先入賬");

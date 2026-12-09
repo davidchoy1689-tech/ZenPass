@@ -138,13 +138,8 @@
       if (!api.requireLogin("membership.html")) return;
       const p = planList.find(x => x.key === type);
       if (!p) return;
-      const ref = prompt(`訂閱「${p.name}」 ${hkd(p.price_hkd)}（${p.credits_granted} credits）\n\n請先入數：\nHSBC 741-293856-838（Hong Kong Leisure and Fitness Company Limited）\nPayMe: https://qr.payme.hsbc.com.hk/2/8EKv4B8usVVSSdf2YzLSkm\n\n輸入交易參考編號：`);
-      if (ref === null) return;
-      if (!ref || ref.trim().length < 3) { alert("請輸入交易參考編號"); return; }
-      const method = confirm("用 PayMe 付款？\n撳「確定」= PayMe，撳「取消」= 銀行轉賬 / FPS") ? "payme" : "fps";
-      const r = await api.post("/membership-orders", { plan_key: type, method, reference: ref.trim() });
-      if (r.ok && r.data) { alert(r.data.message || "已提交，等管理員確認收款"); await load(); }
-      else alert((r.data && r.data.error) || "提交失敗");
+      alert("會籍方案已停售。轉數快同 PayMe 已暫停。請到增值頁用信用卡買 Credits。");
+      location.href = "buy-credits.html";
     }
 
     async function loadOrders() {

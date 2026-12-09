@@ -28,12 +28,10 @@ has("zp-legal-row", "法律連結列");
 has("calc(88px + env(safe-area-inset-bottom))", "移動端 safe-area 底距");
 has('aria-label="Visa"', "Visa");
 has('aria-label="Mastercard"', "Mastercard");
-has('aria-label="轉數快 FPS"', "FPS");
-has('aria-label="PayMe"', "PayMe");
+if (js.includes('aria-label="轉數快 FPS"') || js.includes('aria-label="PayMe"')) fails.push("footer should not offer FPS or PayMe");
+has("轉數快 FPS 同 PayMe 已暫停", "paused note");
 if (!/#1A1F71/.test(js)) fails.push("Visa brand color #1A1F71");
 if (!/#EB001B/.test(js) || !/#F79E1B/.test(js)) fails.push("Mastercard brand colors");
-if (!/#E30613/.test(js)) fails.push("FPS brand color #E30613");
-if (!/#E6007E/.test(js)) fails.push("PayMe brand color #E6007E");
 // CSS
 has(".zp-pay-badge", "pay badge css");
 has(".zp-footer-social a.wa{background:#1faf55}", "WhatsApp brand color");

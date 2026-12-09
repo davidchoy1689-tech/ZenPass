@@ -934,6 +934,7 @@ router.get("/:id", authenticateToken, (req, res) => {
 
 // ===== POST /api/bookings/:id/claim-payment — 我已付款（後補單號）=====
 router.post("/:id/claim-payment", authenticateToken, (req, res) => {
+  return require("../services/student-manual-pay").rejectPaused(res);
   try {
     const r = claimPayment(getDb(), { bookingId: req.params.id, userId: req.user.id });
     res.json({ success: true, ...r, hold_minutes: 60 });
