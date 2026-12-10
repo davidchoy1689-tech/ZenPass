@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-label="芬蘭木柱">
+  <rect width="800" height="520" fill="#E7F6EF"/>
+  <circle cx="660" cy="70" r="150" fill="#D3EFE2"/>
+  <circle cx="90" cy="450" r="120" fill="#D7F3E6"/>
+  <ellipse cx="400" cy="408" rx="168" ry="22" fill="#C5E4D4"/>
+  <g fill="#F4E6CF" stroke="#B08968" stroke-width="3">
+    <rect x="292" y="168" width="36" height="210" rx="18"/>
+    <rect x="338" y="148" width="36" height="230" rx="18"/>
+    <rect x="384" y="136" width="38" height="242" rx="19"/>
+    <rect x="432" y="154" width="36" height="224" rx="18"/>
+    <rect x="476" y="176" width="34" height="202" rx="17"/>
+  </g>
+  <g fill="#E7D3B0" stroke="#A6845C" stroke-width="3">
+    <rect x="316" y="198" width="30" height="180" rx="15"/>
+    <rect x="362" y="178" width="30" height="200" rx="15"/>
+    <rect x="408" y="168" width="32" height="210" rx="16"/>
+    <rect x="454" y="188" width="30" height="190" rx="15"/>
+  </g>
+  <g transform="rotate(-28 250 360)">
+    <rect x="168" y="332" width="150" height="34" rx="17" fill="#F7EBDA" stroke="#B08968" stroke-width="3"/>
+    <circle cx="188" cy="349" r="6" fill="#C4A574"/>
+  </g>
+</svg>

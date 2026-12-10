@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-label="ZenPass">
+  <rect width="800" height="520" fill="#E7F6EF"/>
+  <circle cx="620" cy="140" r="150" fill="#D3EFE2"/>
+  <circle cx="160" cy="400" r="110" fill="#D7F3E6"/>
+  <path d="M250 150c-90 0-150 70-150 160s70 150 160 150c70 0 120-36 148-86" fill="none" stroke="#059669" stroke-width="22" stroke-linecap="round"/>
+  <path d="M300 330c40-70 120-90 200-36 48 30 86-6 108-52" fill="none" stroke="#064E3B" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="360" cy="210" r="16" fill="#10B981"/>
+</svg>

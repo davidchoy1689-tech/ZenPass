@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" role="img" aria-label="樂齡伸展">
+  <rect width="800" height="520" fill="#E7F6EF"/>
+  <circle cx="150" cy="120" r="130" fill="#D5F0E3"/>
+  <circle cx="660" cy="400" r="150" fill="#D3EFE2"/>
+  <rect x="150" y="392" width="400" height="40" rx="20" fill="#059669" opacity=".2"/>
+  <ellipse cx="390" cy="448" rx="270" ry="28" fill="#C5E4D4"/>
+  <g fill="none" stroke="#064E3B" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M210 268c0-90 55-150 140-150"/>
+    <path d="M210 268h300"/>
+    <path d="M255 268v145"/>
+    <path d="M465 268v145"/>
+  </g>
+  <circle cx="640" cy="250" r="78" fill="#A7F3D0" stroke="#059669" stroke-width="12"/>
+  <circle cx="640" cy="250" r="24" fill="#F7FBFA"/>
+  <path d="M120 360c28-55 62-62 78-18 10 24-2 48-26 58" fill="#34D399"/>
+  <path d="M148 312c22-40 52-28 50 10" fill="none" stroke="#047857" stroke-width="8" stroke-linecap="round"/>
+</svg>
