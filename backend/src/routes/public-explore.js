@@ -4,6 +4,7 @@
  */
 const express = require("express");
 const { getDb } = require("../services/database");
+const { chargeCredits, creditSourceSql } = require("../utils/credits-cost");
 
 const router = express.Router();
 
@@ -174,6 +175,7 @@ function listExplore(db, opts) {
            s.end_time,
            COALESCE(u.name, '') AS coach_name,
            COALESCE(c.price_hkd_cents, CAST(ROUND(COALESCE(c.price_hkd,0)*100) AS INTEGER)) AS price_cents,
+           ${creditSourceSql(db)},
            ${CAPACITY_SQL} AS capacity,
            ${ENROLLED_SQL} AS enrolled_count,
            ${CAPACITY_SQL} - ${ENROLLED_SQL} AS remaining_seats,
@@ -204,7 +206,20 @@ function listExplore(db, opts) {
           seats_left: Math.max(0, remaining),
           is_full: isFull,
           cta: isFull ? "waitlist" : "book",
+          credits_cost: chargeCredits({
+            price_hkd: r.price_hkd_raw,
+            credits_cost: r.credits_cost_raw,
+            manual_credits_cost: r.manual_credits_cost,
+            manual_price_hkd: r.manual_price_hkd,
+            is_private: r.is_private,
+            price_cents: r.price_cents,
+          }),
         };
+        delete row.price_hkd_raw;
+        delete row.credits_cost_raw;
+        delete row.manual_credits_cost;
+        delete row.manual_price_hkd;
+        delete row.is_private;
         if (isFull) row.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
         return row;
       }),

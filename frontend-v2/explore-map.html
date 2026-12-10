@@ -57,6 +57,7 @@
   <div class="sheet"><h2>🔥 離你最近 · 即時有位</h2><div id="list"><div class="empty">載入中…</div></div></div>
   <div class="bm" id="bm" hidden><div class="bm-sheet"><h3 id="bmTitle" style="margin:0 0 6px;font-size:16px"></h3><p id="bmSub" style="font-size:12.5px;color:#64748b"></p><select id="bmWho"></select><button id="bmGo" style="background:#0f766e;color:#fff">確認扣 1 堂 Pass</button><button id="bmCancel" style="background:#f1f5f9;color:#334155">取消</button><div id="bmMsg" style="font-size:12.5px;color:#b45309;margin-top:8px"></div></div></div>
   <script src="assets/vendor/leaflet/leaflet.js"></script>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -105,7 +106,13 @@
         return `<div class="mcard ${c.is_flash_sale ? "flash" : ""} ${isFull ? "is-full" : ""}" id="card-${esc(c.schedule_id)}">
           <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3><span class="dist">${esc(d)}</span></div>
           <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · ${isFull ? "已滿" : ("剩 " + c.remaining_seats + " 位")} · ${c.time_to_start_minutes} 分鐘後</div>
-          <div class="price">${c.is_flash_sale ? `<s>HK$${c.original_price_cents / 100}</s> HK$${c.effective_price_cents / 100}` : `HK$${c.original_price_cents / 100}`} <span style="font-weight:600;color:#64748b">或扣 1 堂 Pass</span></div>
+          <div class="price">${(function () {
+            const Z = window.ZenPassCredits;
+            const original = Z ? Z.classFeeCredits(c) : (Number(c.original_price_cents) / 1000);
+            const sale = Z ? Z.hkdToCredits(Number(c.effective_price_cents) / 100) : (Number(c.effective_price_cents) / 1000);
+            const label = (n) => Z ? Z.creditsLabel(n) : (n + " Credits");
+            return c.is_flash_sale ? `<s>${label(original)}</s> ${label(sale)}` : label(original);
+          })()}</div>
           ${action}
         </div>`;
       }).join("")).join("");

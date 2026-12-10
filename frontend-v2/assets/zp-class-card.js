@@ -11,9 +11,23 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   };
-  var hkd = function (n) {
-    return "HK$" + Math.round(Number(n) || 0).toLocaleString("en-HK");
-  };
+  function feeOf(item) {
+    if (global.ZenPassCredits) return global.ZenPassCredits.classFeeCredits(item);
+    var price = Number(item.price_hkd) || 0;
+    return Math.round((price / 10) * 100) / 100;
+  }
+  function fmtCr(n) {
+    if (global.ZenPassCredits) return global.ZenPassCredits.formatCredits(n);
+    var v = Math.round(Number(n) * 100) / 100;
+    return String(parseFloat(v.toFixed(2)));
+  }
+  function promoOf(item) {
+    var promoHkd = Number(item.promo_price_hkd) || 0;
+    var price = Number(item.price_hkd) || 0;
+    if (!(promoHkd > 0) || !(promoHkd < price)) return 0;
+    if (global.ZenPassCredits) return global.ZenPassCredits.promoFeeCredits(promoHkd);
+    return Math.round((promoHkd / 10) * 100) / 100;
+  }
   var SPORT_DIR = "assets/img/sports/";
   var FALLBACK_IMG = "assets/img/sports/stretch.svg";
   var SPORT_SLUGS = ["molkky","floor-curling","cornhole","air-storm","roundnet","rouliqiu","flexi-bar","nordic-walking","badminton","tennis"];
@@ -76,8 +90,8 @@
     var full = !expired && !closed && left === 0;
     var minP = Math.max(1, Number(item.min_participants) || 1);
     var confirmed = Number(item.enrolled_count || 0) >= minP;
-    var price = Number(item.price_hkd) || 0;
-    var promo = Number(item.promo_price_hkd) || 0;
+    var price = feeOf(item);
+    var promo = promoOf(item);
     var when = fmtWhen(item);
     var where = item.district || item.venue_name || "";
     var dur = Number(item.duration) || 0;
@@ -107,8 +121,8 @@
 
     var ctaText = expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
     var priceHtml = promo && promo < price
-      ? '<span class="zc-price"><s>' + hkd(price) + "</s><b>" + hkd(promo) + '</b><small>起</small></span>'
-      : '<span class="zc-price"><b>' + hkd(price) + '</b><small>起</small></span>';
+      ? '<span class="zc-price"><s>' + fmtCr(price) + "</s><b>" + fmtCr(promo) + '</b><small>Credits</small></span>'
+      : '<span class="zc-price"><b>' + fmtCr(price) + '</b><small>Credits</small></span>';
 
     var href = opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
     return (

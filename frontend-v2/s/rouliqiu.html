@@ -119,6 +119,7 @@
     <a class="btn btn-primary" id="ctaBtn" href="#classes-card">查看開班時段 →</a>
   </div>
 
+  <script src="/assets/credits-display.js?v=1"></script>
   <script src="/assets/api.js?v=5"></script>
   <script>
   (function () {
@@ -160,7 +161,8 @@
         var when = sch.start_time ? fmt(sch.start_time) : "待定";
         var cap = sch.max_participants || c.max_participants || 0;
         var left = cap ? (cap - (sch.enrolled_count || 0)) : null;
-        var price = c.price_hkd ? '<span class="price">HK$' + Math.round(c.price_hkd) + '</span>' : "";
+        var credits = window.ZenPassCredits ? ZenPassCredits.classFeeCredits(c) : 0;
+        var price = (c.price_hkd || credits) && window.ZenPassCredits ? '<span class="price">' + ZenPassCredits.creditsLabel(credits) + '</span>' : "";
         var leftTxt = left === null ? "" : (left <= 0 ? " · 已滿" : " · 🔥 剩 " + left + " 位");
         return '<div class="cls"><span><b>' + (c.title || NAME) + '</b>' +
           '<div class="meta">' + when + (c.venue_name ? " · " + c.venue_name : "") + leftTxt + '</div></span>' +
@@ -169,7 +171,8 @@
       }).join("");
       var prices = list.map(function (c) { return c.price_hkd || 0; }).filter(function (p) { return p > 0; });
       if (prices.length) {
-        document.getElementById("ctaPrice").textContent = "HK$" + Math.round(Math.min.apply(null, prices)) + " 起";
+        var lows = list.map(function (c) { return window.ZenPassCredits ? ZenPassCredits.classFeeCredits(c) : 0; }).filter(function (n) { return n > 0; });
+        document.getElementById("ctaPrice").textContent = (window.ZenPassCredits && lows.length ? ZenPassCredits.creditsLabel(Math.min.apply(null, lows)) : "") + " 起";
         document.getElementById("ctaSub").textContent = NAME + " 體驗班";
       }
     }

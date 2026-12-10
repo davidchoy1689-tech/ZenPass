@@ -5,6 +5,7 @@
 const express = require("express");
 const { getDb } = require("../services/database");
 const { parseIncludeFull } = require("./public-explore");
+const { chargeCredits, creditSourceSql } = require("../utils/credits-cost");
 const router = express.Router();
 
 function ensureSchema(db) {
@@ -78,6 +79,7 @@ function getMapPins(db, opts) {
             COALESCE(s.is_flash_sale_enabled,1) AS flash_enabled, s.flash_price_cents,
             c.title AS course_title, c.target_audience_enum, c.target_audience_label,
             COALESCE(c.price_hkd_cents,CAST(ROUND(COALESCE(c.price_hkd,0)*100) AS INTEGER)) AS price_cents,
+            ${creditSourceSql(db)},
             COALESCE(c.venue_name,'') AS venue_name, c.latitude AS class_lat, c.longitude AS class_lng,
             ms.id AS studio_id, ms.studio_name, ms.latitude AS studio_lat, ms.longitude AS studio_lng,
             ms.mtr_station, ms.facilities AS studio_facilities
@@ -131,6 +133,14 @@ function getMapPins(db, opts) {
       capacity,
       original_price_cents: Number(r.price_cents),
       effective_price_cents: effective,
+      credits_cost: chargeCredits({
+        price_hkd: r.price_hkd_raw,
+        credits_cost: r.credits_cost_raw,
+        manual_credits_cost: r.manual_credits_cost,
+        manual_price_hkd: r.manual_price_hkd,
+        is_private: r.is_private,
+        price_cents: r.price_cents,
+      }),
       is_flash_sale: flash,
       time_to_start_minutes: minutes,
       can_use_pass: true,

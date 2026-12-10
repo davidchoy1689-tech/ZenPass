@@ -490,19 +490,18 @@
         </div></div>
       </section>
 
-      <!-- 2b. 定價雙軌：單堂體驗 vs 4 堂常規通行卡 -->
+      <!-- 單堂費用（Credits）。公開 4 堂通行卡銷售卡已移除。 -->
       <section class="pricing-options-section" id="pricing-options-section">
-        <div class="pricing-section-title"><span class="title-bar"></span>選擇預約或上課方案</div>
+        <div class="pricing-section-title"><span class="title-bar"></span>單堂預約</div>
         <div class="pricing-cards-grid">
           <div class="pricing-card" data-plan="single">
             <div class="card-plan-header">
-              <div class="plan-name">單堂體驗班</div>
-              <div class="plan-badge-sub">初次試玩</div>
+              <div class="plan-name">單堂</div>
+              <div class="plan-badge-sub">用 Credits 扣堂</div>
             </div>
             <div class="plan-price-row">
-              <span class="currency">HK$</span>
               <span class="amount" id="planSinglePrice">—</span>
-              <span class="unit">/ 堂</span>
+              <span class="unit">Credits / 堂</span>
             </div>
             <ul class="plan-features">
               <li>✓ 適合首次參加、體驗氛圍</li>
@@ -510,26 +509,6 @@
               <li>✓ 開課前 72 小時免費取消</li>
             </ul>
             <button type="button" class="btn-select-plan" id="planSingleBtn" data-action="open-slots" data-mode="single">揀時段報單堂</button>
-          </div>
-
-          <div class="pricing-card featured" data-plan="pass">
-            <div class="ribbon-popular">🔥 最多學員選擇</div>
-            <div class="card-plan-header">
-              <div class="plan-name">4 堂常規通行卡</div>
-              <div class="plan-badge-sub green">平均每堂 $130</div>
-            </div>
-            <div class="plan-price-row">
-              <span class="currency">HK$</span>
-              <span class="amount">520</span>
-              <span class="unit">/ 4 堂</span>
-            </div>
-            <ul class="plan-features">
-              <li>✓ <b>4 堂一次付 HK$520</b>（平均每堂 $130）</li>
-              <li>✓ <b>開課前 24 小時免費自主改期</b></li>
-              <li>✓ 免對數快速扣堂、自動保留席位</li>
-              <li>✓ 有效期 60 天</li>
-            </ul>
-            <a class="btn-select-plan btn-featured" id="planPassBtn" data-action="buy-pass" href="https://wa.me/85290335538" target="_blank" rel="noopener">⚡ 立即入手通行卡（WhatsApp 專人簽發）</a>
           </div>
         </div>
       </section>
@@ -613,8 +592,8 @@
   <!-- Sticky CTA -->
   <div class="dt-sticky sticky-booking-dock" id="dtSticky">
     <div class="dock-price-col">
-      <div class="dock-primary-price"><span class="price-currency">HK$</span><span class="price-amount" id="price">—</span><span class="price-period">/ 堂</span><span class="old" id="priceOld" style="display:none"></span></div>
-      <div class="dock-sub-perk" id="priceSub">🎫 可扣通行卡 · 零手續費 <span class="promo-tag" id="promoTip" style="display:none">已帶入 WELCOME50</span></div>
+      <div class="dock-primary-price"><span class="price-amount" id="price">—</span><span class="price-period">Credits / 堂</span><span class="old" id="priceOld" style="display:none"></span></div>
+      <div class="dock-sub-perk" id="priceSub">用 Credits 扣堂 <span class="promo-tag" id="promoTip" style="display:none">已帶入 WELCOME50</span></div>
       <div class="s" id="stickySeats" style="display:none;font-weight:700;font-size:10.5px;color:#64748B"></div>
     </div>
     <button class="btn-dock-book" id="bookBtn" type="button">⚡ 立即揀時段預約 <span class="dock-seats-badge" id="dockSeats" style="display:none"></span></button>
@@ -632,6 +611,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="assets/covers.js?v=8"></script>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/sport-icons.js?v=16"></script>
   <script>
@@ -952,35 +932,27 @@
         return '<div style="background:' + bg + '">' + (typeof sportIconImg === "function" ? sportIconImg(c, 40) : "📸") + "</div>";
       }).join("");
 
-      // 價格 / CTA（WELCOME50 首堂半價）
+      // 價格 / CTA（WELCOME50 首堂半價顯示折後 Credits；扣數仍跟預約同一套換算）
+      const Zc = window.ZenPassCredits;
       const price = Number(c.price_hkd || 0);
+      const baseCr = Zc ? Zc.classFeeCredits(c) : 0;
       let promoOn = false;
       try { promoOn = (localStorage.getItem("zp_promo") || "") === "WELCOME50"; } catch (e) {}
-      const finalPrice = promoOn ? Math.round(price * 0.5) : price;
+      const saleCr = promoOn && price && Zc ? Zc.promoFeeCredits(price * 0.5) : baseCr;
+      const shownCr = promoOn && price ? saleCr : baseCr;
+      const crTxt = (n) => (Zc ? Zc.formatCredits(n) : String(n));
       const isElder = /長者|樂齡|senior/i.test(String(c.target_audience || "")) || /樂齡|長者|關節/.test(String(c.title || ""));
-      $("price").textContent = finalPrice ? String(finalPrice) : "—";
-      // 🎟️ 單堂 vs 4 堂通行卡
+      $("price").textContent = price || baseCr ? crTxt(shownCr) : "—";
       const planPrice = $("planSinglePrice");
-      if (planPrice) planPrice.textContent = finalPrice ? String(finalPrice) : "—";
-      const planPassBtn = $("planPassBtn");
-      if (planPassBtn) {
-        planPassBtn.href = "https://wa.me/85290335538?text=" + encodeURIComponent(
-          "你好，我不想每週單堂買，想直接入手「4堂常規通行卡（HK$520）」並預約班次，請協助人手簽發。"
-        );
-      }
+      if (planPrice) planPrice.textContent = price || baseCr ? crTxt(shownCr) : "—";
       const planSingleBtn = $("planSingleBtn");
       if (planSingleBtn) planSingleBtn.onclick = openSheet;
-      const passPerk = isElder
-        ? ' <span class="promo-tag" style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0">可扣通行卡（$120/堂）</span>'
-        : "";
-      if (promoOn && price) {
-        $("priceOld").textContent = "HK$" + price;
+      if (promoOn && price && saleCr < baseCr) {
+        $("priceOld").textContent = (Zc ? Zc.creditsLabel(baseCr) : "");
         $("priceOld").style.display = "";
-        $("priceSub").innerHTML = '首堂半價 · 已包裝備 <span class="promo-tag" id="promoTip">已帶入 WELCOME50</span>' + passPerk;
+        $("priceSub").innerHTML = '首堂半價 <span class="promo-tag" id="promoTip">已帶入 WELCOME50</span>';
       } else {
-        $("priceSub").innerHTML = price
-          ? (isElder ? "🎫 可扣通行卡 · 零手續費" + passPerk.replace("可扣通行卡（$120/堂）", "$120/堂") : "每堂 · 已包裝備")
-          : "每堂";
+        $("priceSub").textContent = price || baseCr ? "用 Credits 扣堂" : "每堂";
       }
 
       // 💳 底部 Dock：剩餘席位徽章（真實數據）
@@ -1020,10 +992,7 @@
       const gearLine = $("gear");
       if (gearLine) gearLine.textContent = (c.equipment && String(c.equipment).trim()) || (isElder ? "平底波鞋 · 現場提供瑜伽磚" : "運動服 + 平底波鞋");
       const sp = $("specPrice");
-      if (sp) {
-        sp.textContent = price ? "HK$" + finalPrice + " / 堂" : "—";
-        if (price && isElder) sp.textContent += " · 通行卡 $120";
-      }
+      if (sp) sp.textContent = (price || baseCr) ? ((Zc ? Zc.creditsLabel(shownCr) : crTxt(shownCr)) + " / 堂") : "—";
 
       const book = $("bookBtn");
       if (Number(c.booking_open) === 0) {
@@ -1287,7 +1256,7 @@
           '<div class="dt-time-col"><span class="d">' + esc(timeTxt) + '</span><span class="dur">' + (mins ? mins + " 分鐘" : "") + '</span></div>' +
           '<div class="dt-info"><div class="t">' + esc(venue || "課堂場地") + '</div>' +
           '<div class="dt-coach">' + coach + (off ? " · 可加入候補" : "") + '</div>' +
-          '<div class="dt-perks">' + seatBadge + (isElder ? '<span class="dt-perk">🎫 可扣通行卡</span>' : "") + '</div>' +
+          '<div class="dt-perks">' + seatBadge + '</div>' +
           (cap ? '<div class="dt-progress"><i style="width:' + pct + '%"></i></div>' : "") +
           '</div>' +
           '<span class="dt-radio">✓</span></div>';
@@ -1321,7 +1290,10 @@
       const btn = $("bookBtn");
       if (btn) btn.innerHTML = "已選 " + esc(when) + "（剩 " + left + " 位）· 立即報名 ›";
       const sub = $("priceSub");
-      if (sub) sub.textContent = "實收 HK$" + (CLS && CLS.price_hkd ? Number(CLS.price_hkd) : "—") + " · 可扣通行卡";
+      if (sub) {
+        const fee = window.ZenPassCredits && CLS ? ZenPassCredits.creditsLabel(ZenPassCredits.classFeeCredits(CLS)) : "—";
+        sub.textContent = "實收 " + fee;
+      }
     }
 
     /* 🔔 滿額候補 */
