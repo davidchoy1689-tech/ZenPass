@@ -124,10 +124,22 @@ async function run() {
       district: "九龍",
       address: "九龍旺角彌敦道100號",
       description: "專業瑜伽場地，設備齊全",
+      partner_agreement: {
+        agreed: true,
+        terms_version: "v2026.1_partner_b2b",
+        signed_name: "王經理",
+        signer_title: "場地董事",
+        agreed_at: new Date().toISOString(),
+      },
     });
     assert.strictEqual(res.status, 201);
     assert.ok(res.body.success, "申請應該成功");
     assert.ok(res.body.id, "應該有 venue id");
+    assert.strictEqual(res.body.status, "pending");
+    assert.strictEqual(res.body.agreement && res.body.agreement.signed_name, "王經理");
+    assert.strictEqual(res.body.agreement && res.body.agreement.signer_title, "場地董事");
+    assert.strictEqual(res.body.agreement && res.body.agreement.terms_version, "v2026.1_partner_b2b");
+    assert.ok(res.body.agreement && res.body.agreement.agreed_at, "應該有同意時間");
     venueId = res.body.id;
     console.log(`      venue_id: ${venueId}`);
   });
@@ -165,6 +177,13 @@ async function run() {
     const found = data.find((v) => v.id === venueId);
     assert.ok(found, "新申請應該喺 pending 名單");
     assert.strictEqual(found.status, "pending");
+    assert.strictEqual(found.phone, "98765432");
+    assert.strictEqual(found.contact_person, "王經理");
+    assert.strictEqual(found.address, "九龍旺角彌敦道100號");
+    assert.ok(found.partner_reference, "應該有商戶編號");
+    assert.strictEqual(found.agreement && found.agreement.signed_name, "王經理");
+    assert.strictEqual(found.agreement && found.agreement.terms_version, "v2026.1_partner_b2b");
+    assert.ok(found.agreement && found.agreement.agreed_at, "名單應該帶同意時間");
   });
 
   // ====== 5. Admin 審批通過 ======

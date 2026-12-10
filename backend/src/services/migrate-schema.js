@@ -337,6 +337,12 @@ function runMigrations() {
   } catch (e) {
     console.error("[migrate] coach reminder settings seed skipped:", e.message);
   }
+
+  // 場地申請電子簽署（客人免登入都會寫入申請，唔會把 partner.auto_approve 改成 1）
+  addColumnIfMissing(db, "partner_venues", "agreement_signed_name", "TEXT");
+  addColumnIfMissing(db, "partner_venues", "agreement_signer_title", "TEXT");
+  addColumnIfMissing(db, "partner_venues", "agreement_terms_version", "TEXT");
+  addColumnIfMissing(db, "partner_venues", "agreement_agreed_at", "TEXT");
 }
 
 module.exports = { runMigrations };

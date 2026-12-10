@@ -120,14 +120,104 @@ function _businessHoursForClient(raw) {
   };
 }
 
+// 申請頁《合作夥伴合規及獨立合約人承諾書》版本。客人唔使登入都要寫入申請。
+const PARTNER_AGREEMENT_VERSION = "v2026.1_partner_b2b";
+
+function ensurePartnerVenueColumns(db) {
+  let cols;
+  try {
+    cols = db.prepare("PRAGMA table_info(partner_venues)").all().map((c) => c.name);
+  } catch (e) {
+    return;
+  }
+  if (!cols.length) return;
+  const add = [
+    ["partner_type", "TEXT"],
+    ["website", "TEXT"],
+    ["facilities", "TEXT"],
+    ["commission_plan", "TEXT"],
+    ["partner_reference", "TEXT"],
+    ["insurance_declared", "INTEGER DEFAULT 0"],
+    ["insurance_doc_url", "TEXT"],
+    ["insurance_expiry", "TEXT"],
+    ["photos_gallery", "TEXT"],
+    ["owner_id", "TEXT"],
+    ["agreement_signed_name", "TEXT"],
+    ["agreement_signer_title", "TEXT"],
+    ["agreement_terms_version", "TEXT"],
+    ["agreement_agreed_at", "TEXT"],
+  ];
+  for (const [name, ddl] of add) {
+    if (cols.includes(name)) continue;
+    try {
+      db.exec(`ALTER TABLE partner_venues ADD COLUMN ${name} ${ddl}`);
+      cols.push(name);
+    } catch (e) {}
+  }
+}
+
+function parsePhotoList(raw) {
+  if (Array.isArray(raw)) return raw.filter((x) => typeof x === "string" && x.trim());
+  if (typeof raw !== "string" || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string" && x.trim()) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function agreementView(row) {
+  if (!row || !row.agreement_signed_name) return null;
+  return {
+    signed_name: row.agreement_signed_name,
+    signer_title: row.agreement_signer_title || "",
+    terms_version: row.agreement_terms_version || "",
+    agreed_at: row.agreement_agreed_at || "",
+  };
+}
+
+function attachApplicationReview(row) {
+  row.photos = parsePhotoList(row.photos_gallery);
+  row.agreement = agreementView(row);
+  return row;
+}
+
+function readPartnerAgreement(body) {
+  if (!body || body.partner_agreement == null) return { present: false };
+  const raw = body.partner_agreement;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    return { error: "簽署資料格式不正確" };
+  }
+  const signedName = String(raw.signed_name || "").trim().slice(0, 60);
+  const signerTitle = String(raw.signer_title || "").trim().slice(0, 60);
+  const termsVersion = String(raw.terms_version || "").trim().slice(0, 64);
+  const agreed = raw.agreed === true || raw.agreed === 1;
+  if (!agreed || !signedName || !signerTitle) {
+    return { error: "請填寫法定簽署人全名、職銜，並同意合作夥伴條款" };
+  }
+  if (termsVersion !== PARTNER_AGREEMENT_VERSION) {
+    return { error: "合作條款版本不符，請重新整理頁面後再提交" };
+  }
+  // 同意時間以伺服器收到申請嘅時間為準，避免客人時鐘倒填。
+  return {
+    present: true,
+    signedName,
+    signerTitle,
+    termsVersion,
+    agreedAt: new Date().toISOString(),
+  };
+}
+
 // ==================== Venue Application ====================
 
 function applyPartner(req) {
+  const body = req.body || {};
   const {
     name, description, address, phone, email, contact_person,
     category, district, website, commission_plan, logo_urls, facilities,
     insurance_declared, insurance_doc_url, insurance_expiry,
-  } = req.body;
+  } = body;
 
   if (!name || !phone) return { status: 400, body: { success: false, error: "請填寫場地名稱同電話" } };
   if (!category) return { status: 400, body: { success: false, error: "請選擇場地類別" } };
@@ -138,11 +228,15 @@ function applyPartner(req) {
 
   const db = getDb();
   db.pragma("foreign_keys = ON");
+  ensurePartnerVenueColumns(db);
 
   const existing = db.prepare("SELECT id FROM partner_venues WHERE email = ?").get(email);
   if (existing) {
     return { status: 409, body: { success: false, error: "此電郵已申請過，如有疑問請聯絡我們" } };
   }
+
+  const agreement = readPartnerAgreement(body);
+  if (agreement.error) return { status: 400, body: { success: false, error: agreement.error } };
 
   const id = uuidv4();
   const refNumber = generatePartnerReference();
@@ -154,22 +248,28 @@ function applyPartner(req) {
     ).run();
   } catch (e) {}
   const initialStatus = autoApprove ? "active" : "pending";
+  const photos = Array.isArray(body.photos) ? body.photos.filter((x) => typeof x === "string" && x.trim()).slice(0, 5) : [];
 
   db.prepare(
     `INSERT INTO partner_venues (id, partner_type, name, description, address, phone, email,
        contact_person, category, district, logo_url, website, facilities,
        commission_plan, commission_rate, partner_reference, status, created_at, updated_at,
-       insurance_declared, insurance_doc_url, insurance_expiry, photos_gallery)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, ?)`
+       insurance_declared, insurance_doc_url, insurance_expiry, photos_gallery,
+       agreement_signed_name, agreement_signer_title, agreement_terms_version, agreement_agreed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    id, req.body.partner_type || "full", name, description || "", address || "", phone, email,
+    id, body.partner_type || "full", name, description || "", address || "", phone, email,
     contact_person || "", category, district || "",
-    Array.isArray(req.body.photos) && req.body.photos.length ? req.body.photos[0]
+    photos.length ? photos[0]
       : (Array.isArray(logo_urls) ? logo_urls[0] : logo_urls || null),
     website || "", JSON.stringify(Array.isArray(facilities) ? facilities : []),
     planKey, plan.commission_rate, refNumber, initialStatus,
     insurance_declared ? 1 : 0, insurance_doc_url || null, insurance_expiry || null,
-    Array.isArray(req.body.photos) && req.body.photos.length ? JSON.stringify(req.body.photos.slice(0, 5)) : null,
+    photos.length ? JSON.stringify(photos) : null,
+    agreement.present ? agreement.signedName : null,
+    agreement.present ? agreement.signerTitle : null,
+    agreement.present ? agreement.termsVersion : null,
+    agreement.present ? agreement.agreedAt : null,
   );
 
   partnerBlockchainHash({
@@ -198,12 +298,23 @@ function applyPartner(req) {
     }
   }
 
+  const storedAgreement = agreement.present
+    ? {
+        signed_name: agreement.signedName,
+        signer_title: agreement.signerTitle,
+        terms_version: agreement.termsVersion,
+        agreed_at: agreement.agreedAt,
+      }
+    : null;
+
   return {
     status: 201,
     body: {
+      success: true,
       id, reference: refNumber,
       commission_plan: planKey, commission_rate: plan.commission_rate,
       status: initialStatus,
+      agreement: storedAgreement,
       dashboard_url: "/partner.html",
       message: autoApprove
         ? "🎉 登記成功！你嘅場地已自動啟用，而家可以開始加入課程"
@@ -1181,6 +1292,7 @@ function partnerBook(body, userId) {
 
 function adminListApplications(status) {
   const db = getDb();
+  ensurePartnerVenueColumns(db);
   const queryStatus = status || "pending";
   const rows = db.prepare(
     "SELECT * FROM partner_venues WHERE status = ? ORDER BY created_at DESC"
@@ -1188,6 +1300,7 @@ function adminListApplications(status) {
 
   for (const r of rows) {
     r._plan = getCommissionPlan(r.commission_plan || "basic");
+    attachApplicationReview(r);
   }
 
   return { status: 200, body: rows };
@@ -1324,6 +1437,7 @@ function adminListPartners(status) {
 
 function adminRevenueReport(partnerId) {
   const db = getDb();
+  ensurePartnerVenueColumns(db);
   const venue = db.prepare("SELECT * FROM partner_venues WHERE id = ?").get(partnerId);
   if (!venue) return { status: 404, body: { success: false, error: "場地不存在" } };
 
@@ -1357,7 +1471,27 @@ function adminRevenueReport(partnerId) {
   return {
     status: 200,
     body: {
-      venue: { id: venue.id, name: venue.name, commission_plan: venue.commission_plan, commission_rate: venue.commission_rate },
+      venue: {
+        id: venue.id,
+        name: venue.name,
+        email: venue.email || "",
+        phone: venue.phone || "",
+        contact_person: venue.contact_person || "",
+        address: venue.address || "",
+        district: venue.district || "",
+        category: venue.category || "",
+        description: venue.description || "",
+        website: venue.website || "",
+        status: venue.status || "",
+        partner_reference: venue.partner_reference || "",
+        commission_plan: venue.commission_plan,
+        commission_rate: venue.commission_rate,
+        insurance_declared: venue.insurance_declared ? 1 : 0,
+        insurance_expiry: venue.insurance_expiry || null,
+        insurance_doc_url: venue.insurance_doc_url || null,
+        photos: parsePhotoList(venue.photos_gallery),
+        agreement: agreementView(venue),
+      },
       monthly_stats: monthlyStats, totals, payouts,
     },
   };
@@ -1531,6 +1665,7 @@ module.exports = {
   partnerBlockchainHash,
 
   // Venue application
+  PARTNER_AGREEMENT_VERSION,
   applyPartner,
   getPartnerStatus,
   listCommissionPlans,
