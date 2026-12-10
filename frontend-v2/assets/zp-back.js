@@ -58,15 +58,24 @@
     return btn;
   }
 
+  function isHomepage() {
+    var path = location.pathname || "/";
+    var file = path.split("/").pop() || "";
+    if (file === "" || file === "index.html") return true;
+    return !!(document.body && document.body.classList.contains("home"));
+  }
+
   function init() {
-    injectCss();
-    // 記錄上一個同站頁面，供「返回」判斷（referrer 有時會被政策清空）
+    // 記錄上一個同站頁面，供其他頁「返回」判斷（referrer 有時會被政策清空）
     try {
       var cur = location.pathname + location.search;
       var last = sessionStorage.getItem("zp_cur");
       if (last && last !== cur) sessionStorage.setItem("zp_prev", last);
       sessionStorage.setItem("zp_cur", cur);
     } catch (e) {}
+    // 首頁本身就係起點，唔顯示「返回」。其他頁維持原行為。
+    if (isHomepage()) return;
+    injectCss();
     var sel = ".topbar .back, a.back, .back, [data-back], a[aria-label='返回']";
     var natives = [];
     try {

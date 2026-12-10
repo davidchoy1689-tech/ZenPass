@@ -100,6 +100,11 @@
       background: linear-gradient(135deg, #0B3B2E 0%, #059669 100%);
     }
     body.home .hero-next .hn-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    body.home .hero-next .hn-cover {
+      position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
+      border-radius: 16px; background: transparent;
+    }
+    body.home .hero-next .hn-cover img { width: 100%; height: 100%; object-fit: cover; }
     body.home .hero-next .hn-tag {
       position: absolute; left: 10px; top: 10px; z-index: 2;
       font-size: 11px; font-weight: 800; color: #fff;
@@ -127,7 +132,23 @@
   /* header 係淺色底，唔可以沿用 .hero 嘅白字（曾令 ZenPass 字樣隱形） */
   body.home .hero-top .hero-logo{color:#0F172A}
   body.home .hero-top .hero-chip{color:#334155;background:#F1F5F9;border:1px solid #E2E8F0}
-  .brand-slogan{font-size:10.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-slogan{display:block;font-size:12px;line-height:1.35;color:#64748B;white-space:normal;overflow:visible;text-overflow:clip}
+  @media (max-width: 767px) {
+    body.home .hero-top.site-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "brand actions" "slogan slogan";
+      column-gap: 8px; row-gap: 1px; align-items: center;
+    }
+    body.home .brand-block { display: contents; }
+    body.home .brand-lockup { grid-area: brand; min-width: 0; }
+    body.home .hero-actions { grid-area: actions; margin-left: 0; }
+    body.home .brand-slogan { grid-area: slogan; white-space: nowrap; }
+  }
+  body.home .hero-btn[hidden],
+  body.home .hero-chip[hidden],
+  body.home .header-primary[hidden],
+  body.home .header-ghost[hidden] { display: none !important; }
   .header-nav{display:none;gap:16px;margin-left:8px}
   .header-nav a{font-size:13px;color:#475569;text-decoration:none;font-weight:600}
   .header-nav a:hover{color:var(--forest)}
@@ -856,43 +877,7 @@
       </a>
     </div>
 
-    <div class="section-title"> 本週熱門推薦</div>
-    <div class="hot-rail" id="hotRail" aria-busy="true">
-      <div class="skeleton-card" aria-hidden="true">
-        <div class="skeleton skeleton-img"></div>
-        <div class="skeleton-body">
-          <div class="skeleton skeleton-text"></div>
-          <div class="skeleton skeleton-text-sm"></div>
-          <div class="skeleton-row"><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-btn"></div></div>
-        </div>
-      </div>
-      <div class="skeleton-card" aria-hidden="true">
-        <div class="skeleton skeleton-img"></div>
-        <div class="skeleton-body">
-          <div class="skeleton skeleton-text"></div>
-          <div class="skeleton skeleton-text-sm"></div>
-          <div class="skeleton-row"><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-btn"></div></div>
-        </div>
-      </div>
-      <div class="skeleton-card" aria-hidden="true">
-        <div class="skeleton skeleton-img"></div>
-        <div class="skeleton-body">
-          <div class="skeleton skeleton-text"></div>
-          <div class="skeleton skeleton-text-sm"></div>
-          <div class="skeleton-row"><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-btn"></div></div>
-        </div>
-      </div>
-      <div class="skeleton-card" aria-hidden="true">
-        <div class="skeleton skeleton-img"></div>
-        <div class="skeleton-body">
-          <div class="skeleton skeleton-text"></div>
-          <div class="skeleton skeleton-text-sm"></div>
-          <div class="skeleton-row"><div class="skeleton skeleton-price"></div><div class="skeleton skeleton-btn"></div></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-title" style="margin-bottom:2px">課堂點樣開始</div>
+    <div class="section-title" style="margin-bottom:2px">學員分享</div>
     <p class="proof-sub">教練名單以<a href="coaches.html" style="color:inherit;font-weight:800">星級教練</a>頁為準，唔用未核實嘅人數。</p>
     <div class="proof-rail" id="proofRail" hidden>
       <article class="proof-card">
@@ -1376,7 +1361,7 @@
                 (leftTxt ? ' <span class="' + leftCls + '">· ' + leftTxt + '</span>' : '') + '</p>' +
               '<div class="hot-foot">' +
                 '<p class="hot-price"><b>' + (window.ZenPassCredits ? ZenPassCredits.formatCredits(ZenPassCredits.classFeeCredits(c)) : "") + '</b><span class="hot-trial">Credits / 位</span></p>' +
-                '<span class="btn ' + (left !== null && left <= 0 ? "btn-secondary" : "btn-primary") + ' hot-cta">' + (left !== null && left <= 0 ? "已滿・加入候補" : "立即留位") + '</span>' +
+                '<span class="btn ' + (left !== null && left <= 0 ? "btn-secondary" : "btn-primary") + ' hot-cta">' + (left !== null && left <= 0 ? "已滿・加入候補" : "立即預約") + '</span>' +
               '</div>' +
             '</div></a>';
         }).join("");
@@ -1388,107 +1373,17 @@
     })();
   </script>
   <script>
-    /* 熱門推薦：優先真實課程（≥3 個），否則保留示範卡 */
-    (async function () {
-      var rail = document.getElementById("hotRail");
-      if (!rail || !window.api) return;
-      try {
-        var r = await api.get("/classes?limit=6&sort=popular");
-        var arr = (r.data && (r.data.classes || r.data.items)) || [];
-        arr = arr.filter(function (c) { return Number(c.booking_open) === 1 && Number(c.is_demo) !== 1; });
-        if (!arr.length) {
-          // 完全冇真實課程 → 隱藏整個熱門區（唔顯示假卡）
-          // 只隱藏熱門區，唔可以連 .wrap／body 一齊隱藏（曾令全頁變白）
-          var sec = rail.closest("section");
-          if (sec) sec.style.display = "none";
-          else {
-            rail.style.display = "none";
-            var prev = rail.previousElementSibling;
-            if (prev && prev.classList && prev.classList.contains("section-title")) prev.style.display = "none";
-          }
-          return;
-        }
-        // 類別 → Unsplash 實景封面（已驗證 200）
-        var U = {
-          "新興運動": "emerging",
-          "伸展": "stretch",
-          "瑜伽": "yoga",
-          "健身": "fitness",
-          "冥想": "meditation",
-          "舞蹈": "dance",
-          "兒童體適能": "kids",
-          "長者體適能": "senior",
-          "TRX 懸吊訓練": "trx",
-          "乒乓球": "kids",
-          "保齡球": "senior",
-          "劍擊": "emerging",
-        };
-        // 教練名一撳 → 公開教練專頁（/c/<slug>；冇 slug 用舊頁）
-        document.addEventListener("click", function (e) {
-          const n = e.target.closest && e.target.closest(".coach-line .cname[data-cslug],.coach-line .cname[data-cid]");
-          if (!n) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const slug = n.getAttribute("data-cslug") || "";
-          const cid = n.getAttribute("data-cid") || "";
-          if (slug && !slug.startsWith("demo-")) location.href = "/c/" + encodeURIComponent(slug);
-          else if (cid) location.href = "coach-profile.html?id=" + encodeURIComponent(cid);
-        }, true);
-        function coverUrl(c) {
-          var pick = (typeof cardImage === "function") ? cardImage(c, "list") : { url: c.image_url || "" };
-          if (pick.url && pick.url.indexOf("http") === 0) return pick.url;
-          var name = U[String(c.category || "").trim()] || "generic";
-          return "assets/img/photos/" + name + ".jpg?v=1";
-        }
-        var promo = false;
-        try { promo = (localStorage.getItem("zp_promo") || "") === "WELCOME50"; } catch (e) {}
-        rail.innerHTML = arr.slice(0, 6).map(function (c) {
-          var sch = (c.schedules || [])[0] || {};
-          var left = Math.max(0, (Number(sch.max_participants) || 0) - (Number(sch.enrolled_count) || 0));
-          var fullWait = !!sch.id && Number(sch.max_participants || 0) > 0 && left <= 0;
-          var demoCard = Number(c.is_demo) === 1;
-          var cardHref = (!demoCard && fullWait)
-            ? "detail.html?id=" + encodeURIComponent(c.id) + "&waitlist=1"
-            : "booking.html?id=" + encodeURIComponent(c.id) + (sch.id ? "&sid=" + encodeURIComponent(sch.id) : "");
-          var price = Number(c.price_hkd) || 0;
-          var baseCr = window.ZenPassCredits ? ZenPassCredits.classFeeCredits(c) : 0;
-          var finalCr = promo && price && window.ZenPassCredits ? ZenPassCredits.promoFeeCredits(price * 0.5) : baseCr;
-          var rating = Number(c.rating_avg || c.rating || 0) || 0;
-          var reviews = Number(c.review_count || 0) || 0;
-          var leftTxt = fullWait
-            ? ' <span class="seat-full">🔒 已滿・加入候補</span>'
-            : (left
-                ? (left <= 3
-                    ? ' <span class="seat-low">只剩 ' + left + ' 位</span>'
-                    : ' · 剩 ' + left + ' 位')
-                : '');
-          return '<a class="hot-card" href="' + cardHref + '">' +
-            '<div class="hot-cover">' +
-              '<img class="card-img skeleton" src="' + esc(coverUrl(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
-              '<span class="cover-shade"></span>' +
-              (promo ? '<span class="badge-trial glass-badge-highlight">🎉 WELCOME50 半價</span>' : '') +
-              (rating > 0
-                ? '<span class="badge-star glass-badge-dark">⭐ ' + esc(String(Number(rating).toFixed(1))) + (reviews > 0 ? ' (' + (reviews > 99 ? '99+' : reviews) + ')' : '') + '</span>'
-                : '<span class="badge-star glass-badge-dark">🆕 新上架</span>') +
-            '</div>' +
-            '<div class="hot-body">' +
-              '<span class="hot-cat">' + esc(c.category || "") + (c.district ? " · " + esc(c.district) : "") + '</span>' +
-              '<p class="hot-name">' + esc(c.title) + '</p>' +
-              (rating > 0
-                ? '<p class="hot-rating">⭐ ' + esc(String(Number(rating).toFixed(1))) + ' <span>(' + esc(String(reviews)) + ' 評價)</span></p>'
-                : '<p class="hot-rating" style="color:var(--text-muted)">🆕 新上架 · 歡迎成為第一位學員</p>') +
-              '<p class="hot-meta">' + esc(c.venue_name || c.district || "") + ' · ' + (c.duration || 60) + ' 分鐘' + leftTxt + '</p>' +
-              '<p class="hot-price">' + (promo && price && finalCr < baseCr
-                ? '<s>' + ZenPassCredits.creditsLabel(baseCr) + '</s> <b>' + ZenPassCredits.creditsLabel(finalCr) + '</b>'
-                : '<b>' + (window.ZenPassCredits ? ZenPassCredits.creditsLabel(baseCr) : "") + '</b>') +
-              '</p>' +
-              '<span class="btn ' + (fullWait ? "btn-secondary" : "btn-primary") + ' btn-block hot-cta">' + (fullWait ? "已滿・加入候補" : "立即預約") + '</span>' +
-            '</div></a>';
-        }).join("");
-        rail.setAttribute("aria-busy", "false");
-        hydrateImages(rail);
-      } catch (e) { /* 保留 skeleton */ }
-    })();
+    /* 教練名一撳 → 公開教練專頁（原本掛喺已移除嘅熱門推薦區） */
+    document.addEventListener("click", function (e) {
+      var n = e.target.closest && e.target.closest(".coach-line .cname[data-cslug],.coach-line .cname[data-cid]");
+      if (!n) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var slug = n.getAttribute("data-cslug") || "";
+      var cid = n.getAttribute("data-cid") || "";
+      if (slug && slug.indexOf("demo-") !== 0) location.href = "/c/" + encodeURIComponent(slug);
+      else if (cid) location.href = "coach-profile.html?id=" + encodeURIComponent(cid);
+    }, true);
   </script>
   <script>
     /* 8 大運動類別：相片大卡（2 欄）*/
@@ -2250,7 +2145,7 @@
           +   '<div class="hn-m">🗓 '+(f?f.d+" "+f.t:"時間待定")+'<br>'+esc(c.venue_name||"地點待定")+' · '+(Number(c.remaining_seats||0)<=0?"已滿":Number(c.remaining_seats||0)<=3?"只剩 "+Number(c.remaining_seats||0)+" 位":"剩 "+Number(c.remaining_seats||0)+" 位")+'</div>'
           +   '<div class="hn-foot">'
           +     '<div class="hn-price">'+(price?(price+" Credits"):"—")+' <small>/ 單堂</small></div>'
-          +     '<a class="hn-go" href="'+((Number(c.is_demo)!==1 && Number(c.remaining_seats||0)<=0)?("detail.html?id="+encodeURIComponent(c.class_id||"")+"&waitlist=1"):("booking.html?id="+encodeURIComponent(c.class_id||"")+"&sid="+encodeURIComponent(c.schedule_id||"")))+'">'+(Number(c.remaining_seats||0)<=0?"已滿・加入候補 →":"立即報名 →")+'</a>'
+          +     '<a class="hn-go" href="'+((Number(c.is_demo)!==1 && Number(c.remaining_seats||0)<=0)?("detail.html?id="+encodeURIComponent(c.class_id||"")+"&waitlist=1"):("booking.html?id="+encodeURIComponent(c.class_id||"")+"&sid="+encodeURIComponent(c.schedule_id||"")))+'">'+(Number(c.remaining_seats||0)<=0?"已滿・加入候補":"立即預約")+'</a>'
           +   '</div>'
           + '</div>';
         var im = box.querySelector(".hn-cover img");
@@ -2263,7 +2158,7 @@
 
   <script src="assets/motion-controller.js?v=1" defer></script>
   <script src="assets/pwa-install-bar.js?v=2" defer></script>
-  <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/zp-back.js?v=3" defer></script>
   <script src="assets/nav.js?v=2" defer></script>
 </body>
 </html>
