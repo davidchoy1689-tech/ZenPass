@@ -9,35 +9,59 @@
   <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="assets/v2.css?v=43" />
   <style>
-    body{margin:0;background:#f8fafc}
-    #map{height:42vh;min-height:280px;position:relative;z-index:1}
+    body{margin:0;background:#f4f7f6;color:#0f172a;overflow-x:hidden}
     .map-wrap{position:relative}
-    .map-top{position:absolute;z-index:500;top:10px;left:10px;right:10px;display:flex;gap:6px}
-    .map-top select,.map-top button{border:0;border-radius:10px;padding:9px 10px;font:inherit;font-size:12px;font-weight:800;background:#fff;box-shadow:0 2px 10px rgba(15,23,42,.14);cursor:pointer}
-    .map-top button{background:#0f766e;color:#fff;white-space:nowrap}
-    .filters{display:flex;gap:6px;padding:10px 12px 0;overflow-x:auto;scrollbar-width:none}
-    .filters button{white-space:nowrap;border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:7px 11px;font:inherit;font-size:11.5px;font-weight:800;color:#475569}
-    .filters button.on{background:#0f766e;color:#fff;border-color:#0f766e}
-    .sheet{padding:8px 12px 30px;max-width:620px;margin:0 auto}
-    .sheet h2{font-size:15px;margin:6px 0 8px}
-    .mcard{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:13px;margin-bottom:9px;box-shadow:0 3px 12px rgba(15,23,42,.05)}
-    .mcard.flash{border-color:#fcd34d;background:linear-gradient(180deg,#fffbeb,#fff)}
-    .mcard .top{display:flex;justify-content:space-between;gap:8px}
-    .mcard h3{margin:0;font-size:14px;line-height:1.35}
-    .mcard .dist{font-size:11px;color:#0f766e;font-weight:900;white-space:nowrap}
-    .mcard .meta{font-size:11.5px;color:#64748b;line-height:1.65;margin-top:4px}
-    .mcard .price{font-size:13px;font-weight:900;margin-top:6px}
-    .mcard .price s{font-size:11px;color:#94a3b8;font-weight:600}
-    .mcard button{width:100%;border:0;border-radius:10px;padding:10px;font:inherit;font-size:12.5px;font-weight:900;background:#0f766e;color:#fff;margin-top:8px;cursor:pointer}
+    #map{height:clamp(280px,46vh,520px);min-height:280px;background:#e7eef0;position:relative;z-index:1}
+    .map-top{position:absolute;z-index:500;top:12px;left:12px;right:12px;display:flex;gap:8px;align-items:center;max-width:520px;pointer-events:none}
+    .map-top > *{pointer-events:auto}
+    .map-top select,.map-top button{min-height:44px;height:44px;border:0;border-radius:14px;font:inherit;font-weight:800;box-shadow:0 8px 20px rgba(15,23,42,.14);cursor:pointer;touch-action:manipulation}
+    .map-top button{flex:0 0 auto;min-width:118px;padding:0 14px;background:#0f766e;color:#fff;white-space:nowrap;font-size:15px}
+    .map-top button.located{box-shadow:0 0 0 3px rgba(37,99,235,.35),0 8px 20px rgba(15,118,110,.28)}
+    .map-top button:disabled{opacity:.72;cursor:default}
+    .map-top select{flex:1 1 auto;min-width:0;padding:0 34px 0 12px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.2 L6 6.2 L11 1.2' fill='none' stroke='%230f766e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 12px center;color:#0f172a;font-size:16px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+    .filters{display:flex;gap:8px;max-width:680px;margin:0 auto;padding:12px 14px 2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .filters::-webkit-scrollbar{display:none}
+    .filters button{flex:0 0 auto;min-height:44px;white-space:nowrap;border:1px solid #d7e3e0;background:#fff;border-radius:999px;padding:0 14px;font:inherit;font-size:14px;font-weight:800;color:#475569;touch-action:manipulation}
+    .filters button.on{background:#0f766e;color:#fff;border-color:#0f766e;box-shadow:0 4px 12px rgba(15,118,110,.22)}
+    .sheet{padding:6px 14px calc(20px + env(safe-area-inset-bottom));max-width:680px;margin:0 auto}
+    .sheet h2{font-size:17px;font-weight:800;margin:12px 2px 10px;letter-spacing:-.01em}
+    .mcard{background:#fff;border:1px solid #e4eeeb;border-radius:18px;padding:14px 14px 12px;margin-bottom:10px;box-shadow:0 8px 22px rgba(15,23,42,.05)}
+    .mcard.flash{border-color:#f6d98a;background:linear-gradient(180deg,#fffbeb 0%,#fff 52%)}
     .mcard.is-full{background:#f8fafc}
-    .mcard a.full-cta{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;border-radius:10px;padding:10px;font-size:12.5px;font-weight:900;background:#e2e8f0;color:#334155;margin-top:8px}
-    .mcard .flash-tag{display:inline-block;background:#fbbf24;color:#78350f;border-radius:999px;padding:2px 7px;font-size:10.5px;font-weight:900}
-    .empty{font-size:13px;color:#64748b;padding:18px;text-align:center}
+    .mcard .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+    .mcard h3{margin:0;min-width:0;font-size:16px;line-height:1.35;font-weight:800}
+    .mcard .dist{flex:0 0 auto;font-size:12px;color:#0f766e;font-weight:800;white-space:nowrap;background:#ecfdf5;border-radius:999px;padding:4px 8px}
+    .mcard .meta{font-size:13px;color:#64748b;line-height:1.55;margin-top:8px}
+    .mcard .price{font-size:16px;font-weight:800;margin-top:8px;color:#0f172a}
+    .mcard .price s{font-size:12.5px;color:#94a3b8;font-weight:600;margin-right:4px}
+    .mcard .flash-tag{display:inline-block;background:#fbbf24;color:#78350f;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:800;vertical-align:1px}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:stretch}
+    .nav-btn,.book-btn,.full-cta{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;border-radius:12px;padding:10px 8px;font-size:15px;font-weight:800;text-decoration:none;text-align:center;touch-action:manipulation}
+    .nav-btn{flex:1 1 calc(50% - 4px);min-width:0;border:1.5px solid #0f766e;background:#f0fdfa;color:#0f766e;white-space:nowrap}
+    .book-btn{flex:1 1 100%;border:0;background:#0f766e;color:#fff;cursor:pointer}
+    .full-cta{flex:1 1 100%;background:#e2e8f0;color:#334155}
+    .empty{font-size:14px;color:#64748b;line-height:1.6;padding:22px 16px;text-align:center;background:#fff;border:1px dashed #d5e0dc;border-radius:16px}
+    .empty a{color:#0f766e;font-weight:800}
+    .leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.45}
+    .leaflet-popup-content b{font-size:14.5px}
+    .pin-meta{color:#64748b;margin-top:4px;font-size:12.5px}
+    .pin-navs{display:flex;gap:8px;margin-top:10px}
+    .leaflet-popup-content a.pin-nav{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;border-radius:12px;background:#0f766e;color:#fff;font-weight:800;font-size:14px;text-decoration:none;white-space:nowrap}
+    .leaflet-bar{border:0;border-radius:12px;overflow:hidden;box-shadow:0 6px 16px rgba(15,23,42,.16)}
+    .leaflet-bar a{width:36px;height:36px;line-height:36px}
     .bm{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:flex-end}
     .bm[hidden]{display:none}
     .bm-sheet{background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
-    .bm-sheet select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #e2e8f0;border-radius:10px;font:inherit}
+    .bm-sheet select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #e2e8f0;border-radius:10px;font:inherit;font-size:16px}
     .bm-sheet button{width:100%;border:0;border-radius:11px;padding:13px;font:inherit;font-weight:900;margin-top:10px}
+    button:active,a.nav-btn:active,a.pin-nav:active,a.full-cta:active,.filters button:active{transform:scale(.98)}
+    button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+    @media (hover:hover){
+      .book-btn:hover{background:#115e59}
+      .nav-btn:hover{background:#dff7f3}
+      .filters button:hover{border-color:#0f766e;color:#0f766e}
+      .filters button.on:hover{color:#fff}
+    }
   </style>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 </head>
@@ -45,14 +69,14 @@
   <div class="map-wrap">
     <div id="map"></div>
     <div class="map-top">
-      <button id="geoBtn">📍 我的位置</button>
-      <select id="aud"><option value="all">全部類別</option><option value="office_worker">上班族痛症</option><option value="elderly">熟齡防跌</option><option value="postnatal">產後修復</option></select>
+      <button id="geoBtn" type="button">📍 我的位置</button>
+      <select id="aud" aria-label="課堂類別"><option value="all">全部類別</option><option value="office_worker">上班族痛症</option><option value="elderly">熟齡防跌</option><option value="postnatal">產後修復</option></select>
     </div>
   </div>
   <div class="filters" id="filters">
-    <button data-f="all" class="on">全部</button>
-    <button data-f="flash">⚡ 3 小時內開課</button>
-    <button data-f="cheap">&lt; $130</button>
+    <button type="button" data-f="all" class="on" aria-pressed="true">全部</button>
+    <button type="button" data-f="flash" aria-pressed="false">⚡ 3 小時內開課</button>
+    <button type="button" data-f="cheap" aria-pressed="false">&lt; 13 Credits</button>
   </div>
   <div class="sheet"><h2>🔥 離你最近 · 即時有位</h2><div id="list"><div class="empty">載入中…</div></div></div>
   <div class="bm" id="bm" hidden><div class="bm-sheet"><h3 id="bmTitle" style="margin:0 0 6px;font-size:16px"></h3><p id="bmSub" style="font-size:12.5px;color:#64748b"></p><select id="bmWho"></select><button id="bmGo" style="background:#0f766e;color:#fff">確認扣 1 堂 Pass</button><button id="bmCancel" style="background:#f1f5f9;color:#334155">取消</button><div id="bmMsg" style="font-size:12.5px;color:#b45309;margin-top:8px"></div></div></div>
@@ -63,6 +87,7 @@
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     let DATA = [], POS = { lat: 22.2783, lng: 114.1722 }, FILTER = "all", MAP, MARKERS = [], CURRENT = null;
+    let hasUserFix = false, loadSeq = 0;
 
     if (typeof window.L === "undefined") {
       $("map").innerHTML = '<div style="display:grid;place-items:center;height:100%;min-height:320px;padding:24px;text-align:center;background:#f8fafc;color:#334155;font-size:14px;line-height:1.7"><div><div style="font-size:32px">🗺️</div><b style="font-size:16px">地圖元件載入失敗</b><p style="margin:8px 0 14px">請重新整理頁面，或改用列表探索課程。</p><a href="/explore.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;background:#0f766e;color:#fff;text-decoration:none;font-weight:800">改用列表探索課程</a></div></div>';
@@ -71,13 +96,88 @@
     const map = L.map("map", { zoomControl: false }).setView([POS.lat, POS.lng], 14);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    L.circleMarker([POS.lat, POS.lng], { radius: 7, color: "#fff", fillColor: "#2563eb", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup("你現在位置");
+    map.createPane("userPane");
+    map.getPane("userPane").style.zIndex = "650";
+    let accuracyCircle = null;
+    const userHalo = L.circleMarker([POS.lat, POS.lng], { radius: 16, color: "#2563eb", weight: 0, fillColor: "#2563eb", fillOpacity: 0.16, interactive: false, pane: "userPane" }).addTo(map);
+    const userMarker = L.circleMarker([POS.lat, POS.lng], { radius: 7, color: "#fff", fillColor: "#2563eb", fillOpacity: 1, weight: 2, pane: "userPane" }).addTo(map).bindPopup("預設位置 · 灣仔");
+    window.addEventListener("resize", () => map.invalidateSize());
+
+    function coordsOk(lat, lng) {
+      const la = Number(lat), ln = Number(lng);
+      return Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180 && !(la === 0 && ln === 0);
+    }
+    function formatCoord(n) {
+      return String(Math.round(Number(n) * 1e7) / 1e7);
+    }
+    function formatDist(meters) {
+      const n = Number(meters);
+      if (!Number.isFinite(n)) return "";
+      return n < 1000 ? Math.round(n) + "m" : (n / 1000).toFixed(1) + "km";
+    }
+    function directionsHref(lat, lng, provider) {
+      const dest = formatCoord(lat) + "," + formatCoord(lng);
+      const origin = hasUserFix && coordsOk(POS.lat, POS.lng) ? formatCoord(POS.lat) + "," + formatCoord(POS.lng) : "";
+      if (provider === "apple") {
+        let url = "https://maps.apple.com/?daddr=" + dest;
+        if (origin) url += "&saddr=" + origin;
+        return url;
+      }
+      let url = "https://www.google.com/maps/dir/?api=1&destination=" + dest;
+      if (origin) url += "&origin=" + origin;
+      return url;
+    }
+    function navLinks(lat, lng, name, className) {
+      if (!coordsOk(lat, lng)) return "";
+      const place = name || "場地";
+      const link = (provider, label) => `<a class="${className}" data-nav="${provider}" href="${esc(directionsHref(lat, lng, provider))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("用" + label + "導航到" + place)}">${label}</a>`;
+      return link("apple", "Apple 地圖") + link("google", "Google 地圖");
+    }
+    function syncUserMarker(lat, lng, accuracyMeters) {
+      const ll = [lat, lng];
+      userHalo.setLatLng(ll);
+      userMarker.setLatLng(ll);
+      userMarker.setPopupContent(hasUserFix ? "你現在位置" : "預設位置 · 灣仔");
+      userMarker.bringToFront();
+      const meters = Number(accuracyMeters);
+      const show = hasUserFix && Number.isFinite(meters) && meters >= 8 && meters <= 300;
+      if (!show) {
+        if (accuracyCircle) { map.removeLayer(accuracyCircle); accuracyCircle = null; }
+        return;
+      }
+      if (!accuracyCircle) {
+        accuracyCircle = L.circle(ll, { radius: meters, color: "#2563eb", weight: 1, opacity: 0.5, fillColor: "#2563eb", fillOpacity: 0.12, interactive: false }).addTo(map);
+      } else {
+        accuracyCircle.setLatLng(ll);
+        accuracyCircle.setRadius(meters);
+      }
+    }
+    function fitUserAndStudios(rows) {
+      const points = [];
+      rows.forEach((s) => {
+        const lat = Number(s.latitude), lng = Number(s.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        points.push({ lat: lat, lng: lng, d: Number(s.distance_meters) });
+      });
+      if (!points.length) { map.setView([POS.lat, POS.lng], 15); return; }
+      const nearest = points.reduce((m, p) => (Number.isFinite(p.d) ? Math.min(m, p.d) : m), Infinity);
+      // Include the nearest studio and others in the same neighbourhood. A pin near
+      // the 20km edge should not zoom the user out of the studios that are actually close.
+      const cap = Number.isFinite(nearest) ? Math.max(4000, nearest * 1.6) : 20000;
+      const chosen = points.filter((p) => !Number.isFinite(p.d) || p.d <= cap);
+      const bounds = L.latLngBounds([POS.lat, POS.lng], [POS.lat, POS.lng]);
+      (chosen.length ? chosen : [points[0]]).forEach((p) => bounds.extend([p.lat, p.lng]));
+      map.fitBounds(bounds, { paddingTopLeft: [16, 72], paddingBottomRight: [18, 48], maxZoom: 16, animate: true });
+    }
 
     async function load() {
+      const seq = ++loadSeq;
       const aud = $("aud").value;
-      const r = await fetch(`/api/public/explore/map-pins?lat=${POS.lat}&lng=${POS.lng}&radius_km=20&audience=${aud}&include_full=1`).then((x) => x.json()).catch(() => null);
+      const lat = POS.lat, lng = POS.lng;
+      const r = await fetch(`/api/public/explore/map-pins?lat=${lat}&lng=${lng}&radius_km=20&audience=${encodeURIComponent(aud)}&include_full=1`).then((x) => x.json()).catch(() => null);
+      if (seq !== loadSeq) return;
       DATA = (r && r.studios_with_classes) || [];
-      render();
+      render(true);
     }
 
     function filtered() {
@@ -86,13 +186,18 @@
       return DATA;
     }
 
-    function render() {
+    function render(moveCamera) {
+      const follow = moveCamera !== false;
       MARKERS.forEach((m) => map.removeLayer(m)); MARKERS = [];
       const rows = filtered();
       const list = $("list");
-      if (!rows.length) { list.innerHTML = '<div class="empty">附近暫時未有即將開課的課堂。可放寬篩選，或<a href="/explore.html">改用列表探索</a>。示範班不會出現在地圖。</div>'; return; }
-      list.innerHTML = rows.map((s, si) => s.classes.map((c) => {
-        const d = s.distance_meters == null ? "" : s.distance_meters < 1000 ? s.distance_meters + "m" : (s.distance_meters / 1000).toFixed(1) + "km";
+      if (!rows.length) {
+        list.innerHTML = '<div class="empty">附近暫時未有即將開課的課堂。可放寬篩選，或<a href="/explore.html">改用列表探索</a>。示範班不會出現在地圖。</div>';
+        if (follow && hasUserFix) map.setView([POS.lat, POS.lng], 15);
+        return;
+      }
+      list.innerHTML = rows.map((s) => s.classes.map((c) => {
+        const d = formatDist(s.distance_meters);
         const rawT = String(c.start_time || "").trim();
         const isoT = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(rawT) ? rawT : rawT.replace(" ", "T") + "Z";
         const t = new Date(isoT);
@@ -102,9 +207,10 @@
         const waitHref = c.waitlist_url || ("detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1");
         const action = isFull
           ? `<a class="full-cta" href="${esc(waitHref)}">已滿・加入候補</a>`
-          : `<button data-book="${esc(c.schedule_id)}" data-class="${esc(c.class_id || "")}" data-title="${esc(c.course_title)}">用 Credits 預約</button>`;
+          : `<button type="button" class="book-btn" data-book="${esc(c.schedule_id)}" data-class="${esc(c.class_id || "")}" data-title="${esc(c.course_title)}">用 Credits 預約</button>`;
+        const distHtml = d ? `<span class="dist">${esc(d)}</span>` : "";
         return `<div class="mcard ${c.is_flash_sale ? "flash" : ""} ${isFull ? "is-full" : ""}" id="card-${esc(c.schedule_id)}">
-          <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3><span class="dist">${esc(d)}</span></div>
+          <div class="top"><h3>${c.is_flash_sale ? '<span class="flash-tag">⚡ 臨期特惠</span> ' : ""}${esc(c.course_title)}</h3>${distHtml}</div>
           <div class="meta">🏢 ${esc(s.studio_name)}${s.mtr_station ? " · " + esc(s.mtr_station) : ""}<br>🕒 ${hh}:${mm} 開課 · ${isFull ? "已滿" : ("剩 " + c.remaining_seats + " 位")} · ${c.time_to_start_minutes} 分鐘後</div>
           <div class="price">${(function () {
             const Z = window.ZenPassCredits;
@@ -113,29 +219,55 @@
             const label = (n) => Z ? Z.creditsLabel(n) : (n + " Credits");
             return c.is_flash_sale ? `<s>${label(original)}</s> ${label(sale)}` : label(original);
           })()}</div>
-          ${action}
+          <div class="actions">${navLinks(s.latitude, s.longitude, s.studio_name, "nav-btn")}${action}</div>
         </div>`;
       }).join("")).join("");
-      rows.forEach((s, si) => {
+      rows.forEach((s) => {
+        const lat = Number(s.latitude), lng = Number(s.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         const availN = s.classes.filter((c) => !(c.is_full === true || c.cta === "waitlist")).length;
         const fullN = s.classes.length - availN;
-        const m = L.marker([s.latitude, s.longitude]).addTo(map).bindPopup(`<b>${esc(s.studio_name)}</b><br>${availN} 班有位 · ${fullN} 班已滿 · ${s.distance_meters}m`);
+        const distLabel = formatDist(s.distance_meters);
+        const distBit = distLabel ? " · " + distLabel : "";
+        const m = L.marker([lat, lng]).addTo(map).bindPopup(`<div class="pin-pop"><b>${esc(s.studio_name)}</b><div class="pin-meta">${availN} 班有位 · ${fullN} 班已滿${distBit}</div><div class="pin-navs">${navLinks(lat, lng, s.studio_name, "pin-nav")}</div></div>`, { minWidth: 230 });
         m.on("click", () => { const el = document.getElementById("card-" + s.classes[0].schedule_id); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); });
         MARKERS.push(m);
       });
-      if (rows[0]) map.panTo([rows[0].latitude, rows[0].longitude]);
+      if (!follow) return;
+      if (hasUserFix) fitUserAndStudios(rows);
+      else if (rows[0] && Number.isFinite(Number(rows[0].latitude)) && Number.isFinite(Number(rows[0].longitude))) map.panTo([Number(rows[0].latitude), Number(rows[0].longitude)]);
     }
 
     $("aud").onchange = load;
     $("geoBtn").onclick = () => {
       if (!navigator.geolocation) return alert("此瀏覽器不支援定位");
-      navigator.geolocation.getCurrentPosition((p) => { POS = { lat: p.coords.latitude, lng: p.coords.longitude }; map.setView([POS.lat, POS.lng], 15); load(); }, () => alert("無法取得位置，已用灣仔作預設"));
+      const btn = $("geoBtn");
+      btn.disabled = true;
+      btn.textContent = "定位中…";
+      navigator.geolocation.getCurrentPosition((p) => {
+        POS = { lat: p.coords.latitude, lng: p.coords.longitude };
+        hasUserFix = true;
+        syncUserMarker(POS.lat, POS.lng, p.coords.accuracy);
+        btn.classList.add("located");
+        btn.disabled = false;
+        btn.textContent = "📍 我的位置";
+        map.setView([POS.lat, POS.lng], 15);
+        load();
+      }, () => {
+        btn.disabled = false;
+        btn.textContent = "📍 我的位置";
+        alert("無法取得位置，已用灣仔作預設");
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
     };
     $("filters").onclick = (e) => {
       const b = e.target.closest("[data-f]"); if (!b) return;
       FILTER = b.dataset.f;
-      document.querySelectorAll("#filters button").forEach((x) => x.classList.toggle("on", x === b));
-      render();
+      document.querySelectorAll("#filters button").forEach((x) => {
+        const on = x === b;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      render(!hasUserFix);
     };
 
     $("list").addEventListener("click", async (e) => {
