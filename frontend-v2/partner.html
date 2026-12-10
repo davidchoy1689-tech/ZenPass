@@ -215,7 +215,7 @@
         <div class="calc-tags"><span>✅ 全免上架費</span><span>💸 成功預約才抽成</span><span>⚡ 24 小時自動結算</span></div>
       </div>
       <a class="btn btn-primary btn-block calc-cta" id="calcCta" href="#join">🚀 立即免費加盟領取客源</a>
-      <p class="calc-fine">＊以上為估算數字，實際收入視乎課堂／場地安排及預約情況。教練按 85%（扣除 15% 平台服務費）、場地按 90%（扣除 10% 營運費）計算。</p>
+      <p class="calc-fine">＊以上為估算數字，實際收入視乎課堂／場地安排及預約情況。教練及場地均按 80%（扣除 20% 平台服務費）計算。</p>
     </div>
 
     <script>
@@ -243,13 +243,13 @@
             var w = Number($("cWeekly").value) || 0;
             var st = Number($("cStudents").value) || 0;
             var fee = Number($("cFee").value) || 0;
-            monthly = w * st * fee * 4 * 0.85;
+            monthly = w * st * fee * 4 * 0.8;
             $("cWeeklyVal").textContent = w + " 堂";
             $("cStudentsVal").textContent = st + " 人";
           } else {
             var h = Number($("vHours").value) || 0;
             var rate = Number($("vRate").value) || 0;
-            monthly = h * rate * 4 * 0.9;
+            monthly = h * rate * 4 * 0.8;
             $("vHoursVal").textContent = h + " 小時";
           }
           animateTo(monthly);
