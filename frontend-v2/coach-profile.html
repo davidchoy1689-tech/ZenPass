@@ -45,6 +45,7 @@
     <div class="card" id="revs"><div class="body muted">載入中…</div></div>
     <div class="spacer"></div>
   </div>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=6"></script>
   <script>
@@ -93,7 +94,7 @@
       if (mainBook && classes[0]) mainBook.href = bookTarget(classes[0]).href;
       document.getElementById("classes").innerHTML = classes.length ? classes.map(x => {
         const go = bookTarget(x);
-        return `<a class="row" href="${go.href}"><span>${esc(x.title)}<span class="muted" style="font-size:13px"> · ${esc(x.category || "")}</span></span><span class="muted" style="font-size:13px">${x.price_hkd ? hkd(x.price_hkd) : ""} · ${go.label}</span></a>`;
+        return `<a class="row" href="${go.href}"><span>${esc(x.title)}<span class="muted" style="font-size:13px"> · ${esc(x.category || "")}</span></span><span class="muted" style="font-size:13px">${window.ZenPassCredits ? ZenPassCredits.creditsLabel(ZenPassCredits.classFeeCredits(x)) : ""} · ${go.label}</span></a>`;
       }).join("")
         : `<div class="body" style="text-align:center"><div class="muted" style="margin-bottom:12px">暫無公開課程。</div><div class="cp-cta" style="margin-top:0;justify-content:center"><a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/85290335538?text=${encodeURIComponent("你好，我想查詢 " + (c.name || "教練") + " 嘅開班資料，謝謝！")}">💬 WhatsApp 查詢開班</a><a class="btn btn-secondary" href="coaches.html">瀏覽其他教練</a></div></div>`;
 

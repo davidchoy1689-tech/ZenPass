@@ -184,7 +184,7 @@
               <button class="btn btn-secondary mini" type="button" onclick="addMember('${esc(g.id)}')" style="min-height:44px;padding:0 12px;font-size:13px">＋家人</button>
             </div>
             <div style="margin-top:6px">${members || '<div class="empty">未加入家人</div>'}</div>
-            ${passes ? `<div style="margin-top:4px">${passes}${shareLine}</div>` : `<div class="empty">尚未有家庭 Pass · <a href="pass.html?group=${esc(g.id)}" style="font-weight:800;display:inline-flex;align-items:center;min-height:44px">⚡ 購買 4 堂 Pass（HK$520）</a></div>`}
+            ${passes ? `<div style="margin-top:4px">${passes}${shareLine}</div>` : `<div class="empty">尚未有家庭 Pass。已買的紀錄會留在這裡；新課堂請用 Credits 預約。</div>`}
           </div>`;
         })
         .join("");

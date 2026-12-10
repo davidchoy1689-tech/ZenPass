@@ -496,25 +496,18 @@
           <details style="font-size:11.5px;color:#047857;font-weight:700">
             <summary style="cursor:pointer;list-style:none">點數 / 套票點計？ ▾</summary>
             <div style="margin-top:6px;padding:9px 10px;background:#F0FDF4;border-radius:10px;color:#334155;font-weight:500;line-height:1.6">
-              • <b>1 credit = HK$10</b>：扣堂價 ÷ 10 就係堂數<br>
-              • <b>4 堂通行卡</b>：<span id="planExplainerPass">HK$—</span><br>
-              • <b>單堂</b>：即時付款、即時鎖位，毋須預購<br>
-              • <span id="cashPayNote">單堂用信用卡即時確認。轉數快同 PayMe 已暫停。</span>
+              • <b>1 Credit = HK$10</b>：課堂費用以 Credits 顯示，保留兩位小數<br>
+              • <b>單堂</b>：用 Credits 即時扣堂、即時鎖位<br>
+              • <span id="cashPayNote">信用卡付款仍按港幣結算。轉數快同 PayMe 已暫停。</span>
             </div>
           </details>
         </div>
         <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #CBD5E1;border-radius:12px;padding:10px;margin-top:9px;cursor:pointer">
           <input type="radio" name="checkout_tier" value="single" checked />
-          <span style="flex:1"><b style="font-size:13px">單堂體驗價</b><br><small style="color:#64748B">零負擔試玩一堂</small></span>
-          <b id="planSingle" style="white-space:nowrap">HK$—</b>
+          <span style="flex:1"><b style="font-size:13px">單堂</b><br><small style="color:#64748B">用 Credits 扣堂，即時確認</small></span>
+          <b id="planSingle" style="white-space:nowrap">— Credits</b>
         </label>
-        <label style="display:flex;align-items:center;gap:9px;border:1.5px solid #A7F3D0;background:#F0FDF4;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer;position:relative">
-          <span id="planPassSave" style="position:absolute;top:-8px;right:10px;background:#F59E0B;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px">慳 HK$—</span>
-          <input type="radio" name="checkout_tier" value="pass_4" />
-          <span style="flex:1"><b style="font-size:13px">4 堂通行卡（含本堂）</b><br><small id="planPassUnit" style="color:#065F46">平均 $130/堂 · 60 日有效 · 24h 改期</small></span>
-          <b id="planPass" style="white-space:nowrap">HK$—</b>
-        </label>
-        <div id="planNote" style="font-size:11.5px;color:#64748B;margin-top:8px">單堂：即時確認，可扣通行卡。</div>
+        <div id="planNote" style="font-size:11.5px;color:#64748B;margin-top:8px">單堂用 Credits 即時確認。</div>
       </div></div>
       <div class="spacer"></div>
       <div class="card guest-box hide" id="guestBox"><div class="body">
@@ -523,26 +516,18 @@
         <div id="autoFillHint" class="muted" style="display:none;font-size:11.5px;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:6px 9px;margin:0 0 8px">⚡ 已為你自動填入上次聯絡資料</div>
         <input id="gName" placeholder="你的姓名" autocomplete="name" maxlength="40" />
         <input id="gPhone" placeholder="WhatsApp 電話（8 位數字）" inputmode="numeric" autocomplete="tel" maxlength="20" />
-        <div class="guest-hint">📱 請確保號碼正確，客服／教練會用呢個號碼聯絡你確認預約。<br/>已有帳號？<a id="guestLoginLink" href="login.html?next=booking.html">登入後可用 Pass 點數</a></div>
+        <div class="guest-hint">📱 請確保號碼正確，客服／教練會用呢個號碼聯絡你確認預約。<br/>已有帳號？<a id="guestLoginLink" href="login.html?next=booking.html">登入後可用 Credits 扣堂</a></div>
       </div></div>
-      <div class="pass-upsell" id="passUpsell" hidden>
-        <span class="up-ic">💡</span>
-        <div class="up-body">
-          <div class="up-title">想少次結賬？</div>
-          <div class="up-desc" id="upDesc">升級「4 堂通行卡（HK$520）」，扣堂 $0 即時確認，仲有 24 小時免費改期。</div>
-        </div>
-        <a class="up-btn" id="upsellLink" href="https://wa.me/85290335538" target="_blank" rel="noopener">轉購套票 ›</a>
-      </div>
       <div class="spacer"></div>
       <div class="grp-box" id="grpBox">
         <div class="grp-title">👥 幾多人上堂？</div>
         <label class="grp-card is-on" data-grp="1">
           <input type="radio" name="grp" value="1" checked />
-          <div><b>1 人</b><span id="grp1">HK$150 / 位</span></div>
+          <div><b>1 人</b><span id="grp1">— Credits / 位</span></div>
         </label>
         <label class="grp-card" data-grp="3">
           <input type="radio" name="grp" value="3" />
-          <div><b>🔥 3 人同行優惠</b><span id="grp3">HK$360 / 3人</span><small id="grpSave">平均每位 HK$120，一張票包 3 位</small></div>
+          <div><b>🔥 3 人同行優惠</b><span id="grp3">— Credits / 3人</span><small id="grpSave">平均每位以 Credits 計</small></div>
         </label>
         <button type="button" class="linkish" id="morePeopleBtn" style="margin-top:10px;display:none">👥 2–4 人？自訂人數（每位一張票）</button>
         <div class="qty-row" id="qtyWrap" style="display:none;margin-top:8px">
@@ -810,6 +795,7 @@
   </div>
 
   <script src="assets/holidays.js"></script>
+  <script src="assets/credits-display.js?v=1"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/pricing.js?v=1"></script>
   <script src="assets/pricing-telemetry.js?v=1"></script>
@@ -1018,20 +1004,36 @@
       if ($("qtyMinus")) $("qtyMinus").disabled = q3 || guestQty <= 1;
       if ($("qtyPlus")) $("qtyPlus").disabled = q3 || guestQty >= 4;
       if ($("qtyHint")) {
-        const per = cls ? Math.round((Number(cls.price_hkd) || 0) * 0.8 * 100) / 100 : 0;
+        const per = cls && window.ZenPassCredits ? ZenPassCredits.roundCredits(ZenPassCredits.classFeeCredits(cls) * 0.8) : 0;
         $("qtyHint").textContent = q3
-          ? "🔥 三人同行套票已包 3 位（每位 " + hkd(per) + "），毋須再加人數"
+          ? "🔥 三人同行套票已包 3 位（每位 " + (window.ZenPassCredits ? ZenPassCredits.creditsLabel(per) : "") + "），毋須再加人數"
           : "2 人或以上可用「同行優惠」，同一堂一齊上";
       }
     }
+    function feeCredits() {
+      return window.ZenPassCredits ? ZenPassCredits.classFeeCredits(cls || {}) : 0;
+    }
+    function crLabel(n) {
+      return window.ZenPassCredits ? ZenPassCredits.creditsLabel(n) : (n + " Credits");
+    }
+    function creditsOrder() {
+      const z = window.ZenPassCredits;
+      const n = sel.size;
+      const gs = groupSize();
+      const q = currentQty();
+      const base = feeCredits();
+      if (!z) return { gross: 0, disc: 0, total: 0, base: base };
+      const gross = z.roundCredits(base * n * q * gs * (gs === 3 ? 0.8 : 1));
+      const disc = promoFinal ? z.roundCredits(Math.max(0, base - z.hkdToCredits(promoFinal.final_price))) : 0;
+      return { gross: gross, disc: disc, total: z.roundCredits(Math.max(0, gross - disc)), base: base };
+    }
     function refreshGroupPrices() {
-      if (!cls) return;
-      const p = Number(cls.price_hkd) || 0;
-      // 同後端一致：保留 2 位小數（避免卡片 $343 但實付 $343.2）
-      const three = Math.round(p * 3 * 0.8 * 100) / 100;
-      if ($("grp1")) $("grp1").textContent = hkd(p) + " / 人";
-      if ($("grp3")) $("grp3").textContent = hkd(three) + " / 3人";
-      if ($("grpSave")) $("grpSave").textContent = "平均每位 " + hkd(p * 0.8) + "，立省 " + hkd(p * 3 - three);
+      if (!cls || !window.ZenPassCredits) return;
+      const unit = feeCredits();
+      const three = ZenPassCredits.roundCredits(unit * 3 * 0.8);
+      if ($("grp1")) $("grp1").textContent = crLabel(unit) + " / 人";
+      if ($("grp3")) $("grp3").textContent = crLabel(three) + " / 3人";
+      if ($("grpSave")) $("grpSave").textContent = "平均每位 " + crLabel(ZenPassCredits.roundCredits(unit * 0.8));
     }
     const setStep = (n) => [1,2,3].forEach(i => { $("s"+i).classList.toggle("active", i===n); $("s"+i).classList.toggle("done", i<n); });
     // 🧪 示範模式：只認 ?demo_pass=1（唔用電話號碼做開關，避免真人中招）
@@ -1064,7 +1066,7 @@
     const planPassPrice = () => planModel().pass4TotalHkd;
     const planPassSave = () => planModel().saving4Hkd;
     function refreshPlanUI() {
-      if ($("planSingle")) $("planSingle").textContent = "HK$" + planBase();
+      if ($("planSingle")) $("planSingle").textContent = crLabel(feeCredits());
       if ($("planPass")) $("planPass").textContent = "HK$" + planPassPrice();
       const pe = $("planExplainerPass");
       if (pe) pe.textContent = "HK$" + planPassPrice() + "（平均 $" + Math.round(planPassPrice() / 4) + "／堂，60 日有效，可與家人共用）";
@@ -1088,7 +1090,7 @@
       const note = $("planNote");
       if (note) note.textContent = pass
         ? "4 堂通行卡由客服確認付款後開卡（HK$" + planPassPrice() + "），本堂會同時預留；未開卡前唔會扣單堂費用。"
-        : "單堂：即時確認，可扣通行卡。";
+        : "單堂用 Credits 即時確認。";
     }
     let payIds = [], payRefs = [], payUnit = 0, payMethod = "fps", cdTimer = null, receiptUrl = "";
     let lastPaymentType = "single"; // 成功頁要用：credits 唔可以顯示「HK$」
@@ -1131,7 +1133,7 @@
       const p = orderParts();
       // 訪客冇 Pass 點數，任何情況下都只顯示港幣
       const useCredits = !isGuest && pm === "credits";
-      return "立即確認預約 · " + (useCredits ? cr(p.total) + " cr" : hkd(p.total));
+      return "立即確認預約 · " + (useCredits ? crLabel(creditsOrder().total) : hkd(p.total));
     }
     function refreshPayBtn() {
       const btn = $("payNow");
@@ -1262,7 +1264,7 @@
       // 補齊頁頭資料（否則 iPad／桌面會見到一片空白）
       try {
         if ($("title")) $("title").textContent = cls.title || "預約";
-        if ($("topPrice")) $("topPrice").innerHTML = "HK$" + Number(cls.price_hkd || 0).toLocaleString("en-HK");
+        if ($("topPrice")) $("topPrice").textContent = crLabel(window.ZenPassCredits ? ZenPassCredits.classFeeCredits(cls) : 0);
         const _addr = [cls.venue_name, cls.venue_address].filter(Boolean).join(" · ");
         if ($("courseInfo")) {
           $("courseInfo").innerHTML = `<div class="body">
@@ -1417,7 +1419,7 @@
         }
       } catch (e) {}
       $("title").textContent = cls.title;
-      $("topPrice").innerHTML = isGuest ? hkd(cls.price_hkd) : cr(cls.price_hkd) + "cr";
+      $("topPrice").textContent = crLabel(feeCredits());
       refreshGroupPrices();
       const _loc = [cls.venue_name, cls.venue_address].filter(Boolean).join("（") + (cls.venue_name && cls.venue_address ? "）" : "");
       $("courseInfo").innerHTML = `<div class="body">
@@ -1692,11 +1694,9 @@
       const seatNote = seats > n ? "（共 " + seats + " 位）" : "";
       $("barCount").textContent = "已選 " + n + " 堂" + seatNote;
       renderQtyRow();
-      const p = orderParts();
+      const cFee = creditsOrder();
       $("barTotal").innerHTML = n
-        ? (isGuest
-            ? hkd(p.total) + (p.disc ? " <span class='muted' style='font-weight:500;font-size:12px'>· " + (promoFinal ? promoFinal.code + " 減 " : "已減 ") + hkd(p.disc) + "</span>" : "")
-            : cr(p.total) + "cr <span class='muted' style='font-weight:500;font-size:12px'>/ " + hkd(p.total) + (p.disc ? " · " + (promoFinal ? promoFinal.code + " 減 " : "已減 ") + hkd(p.disc) : "") + "</span>")
+        ? crLabel(cFee.total) + (cFee.disc ? " <span class='muted' style='font-weight:500;font-size:12px'>· " + (promoFinal ? promoFinal.code + " 減 " : "已減 ") + crLabel(cFee.disc) + "</span>" : "")
         : "—";
       $("bar").style.display = ($("step1").classList.contains("hide") ? "none" : "flex");
       if ($("stickySum")) {
@@ -2015,12 +2015,17 @@
       const gs = groupSize();
       const q = currentQty();
       const p = orderParts();
-      const acc = pm === "credits" ? (cr(p.total) + " credits" + promoTag) : (hkd(p.total) + promoTag);
+      const cFee = creditsOrder();
+      const acc = pm === "credits" ? (crLabel(cFee.total) + promoTag) : (hkd(p.total) + promoTag);
       const qtyLabel = [q > 1 ? q + " 位同行" : "", gs === 3 ? "3 位同行（套票）" : ""].filter(Boolean).join(" · ");
+      const discRows = pm === "credits"
+        ? (cFee.disc ? `<div class="row"><span class="k">原價</span><span class="v">${crLabel(cFee.gross)}</span></div>
+        <div class="row"><span class="k">優惠</span><span class="v" style="color:#047857">− ${crLabel(cFee.disc)}</span></div>` : "")
+        : (p.disc ? `<div class="row"><span class="k">原價</span><span class="v">${hkd(p.gross)}</span></div>
+        <div class="row"><span class="k">優惠</span><span class="v" style="color:#047857">− ${hkd(p.disc)}</span></div>` : "");
       $("paySummary").innerHTML = `<div class="row"><span class="k">堂數</span><span class="v">${n} 堂${qtyLabel ? " · " + qtyLabel : ""}</span></div>`
-        + (p.disc ? `<div class="row"><span class="k">原價</span><span class="v">${hkd(p.gross)}</span></div>
-        <div class="row"><span class="k">優惠</span><span class="v" style="color:#047857">− ${hkd(p.disc)}</span></div>` : "")
-        + `<div class="row"><span class="k">應付</span><span class="v" style="color:var(--brand-600)">${acc}</span></div>`;
+        + discRows
+        + `<div class="row"><span class="k">${pm === "credits" ? "扣 Credits" : "信用卡實付"}</span><span class="v" style="color:var(--brand-600)">${acc}</span></div>`;
       $("holdBanner").style.display = pm === "credits" ? "none" : "flex";
       if (pm !== "credits" && $("holdBanner")) {
         $("holdBanner").innerHTML = '<span class="beacon"></span>撳下面先會鎖定名額，請核對金額後再確認';
@@ -2055,19 +2060,22 @@
       const r = await api.get(pvUrl);
       if (r.ok && r.data && r.data.success) {
         promoFinal = { code: code.toUpperCase(), final_price: r.data.final_price };
-        const save = Math.max(0, Number(cls && cls.price_hkd) - Number(r.data.final_price));
+        const saveCr = window.ZenPassCredits
+          ? ZenPassCredits.roundCredits(Math.max(0, feeCredits() - ZenPassCredits.hkdToCredits(r.data.final_price)))
+          : 0;
+        const finalCr = window.ZenPassCredits ? ZenPassCredits.hkdToCredits(r.data.final_price) : 0;
         msg.className = "promo-msg ok";
         msg.innerHTML = promoQty > 1
-          ? `✅ 已套用 ${esc(promoFinal.code)} · 整單減 <b>${hkd(save)}</b>` +
-            `<span class="promo-save">（實付 ${hkd(orderParts().total)}）</span>`
-          : `✅ 已套用 ${esc(promoFinal.code)} · 每堂 <b>${hkd(r.data.final_price)}</b>` +
-            (save ? `<span class="promo-save">（省 ${hkd(save)}）</span>` : "");
+          ? `✅ 已套用 ${esc(promoFinal.code)} · 整單減 <b>${crLabel(saveCr)}</b>` +
+            `<span class="promo-save">（實付 ${crLabel(creditsOrder().total)}）</span>`
+          : `✅ 已套用 ${esc(promoFinal.code)} · 每堂 <b>${crLabel(finalCr)}</b>` +
+            (saveCr ? `<span class="promo-save">（省 ${crLabel(saveCr)}）</span>` : "");
         markInvalid(false);
         // 領取過嘅碼自動帶入 → 一定要寫明「自動套用咗幾多」，唔好靜靜雞改價
         const b = $("promoAuto"), t = $("promoAutoText");
         if (promoFromSaved && b && t) {
           t.textContent = "🎟️ 已自動套用你領取嘅 " + promoFinal.code + "：" +
-            hkd(Number(cls && cls.price_hkd) || 0) + " → " + hkd(r.data.final_price);
+            crLabel(feeCredits()) + " → " + crLabel(finalCr);
           b.hidden = false;
         } else if (b) {
           b.hidden = true;

@@ -122,6 +122,7 @@
     </div>
   </div>
 
+  <script src="/assets/credits-display.js?v=1"></script>
   <script src="/assets/api.js?v=20"></script>
   <script>
     (function () {
@@ -188,7 +189,7 @@
                 '<span class="cp-tag">' + esc(s.intensity_label) + "</span>" +
                 '<span class="cp-tag' + seatCls + '">' + esc(seatTxt) + "</span>" +
               "</div>" +
-              '<div class="cp-slot-cta"><span class="cp-price">HK$' + Number(s.price_hkd || 0) + "</span>" +
+              '<div class="cp-slot-cta"><span class="cp-price">' + (window.ZenPassCredits ? ZenPassCredits.creditsLabel(ZenPassCredits.classFeeCredits(s)) : "") + "</span>" +
               (s.seats_left === 0
                 ? '<span class="cp-tag">已滿</span>'
                 : '<a class="cp-book" href="/booking.html?id=' + encodeURIComponent(s.class_id) + "&sid=" + encodeURIComponent(s.schedule_id) + '">立即預約</a>') +

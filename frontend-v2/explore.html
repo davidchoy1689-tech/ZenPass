@@ -370,7 +370,8 @@
   <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
 
   <script src="assets/covers.js?v=8"></script>
-  <script src="assets/zp-class-card.js?v=4"></script>
+  <script src="assets/credits-display.js?v=1"></script>
+  <script src="assets/zp-class-card.js?v=5"></script>
   <script src="assets/api.js?v=20"></script>
   <script src="assets/roles.js?v=6"></script>
   <script src="assets/lifestyle-images.js?v=1"></script>
@@ -562,11 +563,12 @@
           box.innerHTML = rows.map((s) => {
             const when = exWhen(s.slot_start, s.slot_end);
             const priceHkd = (Number(s.price_cents) || 0) / 100;
-            const credits = s.credits != null ? Number(s.credits) : Math.round(priceHkd / 10 * 100) / 100;
+            const credits = s.credits != null ? Number(s.credits) : (window.ZenPassCredits ? ZenPassCredits.hkdToCredits(priceHkd) : Math.round(priceHkd / 10 * 100) / 100);
+            const creditsTxt = window.ZenPassCredits ? ZenPassCredits.creditsLabel(credits) : (credits + " Credits");
             return `<div class="live-card">
               <span class="lc-aud">👤 一對一 · 專屬</span>
               <h4>${exEsc(s.course_title || "私人專屬指導")}</h4>
-              <div class="lc-meta">📍 ${exEsc(s.venue_name || s.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(s.coach_name || "教練")}<br>💳 HK$${priceHkd} · ${credits} Credits</div>
+              <div class="lc-meta">📍 ${exEsc(s.venue_name || s.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(s.coach_name || "教練")}<br>💳 ${creditsTxt}</div>
               <div class="lc-foot"><span class="lc-seats">專屬時段</span><button data-private-book="${exEsc(s.slot_id)}" data-private-title="${exEsc(s.course_title || "私人專屬指導")}" data-private-credits="${credits}" data-private-hkd="${priceHkd}">⚡ 預約（${credits} Credits）</button></div>
             </div>`;
           }).join("");
@@ -603,7 +605,7 @@
             return `<div class="live-card">
               <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${demo ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
               <h4>${exEsc(c.course_title)}</h4>
-              <div class="lc-meta">📍 ${exEsc(c.venue_name || c.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(c.coach_name || "教練待定")}<br>💳 單堂 HK$${(Number(c.price_cents) || 0) / 100} · Credits</div>
+              <div class="lc-meta">📍 ${exEsc(c.venue_name || c.district || "地點待定")}<br>🕒 <span class="lc-time">${exEsc(when)}</span> · ${exEsc(c.coach_name || "教練待定")}<br>💳 ${exEsc(window.ZenPassCredits ? ZenPassCredits.creditsLabel(ZenPassCredits.classFeeCredits(c)) : "")}</div>
               <div class="lc-foot"><span class="lc-seats ${exSeats(leftShown, c.capacity).cls}">${exSeats(leftShown, c.capacity).text}</span>${cta}</div>
             </div>`;
           })
@@ -653,7 +655,7 @@
       } catch (e) {}
       document.getElementById("bpTitle").textContent = item.title;
       document.getElementById("bpSub").textContent = mode === "private"
-        ? `確認後扣 ${item.credits} Credits（HK$${item.hkd}，1 Credit = HK$10）。`
+        ? `確認後扣 ${item.credits} Credits。`
         : "團體班請到預約頁用 Credits 付款。通行證扣堂已停用。";
       document.getElementById("bpFocus").hidden = mode !== "private";
       document.getElementById("bpMsg").textContent = "";
