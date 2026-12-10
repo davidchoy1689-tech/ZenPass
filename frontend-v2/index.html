@@ -97,7 +97,7 @@
     body.home .hero-next .hn-media {
       position: relative; border-radius: 16px; overflow: hidden;
       aspect-ratio: 16 / 10;
-      background: #E7F6EF;
+      background: linear-gradient(135deg, #0B3B2E 0%, #059669 100%);
     }
     body.home .hero-next .hn-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     body.home .hero-next .hn-cover {
@@ -234,11 +234,11 @@
   }
   .bento-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .bento-grid .hot-card{ min-width:0 !important; width:auto; overflow:hidden; text-decoration:none; transition:transform .18s ease, box-shadow .18s ease; border-radius:18px; border:1.5px solid #6EE7B7; background:#ECFDF5; box-shadow:0 4px 14px rgba(6,78,59,.06); position:relative}
-  .bento-grid .hot-card:nth-child(2),
-  .bento-grid .hot-card:nth-child(3),
-  .bento-grid .hot-card:nth-child(4){ background:#F4FBF7; border-color:#A7F3D0}
+  .bento-grid .hot-card:nth-child(2){ background:#F0F9FF; border-color:#7DD3FC}
+  .bento-grid .hot-card:nth-child(3){ background:#FEFCE8; border-color:#FDE047}
+  .bento-grid .hot-card:nth-child(4){ background:#FAF5FF; border-color:#D8B4FE}
   .bento-grid .hot-card:hover{transform:translateY(-4px);box-shadow:0 12px 24px -12px rgba(15,23,42,.18)}
-  .bento-grid .hot-cover{height:132px;overflow:hidden;background:#E8F6EF}
+  .bento-grid .hot-cover{height:92px;overflow:hidden}
   .bento-grid .hot-cover img{display:block;width:100%;height:100%;object-fit:cover}
   .bento-grid .hot-body{ padding:12px 14px 14px}
   .bento-grid .hot-name{font-size:14.5px;font-weight:800;color:var(--ink-900);margin:3px 0 2px}
@@ -282,7 +282,9 @@
   .trust-block .home-sec{margin-top:0}
   .bento-grid .hot-card:nth-child(1){background:#ECFDF5;border-color:#6EE7B7}
   .bento-grid .hot-card:nth-child(1) .hot-name,.bento-grid .hot-card:nth-child(1) .hot-cat{color:#064E3B}
-  .bento-grid .hot-card .hot-name,.bento-grid .hot-card .hot-cat{color:#064E3B}
+  .bento-grid .hot-card:nth-child(2) .hot-name,.bento-grid .hot-card:nth-child(2) .hot-cat{color:#0C4A6E}
+  .bento-grid .hot-card:nth-child(3) .hot-name,.bento-grid .hot-card:nth-child(3) .hot-cat{color:#78350F}
+  .bento-grid .hot-card:nth-child(4) .hot-name,.bento-grid .hot-card:nth-child(4) .hot-cat{color:#581C87}
   .bento-badge{position:absolute;top:8px;right:8px;z-index:2;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.12);border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;color:#0F172A}
 
   .hn-cover { position:relative; min-height:140px; border-radius:16px 16px 0 0; overflow:hidden;
@@ -620,48 +622,6 @@
     body.home .trust-row span,
     body.home .trust-row b,
     body.home .hn-tag { font-size: 13px !important; }
-
-    /* 手機：標題下薄薄一行圓角運動插畫（桌面改由右側開班卡做視覺焦點） */
-    .hero-collage { display: none; gap: 8px; margin: 2px 0 12px; }
-    @media (max-width: 1023px) { .hero-collage { display: flex; } }
-    .hero-collage img {
-      flex: 1 1 0; width: 0; height: 68px; object-fit: cover;
-      border-radius: 16px; background: #E8F6EF;
-      box-shadow: 0 8px 16px -12px rgba(6,78,59,.5);
-    }
-    .zp-mini { width: 16px; height: 16px; flex: 0 0 16px; color: #059669; display: block; }
-    body.home .loc-row .loc-pill,
-    body.home .chip { gap: 6px; }
-    body.home .loc-row .loc-pill:first-child .zp-mini { color: #fff; }
-    body.home .why-card .ic,
-    body.home .how-card .ic,
-    body.home .ref-ic,
-    body.home .b2b-ic {
-      width: 40px; height: 40px; border-radius: 50%;
-      display: grid; place-items: center; flex: 0 0 40px;
-      background: #ECFDF5; border: 1px solid #A7F3D0; color: #059669;
-    }
-    body.home .why-card .ic .zp-mini,
-    body.home .how-card .ic .zp-mini,
-    body.home .ref-ic .zp-mini,
-    body.home .b2b-ic .zp-mini { width: 18px; height: 18px; flex-basis: 18px; }
-    body.home .ref-ic,
-    body.home .b2b-ic { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); color: #fff; }
-    body.home .hero-value .zp-mini { width: 18px; height: 18px; flex-basis: 18px; margin-bottom: 2px; }
-    button.hero-value {
-      font: inherit; text-align: left; cursor: pointer; width: 100%; color: inherit;
-    }
-    button.hero-value:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
-    body.home .hot-cover { background: #E8F6EF; position: relative; }
-    body.home #launchRail .hot-cover img,
-    body.home #homeAll .hot-cover img,
-    body.home .bento-grid .hot-cover img {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; background: #E8F6EF;
-    }
-    body.home .hot-cover::before,
-    body.home .hot-cover::after,
-    body.home .hot-cover .cover-shade { content: none; display: none; }
 </style>
   <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
@@ -745,13 +705,6 @@
       <div class="hero-next" id="heroNext" hidden></div>
       <div class="hero-brand-pill"><span class="pill-dot"></span>香港首個新興運動 × 樂齡強肌預約平台</div>
       <h1>全港<span class="hl">新興運動</span>與<span class="hl">樂齡強肌</span>體驗平台</h1>
-      <div class="hero-collage" aria-hidden="true">
-        <img src="assets/img/zen/molkky.svg" alt="">
-        <img src="assets/img/zen/floor-curling.svg" alt="">
-        <img src="assets/img/zen/stretch.svg" alt="">
-        <img src="assets/img/zen/cornhole.svg" alt="">
-        <img src="assets/img/zen/air-storm.svg" alt="">
-      </div>
       <p class="hero-sub">芬蘭木柱・地板冰壺・深層伸展。免下載 App，免綁約，單堂起報。</p>
 
       <div class="search-capsule-wrapper">
@@ -823,26 +776,17 @@
         <p class="search-note">免註冊即可預約 · 即時確認席位</p>
       </div>
       <div class="hscroll loc-row" aria-label="快速探索">
-        <a class="loc-pill" href="explore.html"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#grid"/></svg>全部即開班次 →</a>
-        <a class="loc-pill" href="explore.html?q=%E8%8A%AC%E8%98%AD%E6%9C%A8%E6%9F%B1"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#pins"/></svg>芬蘭木柱</a>
-        <a class="loc-pill" href="explore.html?scene=senior"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#seat"/></svg>樂齡伸展防跌</a>
-        <a class="loc-pill" href="explore.html?q=%E5%86%B0%E5%A3%BA"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#stone"/></svg>親子冰壺</a>
-        <a class="loc-pill" href="explore.html?q=%E5%B8%83%E8%A2%8B%E7%90%83"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#board"/></svg>布袋球</a>
-        <a class="loc-pill" href="explore.html?zone=kts"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#mappin"/></svg>葵青（楓樹窩）</a>
+        <a class="loc-pill" href="explore.html">全部即開班次 →</a>
+        <a class="loc-pill" href="explore.html?q=%E8%8A%AC%E8%98%AD%E6%9C%A8%E6%9F%B1">芬蘭木柱</a>
+        <a class="loc-pill" href="explore.html?scene=senior">樂齡伸展防跌</a>
+        <a class="loc-pill" href="explore.html?q=%E5%86%B0%E5%A3%BA">親子冰壺</a>
+        <a class="loc-pill" href="explore.html?q=%E5%B8%83%E8%A2%8B%E7%90%83">布袋球</a>
+        <a class="loc-pill" href="explore.html?zone=kts">葵青（楓樹窩）</a>
       </div>
       <div class="hero-value-strip" aria-label="平台價值">
-        <button class="hero-value" id="claimPromo" type="button" aria-label="領取優惠碼 WELCOME50">
-          <svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#tag"/></svg>
-          <b>新客首堂半價</b><span>優惠碼 WELCOME50</span>
-        </button>
-        <div class="hero-value">
-          <svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#check"/></svg>
-          <b>免註冊即預約</b><span>即時確認席位</span>
-        </div>
-        <div class="hero-value">
-          <svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#shield"/></svg>
-          <b>絕不硬銷</b><span>點名分成・零推銷</span>
-        </div>
+        <div class="hero-value"><b>新客首堂半價</b><span>優惠碼 WELCOME50</span></div>
+        <div class="hero-value"><b>免註冊即預約</b><span>即時確認席位</span></div>
+        <div class="hero-value"><b>絕不硬銷</b><span>點名分成・零推銷</span></div>
       </div>
     </div>
 
@@ -879,49 +823,56 @@
     <div class="why">
       <div class="section-title"> 什麼是新興運動？</div>
       <div class="why-grid">
-        <div class="why-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#sprout"/></svg></div><b>零經驗上手</b><p>規則簡單、裝備輕巧，第一次玩都即刻上手。</p></div>
-        <div class="why-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#users"/></svg></div><b>跨年齡・朋友包班</b><p>一家大細、三五知己都可以一齊玩，運動兼社交。</p></div>
-        <div class="why-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#globe"/></svg></div><b>國際認可運動</b><p>芬蘭木柱、地板冰壺等已係國際賽事項目，有得玩有得進步。</p></div>
+        <div class="why-card"><div class="ic"></div><b>零經驗上手</b><p>規則簡單、裝備輕巧，第一次玩都即刻上手。</p></div>
+        <div class="why-card"><div class="ic"></div><b>跨年齡・朋友包班</b><p>一家大細、三五知己都可以一齊玩，運動兼社交。</p></div>
+        <div class="why-card"><div class="ic"></div><b>國際認可運動</b><p>芬蘭木柱、地板冰壺等已係國際賽事項目，有得玩有得進步。</p></div>
       </div>
     </div>
 
+    <div class="banner banner-claim" id="claimPromo" role="button" tabindex="0" aria-label="點擊領取優惠碼 WELCOME50" style="margin-top:12px">
+      <span> 新用戶首堂半價！點擊自動領取優惠碼</span>
+      <span class="promo-code" id="promoCode">WELCOME50</span>
+      <button class="promo" id="copyPromo" type="button"> 領取</button>
+    </div>
+
+
     <div class="section-title"> 按場景搵堂</div>
     <div class="hscroll" id="scenes">
-      <a class="chip" href="explore.html?scene=pain"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#spine"/></svg>痛症深層伸展</a>
-      <a class="chip" href="explore.html?scene=senior"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#seat"/></svg>長者防肌少症・防跌強肌</a>
-      <a class="chip" href="explore.html?scene=family"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#users"/></svg>親子新興運動</a>
-      <a class="chip" href="explore.html?scene=office"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#moon"/></svg>放工放鬆 / 辦公室伸展</a>
-      <a class="chip" href="explore.html?scene=burn"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#spark"/></svg>高效燃脂 / 減脂汗水</a>
-      <a class="chip" href="explore.html?scene=beginner"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#sprout"/></svg>新手友善 / 無需經驗</a>
+      <a class="chip" href="explore.html?scene=pain"> 痛症深層伸展</a>
+      <a class="chip" href="explore.html?scene=senior"> 長者防肌少症・防跌強肌</a>
+      <a class="chip" href="explore.html?scene=family">‍‍ 親子新興運動</a>
+      <a class="chip" href="explore.html?scene=office"> 放工放鬆 / 辦公室伸展</a>
+      <a class="chip" href="explore.html?scene=burn"> 高效燃脂 / 減脂汗水</a>
+      <a class="chip" href="explore.html?scene=beginner"> 新手友善 / 無需經驗</a>
     </div>
     <div class="hscroll time-row" aria-label="按時間搵堂">
-      <a class="chip time-chip time-daytime" href="explore.html?date=daytime"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#sun"/></svg>平日樂齡活力 (10:00–16:00)</a>
-      <a class="chip time-chip" href="explore.html?date=today&time=evening"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#moon"/></svg>今晚有空</a>
-      <a class="chip time-chip" href="explore.html?date=weekend"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#cal"/></svg>本週末 (Sat/Sun)</a>
-      <a class="chip time-chip" href="explore.html?time=evening"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#clock"/></svg>放工時段 (18:00+)</a>
-      <a class="chip time-chip" href="https://wa.me/85290335538?text=%E4%BD%A0%E5%A5%BD%EF%BC%8C%E6%88%91%E6%83%B3%E6%9F%A5%E8%A9%A2%201-on-1%20%E7%A7%81%E4%BA%BA%E6%95%99%E7%B7%B4%E8%AA%B2%E7%A8%8B" target="_blank" rel="noopener"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#person"/></svg>1-on-1 私教客製</a>
+      <a class="chip time-chip time-daytime" href="explore.html?date=daytime"> 平日樂齡活力 (10:00–16:00)</a>
+      <a class="chip time-chip" href="explore.html?date=today&time=evening"> 今晚有空</a>
+      <a class="chip time-chip" href="explore.html?date=weekend"> 本週末 (Sat/Sun)</a>
+      <a class="chip time-chip" href="explore.html?time=evening"> 放工時段 (18:00+)</a>
+      <a class="chip time-chip" href="https://wa.me/85290335538?text=%E4%BD%A0%E5%A5%BD%EF%BC%8C%E6%88%91%E6%83%B3%E6%9F%A5%E8%A9%A2%201-on-1%20%E7%A7%81%E4%BA%BA%E6%95%99%E7%B7%B4%E8%AA%B2%E7%A8%8B" target="_blank" rel="noopener"> 1-on-1 私教客製</a>
     </div>
 
     <div class="section-title home-sec">新興運動體驗 <span class="sport-count" style="font-size:12px;font-weight:500;color:var(--text-muted)">撳一下睇介紹</span></div>
     <div class="bento-grid">
       <a class="hot-card" style="min-width:132px" href="/s/molkky.html">
         <span class="bento-badge">熱門</span>
-        <div class="hot-cover"><img src="assets/img/zen/molkky.svg" alt="芬蘭木柱" loading="lazy" onerror="this.style.visibility='hidden'"></div>
+        <div class="hot-cover"><img src="assets/img/photos/molkky.jpg" alt="芬蘭木柱" loading="lazy" onerror="this.style.visibility='hidden'"></div>
         <div class="hot-body"><span class="hot-cat">新興運動</span><p class="hot-name">芬蘭木柱</p><p class="hot-meta">零基礎 · 3 分鐘學識</p><span class="bento-feat">芬蘭國家級運動</span></div>
       </a>
       <a class="hot-card" style="min-width:132px" href="/s/floor-curling.html">
         <span class="bento-badge">零基礎</span>
-        <div class="hot-cover"><img src="assets/img/zen/floor-curling.svg" alt="地板冰壺" loading="lazy" onerror="this.style.visibility='hidden'"></div>
+        <div class="hot-cover"><img src="assets/img/photos/floor-curling.jpg" alt="地板冰壺" loading="lazy" onerror="this.style.visibility='hidden'"></div>
         <div class="hot-body"><span class="hot-cat">新興運動</span><p class="hot-name">地板冰壺</p><p class="hot-meta">腦力＋手感 · 長者友善</p><span class="bento-feat">國際賽事項目</span></div>
       </a>
       <a class="hot-card" style="min-width:132px" href="/s/cornhole.html">
         <span class="bento-badge">親子友善</span>
-        <div class="hot-cover"><img src="assets/img/zen/cornhole.svg" alt="布袋球" loading="lazy" onerror="this.style.visibility='hidden'"></div>
+        <div class="hot-cover"><img src="assets/img/sports/cornhole.svg" alt="布袋球" loading="lazy" onerror="this.style.visibility='hidden'"></div>
         <div class="hot-body"><span class="hot-cat">新興運動</span><p class="hot-name">布袋球</p><p class="hot-meta">派對必備 · 即刻上手</p><span class="bento-feat">美國露營經典</span></div>
       </a>
       <a class="hot-card" style="min-width:132px" href="/s/air-storm.html">
         <span class="bento-badge">減壓</span>
-        <div class="hot-cover"><img src="assets/img/zen/air-storm.svg" alt="穿雲箭" loading="lazy" onerror="this.style.visibility='hidden'"></div>
+        <div class="hot-cover"><img src="assets/img/sports/air-storm.svg" alt="穿雲箭" loading="lazy" onerror="this.style.visibility='hidden'"></div>
         <div class="hot-body"><span class="hot-cat">新興運動</span><p class="hot-name">穿雲箭</p><p class="hot-meta">減壓神器 · 安全刺激</p><span class="bento-feat">專注力訓練</span></div>
       </a>
     </div>
@@ -934,7 +885,7 @@
         <span class="proof-tag">芬蘭木柱體驗班</span>
         <div class="proof-head"><b>Sarah K.</b><span>觀塘場次</span></div>
         <div class="proof-stars" aria-label="5 星"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.5l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.5l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.5l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.5l6.6-.9z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 17.6 6.1 20.8l1.2-6.6L2.5 9.5l6.6-.9z"/></svg><b>5.0</b></div>
-        <p class="proof-text">「第一次接觸芬蘭木柱，玩法簡單又考腦筋！Alex 教練教得好有耐心，當日仲用咗首堂半價優惠，好抵玩，下星期再約同事去！」</p>
+        <p class="proof-text">「第一次接觸芬蘭木柱，玩法簡單又考腦筋！Alex 教練教得好有耐心，當日仲用咗 WELCOME50 半價優惠，好抵玩，下星期再約同事去！」</p>
         <div class="proof-badges"><span>新手友善</span><span>朋友同行</span></div>
       </article>
       <article class="proof-card">
@@ -962,13 +913,13 @@
 
     <div class="section-title"> 如何使用 ZenPass 上課？</div>
     <div class="how-grid">
-      <div class="how-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#cal"/></svg></div><b>彈性預約</b><p>按堂收費，無隱藏月費，絕無推銷合約；單堂體驗啱先再報。</p></div>
-      <div class="how-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#shield"/></svg></div><b>絕不硬銷</b><p>教練收入同你實際出席掛鈎，冇佣金誘因叫你加錢升級；課後照樣獲發 SHA-256 防偽證書。</p></div>
-      <div class="how-card"><div class="ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#mappin"/></svg></div><b>全城通行</b><p>支援全港 18 區合作體育與伸展空間，一個手機號碼隨時預約。</p></div>
+      <div class="how-card"><div class="ic"></div><b>彈性預約</b><p>按堂收費，無隱藏月費，絕無推銷合約；單堂體驗啱先再報。</p></div>
+      <div class="how-card"><div class="ic"></div><b>絕不硬銷</b><p>教練收入同你實際出席掛鈎，冇佣金誘因叫你加錢升級；課後照樣獲發 SHA-256 防偽證書。</p></div>
+      <div class="how-card"><div class="ic"></div><b>全城通行</b><p>支援全港 18 區合作體育與伸展空間，一個手機號碼隨時預約。</p></div>
     </div>
 
     <div class="ref-banner" id="refBanner">
-      <div class="ref-ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#gift"/></svg></div>
+      <div class="ref-ic"></div>
       <div class="ref-tx">
         <b>推薦好友一同體驗，朋友第一次出席後你得 10 Credits！</b>
         <p>分享你的專屬連結。朋友完成第一次出席後，10 Credits 會入你的 Credits 餘額。朋友唔會因此獲得 Credits。</p>
@@ -982,7 +933,7 @@
     <div class="acc-panel" id="sportGridAll" hidden></div>
 
     <div class="b2b" id="corporate-section">
-      <div class="b2b-ic"><svg class="zp-mini" viewBox="0 0 24 24" aria-hidden="true"><use href="assets/img/zen/icons.svg#building"/></svg></div>
+      <div class="b2b-ic"></div>
       <div class="b2b-tx">
         <b>尋找企業 Team Building 或學校新興運動體驗活動？</b>
         <p>度身訂造方案 · 專人到場帶領 · 一大班同事／學生都可以一齊玩</p>
@@ -1142,9 +1093,9 @@
             if (w && w.ok && w.data && w.data.available === false) {
               var claim = document.getElementById("claimPromo");
               if (claim) {
-                claim.style.opacity = ".7";
+                claim.style.opacity = ".55";
                 claim.style.pointerEvents = "none";
-                claim.innerHTML = "<b>迎新優惠已使用</b><span>每個帳戶限一次</span>";
+                claim.innerHTML = "<span>🎉 迎新優惠已使用（每個帳戶限一次）</span>";
               }
               try { localStorage.removeItem("zp_promo"); } catch (e) {}
             }
@@ -1236,26 +1187,6 @@
     })();
   </script>
   
-  <script>
-    /* 首頁課堂封面：同一套品牌綠色插畫，按運動揀圖。唔改資料庫相片。 */
-    window.zpZenCover = function (c) {
-      c = c || {};
-      var blob = [c.sport_slug, c.category, c.course_title, c.title, c.target_audience_label, c.target_audience].join(" ");
-      var rules = [
-        [/木柱|molkky|mölkky|moelkky/i, "molkky"],
-        [/冰壺|curling/i, "floor-curling"],
-        [/布袋|cornhole/i, "cornhole"],
-        [/穿雲|air-?storm/i, "air-storm"],
-        [/樂齡|長者|senior/i, "senior"],
-        [/伸展|瑜伽|yoga|stretch|強肌/i, "stretch"]
-      ];
-      var name = "generic";
-      for (var i = 0; i < rules.length; i++) {
-        if (rules[i][0].test(blob)) { name = rules[i][1]; break; }
-      }
-      return "assets/img/zen/" + name + ".svg";
-    };
-  </script>
   <script>
     /* 🔥 本週末首發推薦：只顯示真實 booking_open 且有未來場次的班 */
     (async function () {
@@ -1360,14 +1291,14 @@
           var isFull = isDemo || !hasSeats(c);
           var leftN = isFull ? 0 : (c.seats_left != null ? c.seats_left : c.remaining_seats);
           var st = seats(leftN, c.capacity);
-          var img = window.zpZenCover(c);
+          var img = c.image_url ? String(c.image_url).replace(/\.jpe?g$/i, ".webp") : ("assets/img/photos/generic.jpg?v=1");
           var bookHref = "booking.html?id=" + encodeURIComponent(c.class_id || "") + (c.schedule_id ? "&sid=" + encodeURIComponent(c.schedule_id) : "");
           var href = isFull
             ? (c.waitlist_url || ("detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1"))
             : bookHref;
           return '<a class="hot-card" href="' + href + '">' +
             '<div class="hot-cover">' +
-              '<img class="card-img skeleton" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/zen/generic.svg&quot;;this.onerror=null;">' +
+              '<img class="card-img skeleton" src="' + esc(img) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
               (Number(c.is_demo) ? '<span class="glass-badge" style="left:8px;top:8px;background:rgba(67,56,202,.9)">示範班</span>' : '') +
               '<span class="badge-countdown">' + esc(daysLeft(c.start_time)) + '</span>' +
@@ -1392,7 +1323,13 @@
 
     /* Phase 5.3 定價錨定矩陣：標準單堂原價 HK$160；通票兌換 1 堂折合 HK$130 */
       var ANCHOR_PRICE_HKD = 160;
-      function cover(c) { return window.zpZenCover(c); }
+      function cover(c) {
+        var g = c.photos_gallery;
+        if (typeof g === "string") { try { g = JSON.parse(g); } catch (e) { g = null; } }
+        var u = (Array.isArray(g) && g[0]) || c.image_url || "";
+        if (u) return String(u).replace(/\.jpe?g$/i, '.webp');
+        return "assets/img/photos/" + ({ "新興運動": "emerging" }[c.category] || "generic") + ".jpg?v=1";
+      }
       try {
         var r = await api.get("/classes/featured?limit=4");
         var arr = (r.data && r.data.classes) || [];
@@ -1408,7 +1345,7 @@
             : "booking.html?id=" + encodeURIComponent(c.id) + (c.schedule_id ? "&sid=" + encodeURIComponent(c.schedule_id) : "");
           return '<a class="hot-card" href="' + cardHref + '">' +
             '<div class="hot-cover">' +
-              '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/zen/generic.svg&quot;;this.onerror=null;">' +
+              '<img class="card-img skeleton" src="' + esc(cover(c)) + '" alt="" loading="lazy" onerror="this.src=&quot;assets/img/covers/generic.jpg&quot;;this.onerror=null;">' +
               '<span class="cover-shade"></span>' +
               (Number(c.coach_starred) === 1 ? '<span class="badge-trial glass-badge">⭐ 星級教練</span>' : '') +
               '<span class="badge-countdown">' + esc(daysLeft(c.start_time)) + '</span>' +
@@ -2192,7 +2129,7 @@
         if (!list.length) return;
         var c = list[0];
         var f = fmt(c.start_time);
-        var img = window.zpZenCover ? window.zpZenCover(c) : "assets/img/zen/generic.svg";
+        var img = c.image_url || "assets/img/covers/" + (c.sport_slug || "generic") + ".jpg";
         var price = window.ZenPassCredits ? ZenPassCredits.formatCredits(ZenPassCredits.classFeeCredits(c)) : "";
         box.innerHTML = ''
           + '<div class="hn-media">'
