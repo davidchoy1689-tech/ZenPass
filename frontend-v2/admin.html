@@ -2050,6 +2050,88 @@
       panel().innerHTML = html;
     }
 
+    function zpSafeUrl(url) {
+      const u = String(url || "").trim();
+      if (/^https?:\/\//i.test(u)) return u;
+      if (u.startsWith("/") && !u.startsWith("//")) return u;
+      return "";
+    }
+    function zpWhen(s) {
+      if (!s) return "";
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return String(s);
+      try {
+        return new Intl.DateTimeFormat("zh-HK", {
+          timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hour12: false,
+        }).format(d);
+      } catch (e) {
+        return d.toISOString().slice(0, 16).replace("T", " ");
+      }
+    }
+    function zpPhotoList(v) {
+      let photos = v && v.photos;
+      if (!Array.isArray(photos)) {
+        try { photos = JSON.parse((v && v.photos_gallery) || "[]"); } catch (e) { photos = []; }
+      }
+      return Array.isArray(photos) ? photos.filter(Boolean) : [];
+    }
+    function zpAgreement(v) {
+      if (v && v.agreement && (v.agreement.signed_name || v.agreement.agreed_at)) return v.agreement;
+      return {
+        signed_name: (v && v.agreement_signed_name) || "",
+        signer_title: (v && v.agreement_signer_title) || "",
+        terms_version: (v && v.agreement_terms_version) || "",
+        agreed_at: (v && v.agreement_agreed_at) || "",
+      };
+    }
+    function zpLink(url, label) {
+      const href = zpSafeUrl(url);
+      if (!href) return esc2(url || "未提供");
+      return `<a href="${esc2(href)}" target="_blank" rel="noopener">${esc2(label || href)}</a>`;
+    }
+    function partnerReviewHtml(v) {
+      const a = v || {};
+      const ag = zpAgreement(a);
+      const photos = zpPhotoList(a);
+      const line = (k, val) => `<div class="kv" style="margin:3px 0"><b>${k}</b>：${val}</div>`;
+      const declared = a.insurance_declared === 1 || a.insurance_declared === true || a.insurance_declared === "1";
+      return `<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px">
+        <b>申請資料</b>
+        ${line("電話", esc2(a.phone || "未提供"))}
+        ${line("聯絡人", esc2(a.contact_person || "未提供"))}
+        ${line("地址", esc2(a.address || "未提供"))}
+        ${line("地區", esc2(a.district || "未提供"))}
+        ${line("簡介", esc2(a.description || "未提供"))}
+        ${line("網站", a.website ? zpLink(a.website, a.website) : "未提供")}
+        ${line("商戶編號", esc2(a.partner_reference || "未編"))}
+        ${line("保險聲明", declared ? "已聲明" : "未聲明")}
+        ${line("保單到期", esc2(a.insurance_expiry || "未提供"))}
+        ${line("保單文件", a.insurance_doc_url ? zpLink(a.insurance_doc_url, "查看文件") : "未上載")}
+        ${line("相片", photos.length ? photos.map((u, i) => zpLink(u, "相片 " + (i + 1))).join(" · ") : "未上載")}
+        <div style="margin-top:8px"><b>電子簽署</b>
+          ${ag.signed_name
+            ? line("簽署人", esc2(ag.signed_name)) + line("職銜", esc2(ag.signer_title || "未提供")) + line("條款版本", esc2(ag.terms_version || "未提供")) + line("同意時間", esc2(zpWhen(ag.agreed_at) || "未提供"))
+            : `<div class="kv">未有簽署紀錄</div>`}
+        </div>
+      </div>`;
+    }
+    function openPartnerApplication(a) {
+      if (!a) return;
+      const o = openModal(`<h3>待審批 · ${esc2(a.name || "")}</h3>
+        <p class="kv">${esc2(a.email || "")}${a.category ? " · " + esc2(a.category) : ""}</p>
+        ${partnerReviewHtml(a)}
+        <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn btn-primary" id="paAccept" type="button">批准</button>
+          <button class="btn btn-ghost" id="paReject" type="button">拒絕</button>
+          <button class="btn btn-secondary" type="button" onclick="closeModal(this)">關閉</button>
+        </div>`);
+      const accept = o.querySelector("#paAccept");
+      const reject = o.querySelector("#paReject");
+      if (accept) accept.onclick = () => { closeModal(accept); approvePartner(a.id, "accept"); };
+      if (reject) reject.onclick = () => { closeModal(reject); approvePartner(a.id, "reject"); };
+    }
+
     async function partnersTab() {
       const [pl, ap, rq] = await Promise.all([
         api.get("/partner/admin/partner-list"),
@@ -2065,12 +2147,15 @@
         html += `<div class="card" style="margin-bottom:10px"><div class="body"><b>🏷️ 租金超出範圍申請（${reqs.length}）</b>${reqs.map(r => `<div class="row"><span>${esc2(r.venue_name)}<div class="kv">申請 HK$${esc2(r.requested_price)}/小時${r.reason ? " · " + esc2(r.reason) : ""}</div></span><span style="white-space:nowrap"><button class="btn btn-primary" data-rq="approve" data-rid="${esc2(r.id)}">批准</button> <button class="btn btn-ghost" data-rq="reject" data-rid="${esc2(r.id)}">拒絕</button></span></div>`).join("")}</div></div>`;
       }
       if (apps.length) {
-        html += `<div class="card" style="margin-bottom:10px"><div class="body"><b>待審批申請（${apps.length}）</b>${apps.map(a => `<div class="row"><span>${esc2(a.name)}<div class="kv">${esc2(a.email||"")} ${esc2([a.category,a.district].filter(Boolean).join(" · "))}</div></span><span style="white-space:nowrap"><button class="btn btn-primary" data-pa="accept" data-vid="${esc2(a.id)}">批准</button> <button class="btn btn-ghost" data-pa="reject" data-vid="${esc2(a.id)}">拒絕</button></span></div>`).join("")}</div></div>`;
+        html += `<div class="card" style="margin-bottom:10px"><div class="body"><b>待審批申請（${apps.length}）</b>${apps.map(a => `<div class="row"><span>${esc2(a.name)}<div class="kv">${esc2(a.email||"")} ${esc2([a.category,a.district].filter(Boolean).join(" · "))}${a.phone ? " · " + esc2(a.phone) : ""}${(a.agreement && a.agreement.signed_name) || a.agreement_signed_name ? "" : " · 未有簽署"}</div></span><span style="white-space:nowrap"><button class="btn btn-ghost" data-pd="${esc2(a.id)}" type="button">詳情</button> <button class="btn btn-primary" data-pa="accept" data-vid="${esc2(a.id)}">批准</button> <button class="btn btn-ghost" data-pa="reject" data-vid="${esc2(a.id)}">拒絕</button></span></div>`).join("")}</div></div>`;
       }
       html += `<div class="card" style="margin-bottom:10px"><div class="body"><button class="btn btn-secondary btn-block" id="pp-payout">💸 處理商戶出糧</button><div id="pp-status" class="muted center" style="font-size:13px;margin-top:8px"></div></div></div>`;
       html += arr.length ? `<div class="card">${arr.map(p => `<div class="row" data-pid="${esc2(p.id)}" style="cursor:pointer"><span>${esc2(p.name)}<div class="kv">${esc2([p.category,p.district].filter(Boolean).join(" · "))}${p.phone?" · "+esc2(p.phone):""}</div></span><span>${esc2(st(p.status||'active'))} ›</span></div>`).join("")}</div>` : `<div class="card"><div class="body muted center">暫無商戶。</div></div>`;
       panel().innerHTML = html;
+      const appMap = {};
+      apps.forEach((a) => { if (a && a.id) appMap[a.id] = a; });
       panel().querySelectorAll("[data-pid]").forEach(el => el.onclick = () => openPartner(el.dataset.pid));
+      panel().querySelectorAll("[data-pd]").forEach(b => b.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); openPartnerApplication(appMap[b.dataset.pd]); });
       panel().querySelectorAll("[data-pa]").forEach(b => b.onclick = () => approvePartner(b.dataset.vid, b.dataset.pa));
       panel().querySelectorAll("[data-rq]").forEach(b => b.onclick = () => reviewPriceRequest(b.dataset.rid, b.dataset.rq));
       document.getElementById("pp-payout").onclick = processPayouts;
@@ -2101,6 +2186,7 @@
       const v = r.data.venue || {}; const t = r.data.totals || {}; const ms = r.data.monthly_stats || []; const po = r.data.payouts || [];
       openModal(`<h3>🏪 ${esc2(v.name||"")}</h3>
         <p class="kv">${esc2([v.category,v.district].filter(Boolean).join(" · "))} · ${esc2(v.email||"")}</p>
+        ${partnerReviewHtml(v)}
         <p class="kv">總預約 ${t.total_bookings||0} · 場地實收 ${money(t.total_venue_earned)} · 平台費 ${money(t.total_platform_fee)} · 總額 ${money(t.total_revenue)}</p>
         ${ms.length?`<div style="max-height:150px;overflow:auto;border-top:1px solid var(--border);margin-top:8px;padding-top:8px">${ms.slice(0,12).map(m=>`<div class="kv">${esc2(m.month)}：${m.booking_count} 堂 · ${money(m.venue_earned)}</div>`).join("")}</div>`:""}
         ${po.length?`<div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px"><b>出糧紀錄</b>${po.slice(0,10).map(p=>`<div class="kv">${esc2(String(p.created_at||"").slice(0,10))} · ${money(p.net_amount||p.amount)} · ${esc2(p.status||"")}</div>`).join("")}</div>`:""}

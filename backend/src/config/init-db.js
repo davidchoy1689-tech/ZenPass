@@ -2143,6 +2143,16 @@ CREATE TABLE IF NOT EXISTS users (
     try { db.exec(`ALTER TABLE partner_venues ADD COLUMN ${col} ${type}`); } catch (e) { /* exists */ }
   }
 
+  // partner_venues：申請時電子簽署（免登入客人一併寫入，待管理員批核）
+  for (const [col, type] of [
+    ["agreement_signed_name", "TEXT"],
+    ["agreement_signer_title", "TEXT"],
+    ["agreement_terms_version", "TEXT"],
+    ["agreement_agreed_at", "TEXT"],
+  ]) {
+    try { db.exec(`ALTER TABLE partner_venues ADD COLUMN ${col} ${type}`); } catch (e) { /* exists */ }
+  }
+
   // points_redemptions：履行追蹤欄位
   for (const [col, type] of [
     ["fulfilled_at", "TEXT"],
