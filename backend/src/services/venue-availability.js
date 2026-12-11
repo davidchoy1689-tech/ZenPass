@@ -2,6 +2,7 @@
  * 場地可用性共用層（2026-12-07）
  * 租場 booking / available / 後續檔期 UI 必須用同一套規則：
  *   venue_rentals + class_schedules + venue_blackouts + business_hours
+ *   + badminton_team_sessions（場主羽毛球組隊佔用場地檔期）
  *
  * 注意：唔改租金、佣金、退款或分賬公式；呢層只負責「呢個時段用唔用得」。
  */
@@ -224,12 +225,54 @@ function findVenueConflict(db, venueId, startTime, endTime, opts = {}) {
     };
   }
 
+  // 羽毛球場主組隊佔用成個場地檔期（租場／課堂唔分場號）。
+  // 開另一個場號的組隊時會傳 ignoreTeamSessions，改由同場號檢查。
+  if (!opts.ignoreTeamSessions) {
+    const team = teamSessionsBlocking(db, venueId, startTime, endTime);
+    if (team) return team;
+  }
+
   return null;
 }
 
-/** 給 available 用：列出未來 blocked slots（classes／blackouts／rentals） */
+/**
+ * 場地喺呢段時間有冇未取消的羽毛球組隊（任何場號）。
+ * 表未建立就當冇，避免舊測試庫報錯。
+ */
+function teamSessionsBlocking(db, venueId, startTime, endTime) {
+  if (!hasTable(db, "badminton_team_sessions")) return null;
+  const start = parseDate(startTime);
+  const end = parseDate(endTime);
+  if (!start || !end || end <= start) return null;
+  const st = start.toISOString().slice(0, 19).replace("T", " ");
+  const et = end.toISOString().slice(0, 19).replace("T", " ");
+  let row = null;
+  try {
+    row = db
+      .prepare(
+        `SELECT id, court, start_time FROM badminton_team_sessions
+          WHERE venue_id = ?
+            AND status IN ('open','full','confirmed')
+            AND datetime(start_time) < datetime(?)
+            AND datetime(end_time) > datetime(?)
+          LIMIT 1`,
+      )
+      .get(venueId, et, st);
+  } catch (e) {
+    return null;
+  }
+  if (!row) return null;
+  return {
+    code: "VENUE_TEAM_SESSION_CONFLICT",
+    type: "team_session",
+    reason: `場地已有羽毛球組隊（${row.court}，${row.start_time}）`,
+    ref: row.id,
+  };
+}
+
+/** 給 available 用：列出未來 blocked slots（classes／blackouts／rentals／組隊） */
 function venueBlockedSlots(db, venueId, fromIso, toIso) {
-  const out = { classes: [], blackouts: [], rentals: [] };
+  const out = { classes: [], blackouts: [], rentals: [], teamSessions: [] };
   try {
     out.rentals = db
       .prepare(
@@ -261,6 +304,25 @@ function venueBlockedSlots(db, venueId, fromIso, toIso) {
         .all(venueId, toIso, fromIso);
     } catch (e) {}
   }
+  if (hasTable(db, "badminton_team_sessions")) {
+    try {
+      const from = parseDate(fromIso);
+      const to = parseDate(toIso);
+      if (from && to) {
+        const st = from.toISOString().slice(0, 19).replace("T", " ");
+        const et = to.toISOString().slice(0, 19).replace("T", " ");
+        out.teamSessions = db
+          .prepare(
+            `SELECT id, court, skill_level, start_time, end_time, status FROM badminton_team_sessions
+              WHERE venue_id = ?
+                AND status IN ('open','full','confirmed')
+                AND datetime(start_time) < datetime(?)
+                AND datetime(end_time) > datetime(?)`,
+          )
+          .all(venueId, et, st);
+      }
+    } catch (e) {}
+  }
   return out;
 }
 
@@ -270,5 +332,6 @@ module.exports = {
   businessHours,
   insideBusinessHours,
   findVenueConflict,
+  teamSessionsBlocking,
   venueBlockedSlots,
 };

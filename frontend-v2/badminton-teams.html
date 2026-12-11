@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
+  <title>羽毛球組隊 · ZenPass 禪流</title>
+  <meta name="description" content="場主開立的羽毛球場次。用 Credits 加入，1 Credit = HK$10。未滿人或場主取消會退回 Credits。" />
+  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/polish.css?v=5" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <style>
+    .hero{background:linear-gradient(135deg,#047857,#065f46);color:#fff;border-radius:20px;padding:16px;margin:6px 0 12px}
+    .hero h2{margin:0;font-size:18px}
+    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.55}
+    .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+    .row:last-child{border-bottom:0}
+    .row .s{display:block;font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.45}
+    .pill{font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;white-space:nowrap}
+    .p-on{background:#ecfdf5;color:#047857}
+    .p-off{background:#f1f5f9;color:#64748b}
+    .price{font-weight:800;color:var(--brand-600);text-align:right}
+    .price small{display:block;font-weight:600;color:var(--text-muted);font-size:11px}
+    .toast5{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(15,23,42,.93);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:9999}
+    @media (min-width: 768px) and (max-width: 1023px) {
+      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; }
+    }
+    @media (min-width: 1024px) {
+      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 960px; }
+    }
+  </style>
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+</head>
+<body class="zp-wide">
+  <div class="topbar" data-zp-topbar data-title="羽毛球組隊" data-zp-back="my.html"></div>
+  <div class="wrap">
+    <div class="hero">
+      <h2>🏸 場主組隊</h2>
+      <p>這是場地開立的羽毛球場次，不是學生自己開波。加入會從你的 Credits 扣除（1 Credit = HK$10，可有兩位小數）。滿人即停。場主取消，或到開場仍未滿人，已扣 Credits 會退回你的 Credits 餘額。</p>
+    </div>
+    <div class="card" style="margin-bottom:12px"><div class="body" id="balance">正在讀取 Credits…</div></div>
+    <div class="section-title">未滿場次</div>
+    <div class="card"><div class="body" id="openList">載入中…</div></div>
+    <div class="section-title">我加入的場次</div>
+    <div class="card"><div class="body" id="mineList">載入中…</div></div>
+    <div class="spacer"></div>
+  </div>
+  <script src="assets/api.js?v=20"></script>
+  <script src="assets/nav.js?v=2" defer></script>
+  <script src="assets/footer.js?v=11" defer></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const when = (t) => {
+      const d = new Date(t);
+      return isNaN(d) ? "" : d.toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+    };
+    const hm = (t) => {
+      const d = new Date(t);
+      return isNaN(d) ? "" : d.toLocaleTimeString("zh-HK", { hour: "2-digit", minute: "2-digit", hour12: false });
+    };
+    function toast(m) {
+      const t = document.createElement("div");
+      t.className = "toast5";
+      t.textContent = m;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2400);
+    }
+    function needLogin() {
+      location.href = "login.html?next=" + encodeURIComponent("badminton-teams.html");
+    }
+    let ME = null;
+
+    function renderBalance() {
+      if (!ME) {
+        $("balance").innerHTML = `加入場次需要登入，並使用你自己的 Credits。<br><a class="btn btn-primary" style="margin-top:10px" href="login.html?next=${encodeURIComponent("badminton-teams.html")}">登入</a>`;
+        return;
+      }
+      const n = Number(ME.credits || 0);
+      $("balance").innerHTML = `你的 Credits 餘額：<b>${n.toFixed(2)}</b>（約 HK$${(n * 10).toFixed(2)}） · <a href="buy-credits.html">增值</a>`;
+    }
+
+    function renderOpen(sessions) {
+      const box = $("openList");
+      if (!sessions.length) {
+        box.innerHTML = '<div class="muted center" style="padding:8px 0">暫時沒有未滿的羽毛球場次。</div>';
+        return;
+      }
+      box.innerHTML = sessions.map((s) => {
+        const joined = !!s.joined;
+        return `<div class="row"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+          <span class="s">${esc(when(s.start_time))} – ${esc(hm(s.end_time))}<br>${esc(s.district || "")}${s.district ? " · " : ""}${esc(s.skill_level)} · 餘 ${s.spots_left} 位（${s.joined_count}/${s.capacity}）</span></span>
+          <span class="price">${Number(s.price_credits).toFixed(2)} Credits<small>HK$${Number(s.price_hkd).toFixed(2)}／人</small>
+            ${joined
+              ? '<span class="pill p-on" style="display:inline-block;margin-top:6px">已加入</span>'
+              : `<button class="btn btn-primary" type="button" style="margin-top:8px;min-height:36px;padding:0 12px" data-join="${esc(s.id)}">用 Credits 加入</button>`}
+          </span></div>`;
+      }).join("");
+      box.querySelectorAll("[data-join]").forEach((btn) => {
+        btn.onclick = () => join(btn.getAttribute("data-join"), btn);
+      });
+    }
+
+    function renderMine(joins) {
+      const box = $("mineList");
+      if (!ME) {
+        box.innerHTML = '<div class="muted">登入後可以睇你加入的場次。</div>';
+        return;
+      }
+      const rows = (joins || []).filter((j) => j.join_status === "joined" || j.join_status === "refunded");
+      if (!rows.length) {
+        box.innerHTML = '<div class="muted">你未有加入場次。</div>';
+        return;
+      }
+      box.innerHTML = rows.map((j) => {
+        const s = j.session || {};
+        const refunded = j.join_status === "refunded";
+        return `<div class="row"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+          <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · ${refunded ? "已退回 " + Number(j.credits_charged).toFixed(2) + " Credits" : "已扣 " + Number(j.credits_charged).toFixed(2) + " Credits"}</span></span>
+          ${j.can_leave ? `<button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 12px" data-leave="${esc(s.id)}">退出並退款</button>` : `<span class="pill ${refunded ? "p-off" : "p-on"}">${refunded ? "已退款" : (s.status === "full" || s.status === "confirmed" ? "已滿" : "已加入")}</span>`}
+        </div>`;
+      }).join("");
+      box.querySelectorAll("[data-leave]").forEach((btn) => {
+        btn.onclick = () => leave(btn.getAttribute("data-leave"));
+      });
+    }
+
+    async function refresh() {
+      const open = await api.get("/badminton-teams/open");
+      if (!open.ok) {
+        $("openList").textContent = (open.data && open.data.error) || "讀取失敗";
+      } else {
+        renderOpen((open.data && open.data.sessions) || []);
+      }
+      if (!ME) {
+        renderMine([]);
+        return;
+      }
+      const mine = await api.get("/badminton-teams/joined");
+      renderMine(mine.ok ? (mine.data && mine.data.joins) || [] : []);
+    }
+
+    async function join(id, btn) {
+      if (!ME) { needLogin(); return; }
+      if (!confirm("用你的 Credits 加入此場次？滿人之後不能自行退出。未滿就開場，或場主取消，Credits 會退回。")) return;
+      btn.disabled = true;
+      const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/join", {});
+      btn.disabled = false;
+      if (r.status === 401) { needLogin(); return; }
+      if (!r.ok) { alert((r.data && r.data.error) || "加入失敗"); return; }
+      if (r.data && r.data.balance != null) ME.credits = r.data.balance;
+      else ME = await api.session(true);
+      renderBalance();
+      toast(r.data && r.data.message ? r.data.message : "已加入");
+      await refresh();
+    }
+
+    async function leave(id) {
+      if (!confirm("退出此未滿場次？Credits 會即時退回你的餘額。")) return;
+      const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/leave", {});
+      if (!r.ok) { alert((r.data && r.data.error) || "退出失敗"); return; }
+      if (r.data && r.data.balance != null) ME.credits = r.data.balance;
+      renderBalance();
+      toast(r.data && r.data.message ? r.data.message : "已退出");
+      await refresh();
+    }
+
+    (async () => {
+      ME = await api.session();
+      renderBalance();
+      await refresh();
+    })();
+  </script>
+</body>
+</html>

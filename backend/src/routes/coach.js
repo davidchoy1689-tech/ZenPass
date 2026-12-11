@@ -48,6 +48,8 @@ function venueConflict(db, partnerVenueId, startTime, endTime, excludeScheduleId
       )
       .get(partnerVenueId, endTime, startTime, excludeScheduleId || null, excludeScheduleId || null);
     if (clash) return { type: "class", reason: `${clash.title}（${clash.start_time}）`, schedule_id: clash.id };
+    const team = require("../services/venue-availability").teamSessionsBlocking(db, partnerVenueId, startTime, endTime);
+    if (team) return { type: "team_session", reason: team.reason, schedule_id: team.ref };
   } catch (e) {
     console.error("venueConflict error:", e.message);
   }

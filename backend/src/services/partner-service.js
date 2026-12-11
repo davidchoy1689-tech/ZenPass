@@ -9,6 +9,16 @@ const { getDb } = require("./database");
 const { writeBlock } = require("./blockchain-audit");
 const { dbNotification } = require("./notification");
 
+function teamSessionClash(db, venueId, slots) {
+  const { teamSessionsBlocking } = require("./venue-availability");
+  for (const s of slots || []) {
+    if (!s || !s.start_time || !s.end_time) continue;
+    const hit = teamSessionsBlocking(db, venueId, s.start_time, s.end_time);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 // ==================== Helpers ====================
 
 function generatePartnerReference() {
@@ -766,6 +776,10 @@ function createCourse(userId, body) {
   if (!schedules || !Array.isArray(schedules) || schedules.length === 0) {
     return { status: 400, body: { success: false, error: "請至少新增一個上堂時段" } };
   }
+  const teamClash = teamSessionClash(db, venue.id, schedules);
+  if (teamClash) {
+    return { status: 409, body: { success: false, code: teamClash.code, error: teamClash.reason } };
+  }
 
   const classId = uuidv4();
   const cid = coach_id || userId;
@@ -917,6 +931,10 @@ function addCourseSchedule(userId, courseId, body) {
   if (!Array.isArray(list) || list.length === 0) {
     return { status: 400, body: { success: false, error: "請至少提供一個時段" } };
   }
+  const teamClash = teamSessionClash(db, venue.id, list);
+  if (teamClash) {
+    return { status: 409, body: { success: false, code: teamClash.code, error: teamClash.reason } };
+  }
   const ids = [];
   for (const s of list) {
     if (!s.start_time || !s.end_time) continue;
@@ -970,6 +988,30 @@ function duplicateCourse(userId, courseId, opts) {
   const newTitle = (src.title || "課程") + suffix;
   const newId = uuidv4();
 
+  let plannedSlots = [];
+  if (copySchedules) {
+    const srcSchedules = db
+      .prepare("SELECT * FROM class_schedules WHERE class_id = ? ORDER BY start_time ASC")
+      .all(courseId);
+    const shift = (iso, days) => {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return null;
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString();
+    };
+    for (let i = 1; i <= copies; i++) {
+      for (const s of srcSchedules) {
+        const st = shift(s.start_time, shiftDays * i);
+        const en = shift(s.end_time, shiftDays * i);
+        if (st && en) plannedSlots.push({ start_time: st, end_time: en, max_participants: s.max_participants });
+      }
+    }
+    const teamClash = teamSessionClash(db, venue.id, plannedSlots);
+    if (teamClash) {
+      return { status: 409, body: { success: false, code: teamClash.code, error: teamClash.reason } };
+    }
+  }
+
   db.prepare(
     `INSERT INTO classes (id, coach_id, title, description, category, difficulty,
        duration, max_participants, price_hkd, credits_cost, venue_name, venue_address,
@@ -984,30 +1026,14 @@ function duplicateCourse(userId, courseId, opts) {
   );
 
   const scheduleIds = [];
-  if (copySchedules) {
-    const srcSchedules = db
-      .prepare("SELECT * FROM class_schedules WHERE class_id = ? ORDER BY start_time ASC")
-      .all(courseId);
-    const shift = (iso, days) => {
-      const d = new Date(iso);
-      if (isNaN(d)) return null;
-      d.setUTCDate(d.getUTCDate() + days);
-      return d.toISOString();
-    };
-    for (let i = 1; i <= copies; i++) {
-      for (const s of srcSchedules) {
-        const st = shift(s.start_time, shiftDays * i);
-        const en = shift(s.end_time, shiftDays * i);
-        if (!st || !en) continue;
-        const sid = uuidv4();
-        db.prepare(
-          `INSERT INTO class_schedules (id, class_id, start_time, end_time,
-             max_participants, enrolled_count, status, created_at)
-           VALUES (?, ?, ?, ?, ?, 0, 'available', datetime('now'))`,
-        ).run(sid, newId, st, en, s.max_participants || src.max_participants || 15);
-        scheduleIds.push(sid);
-      }
-    }
+  for (const s of plannedSlots) {
+    const sid = uuidv4();
+    db.prepare(
+      `INSERT INTO class_schedules (id, class_id, start_time, end_time,
+         max_participants, enrolled_count, status, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, 'available', datetime('now'))`,
+    ).run(sid, newId, s.start_time, s.end_time, s.max_participants || src.max_participants || 15);
+    scheduleIds.push(sid);
   }
 
   return {
