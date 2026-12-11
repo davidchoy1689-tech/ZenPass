@@ -47,50 +47,39 @@ const server = app.listen(0, async () => {
       body: JSON.stringify(b),
     }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
 
-  console.log("🧪 1. AC-1 Express Checkout 掛載與動態 PK");
+  console.log("🧪 1. 購卡頁不再提供 Express Checkout");
   const html = fs.readFileSync(path.join(__dirname, "../../frontend-v2/pass.html"), "utf8");
-  ok(html.includes("expressCheckout"), "有 elements.create('expressCheckout')");
-  ok(html.includes("applePay") && html.includes("googlePay"), "Apple Pay / Google Pay buttonType");
-  ok(html.includes('elements.create("payment"'), "有 Payment Element 信用卡備用");
-  ok(html.includes("/api/public/config") && html.includes("stripe_publishable_key"), "動態讀 PK");
-  ok(html.includes("js.stripe.com/v3"), "載入 Stripe.js");
+  ok(!html.includes("expressCheckout") && !html.includes("js.stripe.com/v3"), "已無 Express Checkout／Stripe.js");
+  ok(!html.includes('elements.create("payment"') && !html.includes("applePay"), "已無 Payment Element／Apple Pay");
+  ok(!html.includes("/api/public/config") && !/pk_(test|live)_[A-Za-z0-9]{8,}/.test(html), "不再讀 PK，亦無硬編碼 key");
+  ok(/已停售/.test(html) && /href="buy-credits\.html"/.test(html), "停售通告連去 Credits 增值");
+  ok(!/4 堂全家健康通行 Pass|id="payModal"|id="buyFamilyPass"|data-buy=/.test(html), "已無 4 堂卡、點數包同結賬");
 
-  console.log("🧪 2. AC-2 無電話 → PHONE_REQUIRED → verify-phone");
+  console.log("🧪 2. 新 Pass 購買被拒絕，頁面不再導去購卡");
   let r = await post("/api/passes/checkout/create-intent", { plan_key: "pack_4" }, token("nophone"));
-  ok(r.status === 403 && r.body.code === "PHONE_REQUIRED", "無電話 → 403 PHONE_REQUIRED", r.body);
-  ok(html.includes('code === "PHONE_REQUIRED"') && html.includes("/verify-phone.html"), "前端導向 verify-phone.html");
+  ok(r.status === 410 && r.body.code === "PRODUCT_DISCONTINUED", "無電話亦不可開新單", r.body);
+  ok(!/code === "PHONE_REQUIRED"/.test(html) && !/verify-phone\.html\?next=pass\.html/.test(html), "頁面不再把驗證導去購卡");
   r = await post("/api/passes/checkout/create-intent", { plan_key: "pack_4", family_group_id: "fg1" }, token("u1"));
-  ok(r.status === 200 && !!r.body.client_secret, "有電話 → PaymentIntent client_secret", r.status);
-  ok(r.body.family_group_id === "fg1", "回傳 family_group_id（供智慧跳轉）", r.body.family_group_id);
-  ok(r.body.amount_cents === 52000, "金額鎖死 52000 cents", r.body.amount_cents);
+  ok(r.status === 410 && r.body.code === "PRODUCT_DISCONTINUED", "有電話同樣拒絕新 Pass", r.body);
+  ok(!r.body.client_secret, "不會發出 PaymentIntent");
 
-  console.log("🧪 3. AC-3 拒付錯誤本地化");
-  const map = [
-    ["card_declined", "銀行拒絕此交易"],
-    ["insufficient_funds", "餘額不足"],
-    ["expired_card", "卡片已過期"],
-    ["incorrect_cvc", "安全碼 (CVC) 錯誤"],
-  ];
-  map.forEach(([code, text]) => ok(html.includes(code) && html.includes(text), `錯誤碼 ${code} 有中文提示`));
-  ok(html.includes("btn.disabled = false") && html.includes("立即付款 HK$ 520"), "錯誤後按鈕恢復可點擊");
-  ok(html.includes('redirect: "if_required"'), "redirect=if_required（無 3DS 時前端完成）");
-  ok(html.includes('paymentIntent.status === "succeeded"'), "成功後主動呼叫 complete");
+  console.log("🧪 3. 頁面已無拒付結賬 UI");
+  ok(!html.includes("card_declined") && !html.includes("立即付款 HK$ 520"), "已無拒付文案同 HK$520 付款按鈕");
+  ok(!html.includes('redirect: "if_required"') && !html.includes('paymentIntent.status === "succeeded"'), "已無 Stripe confirm 流程");
 
-  console.log("🧪 4. AC-4 購卡後智慧跳轉＋家庭引導");
-  ok(html.includes("/family.html?just_purchased=1"), "有家庭 → just_purchased=1");
-  ok(html.includes("setup=1&just_purchased=1"), "無家庭 → setup=1");
+  console.log("🧪 4. 家庭頁仍顯示舊卡；新 complete 被拒絕");
+  ok(!html.includes("/family.html?just_purchased=1") && !html.includes("setup=1&just_purchased=1"), "購卡頁不再跳去剛購買");
   const fam = fs.readFileSync(path.join(__dirname, "../../frontend-v2/family.html"), "utf8");
   ok(fam.includes("just_purchased") && fam.includes("payment_success"), "family 讀 just_purchased / payment_success");
   ok(fam.includes("付款成功") && fam.includes("剩餘"), "顯示成功 Toast＋剩餘堂數");
   ok(fam.includes("setup") && fam.includes("addMember("), "setup=1 自動引導加家人");
   ok(fam.includes("scrollIntoView") && fam.includes("gname"), "無群組時聚焦建立表單");
 
-  // 後端 complete 冪等
   r = await post("/api/passes/checkout/complete", { payment_intent_id: "pi_ui_1" }, token("u1"));
-  ok([200,201].includes(r.status) && r.body.success, "complete 發卡成功", { status: r.status });
+  ok(r.status === 410 && r.body.code === "PRODUCT_DISCONTINUED", "complete 不再發卡", { status: r.status, body: r.body });
   const again = await post("/api/passes/checkout/complete", { payment_intent_id: "pi_ui_1" }, token("u1"));
-  ok(again.status === 200 && again.body.success, "重複 complete 仍成功（冪等）");
-  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_ui_1'").get().n === 1, "只發 1 張卡");
+  ok(again.status === 410 && again.body.code === "PRODUCT_DISCONTINUED", "重複 complete 仍然拒絕");
+  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_ui_1'").get().n === 0, "不會因 complete 新增 Pass");
 
   stripeSvc.client = origClient;
   console.log("\n📊 結果: " + pass + " passed / " + bad + " failed");

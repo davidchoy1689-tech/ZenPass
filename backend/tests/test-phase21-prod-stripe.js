@@ -70,9 +70,9 @@ const server = app.listen(0, async () => {
   const plan = passes.PASS_PLANS.pack_4 || Object.values(passes.PASS_PLANS)[0];
   const a = passes.fulfillPassPurchase(db, { userId: "u1", planId: plan.id, familyGroupId: null, paymentIntentId: "pi_live_001", sessionId: "pi_live_001" });
   const b = passes.fulfillPassPurchase(db, { userId: "u1", planId: plan.id, familyGroupId: null, paymentIntentId: "pi_live_001", sessionId: "pi_live_001" });
-  ok(a.ok && b.ok, "兩次呼叫都成功回應", { a: a.ok, b: b.ok });
-  ok(b.pass.id === a.pass.id, "第二次回傳同一張 Pass", { first: a.pass.id, second: b.pass.id });
-  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_live_001'").get().n === 1, "只發 1 張卡");
+  ok(!a.ok && a.code === "PRODUCT_DISCONTINUED", "新 Pass 購買拒絕", a);
+  ok(!b.ok && b.code === "PRODUCT_DISCONTINUED", "重複呼叫仍然拒絕，不會補發", b);
+  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_live_001'").get().n === 0, "不會發新卡");
 
   console.log("🧪 4. AC-4 掉單入隊＋重試＋人手覆核");
   const row = queue.enqueue({
@@ -103,8 +103,8 @@ const server = app.listen(0, async () => {
     const p = passes.resolvePlan(m.plan_key);
     return passes.fulfillPassPurchase(db, { userId: m.owner_user_id, planId: p.id, paymentIntentId: row2.payment_intent_id, sessionId: row2.payment_intent_id });
   });
-  ok(out.resolved >= 1, "補償成功 → resolved", out);
-  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_recover_001'").get().n === 1, "補償後成功發卡");
+  ok(out.resolved === 0 && out.retried >= 1, "補償唔會把已停售購買標成成功", out);
+  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_recover_001'").get().n === 0, "補償不會發新卡");
 
   console.log("🧪 5. AC-5 正式入帳與 prodtest 隔離");
   const prod = db.prepare("SELECT COUNT(*) n FROM payment_fulfillments_queue WHERE payment_intent_id LIKE 'prodtest-%'").get().n;
@@ -130,20 +130,19 @@ const server = app.listen(0, async () => {
   ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_broken_webhook_1'").get().n === 0, "失敗當下不發卡");
   passes.fulfillPassPurchase = origFulfill;
   let rec = await fetch(base + "/api/internal/cron/reconcile-payments", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(async (x) => ({ status: x.status, body: await x.json().catch(() => ({})) }));
-  ok(rec.status === 200 && rec.body.resolved >= 1, "reconcile 成功 1 筆", rec.body);
+  ok(rec.status === 200 && !(rec.body && rec.body.resolved >= 1), "reconcile 不會把停售購買補發成功", rec.body);
   qrow = db.prepare("SELECT * FROM payment_fulfillments_queue WHERE payment_intent_id='pi_broken_webhook_1'").get();
-  ok(qrow.status === "resolved", "隊列轉 resolved", qrow.status);
-  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_broken_webhook_1'").get().n === 1, "補發 1 張 Pass");
-  // 重送同一事件（queue 已 resolved）→ 不得再發
+  ok(qrow && qrow.status !== "resolved", "停售購買不會被標成 resolved", qrow && qrow.status);
+  ok(db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_broken_webhook_1'").get().n === 0, "不會補發新 Pass");
   whRes = await fetch(base + "/api/payments/stripe/webhook", { method: "POST", headers: { "content-type": "application/json", "stripe-signature": goodSig }, body: evt }).then(async (x) => ({ status: x.status }));
-  ok(whRes.status === 200 && db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_broken_webhook_1'").get().n === 1, "Webhook 重送不重複發卡");
+  ok(whRes.status === 200 && db.prepare("SELECT COUNT(*) n FROM user_passes WHERE payment_intent_id='pi_broken_webhook_1'").get().n === 0, "Webhook 重送不發卡");
 
   console.log("🧪 7. 前端動態讀取 config");
   const fs = require("fs");
   const html = fs.readFileSync(path.join(__dirname, "../../frontend-v2/pass.html"), "utf8");
-  ok(html.includes("/api/public/config"), "pass.html 讀 /api/public/config");
+  ok(!html.includes("/api/public/config") && !/js\.stripe\.com/.test(html), "pass.html 不再讀取付款 config 或載入 Stripe.js");
   ok(!/pk_(test|live)_[A-Za-z0-9]{8,}/.test(html), "pass.html 冇硬編碼 PK");
-  ok(html.includes("liveBadge"), "有真錢模式提示位");
+  ok(!html.includes("liveBadge") && /已停售/.test(html) && /buy-credits\.html/.test(html), "已無真錢模式提示，停售通告連去 Credits 增值");
 
   console.log("\n📊 結果: " + pass + " passed / " + bad + " failed");
   server.close();

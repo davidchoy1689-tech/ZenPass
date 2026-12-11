@@ -299,7 +299,7 @@
       const r = await api.post("/bookings/book-with-pass", { schedule_id: CURRENT.schedule_id, attendee_user_id: $("bmWho").value });
       b.disabled = false; b.textContent = "確認扣 1 堂 Pass";
       if (r.ok) { $("bmMsg").style.color = "#047857"; $("bmMsg").textContent = "✅ 預約成功，Pass 餘 " + r.data.pass.remaining_credits + " 堂"; setTimeout(() => { $("bm").hidden = true; load(); }, 900); }
-      else if (r.data && r.data.code === "NO_PASS") $("bmMsg").innerHTML = '未有有效 Pass。<a href="pass.html" style="font-weight:900">立即購買 →</a>';
+      else if (r.data && r.data.code === "NO_PASS") $("bmMsg").innerHTML = '未有有效 Pass。<a href="buy-credits.html" style="font-weight:900">自訂金額增值 →</a>';
       else $("bmMsg").textContent = (r.data && r.data.error) || "預約失敗";
     };
 

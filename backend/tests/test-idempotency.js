@@ -147,8 +147,9 @@ const server = app.listen(0, async () => {
   const applyHtml = fs.readFileSync(path.join(root, "frontend-v2/coach-apply.html"), "utf8");
   ok(/applyIdemKey\("public"/.test(applyHtml) && /applyIdemKey\("member"/.test(applyHtml), "申請頁重試重用 key");
   const passHtml = fs.readFileSync(path.join(root, "frontend-v2/pass.html"), "utf8");
-  ok(/passIdemKey\("intent"/.test(passHtml) && /passIdemKey\("checkout"/.test(passHtml) && /passIdemKey\("fps"/.test(passHtml), "付款三條路徑都有意圖 key");
-  ok(/localStorage\.setItem\(k, JSON\.stringify\(\{ hash: hash, key: key, ts: Date\.now\(\) \}\)\)/.test(passHtml), "Pass 付款 key 用 localStorage（跨 tab 共用）");
+  ok(!/passIdemKey\(/.test(passHtml) && !/payments\/pending-op/.test(passHtml), "pass.html 已無購卡意圖 key");
+  ok(/已停售/.test(passHtml) && /buy-credits\.html/.test(passHtml), "pass.html 停售並可去 Credits 增值");
+  ok(!/localStorage\.setItem\(k, JSON\.stringify\(\{ hash: hash, key: key, ts: Date\.now\(\) \}\)\)/.test(passHtml), "pass.html 不再把購卡 key 寫入 localStorage");
   const bookingHtml = fs.readFileSync(path.join(root, "frontend-v2/booking.html"), "utf8");
   ok(/localStorage\.getItem\(sk\)/.test(bookingHtml) && /completedAt/.test(bookingHtml), "Booking 付款 key 用 localStorage + completedAt");
   ok(/groupSize\(\),\s*promoFinal \? promoFinal\.code : "-",/.test(bookingHtml), "Booking 指紋包含同行／套票人數＋優惠碼（改金額一定換 key）");

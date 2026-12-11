@@ -15,7 +15,9 @@ ok("簽到按鈕 46px",page.includes('href="checkin.html"')&&page.includes("min-
 ok("pass 家庭名",ps.includes("family_group_name"));
 ok("家庭 badge 13px",page.includes("共享扣堂中")&&page.includes("font-size:13px"));
 ok("10 日預警",page.includes("<= 10")&&page.includes("立即預約用堂"));
-ok("2x2 四卡",page.includes('href="my-bookings.html"')&&page.includes('href="family.html"')&&page.includes('href="pass.html"')&&page.includes('href="explore.html"'));
+ok("2x2 四卡",page.includes('href="my-bookings.html"')&&page.includes('href="family.html"')&&page.includes('href="buy-credits.html"')&&page.includes('href="explore.html"'));
+ok("我的頁不再有套票 Pass 選單",!page.includes("套票 Pass")&&!page.includes('href="pass.html"'));
+ok("增值選單只寫 Credits",page.includes("➕ 增值 Credits")&&!page.includes("增值 Credits / 套票"));
 ok("Aa toggle",page.includes('id="aaToggle"')&&page.includes("localStorage"));
 ok("無訪客 cr 字",!/guestView[\s\S]{0,2000}\bcr\b/.test(page));
 console.log(`\n${fail===0?"✅":"❌"} M-02/03/04：${pass} 通過，${fail} 失敗`);process.exit(fail?1:0);
