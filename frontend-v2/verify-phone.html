@@ -35,7 +35,7 @@
 <div class="wrap">
   <div class="card">
     <h1>📱 驗證手機號碼</h1>
-    <p>購買 Pass、使用家庭共享錢包前，需要先驗證手機（一次性 OTP）。號碼只作身份核對及課堂聯絡。</p>
+    <p>增值 Credits 或使用家庭共享錢包前，需要先驗證手機（一次性 OTP）。號碼只作身份核對及課堂聯絡。</p>
     <div id="phoneBox" class="muted">載入中…</div>
     <button id="send">✉️ 發送驗證碼</button>
     <div id="otpBox" style="display:none">
@@ -86,7 +86,7 @@ $("confirm").onclick = async () => {
   $("confirm").disabled = false;
   if (r.success) {
     say("✅ 手機已驗證，正在返回…", "ok");
-    setTimeout(() => { location.href = "/pass.html"; }, 900);
+    setTimeout(() => { location.href = "/buy-credits.html"; }, 900);
   } else say(r.error || "驗證失敗", "err");
 };
 load();

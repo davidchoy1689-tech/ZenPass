@@ -40,7 +40,8 @@ const coaches = read("coaches.html");
 ok(/\/c\//.test(coaches), "教練列表 → 公開專頁");
 
 const passPage = read("pass.html");
-ok(/booking\.html|buy|checkout/.test(passPage), "購卡頁有下一步");
+ok(/已停售/.test(passPage) && /href="buy-credits\.html"/.test(passPage), "停售頁可去 Credits 增值");
+ok(!/id="payModal"|id="buyFamilyPass"|data-buy=/.test(passPage), "停售頁沒有購卡下一步");
 
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
 process.exit(bad === 0 ? 0 : 1);

@@ -89,7 +89,8 @@ const server = app.listen(0, async () => {
   const mig = fs.readFileSync(path.join(__dirname, "../src/services/migrate-schema.js"), "utf8");
   ok(/CREATE TABLE IF NOT EXISTS pending_ops/.test(mig), "migration 建 pending_ops");
   const passHtml = fs.readFileSync(path.join(root, "frontend-v2/pass.html"), "utf8");
-  ok(/api\.post\("\/payments\/pending-op"/.test(passHtml) && /async function passIdemKey/.test(passHtml), "pass.html 取 server 意圖 key");
+  ok(!/api\.post\("\/payments\/pending-op"/.test(passHtml) && !/passIdemKey/.test(passHtml), "pass.html 不再發起付款意圖");
+  ok(/已停售/.test(passHtml) && /buy-credits\.html/.test(passHtml), "pass.html 停售並連去 Credits 增值");
   const bk = fs.readFileSync(path.join(root, "frontend-v2/booking.html"), "utf8");
   ok(/api\.post\("\/payments\/pending-op"/.test(bk) && /await idempotencyKeyFor\(\)/.test(bk), "booking.html 用 server 意圖 key");
 

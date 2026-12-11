@@ -74,7 +74,7 @@
       } else if (r.is_expired || r.status === "expired") {
         $("title").textContent = "拼團已過期";
         $("countdown").textContent = "24 小時內未成團，款項會自動原路退回。";
-        html += `<a class="buddy-btn back" href="pass.html">重新發起拼團</a>`;
+        html += `<a class="buddy-btn back" href="buy-credits.html">改用 Credits 增值</a>`;
       } else {
         $("title").textContent = `${r.initiator_name_masked} 等你一齊上堂`;
         html += `<button class="buddy-btn pay" id="joinBtn">立即以 Apple Pay / 信用卡參團 · HK$${r.price_per_person_cents / 100}</button>`;

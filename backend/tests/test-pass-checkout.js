@@ -33,16 +33,24 @@ ok(passes.PASS_PLANS.pack_8.price_cents === 96000 && passes.PASS_PLANS.pack_8.un
 ok(passes.resolvePlan("pack_4_pain_relief").id === "pack_4", "規格 key pack_4_pain_relief 可解析");
 ok(passes.resolvePlan("pack_8_pain_relief").price_cents === 96000, "規格 key pack_8_pain_relief 可解析");
 
-console.log("🧪 2. 付款成功自動發卡");
+console.log("🧪 2. 新購買拒絕；凍結前的卡仍在");
 const r1 = passes.fulfillPassPurchase(db, {
   userId: "daughter",
   planId: "pack_4",
   familyGroupId: "fg1",
   paymentIntentId: "pi_test_phase21_001",
 });
-ok(r1.ok && !r1.duplicated, "首次發卡成功");
+ok(!r1.ok && r1.code === "PRODUCT_DISCONTINUED", "新購買拒絕發卡", r1);
+ok(db.prepare("SELECT COUNT(*) c FROM user_passes WHERE payment_intent_id=?").get("pi_test_phase21_001").c === 0, "拒絕時不寫新卡");
+db.prepare(
+  `INSERT INTO user_passes (id, user_id, user_phone, student_name, total_credits, remaining_credits,
+                            price_paid, status, expires_at, notes, created_by, owner_user_id, family_group_id,
+                            payment_intent_id, pass_type)
+   VALUES ('pass_hist_1','daughter','60002001','陳小姐',4,4,520,'active', datetime('now','+60 days'),
+           'online:pack_4','daughter','daughter','fg1','pi_test_phase21_001','pack_4')`,
+).run();
 const row = db.prepare("SELECT * FROM user_passes WHERE payment_intent_id=?").get("pi_test_phase21_001");
-ok(row && Number(row.total_credits) === 4 && Number(row.remaining_credits) === 4, "Pass 4 堂全額入賬");
+ok(row && Number(row.total_credits) === 4 && Number(row.remaining_credits) === 4, "歷史 Pass 4 堂仍在帳上");
 ok(Number(row.price_paid) === 520, "實付 HK$520 記錄正確");
 ok(row.family_group_id === "fg1" && row.owner_user_id === "daughter", "自動綁定家庭群組與付款人");
 ok(row.pass_type === "pack_4" && row.notes === "online:pack_4", "Pass 類型與來源正確");
@@ -67,18 +75,19 @@ console.log("🧪 5. 安全與錯誤處理");
 const badPlan = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "hack", paymentIntentId: "pi_x" });
 ok(!badPlan.ok && badPlan.error === "PASS_PLAN_INVALID", "無效方案拒絕");
 const badOwner = passes.fulfillPassPurchase(db, { userId: "father", planId: "pack_4", familyGroupId: "fg1", paymentIntentId: "pi_y" });
-ok(!badOwner.ok && badOwner.error === "FAMILY_OWNER_MISMATCH", "非付款人不可用他人家庭群組");
+ok(!badOwner.ok && badOwner.code === "PRODUCT_DISCONTINUED", "非付款人亦不可再開新家庭 Pass");
 const noFriend = passes.fulfillPassPurchase(db, { userId: "father", planId: "pack_4", paymentIntentId: "pi_z" });
-ok(noFriend.ok, "個人 Pass 可獨立購買");
-ok(!noFriend.pass.family_group_id, "個人 Pass 不會綁家庭");
+ok(!noFriend.ok && noFriend.code === "PRODUCT_DISCONTINUED", "個人 Pass 亦不可新買");
+ok(db.prepare("SELECT COUNT(*) c FROM user_passes WHERE payment_intent_id IN ('pi_y','pi_z')").get().c === 0, "拒絕的新單不落庫");
 
-console.log("🧪 5b. FPS 備用通路");
+console.log("🧪 5b. FPS 新單亦拒絕");
 const fps = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4", familyGroupId: "fg1", paymentIntentId: "fps_order_1" });
-ok(fps.ok && fps.pass.family_group_id === "fg1", "FPS 確認後用同一函數發家庭 Pass");
+ok(!fps.ok && fps.code === "PRODUCT_DISCONTINUED", "FPS 確認不再發新家庭 Pass");
 const fps2 = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4", familyGroupId: "fg1", paymentIntentId: "fps_order_1" });
-ok(fps2.ok && fps2.duplicated, "FPS 重複確認不會重複發卡");
+ok(!fps2.ok && fps2.code === "PRODUCT_DISCONTINUED", "重複 FPS 確認仍然拒絕，不會發卡");
+const beforePrice = db.prepare("SELECT COUNT(*) c FROM user_passes").get().c;
 const fpsPrice = passes.fulfillPassPurchase(db, { userId: "daughter", planId: "pack_4", paymentIntentId: "fps_order_price", pricePaid: 500 });
-ok(fpsPrice.ok && Number(db.prepare("SELECT price_paid FROM user_passes WHERE id=?").get(fpsPrice.pass.id).price_paid) === 500, "FPS 單以落單時金額入賬（plan 改價不影響）");
+ok(!fpsPrice.ok && fpsPrice.code === "PRODUCT_DISCONTINUED" && db.prepare("SELECT COUNT(*) c FROM user_passes").get().c === beforePrice, "FPS 新單不入賬");
 
 console.log("🧪 6. API / Webhook / 前端接線");
 const fs = require("fs");
@@ -94,13 +103,16 @@ const pay = fs.readFileSync(path.join(__dirname, "../src/routes/payments.js"), "
 ok(/pass_purchase/.test(pay) && /fulfillPassPurchase/.test(pay), "Stripe webhook 會自動發卡");
 ok(/payment_intent\.succeeded/.test(pay) && /product_type === "user_pass"/.test(pay), "PaymentIntent webhook 會自動發卡");
 const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/pass.html"), "utf8");
-ok(/4 堂全家健康通行 Pass/.test(page) && /HK\$520/.test(page), "pass.html 有 4 堂 $520 購卡卡");
-ok(/passes\/checkout\/create-intent/.test(page) && /passes\/checkout\/complete/.test(page), "前端接 PaymentIntent 建立與完成發卡");
-ok(/轉數快 FPS 同 PayMe 已暫停/.test(page) && !/api\.post\("\/passes\/fps-order"/.test(page), "前端唔再提交新 FPS 購卡");
+ok(!/4 堂全家健康通行 Pass/.test(page) && !/HK\$520/.test(page), "pass.html 已移除 4 堂 $520 購卡卡");
+ok(!/8 堂家庭共享大包/.test(page) && !/Buddy Pass/.test(page) && !/data-buy=/.test(page), "pass.html 已移除 8 堂、Buddy 同點數包");
+ok(!/passes\/checkout\/create-intent/.test(page) && !/id="payModal"/.test(page) && !/id="buyFamilyPass"/.test(page), "pass.html 已無結賬或購卡控制");
+ok(/已停售/.test(page) && /href="buy-credits\.html"/.test(page), "pass.html 停售通告連去 Credits 增值");
+ok(!/api\.post\("\/passes\/fps-order"/.test(page), "前端唔再提交新 FPS 購卡");
 const admin = fs.readFileSync(path.join(__dirname, "../../frontend-v2/admin-ops.html"), "utf8");
 ok(/loadPassOrders/.test(admin) && /passes\/admin\/orders/.test(admin), "後台有 FPS 購卡待確認面板");
 const fam = fs.readFileSync(path.join(__dirname, "../../frontend-v2/family.html"), "utf8");
-ok(/購買 4 堂 Pass/.test(fam) && /pass\.html\?group=/.test(fam), "家庭頁有快速購卡 CTA");
+ok(!/購買 4 堂 Pass/.test(fam) && !/pass\.html\?group=/.test(fam), "家庭頁不再有快速購卡 CTA");
+ok(/新課堂請用 Credits/.test(fam), "家庭頁新課堂改用 Credits");
 
 console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
 process.exit(bad === 0 ? 0 : 1);

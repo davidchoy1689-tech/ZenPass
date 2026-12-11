@@ -84,9 +84,11 @@ ok(earn && Number(earn.gross_amount) === 140 && Number(earn.net_amount) === 112,
 console.log("🧪 5. AC-5 隔離與前端");
 const fs = require("fs");
 const ex = fs.readFileSync(path.join(__dirname, "../../frontend-v2/pass.html"), "utf8");
-ok(/二人同行/.test(ex) && /buddy\/create-group/.test(ex), "pass.html 有 Buddy 拼團選項");
+ok(!/buddy\/create-group/.test(ex) && !/Buddy Pass/.test(ex), "pass.html 已無 Buddy 拼團購買");
+ok(/已停售/.test(ex) && /buy-credits\.html/.test(ex), "pass.html 改指向 Credits 增值");
 const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/buddy.html"), "utf8");
 ok(/buddy\/.*\/join/.test(page) && /WhatsApp/.test(page) && /buddy\/complete-join/.test(page), "buddy.html 有分享／參團／回跳");
+ok(/href="buy-credits\.html"/.test(page) && !/href="pass\.html"/.test(page), "過期拼團不再連去 pass.html 重新發起");
 const route = fs.readFileSync(path.join(__dirname, "../src/routes/buddy.js"), "utf8");
 ok(/buddy_group\.completed_both_issued/.test(route), "拼團完成有審計紀錄");
 const exploreRoute = fs.readFileSync(path.join(__dirname, "../src/routes/public-explore.js"), "utf8");

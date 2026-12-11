@@ -8,7 +8,7 @@
  *   T1 未登入訪客可由探索頁直入課程／預約，不會被踢去 login.html
  *   T2 booking.html 有「快速預約（免註冊）」表單
  *   T3 時間以香港時區顯示（用 America/New_York 時區模擬，證明無 02:30 偏移）
- *   T4 通行卡價格單一真相 HK$520，無 $480 / $560 殘留
+ *   T4 通行卡頁已停售，無 $520 / $480 / $560 購卡價，Credits 增值仍可達
  *   T5 訪客模式隱藏 Credits（cr）付款選項
  *
  * 截圖：qa-screenshots-t6/
@@ -97,11 +97,14 @@ const ok = (name, pass, detail) => {
   });
   ok("T5 付款按鈕只顯示 HK$", /HK\$/.test(payBtnText) && !/cr/i.test(payBtnText), payBtnText || "(找不到按鈕)");
 
-  /* ---------- 5. T4：通行卡價格 ---------- */
+  /* ---------- 5. T4：通行卡已停售 ---------- */
   await page.goto(BASE + "/pass.html", { waitUntil: "networkidle" });
   const passText = await page.textContent("body");
-  await page.screenshot({ path: path.join(OUT, "04-pass-520.png") });
-  ok("T4 通行卡 HK$520", passText.includes("520"));
+  const creditsLink = await page.locator('a[href="buy-credits.html"], a[href="/buy-credits.html"]').count();
+  await page.screenshot({ path: path.join(OUT, "04-pass-discontinued.png") });
+  ok("T4 通行卡已停售", /已停售/.test(passText));
+  ok("T4 可去 Credits 增值", creditsLink > 0);
+  ok("T4 無 $520 購卡", !/HK\$520|\b520\b/.test(passText));
   ok("T4 無 $480 殘留", !/\$480|HK\$480/.test(passText));
   ok("T4 無 $560 殘留", !/\$560|HK\$560/.test(passText));
 

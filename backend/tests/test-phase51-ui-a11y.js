@@ -41,17 +41,13 @@ const has = (f, re) => re.test(read(f));
   ok(/\*\*\*\* /.test(fam), "尾 4 位以 **** 遮罩格式呈現");
   ok(/此 Pass 現由 \$\{shareCount\} 位家庭成員共享中/.test(fam), "Pass 卡：此 Pass 現由 N 位家庭成員共享中");
 
-  console.log("\n🧪 AC-UI-2 支付防連擊遮罩（pass.html）");
+  console.log("\n🧪 AC-UI-2 購卡頁已停售（pass.html）");
   const pay = read("pass.html");
-  ok(/id="payment-loading-overlay"/.test(pay), "有全螢幕遮罩 DOM（規格 id）");
-  ok(/class="hidden"/.test(pay) && /classList\.remove\("hidden"\)/.test(pay), "預設 .hidden，付款時移除展現");
-  ok(/position:fixed; inset:0; z-index:9999/.test(pay), "遮罩為 fixed 全屏 + 最高層");
-  ok(/function showPayOverlay/.test(pay) && /function hidePayOverlay/.test(pay), "有 show/hide 控制函數");
-  ok(/zs\.busy\) return;/.test(pay), "有 busy 重入鎖（防第二次請求）");
-  ok(/30000\)/.test(pay), "有 30 秒保底解鎖");
-  ok(/availablePaymentMethods/.test(pay), "expressCheckout 不支援時自動隱藏");
-  ok(/正在透過安全加密處理付款/.test(pay), "遮罩文案清楚（視覺規格用字）");
-  ok(/rgba\(0,0,0,\.82\)/.test(pay), "遮罩為 82% 深黑（提高阻斷感）");
+  ok(!/id="payment-loading-overlay"/.test(pay), "已移除付款防連擊遮罩");
+  ok(!/function showPayOverlay/.test(pay) && !/expressCheckout/.test(pay), "已無付款遮罩同 Express Checkout");
+  ok(!/id="payModal"/.test(pay) && !/id="buyFamilyPass"/.test(pay) && !/data-buy=/.test(pay), "已無結賬表、4 堂按鈕同點數包");
+  ok(/已停售/.test(pay) && /href="buy-credits\.html"/.test(pay), "停售通告仍可去 Credits 增值");
+  ok(!/pk_(test|live)_[A-Za-z0-9]{8,}/.test(pay), "頁面冇硬編碼 Stripe PK");
 
   console.log("\n🧪 AC-UI-3 長者大字模式（pass-token.html）");
   const tk = read("pass-token.html");
