@@ -228,7 +228,7 @@ function findVenueConflict(db, venueId, startTime, endTime, opts = {}) {
   // 羽毛球場主組隊佔用成個場地檔期（租場／課堂唔分場號）。
   // 開另一個場號的組隊時會傳 ignoreTeamSessions，改由同場號檢查。
   if (!opts.ignoreTeamSessions) {
-    const team = teamSessionsBlocking(db, venueId, startTime, endTime);
+    const team = teamSessionsBlocking(db, venueId, startTime, endTime, opts.court);
     if (team) return team;
   }
 
@@ -239,7 +239,7 @@ function findVenueConflict(db, venueId, startTime, endTime, opts = {}) {
  * 場地喺呢段時間有冇未取消的羽毛球組隊（任何場號）。
  * 表未建立就當冇，避免舊測試庫報錯。
  */
-function teamSessionsBlocking(db, venueId, startTime, endTime) {
+function teamSessionsBlocking(db, venueId, startTime, endTime, court) {
   if (!hasTable(db, "badminton_team_sessions")) return null;
   const start = parseDate(startTime);
   const end = parseDate(endTime);
@@ -255,9 +255,10 @@ function teamSessionsBlocking(db, venueId, startTime, endTime) {
             AND status IN ('open','full','confirmed')
             AND datetime(start_time) < datetime(?)
             AND datetime(end_time) > datetime(?)
+            AND (? IS NULL OR ? = '' OR court = ?)
           LIMIT 1`,
       )
-      .get(venueId, et, st);
+      .get(venueId, et, st, court || null, court || null, court || null);
   } catch (e) {
     return null;
   }

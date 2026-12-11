@@ -121,11 +121,12 @@ console.log("\n🧪 10. 4 堂通行證（Multi-Pass）前端");
   ok("可改回單堂付款", /passUseCash/.test(book));
   ok("我的預約有卡包", /pass-wallet/.test(mine) && /pw-dot used/.test(mine));
   ok("4 格進度點由 total/remaining 計算", /for \(let i = 0; i < total; i\+\+\)/.test(mine));
-  ok("續購連 WhatsApp", /wa\.me\/85290335538/.test(mine) && /續購再減 \$40/.test(mine));
+  // 2026-12-12：PR #21 已移除公開套票續購入口（只保留卡包紀錄）
+  ok("已移除舊套票續購入口", !/續購再減 \$40/.test(mine));
   ok("一鍵預約帶 class_id", /booking\.html\?id=\$\{encodeURIComponent\(classId\)\}/.test(mine));
-  ok("未持卡顯示升級橫幅", /id="passUpsell"/.test(book) && /function updateUpsell/.test(book));
+  ok("已移除公開套票升級橫幅", !/id="passUpsell"/.test(book));
   ok("持卡時隱藏升級橫幅", /if \(activePass\) \{ el\.hidden = true; return; \}/.test(book));
-  ok("升級橫幅連 WhatsApp 套票", /4 堂通行卡（HK\$520）/.test(book));
+  ok("已移除公開 4 堂通行卡銷售文案", !/4 堂通行卡（HK\$520）/.test(book));
 }
 
 console.log("\n🧪 11. 通行證示範模式（?demo_pass=1）");
@@ -137,7 +138,7 @@ console.log("\n🧪 11. 通行證示範模式（?demo_pass=1）");
   ok("無 id 都可示範（示範課程 fallback）", /!classId && DEMO_PASS/.test(book));
   ok("my-bookings 示範卡包", /pass-wallet-card/.test(mine) && /pass-stamp-grid/.test(mine));
   ok("示範模式繞過登入閘", /if \(DEMO_PASS\) \{ load\(\); \}/.test(mine));
-  ok("用完改顯示續購（早鳥減 $40）", /續購 4 堂通行卡（早鳥減 \$40）/.test(mine));
+  ok("示範模式亦已移除續購入口", !/續購 4 堂通行卡/.test(mine));
   ok("常規模式不受影響（requireLogin 保留）", /api\.requireLogin\("my-bookings.html"\)/.test(mine));
 }
 
@@ -170,7 +171,8 @@ console.log("\n🧪 13. 課程詳情頁（骨架屏／安心標籤／貨幣文�
   ok("已移除 1 Credit = HK$10", !/1 Credit = HK\$10/.test(detail));
   ok("付款文案係信用卡或 Credits", /信用卡即時確認，或已有餘額時用 Credits 扣點/.test(detail));
   ok("價格副標唔再用 credits", !/約 " \+ Math\.round\(price \/ 10\) \+ " credits/.test(detail));
-  ok("樂齡班先顯示可扣通行卡", /可扣通行卡/.test(detail));
+  // 2026-12-12：公開套票銷售已移除，詳情頁改用 Credits 單堂收費
+  ok("樂齡班詳情用 Credits 單堂收費", /Credits \/ 堂/.test(detail));
   ok("時段只剩 N 位", /只剩 ['"] \+ left \+ ['"] 位/.test(detail));
   ok("時段 已滿額", /已額滿/.test(detail));
   ok("404 友善文案 + 返回探索", /搵唔到呢個課程/.test(detail) && /返回探索/.test(detail));
@@ -182,13 +184,13 @@ console.log("\n🧪 14. 詳情頁 CRO（首屏價值主張 + Dock + 直通車）
   ok("長者痛點 banner（條件式）", /專為長者膝頭痛、筋緊、防跌倒設計 · 適合 55-80 歲/.test(detail) && /isElder/.test(detail));
   ok("成人班用泛用文案（唔亂貼）", /小班教學 · 初學者友善 · 導師全程照顧/.test(detail));
   ok("4 格規格卡 2x2", /\.dt-params\{display:grid;grid-template-columns:1fr 1fr/.test(detail));
-  ok("收費格顯示通行卡價", /通行卡 \$120/.test(detail));
+  ok("收費格顯示單堂 Credits", /單堂預約/.test(detail) && /Credits \/ 堂/.test(detail));
   ok("高轉化 Dock", /sticky-booking-dock/.test(detail) && /btn-dock-book/.test(detail));
   ok("Dock 真實席位徽章", /dockSeats\.textContent = "只剩 "/.test(detail));
   ok("safe-area inset", /env\(safe-area-inset-bottom\)/.test(detail));
   ok("Dock 主掣文案", /立即揀時段預約/.test(detail));
   ok("時段自動預選最近有位", /if \(!SEL_SID\) \{[\s\S]{0,240}filter\(function \(s\) \{ return _free\(s\) > 0; \}\)/.test(detail));
-  ok("確認掣顯示已選時段＋剩餘席位", /前往填寫報名資料/.test(detail) && /已選 " \+ \(d\.getMonth/.test(detail) && /剩 " \+ leftN \+ " 位/.test(detail));
+  ok("確認掣顯示已選時段＋剩餘席位", /前往填寫報名資料/.test(detail) && /已選 " \+ esc\(when\)/.test(detail) && /剩 " \+ leftN \+ " 位/.test(detail));
   ok("內容底部留白避開 Dock", /\.dt-body \{ padding: 14px var\(--dt-pad\) 96px; \}/.test(detail));
 }
 
@@ -201,13 +203,14 @@ console.log("\n🧪 15. 首頁機構級重構");
   const emoji = (visible.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length;
   ok("搜尋膠囊 .search-capsule", /class="search-capsule"/.test(home) && /id="qsGo"/.test(home));
   ok("保留搜尋參數 id", /id="qsArea"/.test(home) && /id="qsDate"/.test(home) && /id="qsCat"/.test(home));
-  ok("18 區平鋪已收納為 6 粒", (home.match(/class="loc-pill"/g) || []).length === 6 && !/explore\.html\?zone=ytm/.test(home));
+  // 2026-12-12：加入「羽毛球組隊」入口後為 7 粒
+  ok("18 區平鋪已收納為 7 粒", (home.match(/class="loc-pill"/g) || []).length === 7 && !/explore\.html\?zone=ytm/.test(home));
   ok("Header 次級導航", /class="header-nav"/.test(home) && /企業團建/.test(home));
   ok("三大守護卡 3 欄", /class="trust-cards"/.test(home) && /trust-card/.test(home) && /repeat\(3,1fr\)/.test(home));
   ok("信任卡用 SVG 非 Emoji", /class="trust-ic"><svg/.test(home) && !/shield-ic/.test(home));
   ok("Bento 4 卡", /class="bento-grid"/.test(home) && /bento-grid[\s\S]{0,60}repeat\(2,minmax/.test(home));
   ok("Emoji < 10（實測 " + emoji + "）", emoji < 10, String(emoji));
-  ok("熱門區隱藏唔會連 .wrap 一齊 hide", /rail\.style\.display = "none"/.test(home) && /classList\.contains\("section-title"\)/.test(home));
+  ok("熱門區用 hidden 屬性收起，唔會 hide .wrap", /id="launchRail" hidden/.test(home) && /id="launchTitle"/.test(home));
   ok("頂部品牌漸層條 + 品牌藥丸", /class="brand-topbar"/.test(home) && /linear-gradient\(90deg,#10B981 0%,#059669 100%\)/.test(home) && /class="hero-brand-pill"/.test(home));
   ok("H1 深黑 + 翡翠綠關鍵字 + 44px", /body\.home \.hero h1\{[^}]*44px/.test(home) && /\.hero h1 \.hl\{color:#059669/.test(home));
   ok("搜尋膠囊 2px 綠框", /\.search-capsule\s*\{[^}]*border:\s*2px solid #059669/i.test(home) && /border-radius:16px/.test(home));

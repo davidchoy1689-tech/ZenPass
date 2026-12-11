@@ -22,7 +22,8 @@ ok(/class="search-capsule"/.test(home) && /id="qsGo"/.test(home), "保留完整�
 ok(/id="heroSearchPill"/.test(home), "保留手機膠囊按鈕");
 ok(/🔍 探索全港課程/.test(home), "手機膠囊文案精簡為「探索全港課程」");
 ok(!/class="hot-search"/.test(home), "已移除重複嘅熱搜 chip 行");
-ok((home.match(/class="loc-pill"/g) || []).length === 6, "單行 chips 保持 6 粒");
+// 2026-12-12：PR #23 加入「羽毛球組隊」入口後為 7 粒（仍然單行橫向滾動）
+ok((home.match(/class="loc-pill"/g) || []).length === 7, "單行 chips 保持 7 粒（含羽毛球組隊）");
 ok(/class="loc-pill" href="explore\.html">全部即開班次 →</.test(home), "首粒為實心「全部即開班次 →」");
 ok(/class="hero-value-strip"/.test(home) && (home.match(/class="hero-value"/g) || []).length === 3, "3 格價值帶");
 ok(/新客首堂半價/.test(home) && /免註冊即預約/.test(home) && /全港 18 區/.test(home), "價值帶三項齊");

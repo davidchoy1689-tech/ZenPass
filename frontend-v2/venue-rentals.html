@@ -95,6 +95,8 @@
       <input type="datetime-local" id="bEnd" />
       <label>每小時租金（HK$）</label>
       <input type="number" id="bPrice" min="0" readonly style="background:var(--surface-2);color:var(--text-muted)" />
+      <label>球場（選填，例如 1號場；羽毛球場建議填寫）</label>
+      <input type="text" id="bCourt" maxlength="40" placeholder="例如 1號場" />
       <p class="muted" style="font-size:12px;margin:4px 0 0">租金由場地設定，如有疑問請聯絡場地。</p>
       <p id="mSummary" class="muted" style="font-size:13px;margin:10px 0 0"></p>
       <div style="display:flex;gap:8px;margin-top:12px">
@@ -315,6 +317,7 @@
         venue_id: currentVenue.id,
         start_time: new Date(s).toISOString(),
         end_time: new Date(e).toISOString(),
+        court: ($("bCourt") && $("bCourt").value.trim()) || null,
         price_hkd: total,
       });
       btn.disabled = false; btn.textContent = old;

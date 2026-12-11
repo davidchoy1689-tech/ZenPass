@@ -6,23 +6,40 @@
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>羽毛球組隊 · ZenPass 禪流</title>
-  <meta name="description" content="場主開立的羽毛球場次。用 Credits 加入，1 Credit = HK$10。未滿人或場主取消會退回 Credits。" />
+  <meta name="description" content="場主開立的羽毛球場次。用 Credits 加入，滿額可排候補；截止前退出全退，截止後可轉位。1 Credit = HK$10。" />
   <link rel="stylesheet" href="assets/v2.css?v=43" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
   <style>
     .hero{background:linear-gradient(135deg,#047857,#065f46);color:#fff;border-radius:20px;padding:16px;margin:6px 0 12px}
     .hero h2{margin:0;font-size:18px}
-    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.55}
-    .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);font-size:13.5px}
-    .row:last-child{border-bottom:0}
-    .row .s{display:block;font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.45}
-    .pill{font-size:11px;font-weight:800;border-radius:99px;padding:3px 9px;white-space:nowrap}
-    .p-on{background:#ecfdf5;color:#047857}
+    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.6}
+    .card .body{padding:14px}
+    .sess{border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--card)}
+    .sess:last-child{margin-bottom:0}
+    .sess .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .sess h3{margin:0;font-size:15px;line-height:1.35}
+    .meta{font-size:12.5px;color:var(--text-muted);line-height:1.6;margin-top:4px}
+    .meta b{color:var(--text);font-weight:700}
+    .pill{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px;white-space:nowrap}
+    .p-open{background:#ecfdf5;color:#047857}
+    .p-full{background:#fff7ed;color:#b45309}
+    .p-wait{background:#eff6ff;color:#1d4ed8}
     .p-off{background:#f1f5f9;color:#64748b}
-    .price{font-weight:800;color:var(--brand-600);text-align:right}
-    .price small{display:block;font-weight:600;color:var(--text-muted);font-size:11px}
+    .fee{text-align:right;white-space:nowrap}
+    .fee b{font-size:16px;color:var(--brand-600);display:block}
+    .fee small{font-size:11px;color:var(--text-muted);font-weight:600}
+    .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .acts .btn{min-height:44px;padding:0 14px;font-size:13px;flex:1 1 auto}
+    .rowline{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);font-size:13.5px}
+    .rowline:last-child{border-bottom:0}
+    .rowline .s{display:block;font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.5}
     .toast5{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(15,23,42,.93);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:9999}
+    .lvl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .lvl select{min-height:44px;border:1px solid var(--border);border-radius:10px;padding:0 10px;font-size:14px;background:var(--card);color:var(--text)}
+    .results{margin-top:10px;border-top:1px dashed var(--border);padding-top:10px;font-size:12.5px;color:var(--text-muted);line-height:1.65}
+    .results b{color:var(--text)}
     @media (min-width: 768px) and (max-width: 1023px) {
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; }
     }
@@ -30,20 +47,30 @@
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 960px; }
     }
   </style>
-  <link rel="stylesheet" href="assets/nav.css?v=1" />
 </head>
 <body class="zp-wide">
   <div class="topbar" data-zp-topbar data-title="羽毛球組隊" data-zp-back="my.html"></div>
   <div class="wrap">
     <div class="hero">
       <h2>🏸 場主組隊</h2>
-      <p>這是場地開立的羽毛球場次，不是學生自己開波。加入會從你的 Credits 扣除（1 Credit = HK$10，可有兩位小數）。滿人即停。場主取消，或到開場仍未滿人，已扣 Credits 會退回你的 Credits 餘額。</p>
+      <p>場主訂場開局，你用自己的 Credits 加入（1 Credit = HK$10）。<b>截止前退出全退</b>；截止後退出唔退，但可以轉位畀朋友。滿額可以排候補，有人退出會自動補上。</p>
     </div>
+
     <div class="card" style="margin-bottom:12px"><div class="body" id="balance">正在讀取 Credits…</div></div>
-    <div class="section-title">未滿場次</div>
+
+    <div class="section-title">建議場次</div>
+    <div class="card"><div class="body" id="suggestList">載入中…</div></div>
+
+    <div class="section-title">招募中場次</div>
     <div class="card"><div class="body" id="openList">載入中…</div></div>
+
     <div class="section-title">我加入的場次</div>
     <div class="card"><div class="body" id="mineList">載入中…</div></div>
+
+    <div style="display:flex;gap:10px;margin:14px 0 4px">
+      <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-leaderboard.html">🏆 排名榜</a>
+      <a class="btn btn-secondary" style="flex:1;min-height:44px" href="my.html">我的主頁</a>
+    </div>
     <div class="spacer"></div>
   </div>
   <script src="assets/api.js?v=20"></script>
@@ -52,6 +79,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const LEVELS = ["快樂", "近初", "初級", "近初中", "初中", "初高", "中級"];
     const when = (t) => {
       const d = new Date(t);
       return isNaN(d) ? "" : d.toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -60,110 +88,225 @@
       const d = new Date(t);
       return isNaN(d) ? "" : d.toLocaleTimeString("zh-HK", { hour: "2-digit", minute: "2-digit", hour12: false });
     };
+    const left = (t) => {
+      const ms = new Date(t).getTime() - Date.now();
+      if (!(ms > 0)) return "已截止";
+      const h = Math.floor(ms / 3600000);
+      const m = Math.round((ms % 3600000) / 60000);
+      return h > 0 ? `${h} 小時 ${m} 分後截止` : `${m} 分鐘後截止`;
+    };
     function toast(m) {
       const t = document.createElement("div");
       t.className = "toast5";
       t.textContent = m;
       document.body.appendChild(t);
-      setTimeout(() => t.remove(), 2400);
+      setTimeout(() => t.remove(), 2600);
     }
     function needLogin() {
       location.href = "login.html?next=" + encodeURIComponent("badminton-teams.html");
     }
     let ME = null;
+    let PROFILE = null;
 
     function renderBalance() {
       if (!ME) {
-        $("balance").innerHTML = `加入場次需要登入，並使用你自己的 Credits。<br><a class="btn btn-primary" style="margin-top:10px" href="login.html?next=${encodeURIComponent("badminton-teams.html")}">登入</a>`;
+        $("balance").innerHTML = `加入場次需要登入，並使用你自己的 Credits。<br><a class="btn btn-primary" style="margin-top:10px;min-height:44px" href="login.html?next=${encodeURIComponent("badminton-teams.html")}">登入</a>`;
         return;
       }
       const n = Number(ME.credits || 0);
-      $("balance").innerHTML = `你的 Credits 餘額：<b>${n.toFixed(2)}</b>（約 HK$${(n * 10).toFixed(2)}） · <a href="buy-credits.html">增值</a>`;
+      const lv = (PROFILE && PROFILE.user && PROFILE.user.level) || "";
+      $("balance").innerHTML = `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+        <span>Credits 餘額：<b>${n.toFixed(2)}</b>（約 HK$${(n * 10).toFixed(2)}）</span>
+        <a href="buy-credits.html" style="font-size:13px">增值</a></div>
+        <div class="lvl" style="margin-top:10px">
+          <span class="muted" style="font-size:12.5px">我的程度</span>
+          <select id="myLevel" aria-label="我的羽毛球程度">
+            <option value="">未設定</option>
+            ${LEVELS.map((x) => `<option value="${x}" ${lv === x ? "selected" : ""}>${x}</option>`).join("")}
+          </select>
+          <span class="muted" style="font-size:11.5px">設定後只會建議／允許符合程度範圍的場次</span>
+        </div>`;
+      const sel = $("myLevel");
+      if (sel) sel.onchange = saveLevel;
     }
 
-    function renderOpen(sessions) {
+    async function saveLevel() {
+      const sel = $("myLevel");
+      if (!sel) return;
+      const r = await api.patch("/badminton-teams/me/profile", { level: sel.value || null });
+      if (!r.ok) { alert((r.data && r.data.error) || "更新失敗"); return; }
+      PROFILE = r.data;
+      toast("✅ 已更新程度");
+      await refresh();
+    }
+
+    function sessionCard(s, opts) {
+      const full = Number(s.joined_count) >= Number(s.capacity);
+      const pill = s.my_status === "waitlist" ? '<span class="pill p-wait">候補中</span>'
+        : s.my_status === "joined" ? '<span class="pill p-open">已加入</span>'
+        : full ? '<span class="pill p-full">已滿 · 可候補</span>'
+        : '<span class="pill p-open">招募中</span>';
+      return `<div class="sess" data-session="${esc(s.id)}">
+        <div class="top">
+          <div><h3>${esc(s.venue_name || "場地")} · ${esc(s.court)}</h3>
+            <div class="meta">${esc(when(s.start_time))} – ${esc(hm(s.end_time))}<br>
+              ${esc(s.district || "")}${s.district ? " · " : ""}程度 <b>${esc(s.skill_level)}</b><br>
+              最低成局 <b>${s.min_players}</b> 人 · 上限 <b>${s.capacity}</b> 人 · 已加入 <b>${s.joined_count}</b>${s.waitlist_count ? ` · 候補 <b>${s.waitlist_count}</b>` : ""}<br>
+              <span style="color:${s.deadline_passed ? "#b45309" : "var(--text-muted)"}">${s.join_deadline ? esc(left(s.join_deadline)) : ""}</span>
+            </div>
+          </div>
+          <div class="fee"><b>${Number(s.price_credits).toFixed(2)}</b><small>Credits／人<br>HK$${Number(s.price_hkd).toFixed(2)}</small></div>
+        </div>
+        <div class="acts">${pill}${opts || ""}</div>
+        <div class="results" data-results="${esc(s.id)}" hidden></div>
+      </div>`;
+    }
+
+    function actionButtons(s, mine) {
+      if (!ME) return `<button class="btn btn-primary" data-login="1">登入後加入</button>`;
+      if (s.my_status === "waitlist") {
+        return `<button class="btn btn-secondary" data-leave="${esc(s.id)}">退出候補</button>`;
+      }
+      if (s.my_status === "joined") {
+        return [
+          s.can_leave ? `<button class="btn btn-secondary" data-leave="${esc(s.id)}">退出（全退）</button>` : "",
+          s.can_transfer ? `<button class="btn btn-primary" data-transfer="${esc(s.id)}">轉位畀朋友</button>` : "",
+          `<button class="btn btn-secondary" data-matches="${esc(s.id)}">睇賽果</button>`,
+        ].join("");
+      }
+      if (s.can_join) return `<button class="btn btn-primary" data-join="${esc(s.id)}">用 Credits 加入</button>`;
+      if (s.can_waitlist) return `<button class="btn btn-primary" data-wait="${esc(s.id)}">排候補</button>`;
+      return `<span class="pill p-off">${esc(s.deadline_passed ? "已截止" : "未能加入")}</span>`;
+    }
+
+    function renderOpen(list) {
       const box = $("openList");
-      if (!sessions.length) {
-        box.innerHTML = '<div class="muted center" style="padding:8px 0">暫時沒有未滿的羽毛球場次。</div>';
+      if (!list.length) {
+        box.innerHTML = '<div class="muted center" style="padding:10px 0">暫時沒有招募中的羽毛球場次。</div>';
         return;
       }
-      box.innerHTML = sessions.map((s) => {
-        const joined = !!s.joined;
-        return `<div class="row"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
-          <span class="s">${esc(when(s.start_time))} – ${esc(hm(s.end_time))}<br>${esc(s.district || "")}${s.district ? " · " : ""}${esc(s.skill_level)} · 餘 ${s.spots_left} 位（${s.joined_count}/${s.capacity}）</span></span>
-          <span class="price">${Number(s.price_credits).toFixed(2)} Credits<small>HK$${Number(s.price_hkd).toFixed(2)}／人</small>
-            ${joined
-              ? '<span class="pill p-on" style="display:inline-block;margin-top:6px">已加入</span>'
-              : `<button class="btn btn-primary" type="button" style="margin-top:8px;min-height:36px;padding:0 12px" data-join="${esc(s.id)}">用 Credits 加入</button>`}
-          </span></div>`;
-      }).join("");
-      box.querySelectorAll("[data-join]").forEach((btn) => {
-        btn.onclick = () => join(btn.getAttribute("data-join"), btn);
-      });
+      box.innerHTML = list.map((s) => sessionCard(s, actionButtons(s))).join("");
+      bind(box);
+    }
+
+    function renderSuggest(list) {
+      const box = $("suggestList");
+      if (!ME) { box.innerHTML = '<div class="muted">登入後，系統會按你的程度同積分建議合適場次。</div>'; return; }
+      if (!list.length) { box.innerHTML = '<div class="muted">暫時未有合適建議，試下去「招募中場次」睇全部。</div>'; return; }
+      box.innerHTML = list.map((s) => `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+        <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · 平均積分 ${s.avg_rating}（差距 ${s.rating_gap}）</span></span>
+        <span style="text-align:right"><b>${Number(s.price_credits).toFixed(2)}</b> cr<br><a href="#" data-join="${esc(s.id)}" style="font-size:12.5px">加入</a></span></div>`).join("");
+      bind(box);
     }
 
     function renderMine(joins) {
       const box = $("mineList");
-      if (!ME) {
-        box.innerHTML = '<div class="muted">登入後可以睇你加入的場次。</div>';
-        return;
-      }
-      const rows = (joins || []).filter((j) => j.join_status === "joined" || j.join_status === "refunded");
-      if (!rows.length) {
-        box.innerHTML = '<div class="muted">你未有加入場次。</div>';
-        return;
-      }
-      box.innerHTML = rows.map((j) => {
+      if (!ME) { box.innerHTML = '<div class="muted">登入後可以睇你加入的場次。</div>'; return; }
+      const rows = (joins || []).filter((j) => ["joined", "waitlist", "attended", "no_show", "refunded", "transferred", "promoted"].includes(j.join_status));
+      if (!rows.length) { box.innerHTML = '<div class="muted">你未有加入場次。</div>'; return; }
+      box.innerHTML = rows.slice(0, 30).map((j) => {
         const s = j.session || {};
-        const refunded = j.join_status === "refunded";
-        return `<div class="row"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
-          <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · ${refunded ? "已退回 " + Number(j.credits_charged).toFixed(2) + " Credits" : "已扣 " + Number(j.credits_charged).toFixed(2) + " Credits"}</span></span>
-          ${j.can_leave ? `<button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 12px" data-leave="${esc(s.id)}">退出並退款</button>` : `<span class="pill ${refunded ? "p-off" : "p-on"}">${refunded ? "已退款" : (s.status === "full" || s.status === "confirmed" ? "已滿" : "已加入")}</span>`}
-        </div>`;
+        const statusText = {
+          joined: "已加入", waitlist: "候補中", attended: "已出席", no_show: "甩底",
+          refunded: "已退款", transferred: "已轉位", promoted: "已補上",
+        }[j.join_status] || j.join_status;
+        const pillCls = j.join_status === "waitlist" ? "p-wait" : (["refunded", "transferred", "no_show"].includes(j.join_status) ? "p-off" : "p-open");
+        return `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+          <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · ${Number(j.credits_charged).toFixed(2)} Credits · ${esc(statusText)}${j.note && j.note === "insufficient_credits" ? " · Credits 不足" : ""}</span></span>
+          <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            <span class="pill ${pillCls}">${esc(statusText)}</span>
+            ${j.can_leave ? `<button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:12px" data-leave="${esc(s.id)}">${j.join_status === "waitlist" ? "退出候補" : "退出"}</button>` : ""}
+            ${j.can_transfer ? `<button class="btn btn-primary" style="min-height:36px;padding:0 10px;font-size:12px" data-transfer="${esc(s.id)}">轉位</button>` : ""}
+            <button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:12px" data-matches="${esc(s.id)}">賽果</button>
+          </span></div>`;
       }).join("");
-      box.querySelectorAll("[data-leave]").forEach((btn) => {
-        btn.onclick = () => leave(btn.getAttribute("data-leave"));
+      bind(box);
+    }
+
+    function bind(root) {
+      root.querySelectorAll("[data-join]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); join(el.getAttribute("data-join"), false); };
       });
+      root.querySelectorAll("[data-wait]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); join(el.getAttribute("data-wait"), true); };
+      });
+      root.querySelectorAll("[data-leave]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); leave(el.getAttribute("data-leave")); };
+      });
+      root.querySelectorAll("[data-transfer]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); transfer(el.getAttribute("data-transfer")); };
+      });
+      root.querySelectorAll("[data-matches]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); toggleMatches(el.getAttribute("data-matches")); };
+      });
+      root.querySelectorAll("[data-login]").forEach((el) => { el.onclick = needLogin; });
     }
 
     async function refresh() {
+      if (ME) {
+        const p = await api.get("/badminton-teams/me/profile");
+        if (p.ok) PROFILE = p.data;
+      }
+      renderBalance();
       const open = await api.get("/badminton-teams/open");
-      if (!open.ok) {
-        $("openList").textContent = (open.data && open.data.error) || "讀取失敗";
-      } else {
-        renderOpen((open.data && open.data.sessions) || []);
-      }
-      if (!ME) {
-        renderMine([]);
-        return;
-      }
+      if (!open.ok) $("openList").textContent = (open.data && open.data.error) || "讀取失敗";
+      else renderOpen((open.data && open.data.sessions) || []);
+      if (!ME) { renderSuggest([]); renderMine([]); return; }
+      const sugg = await api.get("/badminton-teams/suggestions");
+      renderSuggest(sugg.ok ? (sugg.data && sugg.data.sessions) || [] : []);
       const mine = await api.get("/badminton-teams/joined");
       renderMine(mine.ok ? (mine.data && mine.data.joins) || [] : []);
     }
 
-    async function join(id, btn) {
+    async function join(id, waitMode) {
       if (!ME) { needLogin(); return; }
-      if (!confirm("用你的 Credits 加入此場次？滿人之後不能自行退出。未滿就開場，或場主取消，Credits 會退回。")) return;
-      btn.disabled = true;
+      const msg = waitMode
+        ? "此場次已滿，加入候補？有人退出會自動補上並扣 Credits。"
+        : "用你的 Credits 加入此場次？截止前退出可全退；截止後退出唔退，但可以轉位。";
+      if (!confirm(msg)) return;
       const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/join", {});
-      btn.disabled = false;
       if (r.status === 401) { needLogin(); return; }
       if (!r.ok) { alert((r.data && r.data.error) || "加入失敗"); return; }
       if (r.data && r.data.balance != null) ME.credits = r.data.balance;
-      else ME = await api.session(true);
-      renderBalance();
       toast(r.data && r.data.message ? r.data.message : "已加入");
       await refresh();
     }
 
     async function leave(id) {
-      if (!confirm("退出此未滿場次？Credits 會即時退回你的餘額。")) return;
+      if (!confirm("退出此場次？截止前會即時全額退回 Credits。")) return;
       const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/leave", {});
       if (!r.ok) { alert((r.data && r.data.error) || "退出失敗"); return; }
       if (r.data && r.data.balance != null) ME.credits = r.data.balance;
-      renderBalance();
       toast(r.data && r.data.message ? r.data.message : "已退出");
       await refresh();
+    }
+
+    async function transfer(id) {
+      const to = prompt("輸入接收者 Email 或電話（對方要有 ZenPass 帳戶及足夠 Credits）：");
+      if (!to) return;
+      if (!confirm(`確認將個位轉畀 ${to}？對方會付款，你的 Credits 會退回。`)) return;
+      const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/transfer", { email: to, phone: to, to });
+      if (!r.ok) { alert((r.data && r.data.error) || "轉位失敗"); return; }
+      toast(r.data && r.data.message ? r.data.message : "已轉位");
+      await refresh();
+    }
+
+    async function toggleMatches(id) {
+      const box = document.querySelector(`[data-results="${CSS.escape(id)}"]`);
+      if (!box) return;
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = "載入賽果…";
+      const r = await api.get("/badminton-teams/" + encodeURIComponent(id) + "/matches");
+      if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
+      const list = (r.data && r.data.matches) || [];
+      if (!list.length) { box.innerHTML = '<span class="muted">未有賽果紀錄。</span>'; return; }
+      box.innerHTML = list.map((m) => {
+        const a = (m.side_a || []).map((p) => esc(p.name || p.user_id)).join("／") || "A";
+        const b = (m.side_b || []).map((p) => esc(p.name || p.user_id)).join("／") || "B";
+        const status = { pending: "待確認", confirmed: "已確認", disputed: "有爭議" }[m.status] || m.status;
+        return `<div style="margin-bottom:6px"><b>第 ${m.round_no} 輪</b> · ${a} <b>${m.score_a}:${m.score_b}</b> ${b} · <span style="color:${m.status === "confirmed" ? "#047857" : m.status === "disputed" ? "#b91c1c" : "#b45309"}">${status}</span></div>`;
+      }).join("");
     }
 
     (async () => {

@@ -76,6 +76,8 @@ function computeSettlement(venueId, month) {
     db.prepare("PRAGMA table_info(partner_venues)").all().map((c) => c.name),
   );
   const select = ["id", "name"];
+  if (cols.has("owner_id")) select.push("owner_id");
+  if (cols.has("user_id")) select.push("user_id");
   if (cols.has("payout_method")) select.push("payout_method");
   if (cols.has("payout_details")) select.push("payout_details");
   const raw = db
@@ -109,6 +111,35 @@ function computeSettlement(venueId, month) {
     net = round2(net + (Number(r.venue_earned) > 0 ? round2(r.venue_earned) : round2(g - c)));
   }
 
+  // 羽毛球組隊：學生用 Credits 付款 → 場主應收（只計場地負責人自己開的場次；
+  // 外來訂場人開的場次留在 badminton_team_earnings 由管理員另行結算，唔混入場地租金）
+  let teamCount = 0, teamGross = 0, teamCommission = 0, teamNet = 0;
+  try {
+    const payees = [venue.owner_id, venue.user_id].filter(Boolean);
+    const hasTeamTable = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='badminton_team_earnings'")
+      .get();
+    if (hasTeamTable && payees.length) {
+      const rows2 = db
+        .prepare(
+          `SELECT gross_hkd, commission_hkd, net_hkd FROM badminton_team_earnings
+            WHERE venue_id = ? AND month = ?
+              AND status = 'pending'
+              AND payee_user_id IN (${payees.map(() => "?").join(",")})`,
+        )
+        .all(venueId, month, ...payees);
+      teamCount = rows2.length;
+      for (const r of rows2) {
+        teamGross = round2(teamGross + (Number(r.gross_hkd) || 0));
+        teamCommission = round2(teamCommission + (Number(r.commission_hkd) || 0));
+        teamNet = round2(teamNet + (Number(r.net_hkd) || 0));
+      }
+      gross = round2(gross + teamGross);
+      commission = round2(commission + teamCommission);
+      net = round2(net + teamNet);
+    }
+  } catch (e) {}
+
   // 罰款（同月）
   const pen = db
     .prepare(
@@ -127,6 +158,7 @@ function computeSettlement(venueId, month) {
     venue,
     month,
     rental_count: rows.length,
+    team_session_count: teamCount,
     gross_hkd: gross,
     commission_hkd: commission,
     penalties_hkd: penalties,
@@ -147,7 +179,7 @@ function runMonth(month) {
   let created = 0, updated = 0;
   for (const v of venues) {
     const s = computeSettlement(v.id, month);
-    if (s.rental_count === 0 && s.penalties_hkd === 0) continue;
+    if (s.rental_count === 0 && (s.team_session_count || 0) === 0 && s.penalties_hkd === 0) continue;
     const existing = db.prepare("SELECT id, status FROM venue_settlements WHERE venue_id = ? AND month = ?").get(v.id, month);
     if (existing) {
       if (existing.status === "paid") continue; // 已過數不改
@@ -172,6 +204,19 @@ function markPaid(settlementId, note) {
   if (!s) return { ok: false, error: "結算不存在" };
   if (s.status === "paid") return { ok: false, error: "已標記過數" };
   db.prepare("UPDATE venue_settlements SET status='paid', paid_at=datetime('now'), note=? WHERE id=?").run(note || null, settlementId);
+  // 同步標記同月羽毛球組隊應收，避免月結過數後仍顯示 pending／被重複過數
+  try {
+    const v = db.prepare("SELECT owner_id, user_id FROM partner_venues WHERE id = ?").get(s.venue_id) || {};
+    const payees = [v.owner_id, v.user_id].filter(Boolean);
+    if (payees.length) {
+      db.prepare(
+        `UPDATE badminton_team_earnings
+            SET status='paid', paid_at=datetime('now')
+          WHERE venue_id = ? AND month = ? AND status='pending'
+            AND payee_user_id IN (${payees.map(() => "?").join(",")})`,
+      ).run(s.venue_id, s.month, ...payees);
+    }
+  } catch (e) {}
   // 罰款標記已抵扣
   try {
     db.prepare(
