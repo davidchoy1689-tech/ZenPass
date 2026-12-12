@@ -1106,7 +1106,12 @@ const {
   autoBackupOnStartup,
   scheduleDailyBackup,
 } = require("./services/backup");
-autoBackupOnStartup();
+// 延後 60 秒，確保 API 先開始服務；大 DB 嘅 integrity check 唔應該阻塞開機
+setTimeout(() => {
+  autoBackupOnStartup().catch((err) =>
+    console.error("[BACKUP] autoBackupOnStartup failed:", err.message),
+  );
+}, 60 * 1000);
 // 每日凌晨 3 點自動備份排程
 scheduleDailyBackup();
 
