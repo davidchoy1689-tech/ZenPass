@@ -32,11 +32,11 @@
   </style>
 </head>
 <body class="zp-wide">
-  <div class="topbar" data-zp-topbar data-title="開羽毛球局" data-zp-back="my.html"></div>
+  <div class="topbar" data-zp-topbar data-title="開局組隊" data-zp-back="my.html"></div>
   <div class="wrap">
     <div class="hero">
-      <h2>🏸 自己訂場，開局組隊</h2>
-      <p>揀你已租用的場地，設定最低成局人數、上限、截止時間同程度範圍。學生用 Credits 加入；夠最低人數就成局。滿額可候補，截止後可轉位。收入寫入「場主應收」，月結過數。</p>
+      <h2>🏸 開局組隊</h2>
+      <p>由你已租用的場地開局：設定最低成局人數、上限、截止時間同程度範圍。學生用 Credits 加入；夠最低人數就成局，滿額可候補、截止後可轉位。收入寫入「場主應收」，月結過數。</p>
     </div>
 
     <div id="loginBox" class="card" style="display:none"><div class="body">
@@ -274,6 +274,14 @@
       $("app").style.display = "block";
       await loadRentals();
       await loadSessions();
+      // 由租場紀錄「開局組隊」過嚟：?rental=<id> 自動揀返該租場
+      try {
+        const want = new URLSearchParams(location.search).get("rental");
+        if (want) {
+          const hit = RENTALS.find((x) => String(x.id) === String(want));
+          if (hit) await pickRental(hit);
+        }
+      } catch (e) {}
       const d = new Date(); d.setDate(d.getDate() + 1);
       $("tmDate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       $("tmAdd").onclick = async () => {

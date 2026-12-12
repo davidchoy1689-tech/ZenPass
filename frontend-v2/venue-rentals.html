@@ -218,10 +218,14 @@
         const review = (st === "confirmed" || st === "completed")
           ? '<button class="btn btn-secondary mini" onclick="rateVenue(\'' + esc(x.id) + '\',\'' + esc(x.venue_id) + '\',\'' + esc(x.venue_name || "") + '\')">⭐ 評場地</button>'
           : "";
+        const isBmt = /羽毛球|badminton/i.test((x.venue_name || "") + " " + (x.category || ""));
+        const openGame = (isBmt && (st === "confirmed" || st === "completed"))
+          ? '<a class="btn btn-primary mini" style="margin-right:6px" href="badminton-organizer.html?rental=' + encodeURIComponent(x.id) + '">🏸 開局組隊</a>'
+          : "";
         return '<div class="rental-row"><div><b>' + esc(x.venue_name) + '</b>' +
           '<div class="muted" style="font-size:12px">' + esc(when) + (x.price_hkd ? " · " + hkd(x.price_hkd) : "") +
           (unpaid ? ' · <span style="color:#b45309">未付款</span>' : ' · <span style="color:#15803d">已付款</span>') + '</div></div>' +
-          '<div style="text-align:right">' + pay + review + '<div class="st ' + esc(st) + '">' + esc(LAB[st] || st) + '</div></div></div>';
+          '<div style="text-align:right">' + openGame + pay + review + '<div class="st ' + esc(st) + '">' + esc(LAB[st] || st) + '</div></div></div>';
       }).join("") + '</div>';
     }
 
