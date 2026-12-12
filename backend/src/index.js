@@ -495,6 +495,14 @@ try {
 const { ok } = require("./services/response");
 const os = require("os");
 
+// 2026-12-12：前端診斷用 1px（只寫 log，唔收資料）
+app.get("/api/px", (req, res) => {
+  try {
+    console.log(`[px] page=${String(req.query.p || "").slice(0, 40)} tag=${String(req.query.tag || "").slice(0, 40)} ua=${String(req.get("user-agent") || "").slice(0, 120)}`);
+  } catch (e) {}
+  res.status(204).end();
+});
+
 app.get("/api/health", (req, res) => {
   const dbStatus = { connected: false, error: null };
   let uptime = process.uptime();

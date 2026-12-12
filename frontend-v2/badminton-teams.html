@@ -49,6 +49,7 @@
   </style>
 </head>
 <body class="zp-wide">
+  <noscript><div style="background:#fee2e2;color:#991b1b;padding:12px 14px;font-weight:800;font-size:14px;text-align:center">呢頁需要 JavaScript。你部機而家封鎖咗 JavaScript（或瀏覽器太舊），請用 Safari／Chrome 開啟並允許 JavaScript。</div></noscript>
   <div class="topbar" data-zp-topbar data-title="一齊打波" data-zp-back="my.html"></div>
   <div class="wrap">
     <div class="hero">
@@ -98,6 +99,7 @@ setTimeout(function () {
 </script>
 
   <script>
+    try { new Image().src = "/api/px?p=bmt&tag=inline-js"; } catch (e) {}
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const LEVELS = ["快樂", "近初", "初級", "近初中", "初中", "初高", "中級"];
