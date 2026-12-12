@@ -184,6 +184,7 @@ setTimeout(function () {
     }
 
     function actionButtons(s, mine) {
+      if (Number(s.is_demo) === 1) return '<span class="pill p-off">示範場次（唔會收費）</span>';
       if (!ME) return `<button class="btn btn-primary" data-login="1">登入後加入</button>`;
       if (s.my_status === "waitlist") {
         return `<button class="btn btn-secondary" data-leave="${esc(s.id)}">退出候補</button>`;
