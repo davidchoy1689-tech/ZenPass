@@ -76,6 +76,21 @@
   <script src="assets/nav.js?v=2" defer></script>
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
+<script>
+/* 防呆：任何區塊 10 秒後仍然「載入中／正在讀取」→ 顯示可操作錯誤，唔好無限等 */
+setTimeout(function () {
+  var RX = /載入中|正在讀取/;
+  var nodes = document.querySelectorAll("#balance,#openList,#mineList,#suggestList,#rentals,#tmList,#board,#venues,#mine");
+  var hit = false;
+  nodes.forEach(function (el) {
+    if (el && RX.test(el.textContent)) {
+      el.innerHTML = '<span style="color:#b45309;font-weight:700">讀取逾時</span> <a href="javascript:location.reload()" style="font-weight:700">重新載入</a>';
+      hit = true;
+    }
+  });
+}, 10000);
+</script>
+
   <script>
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
