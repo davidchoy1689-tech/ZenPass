@@ -130,7 +130,8 @@ function ensureSchema(db) {
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now')),
       cancelled_at TEXT,
-      settled_at TEXT
+      settled_at TEXT,
+      is_demo INTEGER DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS badminton_team_joins (
       id TEXT PRIMARY KEY,
@@ -226,6 +227,8 @@ function ensureSchema(db) {
       paid_at TEXT
     );
   `);
+  // 2026-12-12：示範場次（is_demo=1）唔可以加入、唔會收費
+  try { db.exec("ALTER TABLE badminton_team_sessions ADD COLUMN is_demo INTEGER DEFAULT 0"); } catch (e) {}
 
   // 舊表補欄（同名表可能由 v1 建立）
   addColumn(db, "badminton_team_sessions", "rental_id", "TEXT");
@@ -983,6 +986,9 @@ function joinSession(db, userId, sessionId, now = new Date()) {
   const tx = db.transaction(() => {
     const session = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
     if (!session) throw teamError("NOT_FOUND", 404, "找不到此羽毛球場次");
+    if (Number(session.is_demo) === 1) {
+      throw teamError("DEMO_SESSION", 409, "示範場次：唔會收費，亦唔可以加入");
+    }
     const start = parseTime(session.start_time);
     const deadline = parseTime(session.join_deadline);
     if (!["open", "full"].includes(session.status) || (start && start.getTime() <= now.getTime())) {

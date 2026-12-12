@@ -424,6 +424,24 @@ const server = app.listen(0, async () => {
     const paidAgain = (() => { try { teams.markEarningsPaid(db, earnRow.id, "admin1"); return null; } catch (e) { return e; } })();
     ok(paidAgain && paidAgain.code === "ALREADY_PROCESSED", "重複標記過數會拒絕", paidAgain && paidAgain.code);
 
+    // 2026-12-12：示範場次唔可以加入（唔會收真錢）
+    {
+      const balBeforeDemo = db.prepare("SELECT credits FROM users WHERE id='stu1'").get().credits;
+      const st = new Date(Date.now() + 2 * 86400000);
+      const f = (x) => x.toISOString().slice(0, 19).replace("T", " ");
+      db.prepare(
+        `INSERT INTO badminton_team_sessions (id,venue_id,rental_id,payee_user_id,court,skill_level,skill_min,skill_max,capacity,min_players,price_credits,join_deadline,start_time,end_time,status,created_by,is_demo)
+         VALUES ('demo-sess-1','venue1',NULL,'booker','示範場','初級','快樂','中級',8,4,12,?,?,?,'open','booker',1)`,
+      ).run(f(new Date(st.getTime() - 3600000)), f(st), f(new Date(st.getTime() + 7200000)));
+      let demoErr = null;
+      try { teams.joinSession(db, "stu1", "demo-sess-1"); } catch (e) { demoErr = e; }
+      ok(demoErr && demoErr.code === "DEMO_SESSION", "示範場次加入 → 409 DEMO_SESSION", demoErr && demoErr.code);
+      const balAfter = db.prepare("SELECT credits FROM users WHERE id='stu1'").get().credits;
+      ok(Number(balAfter) === Number(balBeforeDemo), "示範場次唔會扣 Credits", balAfter);
+      const joinCount = db.prepare("SELECT COUNT(*) c FROM badminton_team_joins WHERE session_id='demo-sess-1'").get().c;
+      ok(Number(joinCount) === 0, "示範場次唔會寫入參加紀錄", joinCount);
+    }
+
     ok(JSON.stringify(snap("opening-stu1")) === JSON.stringify(opening), "全部操作後，期初 ledger 行仍然不變");
     ok(JSON.stringify(snap(spendRow.id)) === JSON.stringify(spendSnap), "扣款行唔會被退款改寫");
   } catch (err) {
