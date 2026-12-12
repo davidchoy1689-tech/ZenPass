@@ -269,9 +269,10 @@ const server = app.listen(0, async () => {
   r = await get("/api/b2b/employees?corporate_id=corpA&status=all", token("admin", "super_admin"));
   ok(r.status === 200 && r.body.pagination.total === 3, "平台管理員可列任何企業", r.body.pagination);
   r = await get("/api/b2b/dashboard", token("memberA"));
-  ok(r.status === 200 && r.body.success, "一般員工仍可開看板（本項不收緊 dashboard）", r.status);
+  // 2026-12-12：企業層級看板按 2026-12-07 規格只限 admin/owner/hr，普通員工 403
+  ok(r.status === 403, "普通員工不可開公司層級看板（403）", r.status);
   r = await get("/api/b2b/invoice?month=" + month, token("memberA"));
-  ok(r.status === 200, "一般員工仍可取發票（本項不收緊 invoice）", r.status);
+  ok(r.status === 403, "普通員工不可取企業發票（403）", r.status);
 
   const dash = fs.readFileSync(path.join(__dirname, "../../frontend-v2/corporate-dashboard.html"), "utf8");
   const corp = fs.readFileSync(path.join(__dirname, "../../frontend-v2/corporate.html"), "utf8");

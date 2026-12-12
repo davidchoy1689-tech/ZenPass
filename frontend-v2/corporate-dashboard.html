@@ -5,198 +5,318 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>企業 HR 看板 · ZenPass for Business</title>
 <style>
-  body{margin:0;font-family:'Noto Sans TC',system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a}
-  .wrap{max-width:960px;margin:0 auto;padding:26px 18px 60px}
-  h1{font-size:22px;margin:0 0 4px}
-  .sub{color:#64748b;font-size:13px;margin-bottom:18px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
-  .stat{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px}
-  .stat span{display:block;color:#64748b;font-size:12px;margin-bottom:6px}
-  .stat b{font-size:24px;color:#0f766e}
-  .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin-bottom:14px}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #f1f5f9}
-  th{color:#64748b;font-size:12px;font-weight:600}
-  .bar{height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden}
-  .bar i{display:block;height:100%;background:#0d9488}
-  .btn{display:inline-block;padding:10px 14px;border-radius:9px;background:#0f766e;color:#fff;text-decoration:none;font-size:14px;font-weight:700;margin-right:8px}
-  .btn.alt{background:#0ea5e9}
-  button.btn{border:0;cursor:pointer;font-family:inherit}
-  button.btn.small{padding:6px 10px;font-size:12px;border-radius:8px}
-  button.btn.danger{background:#b91c1c}
-  button.btn.ghost{background:#e2e8f0;color:#0f172a}
+  :root{--g:#047857;--g2:#10b981;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--bg:#f4f7f6;--card:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+  .app{display:grid;grid-template-columns:228px 1fr;min-height:100vh}
+  .side{background:#052e26;color:#d1fae5;padding:22px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+  .brand{font-weight:900;font-size:18px;color:#fff;margin-bottom:2px}
+  .brand small{display:block;font-size:11px;font-weight:600;color:#6ee7b7;letter-spacing:.4px}
+  .co{margin:16px 0 10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);font-size:13px;font-weight:800;color:#ecfdf5}
+  .nav a{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;text-decoration:none;font-size:13.5px;font-weight:700;color:#a7f3d0;margin-bottom:2px;min-height:44px;cursor:pointer}
+  .nav a.on,.nav a:hover{background:rgba(16,185,129,.18);color:#fff}
+  .side .foot{margin-top:auto;font-size:11px;color:#6ee7b7;line-height:1.6}
+  .main{min-width:0;padding:22px 24px 60px}
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .top h1{font-size:22px;margin:0 0 3px}
+  .top p{margin:0;color:var(--muted);font-size:13px}
+  .month{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:800;color:#334155}
+  .page{display:none}.page.active{display:block}
+  .lede{margin:0 0 14px;padding:12px 14px;border:1px solid #d1fae5;background:#f0fdf4;border-radius:12px;font-size:13.5px;line-height:1.6;color:#065f46}
+  .lede b{font-weight:900}
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px}
+  .kpi .l{font-size:12px;color:var(--muted)}
+  .kpi .v{font-size:32px;font-weight:900;margin:7px 0 2px;color:#0f766e;letter-spacing:-.6px}
+  .kpi .s{font-size:11.5px;color:var(--muted)}
+  .kpi .mini{height:6px;border-radius:6px;background:#e2e8f0;overflow:hidden;margin-top:9px}
+  .kpi .mini i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#047857)}
+  .poolstrip{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:14px;font-size:13px}
+  .poolstrip b{color:#0f766e}
+  .chartbox{position:relative;height:220px}
+  .grid2{display:grid;grid-template-columns:1.05fr .95fr;gap:12px;margin-bottom:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;min-width:0}
+  .card h2{font-size:14.5px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+  .card h2 a{font-size:12px;color:var(--g);text-decoration:none;font-weight:800}
+  .item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:13.5px}
+  .item:last-child{border-bottom:0}
+  .item b{display:block;font-size:13.5px}
+  .item .m{color:var(--muted);font-size:12px;margin-top:2px}
+  .ucard{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #f1f5f9}
+  .ucard:last-child{border-bottom:0}
+  .datechip{flex:0 0 52px;background:#ecfdf5;color:#047857;border-radius:12px;padding:7px 4px;text-align:center;font-weight:900;line-height:1.15}
+  .datechip small{display:block;font-size:10.5px;font-weight:700;opacity:.8}
+  .datechip b{font-size:18px}
+  .rank{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+  .rank:last-child{border-bottom:0}
+  .rank .no{font-weight:900;color:#94a3b8}
+  .rank .bar2{height:7px;background:#e2e8f0;border-radius:6px;overflow:hidden;margin-top:5px}
+  .rank .bar2 i{display:block;height:100%;background:#10b981}
+  .pill{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;background:#ecfdf5;color:#047857;white-space:nowrap}
+  .pill.warn{background:#fff7ed;color:#9a3412}.pill.off{background:#f1f5f9;color:#475569}
+  .table-wrap{overflow:auto;margin:0 -4px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+  th{color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.2px}
+  .muted{color:var(--muted);font-size:12.5px;line-height:1.65}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 15px;border-radius:10px;background:var(--g);color:#fff;text-decoration:none;font-weight:800;font-size:13px;border:0;cursor:pointer}
+  .btn.small{min-height:34px;padding:0 10px;font-size:12px;border-radius:8px}
+  .btn.danger{background:#b91c1c}
+  .btn.ghost{background:#e2e8f0;color:#0f172a}
   .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
   .badge.on{background:#ecfdf5;color:#065f46}
   .badge.off{background:#fee2e2;color:#991b1b}
-  .muted{color:#64748b;font-size:13px;line-height:1.7}
   .emp-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-  .emp-tools input,.emp-tools select{padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
-
-    /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 1200 */
-    @media (min-width: 768px) and (max-width: 1023px) {
-      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
-      body.zp-wide .hero-top { max-width: 860px; }
-    }
-    @media (min-width: 1024px) {
-      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav,
-      body.zp-wide .hero-top { max-width: 1200px; }
-    }
+  .emp-tools input,.emp-tools select{padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px;min-height:40px}
+  .btn.alt{background:#fff;color:var(--g);border:1.5px solid #99f6e4}
+  .back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;background:none;border:0;color:var(--g);font-weight:800;font-size:13px;cursor:pointer;padding:6px 0}
+  input,select{width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font:inherit;font-size:13.5px}
+  .form{display:grid;gap:8px;margin-top:10px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .empty{padding:14px;border-radius:10px;background:#f8fafc;color:var(--muted);font-size:13px}
+  .bar{height:8px;background:#e2e8f0;border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:#0d9488}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:100}
+  .modal.show{display:flex}
+  .modal .box{background:#fff;border-radius:16px;padding:20px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(15,23,42,.25)}
+  .modal h3{margin:0 0 4px;font-size:17px}
+  .modal .close{float:right;border:0;background:none;font-size:22px;cursor:pointer;color:#64748b}
+  @media (max-width:900px){
+    .app{grid-template-columns:1fr}
+    .side{position:static;height:auto;padding:14px 14px 10px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px}
+    .brand{margin-right:6px}.brand small{display:none}.co{margin:0;padding:6px 10px}
+    .nav{display:flex;gap:4px;overflow:auto;width:100%}
+    .nav a{white-space:nowrap;padding:8px 10px;font-size:12.5px;min-height:40px}
+    .side .foot{display:none}
+    .main{padding:16px 14px 80px}
+    .kpis{grid-template-columns:1fr 1fr}
+    .grid2{grid-template-columns:1fr}
+  }
+  @media (max-width:420px){.kpis{grid-template-columns:1fr}.two{grid-template-columns:1fr}}
 </style>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 </head>
-<body class="zp-wide">
-<div class="wrap">
-  <h1>📊 企業健康福利看板</h1>
-  <div class="sub"><a href="inbox.html" style="color:#0f766e;text-decoration:none;font-weight:800">📥 收件箱</a></div>
-  <div class="sub" id="sub">載入中…</div>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">ZenPass<small>FOR BUSINESS</small></div>
+    <div class="co" id="coName">載入中…</div>
+    <nav class="nav" id="sideNav">
+      <a class="on" data-page="overview">▦ 本月概況</a>
+      <a data-page="employees">👥 員工</a>
+      <a data-page="bookings">🗓 預約</a>
+      <a data-page="credits">🎫 公司額度</a>
+      <a data-page="reports">🧾 報表</a>
+      <a href="corporate-home.html">🏢 員工版</a>
+      <a href="inbox.html">💬 支援</a>
+    </nav>
+    <div class="foot">ZenPass for Business<br>香港康樂及體育有限公司</div>
+  </aside>
 
-  <div class="grid">
-    <div class="stat"><span>企業預付款池</span><b id="pool">—</b></div>
-    <div class="stat"><span>已驗證員工</span><b id="employees">—</b></div>
-    <div class="stat"><span>本月活躍員工</span><b id="active">—</b></div>
-    <div class="stat"><span>本月消耗</span><b id="spend">—</b></div>
-  </div>
-
-  <div class="card">
-    <b>💸 申請退款／結算</b>
-    <p class="muted" style="margin:6px 0 0">提交後由營運審批，完成 FPS 過數後會顯示參考編號。需先設定機構收款戶口。</p>
-    <div style="display:grid;gap:8px;margin-top:10px">
-      <select id="frType" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1">
-        <option value="refund">退款</option><option value="settlement">月結結算</option>
-      </select>
-      <input id="frAmount" type="number" min="100" step="0.01" placeholder="金額 HK$" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1">
-      <input id="frNote" maxlength="200" placeholder="備註（例：11 月未用完預付款）" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1">
-      <button id="frGo" style="padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800">提交申請</button>
-      <div id="frMsg" class="muted" style="min-height:16px"></div>
+  <main class="main">
+    <div class="top">
+      <div>
+        <h1 id="pageTitle">本月概況</h1>
+        <p id="welcome">歡迎回來。以下係你公司嘅員工健康福利狀況。</p>
+      </div>
+      <div class="month" id="monthLabel">—</div>
     </div>
-    <div id="frList" style="margin-top:10px"></div>
-  </div>
 
-  <div class="card">
-    <b>🏦 機構資金往來</b>
-    <p class="muted" style="margin:6px 0 0">設定機構收款戶口（用於退款／結算）；收款人姓名必須同機構註冊名稱一致。</p>
-    <a href="org-payout.html" style="display:inline-block;margin-top:10px;padding:10px 14px;border-radius:10px;background:#0f766e;color:#fff;text-decoration:none;font-weight:800;font-size:13px">設定收款戶口 ›</a>
-  </div>
+    <div id="loadError" class="empty" hidden></div>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <b>員工活躍率</b><b id="rate">—</b>
+    <!-- OVERVIEW -->
+    <section class="page active" id="page-overview">
+      <p class="lede" id="lede">本月公司堂數使用情况一眼睇清：<b id="ledeText">—</b></p>
+      <div class="kpis">
+        <div class="kpi"><div class="l">本月公司堂數</div><div class="v" id="kAlloc">—</div><div class="s"><span id="kEmp">—</span> 位員工共用</div></div>
+        <div class="kpi"><div class="l">本月已用</div><div class="v" id="kUsed">—</div><div class="s" id="kUsedPct">—</div><div class="mini"><i id="kBar" style="width:0%"></i></div></div>
+        <div class="kpi"><div class="l">本月剩餘</div><div class="v" id="kLeft">—</div><div class="s">未用堂數 · <span id="kReset">—</span> 重置</div></div>
+      </div>
+      <div class="poolstrip">
+        <div>公司預付餘額：<b id="kPool">—</b></div>
+        <div>本月已用金額：<b id="kSpend">—</b></div>
+        <div>活躍員工：<b id="kActive">—</b></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Credits／堂數使用趨勢</h2><div class="chartbox"><canvas id="usageChart" aria-label="每週累積使用量"></canvas></div></div>
+        <div class="card"><h2>熱門課堂分佈</h2><div class="chartbox"><canvas id="catChart" aria-label="課堂類型分佈"></canvas></div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>即將開班 <a data-page="bookings">查看全部 ›</a></h2><div id="upcomingBox" class="empty">暫無即將開班課堂</div></div>
+        <div class="card"><h2>熱門課堂 Top 5</h2><div id="topBox" class="empty">本月暫無數據</div></div>
+      </div>
+      <div class="card">
+        <h2>最近員工預約 <a data-page="bookings">全部預約 ›</a></h2>
+        <div class="table-wrap"><table><thead><tr><th>員工</th><th>課堂</th><th>日期／時間</th><th>狀態</th></tr></thead><tbody id="recentBody"><tr><td colspan="4" class="muted">暫無預約</td></tr></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- EMPLOYEES -->
+    <section class="page" id="page-employees">
+      <button class="back" data-page="overview">← 返回總覽</button>
+      <div class="card"><h2>員工 <button class="btn" id="inviteBtn" type="button">＋ 邀請員工</button></h2>
+        <p class="muted" style="margin:6px 0 0">停用後該員工不能再用企業福利預約。已確認的未來企業預約會保留，不會退回企業池。個人帳戶不受影響。</p>
+        <div class="emp-tools">
+          <input id="empQ" type="search" placeholder="搜尋姓名或電郵" maxlength="80">
+          <select id="empStatus"><option value="all">全部狀態</option><option value="verified">已驗證</option><option value="disabled">已停用</option></select>
+          <button type="button" class="btn small" id="empSearch">搜尋</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>姓名</th><th>電郵</th><th>角色</th><th>狀態</th><th>本月配額</th><th>未來預約</th><th></th></tr></thead><tbody id="empBody"><tr><td colspan="7" class="muted">載入中…</td></tr></tbody></table></div>
+        <div id="empPage" class="muted" style="margin-top:8px"></div>
+        <div id="empMsg" class="muted" style="min-height:16px"></div>
+      </div>
+      <div class="card"><h2>邀請紀錄</h2><div class="table-wrap"><table><thead><tr><th>工作電郵</th><th>狀態</th><th>到期／接受</th><th>操作</th></tr></thead><tbody id="inviteBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
+      <div class="card"><h2>活躍率</h2><div class="bar"><i id="empBar" style="width:0%"></i></div><p class="muted" id="empHint">—</p></div>
+    </section>
+
+    <!-- BOOKINGS -->
+    <section class="page" id="page-bookings">
+      <button class="back" data-page="overview">← 返回總覽</button>
+      <div class="card"><h2>本月預約紀錄 <span class="muted" id="bkTotal"></span></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>課堂</th><th>日期／時間</th><th>金額</th><th>狀態</th></tr></thead><tbody id="bkBody"><tr><td colspan="5" class="muted">載入中…</td></tr></tbody></table></div></div>
+    </section>
+
+    <!-- CREDITS -->
+    <section class="page" id="page-credits">
+      <button class="back" data-page="overview">← 返回總覽</button>
+      <div class="grid2">
+        <div class="card"><h2>公司額度</h2>
+          <div class="item"><div><b>預付餘額</b><div class="m">可追溯至每筆訂單</div></div><div><b id="pool2">—</b></div></div>
+          <div class="item"><div><b>本月已用金額</b><div class="m" id="spendMeta">—</div></div><div><b id="spend2">—</b></div></div>
+          <div class="form">
+            <b style="font-size:13px">💸 申請退款／結算</b>
+            <div class="two"><select id="frType"><option value="refund">退款</option><option value="settlement">月結結算</option></select><input id="frAmount" type="number" min="100" step="0.01" placeholder="金額 HK$"></div>
+            <input id="frNote" maxlength="200" placeholder="備註（例：11 月未用完預付款）">
+            <button class="btn" id="frGo" type="button">提交申請</button>
+            <div id="frMsg" class="muted" style="min-height:16px"></div>
+          </div>
+          <div id="frList" style="margin-top:8px"></div>
+        </div>
+        <div class="card"><h2>收款戶口</h2><p class="muted">設定機構收款戶口（用於退款／結算）；收款人姓名必須同機構註冊名稱一致。</p><a class="btn" href="org-payout.html">設定收款戶口</a></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="page" id="page-reports">
+      <button class="back" data-page="overview">← 返回總覽</button>
+      <div class="card"><h2>報表</h2><p class="muted">按月下載企業月結發票（對應公司預付餘額）；CSV 可交 HR／會計。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn alt" id="pdfLink" href="javascript:void(0)">下載 PDF</a><a class="btn alt" id="csvLink" href="javascript:void(0)">下載 CSV</a></div>
+        <p class="muted" style="margin-bottom:0;margin-top:12px">企業福利只限已驗證工作電郵的員工本人使用，不可轉贈。金額以港幣顯示，可追溯至每筆訂單。</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="inviteModal">
+  <div class="box">
+    <button class="close" id="inviteClose" type="button">×</button>
+    <h3>邀請員工</h3>
+    <p class="muted">對方會收到一次性電郵連結，需用公司工作電郵完成驗證。</p>
+    <div class="form">
+      <input id="inviteEmail" type="email" placeholder="employee@company.com" autocomplete="email">
+      <input id="inviteQuota" type="number" min="1" max="20" placeholder="每月堂數（留空用公司預設）">
+      <button class="btn" id="inviteGo" type="button">寄出邀請</button>
+      <div id="inviteMsg" class="muted" style="min-height:18px"></div>
     </div>
-    <div class="bar"><i id="rateBar" style="width:0%"></i></div>
-    <p class="muted" id="rateHint">每月活躍員工 ÷ 已驗證員工</p>
-  </div>
-
-  <div class="card">
-    <b>🔥 本月熱門運動類別</b>
-    <table>
-      <thead><tr><th>類別</th><th>堂數</th></tr></thead>
-      <tbody id="topBody"><tr><td colspan="2" class="muted">暫無數據</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="card" id="empCard">
-    <b>👥 員工管理</b>
-    <p class="muted" style="margin:6px 0 0">停用後該員工不能再用企業福利預約。已確認的未來企業預約會保留，不會退回企業池。個人帳戶不受影響。</p>
-    <div class="emp-tools">
-      <input id="empQ" type="search" placeholder="搜尋姓名或電郵" maxlength="80">
-      <select id="empStatus">
-        <option value="all">全部狀態</option>
-        <option value="verified">已驗證</option>
-        <option value="disabled">已停用</option>
-      </select>
-      <button type="button" class="btn small" id="empSearch">搜尋</button>
-    </div>
-    <div style="overflow-x:auto">
-      <table>
-        <thead><tr><th>姓名</th><th>電郵</th><th>角色</th><th>狀態</th><th>本月配額</th><th>未來預約</th><th></th></tr></thead>
-        <tbody id="empBody"><tr><td colspan="7" class="muted">載入中…</td></tr></tbody>
-      </table>
-    </div>
-    <div id="empPage" class="muted" style="margin-top:8px"></div>
-    <div id="empMsg" class="muted" style="min-height:16px"></div>
-  </div>
-
-  <div class="card">
-    <b>🧾 統一發票</b>
-    <p class="muted">按月下載企業增值發票（對應預付款池扣減）</p>
-    <a class="btn" id="pdfLink" href="javascript:void(0)" role="button">下載 PDF</a>
-    <a class="btn alt" id="csvLink" href="javascript:void(0)" role="button">下載 CSV</a>
-  </div>
-
-  <div class="card">
-    <b>ℹ️ 合規說明</b>
-    <p class="muted">企業福利只限已驗證工作電郵的員工本人使用，不可轉贈。所有金額以整數 cents 記帳，預付款池扣減可逐筆追溯至訂單編號。</p>
   </div>
 </div>
 
 <script src="/assets/api.js?v=20"></script>
 <script src="/assets/roles.js?v=6"></script>
 <script>ZPRoles.guardPage("org");</script>
+<script src="assets/vendor/chart.umd.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const tk = localStorage.getItem("zenpass_token");
-const month = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
 const hkd = (c) => "HK$" + (Number(c || 0) / 100).toLocaleString("zh-HK", { minimumFractionDigits: 2 });
+const fmt = (t) => {
+  if (!t) return "—";
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return String(t).slice(0, 16).replace("T", " ");
+  return d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+};
+const dateParts = (t) => {
+  const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(String(t)) ? t : String(t).replace(" ", "T") + "Z");
+  if (Number.isNaN(d.getTime())) return { d: "--", m: "--", w: "" };
+  return { d: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", day: "2-digit" }), m: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short" }), w: d.toLocaleDateString("zh-HK", { timeZone: "Asia/Hong_Kong", weekday: "short" }) };
+};
+const month = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }).slice(0, 7);
+const tierLabel = (t) => ({ gold_discount_10: "金級企業", silver_discount_5: "銀級企業", platinum_discount_15: "白金企業", trial: "試用計劃" }[String(t || "")] || "");
+let D = null;
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+  const p = document.getElementById("page-" + id); if (p) p.classList.add("active");
+  document.querySelectorAll(".nav a[data-page]").forEach((a) => a.classList.toggle("on", a.dataset.page === id));
+  const titles = { overview: "本月概況", employees: "員工", bookings: "預約紀錄", credits: "公司額度", reports: "報表" };
+  $("pageTitle").textContent = titles[id] || "本月概況";
+  $("welcome").textContent = id === "overview" ? "歡迎回來。以下係你公司嘅員工健康福利狀況。" : "公司層級資料 · 只限 HR 管理員";
+  if (id === "employees") { loadEmployees(D && D.corporate && D.corporate.id, 1); loadInvites(); }
+  if (id === "bookings") loadBookings();
+  if (id === "credits") loadFunds();
+  window.scrollTo(0, 0);
+}
 
 async function load() {
+  const tk = localStorage.getItem("zenpass_token");
   if (!tk) { location.href = "/login.html?next=/corporate-dashboard.html"; return; }
-  const r = await fetch("/api/b2b/dashboard", { headers: { authorization: "Bearer " + tk } });
+  const r = await fetch("/api/b2b/dashboard", { headers: { authorization: "***" + tk } });
   const d = await r.json().catch(() => ({}));
-  if (!d.success) {
-    $("sub").textContent = d.error || "無法讀取企業資料";
-    $("empBody").innerHTML = `<tr><td colspan="7" class="muted">${empEsc(d.error || "無法讀取企業資料")}</td></tr>`;
-    return;
-  }
-  $("sub").textContent = d.corporate.name + " · " + d.month;
-  $("pool").textContent = hkd(d.pool_cents);
-  $("employees").textContent = d.employees;
-  $("active").textContent = d.active_employees;
-  $("spend").textContent = hkd(d.month_spend_cents) + " · " + d.month_bookings + " 堂";
-  $("rate").textContent = d.active_rate + "%";
-  $("rateBar").style.width = Math.min(100, d.active_rate) + "%";
+  if (!d.success) { $("loadError").hidden = false; $("loadError").textContent = d.error || "無法讀取企業資料"; return; }
+  D = d;
+  const c = d.corporate || {};
+  const alloc = Number(d.allocated_units || 0), used = Number(d.used_units || 0);
+  const left = Number(d.remaining_units != null ? d.remaining_units : Math.max(0, alloc - used));
+  const pct = alloc ? Math.round((used / alloc) * 1000) / 10 : 0;
+  const tl = tierLabel(c.tier);
+  $("coName").textContent = (c.name || "企業客戶") + (tl ? " · " + tl : "");
+  $("monthLabel").textContent = (d.month || month) + " · 管理員";
+  $("kAlloc").textContent = alloc + " 堂"; $("kEmp").textContent = Number(d.employees || 0);
+  $("kUsed").textContent = used + " 堂"; $("kUsedPct").textContent = pct + "% 已用"; $("kBar").style.width = Math.min(100, pct) + "%";
+  $("kLeft").textContent = left + " 堂"; $("kReset").textContent = d.reset_date ? String(d.reset_date).slice(5).replace("-", "/") : "下月 1 號";
+  $("kPool").textContent = hkd(d.pool_cents); $("kSpend").textContent = hkd(d.month_spend_cents) + " · " + Number(d.month_bookings || 0) + " 堂";
+  $("kActive").textContent = Number(d.active_employees || 0) + " / " + Number(d.employees || 0);
+  $("ledeText").textContent = used + " / " + alloc + " 堂已用，" + (left > 0 ? "仲有 " + left + " 堂可用" : "本月已用完") + "；" + Number(d.active_employees || 0) + " 位員工本月有預約。";
+  $("pool2").textContent = hkd(d.pool_cents); $("spend2").textContent = hkd(d.month_spend_cents); $("spendMeta").textContent = Number(d.month_bookings || 0) + " 堂 · " + (d.month || month);
+  $("empBar").style.width = Math.min(100, Number(d.active_rate || 0)) + "%"; $("empHint").textContent = "活躍率 " + Number(d.active_rate || 0) + "%（" + Number(d.active_employees || 0) + " / " + Number(d.employees || 0) + "）";
 
-  const tb = $("topBody");
-  if (d.top_categories && d.top_categories.length) {
-    tb.innerHTML = d.top_categories.map((x) => `<tr><td>${x.category || "其他"}</td><td>${x.n}</td></tr>`).join("");
-  }
-  const cid = d.corporate.id;
-  async function download(format, filename) {
-    const r = await fetch(`/api/b2b/invoice?month=${month}&format=${format}&corporate_id=${encodeURIComponent(cid)}`, { headers: { authorization: "Bearer " + tk } });
-    if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || "下載失敗"); return; }
-    const blob = await r.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  }
+  const up = d.upcoming_classes || [];
+  $("upcomingBox").className = up.length ? "" : "empty";
+  $("upcomingBox").innerHTML = up.length ? up.map((x) => `<div class="ucard"><div class="datechip"><b>${esc(dateParts(x.start_time).d)}</b><small>${esc(dateParts(x.start_time).m)} · ${esc(dateParts(x.start_time).w)}</small></div><div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="m">${esc(fmt(x.start_time).split(" ").slice(1).join(" "))}<br>${esc(x.venue_name || "")}${x.coach_name ? " · " + esc(x.coach_name) : ""}</div></div><div><span class="pill ${Number(x.remaining_seats) <= 0 ? "off" : ""}">${Number(x.remaining_seats) <= 0 ? "已滿" : "剩 " + Number(x.remaining_seats) + " 位"}</span></div></div>`).join("") : "暫無即將開班課堂";
+  const top = d.top_classes || [], maxBook = Math.max.apply(null, top.map((x) => Number(x.bookings || 0)).concat([1]));
+  $("topBox").className = top.length ? "" : "empty";
+  $("topBox").innerHTML = top.length ? top.map((x, i) => `<div class="rank"><div class="no">${i + 1}</div><div><b>${esc(x.title)}</b><div class="bar2"><i style="width:${Math.round((Number(x.bookings || 0) / maxBook) * 100)}%"></i></div></div><div style="text-align:right"><b>${Number(x.bookings || 0)} 堂</b><div class="m">${hkd(x.amount_cents)}</div></div></div>`).join("") : "本月暫無數據";
+  const rec = d.recent_bookings || [];
+  $("recentBody").innerHTML = rec.length ? rec.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.email || "")}</div></td><td>${esc(x.title)}</td><td>${esc(fmt(x.start_time))}</td><td><span class="pill ${x.status === "cancelled" || x.status === "no_show" ? "warn" : ""}">${statusLabel(x.status)}</span></td></tr>`).join("") : `<tr><td colspan="4" class="muted">暫無預約</td></tr>`;
+
+  const cid = c.id;
+  async function download(format, filename) { const rr = await fetch(`/api/b2b/invoice?month=${month}&format=${format}&corporate_id=${encodeURIComponent(cid)}`, { headers: { authorization: "***" + tk } }); if (!rr.ok) { const j = await rr.json().catch(() => ({})); alert(j.error || "下載失敗"); return; } const blob = await rr.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   $("pdfLink").onclick = (e) => { e.preventDefault(); download("pdf", `ZenPass-invoice-${month}.pdf`); };
   $("csvLink").onclick = (e) => { e.preventDefault(); download("csv", `ZenPass-invoice-${month}.csv`); };
-  loadEmployees(cid, 1);
+  renderCharts(d);
 }
-load();
 
-const ROLE_LABEL = { member: "員工", hr: "HR", admin: "管理員", owner: "擁有者" };
+function statusLabel(s) { return s === "attended" ? "已完成" : s === "cancelled" ? "已取消" : s === "no_show" ? "缺席" : "已確認"; }
+
+const ROLE_LABEL = { member: "員工", employee: "員工", hr: "HR", admin: "管理員", owner: "擁有者" };
 let empCorporateId = "";
 let empPage = 1;
 
-function empEsc(v) {
-  return (window.esc ? window.esc(v) : String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])));
-}
+function empEsc(v) { return esc(v); }
 
 async function loadEmployees(cid, page) {
-  empCorporateId = cid || empCorporateId;
+  empCorporateId = cid || empCorporateId || (D && D.corporate && D.corporate.id) || "";
   empPage = page || 1;
   const body = $("empBody");
   const msg = $("empMsg");
   if (!empCorporateId) { body.innerHTML = `<tr><td colspan="7" class="muted">未有企業</td></tr>`; return; }
-  const q = $("empQ").value.trim();
-  const status = $("empStatus").value;
+  const q = ($("empQ") && $("empQ").value.trim()) || "";
+  const status = ($("empStatus") && $("empStatus").value) || "all";
   const r = await api.get(`/b2b/employees?corporate_id=${encodeURIComponent(empCorporateId)}&status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${empPage}&limit=50`);
   const d = r.data || {};
   if (!r.ok || !d.success) {
     body.innerHTML = `<tr><td colspan="7" class="muted">—</td></tr>`;
     msg.textContent = d.code === "HR_REQUIRED" ? "只限企業 HR 或平台管理員管理員工" : (d.error || "無法讀取員工");
-    $("empPage").textContent = "";
+    if ($("empPage")) $("empPage").textContent = "";
     return;
   }
   msg.textContent = "";
@@ -211,20 +331,12 @@ async function loadEmployees(cid, page) {
       const action = on
         ? `<button type="button" class="btn small danger" data-act="disable" data-id="${empEsc(e.employee_id)}">停用</button>`
         : `<button type="button" class="btn small" data-act="enable" data-id="${empEsc(e.employee_id)}">重新啟用</button>`;
-      return `<tr>
-        <td>${empEsc(e.name || "—")}</td>
-        <td>${empEsc(e.work_email_masked || "")}</td>
-        <td>${empEsc(ROLE_LABEL[e.role] || e.role || "")}</td>
-        <td>${badge}</td>
-        <td>${empEsc(quota.used)} / ${empEsc(quota.quota)}</td>
-        <td>${empEsc(e.future_corporate_bookings || 0)}</td>
-        <td>${action}</td>
-      </tr>`;
+      return `<tr><td>${empEsc(e.name || "—")}</td><td>${empEsc(e.work_email_masked || e.work_email || "")}</td><td>${empEsc(ROLE_LABEL[e.role] || e.role || "")}</td><td>${badge}</td><td>${empEsc(quota.used)} / ${empEsc(quota.quota)}</td><td>${empEsc(e.future_corporate_bookings || 0)}</td><td>${action}</td></tr>`;
     }).join("");
   }
   const pg = d.pagination || {};
   const pages = Math.max(1, Math.ceil(Number(pg.total || 0) / Number(pg.limit || 50)));
-  $("empPage").textContent = `第 ${pg.page || 1} / ${pages} 頁，共 ${pg.total || 0} 人`;
+  if ($("empPage")) $("empPage").textContent = `第 ${pg.page || 1} / ${pages} 頁，共 ${pg.total || 0} 人`;
 }
 
 async function changeEmployee(id, action) {
@@ -246,54 +358,125 @@ async function changeEmployee(id, action) {
   }
   const r = await api.post(`/b2b/employees/${encodeURIComponent(id)}/${action}`, body);
   const d = r.data || {};
-  if (!r.ok || !d.success) {
-    msg.textContent = d.error || "操作失敗";
-    return;
-  }
+  if (!r.ok || !d.success) { msg.textContent = d.error || "操作失敗"; return; }
   msg.textContent = d.already ? "狀態沒有改變" : (action === "disable" ? "已停用，未來企業預約已保留" : "已重新啟用");
   loadEmployees(empCorporateId, empPage);
 }
 
+async function loadInvites() {
+  const r = await api.get("/b2b/employees/invites");
+  const box = $("inviteBody");
+  if (!r.ok) { box.innerHTML = `<tr><td colspan="4" class="muted">${esc((r.data && r.data.error) || "讀取失敗")}</td></tr>`; return; }
+  const list = (r.data && r.data.invites) || [];
+  const label = { pending: "待接受", accepted: "已接受", revoked: "已撤銷", expired: "已過期" };
+  box.innerHTML = list.length ? list.map((x) => {
+    const meta = x.status === "accepted" ? fmt(x.accepted_at) : "到期 " + fmt(x.expires_at);
+    return `<tr><td>${esc(x.work_email)}</td><td><span class="pill ${x.status === "pending" ? "" : "off"}">${label[x.status] || esc(x.status)}</span></td><td>${esc(meta)}</td><td>${x.status === "pending" ? `<button class="btn alt" style="min-height:34px;padding:0 10px;font-size:12px" data-revoke="${esc(x.id)}">撤銷</button>` : "—"}</td></tr>`;
+  }).join("") : `<tr><td colspan="4" class="muted">未有任何邀請</td></tr>`;
+}
+
+function openInvite() {
+  $("inviteMsg").textContent = "";
+  $("inviteEmail").value = "";
+  $("inviteQuota").value = "";
+  $("inviteModal").classList.add("show");
+  setTimeout(() => $("inviteEmail").focus(), 80);
+}
+function closeInvite() { $("inviteModal").classList.remove("show"); }
+
+async function sendInvite() {
+  const email = String($("inviteEmail").value || "").trim();
+  const quota = Number($("inviteQuota").value || 0);
+  const msg = $("inviteMsg");
+  if (!email) return (msg.textContent = "請輸入工作電郵");
+  $("inviteGo").disabled = true;
+  const r = await api.post("/b2b/employees/invite", { work_email: email, quota_units: quota || undefined });
+  $("inviteGo").disabled = false;
+  if (!r.ok) return (msg.textContent = (r.data && r.data.error) || "邀請失敗");
+  if (r.data && r.data.email_sent === false) {
+    msg.textContent = "⚠️ 邀請已建立，但電郵發送失敗，請重試或檢查 SMTP。";
+  } else {
+    msg.textContent = "✅ 邀請已寄出（7 日內有效）";
+    $("inviteEmail").value = "";
+    $("inviteQuota").value = "";
+  }
+  loadInvites();
+}
+
+async function loadBookings() {
+  const r = await api.get("/b2b/bookings?limit=50");
+  const box = $("bkBody");
+  if (!r.ok) { box.innerHTML = `<tr><td colspan="5" class="muted">${esc((r.data && r.data.error) || "讀取失敗")}</td></tr>`; return; }
+  const list = (r.data && r.data.bookings) || [];
+  $("bkTotal").textContent = list.length ? "共 " + Number(r.data.total || list.length) + " 筆" : "";
+  box.innerHTML = list.length ? list.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="muted">${esc(x.email || "")}</div></td><td>${esc(x.title)}<div class="muted">${esc(x.booking_reference || "")}</div></td><td>${esc(fmt(x.start_time))}</td><td>${hkd(x.amount_cents)}</td><td><span class="pill ${x.status === "cancelled" || x.status === "no_show" ? "warn" : ""}">${statusLabel(x.status)}</span></td></tr>`).join("") : `<tr><td colspan="5" class="muted">本月暫無預約</td></tr>`;
+}
+
+async function loadFunds() {
+  const box = $("frList"); if (!box) return;
+  const r = await api.get("/org/fund-requests");
+  if (!r.ok) { box.innerHTML = `<div class="muted">${esc((r.data && r.data.error) || "")}</div>`; return; }
+  const list = (r.data && r.data.requests) || [];
+  const label = { pending: "⏳ 待審批", approved: "🟡 已批准待過數", paid: "✅ 已過數", rejected: "❌ 已拒絕" };
+  box.innerHTML = list.length ? list.map((x) => `<div class="item" style="font-size:12.5px"><div><b>${x.type === "refund" ? "退款" : "結算"} HK$${Number(x.amount).toFixed(2)}</b><div class="m">${new Date(String(x.created_at).replace(" ", "T")).toLocaleDateString("zh-HK")}${x.paid_reference ? " · 參考 " + esc(x.paid_reference) : ""}</div></div><div>${label[x.status] || esc(x.status)}</div></div>`).join("") : `<div class="muted" style="font-size:12px">未有任何申請</div>`;
+}
+
+let _usageChart = null, _catChart = null;
+function renderCharts(d) {
+  if (!window.Chart) return;
+  const weekly = d.weekly_usage || [], cats = d.category_usage || [];
+  const green = "#047857", teal = "#10b981";
+  if (_usageChart) _usageChart.destroy(); if (_catChart) _catChart.destroy();
+  const u = $("usageChart");
+  if (u) _usageChart = new Chart(u, { type: "line", data: { labels: weekly.map((x) => x.week), datasets: [{ label: "累積堂數", data: weekly.map((x) => x.cumulative), borderColor: green, backgroundColor: "rgba(16,185,129,.14)", fill: true, tension: .35, pointRadius: 4, pointBackgroundColor: "#fff", pointBorderColor: green, pointBorderWidth: 2 }, { label: "每週新增", data: weekly.map((x) => x.used), borderColor: teal, borderDash: [5, 4], tension: .3, pointRadius: 3 }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { labels: { boxWidth: 10, font: { size: 11 } } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: "#f1f5f9" } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } } } });
+  const c = $("catChart");
+  if (c) _catChart = new Chart(c, { type: "doughnut", data: { labels: cats.map((x) => x.category), datasets: [{ data: cats.map((x) => x.bookings), backgroundColor: [green, teal, "#0ea5e9", "#f59e0b", "#8b5cf6", "#94a3b8"], borderWidth: 2, borderColor: "#fff", hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 }, padding: 10 } }, tooltip: { callbacks: { label: (ctx) => ctx.label + "：" + ctx.parsed + " 堂" } } } } });
+}
+
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-page]");
+  if (a && a.dataset.page !== undefined) { e.preventDefault(); showPage(a.dataset.page); }
+});
+document.addEventListener("DOMContentLoaded", () => {
+  const ib = $("inviteBtn");
+  if (ib) ib.onclick = openInvite;
+  const ic = $("inviteClose");
+  if (ic) ic.onclick = closeInvite;
+  const ig = $("inviteGo");
+  if (ig) ig.onclick = sendInvite;
+  const im = $("inviteModal");
+  if (im) im.addEventListener("click", (e) => { if (e.target === im) closeInvite(); });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-revoke]");
+    if (!b) return;
+    if (!confirm("確定撤銷此邀請？")) return;
+    b.disabled = true;
+    const r = await api.post("/b2b/employees/invites/" + encodeURIComponent(b.dataset.revoke) + "/revoke", {});
+    b.disabled = false;
+    if (!r.ok) return alert((r.data && r.data.error) || "撤銷失敗");
+    loadInvites();
+  });
+  const btn = $("frGo");
+  if (btn) btn.onclick = async () => {
+    const msg = $("frMsg"), amount = Number($("frAmount").value);
+    if (!amount || amount < 100) return (msg.textContent = "最低 HK$100");
+    btn.disabled = true;
+    const r = await api.post("/org/fund-requests", { type: $("frType").value, amount, note: $("frNote").value });
+    btn.disabled = false;
+    if (!r.ok) return (msg.textContent = (r.data && r.data.error) || "提交失敗");
+    msg.textContent = "✅ 已提交，待營運審批"; $("frAmount").value = ""; $("frNote").value = ""; loadFunds();
+  };
+  load().catch((e) => { console.error(e); $("loadError").hidden = false; $("loadError").textContent = "載入失敗，請稍後再試。"; });
+});
 document.getElementById("empSearch").onclick = () => loadEmployees(empCorporateId, 1);
 document.getElementById("empStatus").onchange = () => loadEmployees(empCorporateId, 1);
 document.getElementById("empBody").onclick = (ev) => {
   const btn = ev.target.closest("button[data-act]");
   if (!btn) return;
-  changeEmployee(btn.getAttribute("data-id"), btn.getAttribute("data-act"));
+  changeEmployee(btn.dataset.id, btn.dataset.act);
 };
-
-async function loadFunds(){
-  const box = document.getElementById("frList"); if(!box) return;
-  const r = await api.get("/org/fund-requests");
-  if(!r.ok) { box.innerHTML = `<div class="muted">${(r.data&&r.data.error)||""}</div>`; return; }
-  const list = (r.data && r.data.requests) || [];
-  const label = { pending:"⏳ 待審批", approved:"🟡 已批准待過數", paid:"✅ 已過數", rejected:"❌ 已拒絕" };
-  box.innerHTML = list.length ? list.map(x=>`
-    <div style="border-top:1px solid #e2e8f0;padding:8px 0;font-size:13px">
-      <b>${x.type==="refund"?"退款":"結算"} HK$${Number(x.amount).toFixed(2)}</b>
-      <span style="float:right">${label[x.status]||x.status}</span>
-      <div class="muted" style="font-size:11.5px">${new Date(String(x.created_at).replace(" ","T")).toLocaleDateString("zh-HK")}${x.paid_reference?" · 參考 "+x.paid_reference:""}${x.admin_note?" · "+x.admin_note:""}</div>
-    </div>`).join("") : `<div class="muted" style="font-size:12px">未有任何申請</div>`;
-}
-document.addEventListener("DOMContentLoaded", ()=>{
-  const btn = document.getElementById("frGo");
-  if(btn) btn.onclick = async ()=>{
-    const msg = document.getElementById("frMsg");
-    const amount = Number(document.getElementById("frAmount").value);
-    if(!amount || amount < 100) return (msg.textContent = "最低 HK$100");
-    btn.disabled = true;
-    const r = await api.post("/org/fund-requests", { type: document.getElementById("frType").value, amount, note: document.getElementById("frNote").value });
-    btn.disabled = false;
-    if(!r.ok) return (msg.textContent = (r.data&&r.data.error)||"提交失敗");
-    msg.textContent = "✅ 已提交，待營運審批";
-    document.getElementById("frAmount").value=""; document.getElementById("frNote").value="";
-    loadFunds();
-  };
-  loadFunds();
-});
-
 </script>
-  <script src="assets/senior-mode.js?v=4" defer></script>
-  <script src="assets/zp-back.js?v=2" defer></script>
+<script src="assets/senior-mode.js?v=4" defer></script>
+<script src="assets/zp-back.js?v=2" defer></script>
 </body>
 </html>

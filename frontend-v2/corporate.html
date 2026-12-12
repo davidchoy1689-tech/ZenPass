@@ -48,7 +48,7 @@
 
   <div class="card" id="loginCard" style="display:none">
     <p class="muted">請先登入 ZenPass 帳戶，再驗證公司工作電郵。</p>
-    <button onclick="location.href='/login.html?next=/corporate.html'">登入 / 註冊</button>
+    <button id="loginBtn" onclick="location.href='/login.html?next=/corporate.html'">登入 / 註冊</button>
   </div>
 
   <div class="card" id="verifyCard">
@@ -76,7 +76,8 @@
       <div><b id="qUsed">0</b><span class="muted">已用</span></div>
       <div><b id="qLeft">0</b><span class="muted">剩餘</span></div>
     </div>
-    <button onclick="location.href='/explore.html'">🔍 立即預約課堂</button>
+    <button onclick="location.href='/corporate-home.html'">🏢 我的企業福利</button>
+    <button onclick="location.href='/explore.html'">🔍 瀏覽公司可用課堂</button>
     <button style="background:#0ea5e9" onclick="location.href='/corporate-dashboard.html'">📊 企業 HR 看板</button>
   </div>
 
@@ -95,6 +96,17 @@
 <script src="/assets/api.js?v=20"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const inviteToken = params.get("invite") || "";
+const inviteEmail = params.get("email") || "";
+if (inviteEmail) $("workEmail").value = inviteEmail;
+if (inviteToken) {
+  say($("msg"), "你收到企業福利邀請：請用公司工作電郵完成一次驗證。", "ok");
+  $("loginBtn").onclick = () => {
+    const next = "/corporate.html?" + params.toString();
+    location.href = "/login.html?next=" + encodeURIComponent(next);
+  };
+}
 function token() { return localStorage.getItem("zenpass_token"); }
 function say(el, text, cls) { el.className = "muted " + (cls || ""); el.textContent = text; }
 
@@ -134,7 +146,7 @@ $("sendBtn").onclick = async () => {
   const email = $("workEmail").value.trim();
   if (!email) return say($("msg"), "請輸入公司工作電郵", "err");
   $("sendBtn").disabled = true;
-  const r = await api("/api/b2b/employee/verify", { work_email: email });
+  const r = await api("/api/b2b/employee/verify", { work_email: email, invite_token: inviteToken || undefined });
   $("sendBtn").disabled = false;
   if (r.body && r.body.code === "EMPLOYEE_DISABLED") {
     say($("msg"), "你的企業福利已被停用，請聯絡 HR。", "err");
@@ -154,7 +166,7 @@ $("confirmBtn").onclick = async () => {
   const code = $("otp").value.trim();
   if (!/^\d{6}$/.test(code)) return say($("msg"), "請輸入 6 位驗證碼", "err");
   $("confirmBtn").disabled = true;
-  const r = await api("/api/b2b/employee/verify/confirm", { work_email: email, code });
+  const r = await api("/api/b2b/employee/verify/confirm", { work_email: email, code, invite_token: inviteToken || undefined });
   $("confirmBtn").disabled = false;
   if (r.body && r.body.code === "EMPLOYEE_DISABLED") {
     say($("msg"), "你的企業福利已被停用，請聯絡 HR。", "err");
@@ -162,6 +174,7 @@ $("confirmBtn").onclick = async () => {
   }
   if (r.status === 200) {
     say($("msg"), "✅ 已開通 " + r.body.corporate.name + " 企業福利", "ok");
+    if (inviteToken) history.replaceState({}, "", "/corporate.html");
     setTimeout(refreshMe, 600);
   } else {
     say($("msg"), r.body.error || "驗證失敗", "err");
