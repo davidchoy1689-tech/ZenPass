@@ -39,7 +39,8 @@ const BACKUP_TABLES = [
   "course_contents",
   "locations",
   "sales",
-  "notifications",
+  // notifications 體積可以非常大（本機曾 4.5GB）而且可重生，唔備份；
+  // 需要保留通知紀錄時應另設歸檔，而唔係塞入每日 JSON 備份。
   "points_transactions",
   "points_rewards",
   "points_redemptions",
@@ -85,10 +86,22 @@ async function createSqliteBackup(name, description = "") {
   const filepath = path.join(BACKUP_DIR, filename);
 
   const db = openReadOnlyDb();
+  const tmpPath = filepath + ".tmp";
+  const stream = fs.createWriteStream(tmpPath, { encoding: "utf8" });
+  let streamError = null;
+  stream.on("error", (e) => {
+    streamError = e;
+  });
+  const write = (chunk) =>
+    new Promise((resolve, reject) => {
+      if (streamError) return reject(streamError);
+      if (!stream.write(chunk)) stream.once("drain", resolve);
+      else resolve();
+    });
   try {
-    const snapshot = {};
     let totalSize = 0;
     let totalRows = 0;
+    let tablesWithRows = 0;
 
     // Verify database integrity first
     const integrity = db.prepare("PRAGMA integrity_check").get();
@@ -98,7 +111,12 @@ async function createSqliteBackup(name, description = "") {
       );
     }
 
+    // 逐表 streaming 寫入，避免一次過 load 全庫（5GB+ DB 會 OOM）
+    // 格式維持 { snapshot: { table: [rows] }, manifest: {...} }，還原程式不變。
+    await write('{"snapshot":{');
+    let firstTable = true;
     for (const table of BACKUP_TABLES) {
+      let opened = false;
       try {
         // Check if table exists
         const exists = db
@@ -108,13 +126,31 @@ async function createSqliteBackup(name, description = "") {
           .get(table);
         if (!exists) continue;
 
-        const rows = db.prepare(`SELECT * FROM "${table}"`).all();
-        snapshot[table] = rows;
-        totalRows += rows.length;
-        totalSize += JSON.stringify(rows).length;
+        await write(`${firstTable ? "" : ","}${JSON.stringify(table)}:[`);
+        firstTable = false;
+        opened = true;
+        let firstRow = true;
+        let tableRows = 0;
+        for (const row of db.prepare(`SELECT * FROM "${table}"`).iterate()) {
+          const json = JSON.stringify(row);
+          totalSize += json.length;
+          totalRows++;
+          tableRows++;
+          await write(`${firstRow ? "" : ","}${json}`);
+          firstRow = false;
+          // 每 1000 行讓出 event loop，避免長時間阻塞
+          if (tableRows % 1000 === 0) await new Promise((r) => setImmediate(r));
+        }
+        await write("]");
+        if (tableRows > 0) tablesWithRows++;
       } catch (err) {
         logger.warn(`Backup skip ${table}: ${err.message}`);
-        snapshot[table] = [];
+        if (opened) {
+          await write("]");
+        } else {
+          await write(`${firstTable ? "" : ","}${JSON.stringify(table)}:[]`);
+          firstTable = false;
+        }
       }
     }
 
@@ -128,29 +164,47 @@ async function createSqliteBackup(name, description = "") {
       created_at: new Date().toISOString(),
       version: "1.0",
       engine: "sqlite",
-      tables_count: Object.keys(snapshot).filter((t) => snapshot[t].length > 0)
-        .length,
+      tables_count: tablesWithRows,
       total_rows: totalRows,
       size_bytes: totalSize,
       db_file_size: dbStat.size,
       db_path: DB_PATH,
-      md5: "",
+      // 32 個空格佔位，寫檔後用 streaming MD5 原位覆蓋（長度必須一樣）
+      md5: "                                ",
     };
 
-    const backupData = { manifest, snapshot };
-
-    // Write atomically
-    const tmpPath = filepath + ".tmp";
-    fs.writeFileSync(tmpPath, JSON.stringify(backupData, null, 0));
+    await write(`},"manifest":${JSON.stringify(manifest)}}`);
+    await new Promise((resolve, reject) => {
+      stream.end(resolve);
+      stream.once("error", reject);
+    });
     fs.renameSync(tmpPath, filepath);
 
-    // Calculate MD5 after write
-    const fileContent = fs.readFileSync(filepath);
-    const md5 = crypto.createHash("md5").update(fileContent).digest("hex");
-    manifest.md5 = md5;
+    // MD5 用 streaming 計，唔好讀成個檔入 memory
+    const md5 = await new Promise((resolve, reject) => {
+      const hash = crypto.createHash("md5");
+      fs.createReadStream(filepath)
+        .on("data", (d) => hash.update(d))
+        .on("end", () => resolve(hash.digest("hex")))
+        .on("error", reject);
+    });
 
-    // Update manifest in file
-    fs.writeFileSync(filepath, JSON.stringify(backupData, null, 0));
+    // Manifest 嘅 md5 係寫檔後才知道；用定長 padding 回填，避免重寫整份備份
+    const fd = fs.openSync(filepath, "r+");
+    try {
+      const size = fs.statSync(filepath).size;
+      const tailLen = Math.min(size, 4096);
+      const tail = Buffer.alloc(tailLen);
+      fs.readSync(fd, tail, 0, tailLen, size - tailLen);
+      const marker = '"md5":"';
+      const pos = tail.lastIndexOf(marker);
+      if (pos >= 0) {
+        const at = size - tailLen + pos + marker.length;
+        if (at + 32 <= size) fs.writeSync(fd, md5, at);
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
 
     // Clean old backups
     cleanupOldBackups();
@@ -160,7 +214,12 @@ async function createSqliteBackup(name, description = "") {
     );
     return backupId;
   } finally {
-
+    try {
+      if (!stream.closed) stream.destroy();
+    } catch (e) {}
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch (e) {}
   }
 }
 
@@ -225,7 +284,11 @@ async function restoreSqliteBackup(backupId) {
 
   // Verify MD5
   const fileContent = fs.readFileSync(target.filepath);
-  const md5 = crypto.createHash("md5").update(fileContent).digest("hex");
+  // manifest.md5 係寫入後原位覆蓋，所以驗證時要將 32 位 hex 還原成空格佔位再計
+  const normalized = fileContent
+    .toString("utf8")
+    .replace(/"md5":"[0-9a-f]{32}"/, '"md5":"                                "');
+  const md5 = crypto.createHash("md5").update(normalized).digest("hex");
   if (manifest.md5 && manifest.md5 !== md5) {
     throw new Error("備份檔案 checksum 不符 — 可能已損毀");
   }
