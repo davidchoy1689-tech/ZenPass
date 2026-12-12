@@ -133,6 +133,7 @@ router.post("/book", authenticateToken, (req, res) => {
     }
 
     const { venue_id, start_time, end_time, price_hkd } = req.body;
+    const court = String((req.body && req.body.court) || "").trim().slice(0, 40) || null;
     if (!venue_id || !start_time || !end_time) {
       return res
         .status(400)
@@ -200,14 +201,23 @@ router.post("/book", authenticateToken, (req, res) => {
     // 🔒 查撞期＋寫入要同一個 IMMEDIATE transaction，否則兩個教練同時預約會雙重佔用同一時段
     const created = db.transaction(() => {
       // 同一個 IMMEDIATE transaction 內檢查 rental／class／blackout／business hours
-      const conflict = findVenueConflict(db, venue_id, start_time, end_time);
+      const conflict = findVenueConflict(db, venue_id, start_time, end_time, { court });
       if (conflict) return { conflict };
-      db.prepare(
-        `
-        INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `,
-      ).run(id, venue_id, req.user.id, start_time, end_time, price, bookingStatus);
+      const hasCourt = db
+        .prepare("PRAGMA table_info(venue_rentals)")
+        .all()
+        .some((c) => c.name === "court");
+      if (hasCourt) {
+        db.prepare(
+          `INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status, court)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(id, venue_id, req.user.id, start_time, end_time, price, bookingStatus, court);
+      } else {
+        db.prepare(
+          `INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, price_hkd, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ).run(id, venue_id, req.user.id, start_time, end_time, price, bookingStatus);
+      }
       return { conflict: false };
     }).immediate();
 

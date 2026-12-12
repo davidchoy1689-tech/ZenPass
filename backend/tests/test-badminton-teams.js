@@ -1,0 +1,441 @@
+#!/usr/bin/env node
+/**
+ * 羽毛球組隊 v2：最低人數／截止／候補／轉位／點名／天氣取消／賽果 Elo／排名／自動配對。
+ * 用獨立 sqlite 檔，唔會掂生產庫；只會新增 ledger 行，唔會改舊行。
+ */
+process.env.JWT_SECRET = "badminton-team-v2-test-secret-0123456789abcdef";
+process.env.DB_PATH = require("path").join(require("os").tmpdir(), "zenpass-bmt-v2-" + Date.now() + "-" + process.pid + ".db");
+
+const fs = require("fs");
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const { getDb, closeDb } = require("../src/services/database");
+const teams = require("../src/services/badminton-teams");
+const venueSettlement = require("../src/services/venue-settlement");
+const { findVenueConflict } = require("../src/services/venue-availability");
+
+const db = getDb();
+db.exec(`
+CREATE TABLE users (
+  id TEXT PRIMARY KEY,
+  email TEXT,
+  name TEXT,
+  phone TEXT,
+  role TEXT,
+  is_coach INTEGER DEFAULT 0,
+  coach_verified INTEGER DEFAULT 0,
+  partner_id TEXT,
+  credits REAL DEFAULT 0,
+  membership_type TEXT,
+  avatar_url TEXT,
+  token_version INTEGER DEFAULT 0,
+  is_active INTEGER DEFAULT 1,
+  updated_at TEXT
+);
+CREATE TABLE partner_venues (
+  id TEXT PRIMARY KEY,
+  user_id TEXT,
+  owner_id TEXT,
+  email TEXT,
+  name TEXT,
+  category TEXT,
+  facilities TEXT,
+  status TEXT,
+  business_hours TEXT,
+  district TEXT,
+  address TEXT,
+  commission_rate REAL DEFAULT 0
+);
+CREATE TABLE classes (
+  id TEXT PRIMARY KEY,
+  title TEXT,
+  partner_venue_id TEXT,
+  status TEXT DEFAULT 'active'
+);
+CREATE TABLE class_schedules (
+  id TEXT PRIMARY KEY,
+  class_id TEXT,
+  start_time TEXT,
+  end_time TEXT,
+  status TEXT DEFAULT 'available'
+);
+CREATE TABLE venue_rentals (
+  id TEXT PRIMARY KEY,
+  venue_id TEXT,
+  coach_id TEXT,
+  start_time TEXT,
+  end_time TEXT,
+  price_hkd REAL DEFAULT 0,
+  status TEXT,
+  payment_status TEXT DEFAULT 'paid',
+  commission_rate REAL DEFAULT 0.15,
+  commission_amount REAL DEFAULT 0,
+  venue_earned REAL DEFAULT 0,
+  court TEXT
+);
+CREATE TABLE credit_transactions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  type TEXT NOT NULL CHECK(type IN ('earn','spend','refund','adjust')),
+  credits REAL NOT NULL,
+  balance_after REAL NOT NULL,
+  source TEXT,
+  reference_id TEXT,
+  description TEXT,
+  actor_id TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE notifications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT,
+  type TEXT,
+  title TEXT,
+  message TEXT,
+  data TEXT,
+  is_read INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+`);
+teams.ensureSchema(db);
+
+function addUser(id, name, role, partnerId, credits, phone) {
+  db.prepare(
+    `INSERT INTO users (id, email, name, phone, role, partner_id, credits, token_version, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+  ).run(id, id + "@t.hk", name, phone || "60000000", role, partnerId, credits);
+}
+addUser("owner1", "場主", "partner_owner", "venue1", 0);
+addUser("owner2", "瑜伽場主", "partner_owner", "venue2", 0);
+addUser("booker", "訂場人", "coach", null, 0);
+addUser("stu1", "學員一", "user", null, 40.25, "61111111");
+addUser("stu2", "學員二", "user", null, 60, "62222222");
+addUser("stu3", "學員三", "user", null, 60, "63333333");
+addUser("stu4", "學員四", "user", null, 60, "64444444");
+addUser("stu5", "學員五", "user", null, 60, "65555555");
+addUser("stu6", "學員六", "user", null, 60, "66666666");
+addUser("stu_low", "學員不足", "user", null, 12.24, "67777777");
+
+db.prepare(
+  "INSERT INTO partner_venues (id, user_id, owner_id, email, name, category, facilities, status, business_hours, district, commission_rate) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+).run("venue1", "owner1", "owner1", "owner1@t.hk", "青衣羽毛球中心", "羽毛球", "羽毛球場 4 個", "active", "{}", "葵青", 0.2);
+db.prepare(
+  "INSERT INTO partner_venues (id, user_id, owner_id, email, name, category, facilities, status, business_hours, district, commission_rate) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+).run("venue2", "owner2", "owner2", "owner2@t.hk", "寧靜瑜伽", "瑜伽", "", "active", "{}", "中西區", 0.2);
+
+const opening = {
+  id: "opening-stu1",
+  user_id: "stu1",
+  type: "adjust",
+  credits: 40.25,
+  balance_after: 40.25,
+  source: "opening",
+  reference_id: null,
+  description: "期初結餘",
+  actor_id: null,
+};
+db.prepare(
+  `INSERT INTO credit_transactions (id, user_id, type, credits, balance_after, source, reference_id, description, actor_id)
+   VALUES (@id, @user_id, @type, @credits, @balance_after, @source, @reference_id, @description, @actor_id)`,
+).run(opening);
+
+const token = (id, role) => jwt.sign({ id, role, tv: 0 }, process.env.JWT_SECRET, { expiresIn: "1h" });
+const T = {
+  owner: token("owner1", "partner_owner"),
+  owner2: token("owner2", "partner_owner"),
+  booker: token("booker", "coach"),
+  stu1: token("stu1", "user"),
+  stu2: token("stu2", "user"),
+  stu3: token("stu3", "user"),
+  stu4: token("stu4", "user"),
+  stu5: token("stu5", "user"),
+  stu6: token("stu6", "user"),
+  low: token("stu_low", "user"),
+};
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, extra) {
+  if (cond) {
+    pass++;
+    console.log("  ✅ " + name);
+  } else {
+    fail++;
+    console.log("  ❌ " + name + (extra == null ? "" : " — " + (typeof extra === "string" ? extra : JSON.stringify(extra))));
+  }
+}
+function creditsOf(id) {
+  return db.prepare("SELECT credits FROM users WHERE id = ?").get(id).credits;
+}
+function snap(id) {
+  return db
+    .prepare(
+      `SELECT id, user_id, type, credits, balance_after, source, reference_id, description, actor_id
+         FROM credit_transactions WHERE id = ?`,
+    )
+    .get(id);
+}
+function atHour(hours) {
+  const start = new Date(Date.now() + hours * 3600000);
+  start.setUTCSeconds(0, 0);
+  return { start_time: start.toISOString(), end_time: new Date(start.getTime() + 60 * 60000).toISOString() };
+}
+function hkMonth(iso) {
+  const d = new Date(iso);
+  return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 7);
+}
+
+const app = express();
+app.use(express.json());
+app.use("/api/badminton-teams", require("../src/routes/badminton-teams"));
+const server = app.listen(0, async () => {
+  const base = "http://127.0.0.1:" + server.address().port;
+  const call = (method, url, body, tk) =>
+    fetch(base + url, {
+      method,
+      headers: { "content-type": "application/json", ...(tk ? { authorization: "Bearer " + tk } : {}) },
+      body: body == null ? undefined : JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const post = (url, body, tk) => call("POST", url, body, tk);
+  const get = (url, tk) => call("GET", url, null, tk);
+  const patch = (url, body, tk) => call("PATCH", url, body, tk);
+
+  try {
+    console.log("🧪 開局權限、場地與參數");
+    const slot = atHour(48);
+    const range = { skill_min: "初級", skill_max: "初中" };
+    const baseBody = { ...slot, court: "1號場", ...range, capacity: 4, min_players: 2, price_credits: 12.25, deadline_minutes_before: 60 };
+
+    const notBadminton = await post("/api/badminton-teams", { ...baseBody, venue_id: "venue2" }, T.owner2);
+    ok(notBadminton.status === 400 && notBadminton.body.code === "NOT_BADMINTON_VENUE", "非羽毛球場地不能開局", notBadminton.body);
+
+    const noVenue = await post("/api/badminton-teams", baseBody, T.stu1);
+    ok(noVenue.status === 403, "冇場地／冇租場的學生不能開局", noVenue.body);
+
+    const badMin = await post("/api/badminton-teams", { ...baseBody, capacity: 4, min_players: 5 }, T.owner);
+    ok(badMin.status === 400 && badMin.body.code === "INVALID_MIN_PLAYERS", "最低人數不可大過上限", badMin.body);
+
+    const badDeadline = await post("/api/badminton-teams", { ...baseBody, join_deadline: slot.end_time }, T.owner);
+    ok(badDeadline.status === 400 && badDeadline.body.code === "INVALID_DEADLINE", "截止時間要早過開場", badDeadline.body);
+
+    const created = await post("/api/badminton-teams", baseBody, T.owner);
+    ok(created.status === 201 && created.body.session.status === "open", "場主開立場次", created.body);
+    const sid = created.body.session.id;
+    ok(created.body.session.min_players === 2 && created.body.session.capacity === 4, "最低成局人數與上限分開設定", created.body.session);
+    ok(created.body.session.skill_min === "初級" && created.body.session.skill_max === "初中", "程度可揀 7 級範圍", created.body.session);
+    ok(created.body.session.price_credits === 12.25 && created.body.session.price_hkd === 122.5, "價錢 2 位小數，1 Credit = HK$10", created.body.session);
+
+    const courts = await get("/api/badminton-teams/courts?venue_id=venue1");
+    ok(courts.status === 200 && courts.body.venue.courts.length === 4 && courts.body.venue.courts[0] === "1號場", "由場地實際球場名單揀場號", courts.body);
+
+    // 訂場人（已租用該場地）可以開局，並連結租場
+    const rentalSlot = atHour(96);
+    const rentStart = new Date(new Date(rentalSlot.start_time).getTime() - 3600000);
+    const rentEnd = new Date(new Date(rentalSlot.end_time).getTime() + 3600000);
+    db.prepare(
+      "INSERT INTO venue_rentals (id, venue_id, coach_id, start_time, end_time, status) VALUES ('rent-booker','venue1','booker',?,?, 'confirmed')",
+    ).run(teams.toSqlUtc(rentStart), teams.toSqlUtc(rentEnd));
+    const bookerRes = await post("/api/badminton-teams", { ...rentalSlot, venue_id: "venue1", court: "2號場", skill_level: "不限", capacity: 4, price_credits: 10 }, T.booker);
+    ok(bookerRes.status === 201, "訂場開局的人可以用自己租場開局", bookerRes.body);
+    ok(bookerRes.body.session.venue_id === "venue1", "場次連結正確場地", bookerRes.body.session);
+    const noRentalVenue = await post("/api/badminton-teams", { ...atHour(100), venue_id: "venue1", court: "2號場", capacity: 4, price_credits: 10 }, T.booker);
+    ok(noRentalVenue.status === 403, "租場時段以外不能開局", noRentalVenue.body);
+
+    const otherCourt = await post("/api/badminton-teams", { ...baseBody, court: "2號場" }, T.owner);
+    ok(otherCourt.status === 201, "同一場地另一個球場同時段可以開局", otherCourt.body);
+    const sameCourt = await post("/api/badminton-teams", { ...baseBody, court: "1號場" }, T.owner);
+    ok(sameCourt.status === 409 && sameCourt.body.code === "TEAM_COURT_CONFLICT", "同一球場撞期被拒", sameCourt.body);
+
+    console.log("🧪 加入、候補、截止前退出、自動補上");
+    const low = await post("/api/badminton-teams/" + sid + "/join", {}, T.low);
+    ok(low.status === 400 && low.body.code === "INSUFFICIENT_CREDITS", "Credits 不足被拒", low.body);
+    ok(creditsOf("stu_low") === 12.24, "不足時餘額不變");
+
+    const join1 = await post("/api/badminton-teams/" + sid + "/join", {}, T.stu1);
+    ok(join1.status === 200 && join1.body.credits_charged === 12.25, "學員一加入扣 12.25 Credits", join1.body);
+    const spendRow = db.prepare("SELECT * FROM credit_transactions WHERE user_id='stu1' AND type='spend'").get();
+    ok(spendRow && spendRow.source === "badminton_team" && spendRow.reference_id === join1.body.join_id, "扣款寫新流水");
+    const spendSnap = snap(spendRow.id);
+    ok(JSON.stringify(snap("opening-stu1")) === JSON.stringify(opening), "期初 ledger 行不變");
+
+    const join2 = await post("/api/badminton-teams/" + sid + "/join", {}, T.stu2);
+    const join3 = await post("/api/badminton-teams/" + sid + "/join", {}, T.stu3);
+    const join4 = await post("/api/badminton-teams/" + sid + "/join", {}, T.stu4);
+    ok(join2.status === 200 && join3.status === 200 && join4.status === 200, "學員二至四加入");
+    ok(join4.body.session.status === "full" && join4.body.session.spots_left === 0, "滿額狀態 full", join4.body.session);
+
+    const wait = await post("/api/badminton-teams/" + sid + "/join", {}, T.stu5);
+    ok(wait.status === 200 && wait.body.waitlisted === true && wait.body.position === 1, "滿額可以排候補第 1 位", wait.body);
+    ok(creditsOf("stu5") === 60, "候補未扣 Credits");
+
+    const leftFull = await post("/api/badminton-teams/" + sid + "/leave", {}, T.stu1);
+    ok(leftFull.status === 200 && leftFull.body.credits_refunded === 12.25, "截止前退出（即使已滿）全退", leftFull.body);
+    ok(leftFull.body.promoted === 1, "有人退出會自動補候補", leftFull.body);
+    ok(creditsOf("stu5") === 47.75, "候補補上後扣 12.25", creditsOf("stu5"));
+    const waitRow = db.prepare("SELECT status FROM badminton_team_joins WHERE session_id=? AND user_id='stu5'").get(sid);
+    ok(waitRow.status === "joined", "候補者成為正式參加者");
+    const procMain = teams.processSession(db, sid);
+    ok(procMain.confirmed === true, "主場次夠最低人數成局並寫入應收", procMain);
+
+    console.log("🧪 截止後：唔退但可轉位；最低人數成局");
+    const lateSlot = atHour(2);
+    const lateRes = await post("/api/badminton-teams", {
+      ...lateSlot,
+      court: "3號場",
+      skill_level: "不限",
+      capacity: 4,
+      min_players: 2,
+      price_credits: 12.25,
+      join_deadline: new Date(Date.now() + 2000).toISOString(),
+    }, T.owner);
+    const lateId = lateRes.body.session.id;
+    await post("/api/badminton-teams/" + lateId + "/join", {}, T.stu2);
+    await post("/api/badminton-teams/" + lateId + "/join", {}, T.stu3);
+    await new Promise((r) => setTimeout(r, 2500));
+    const deadline = teams.parseTime(db.prepare("SELECT join_deadline FROM badminton_team_sessions WHERE id=?").get(lateId).join_deadline);
+    const proc = teams.processSession(db, lateId);
+    ok(proc.confirmed === true, "夠最低人數（2 ≥ 2）在截止時成局", proc);
+    const lateLeave = await post("/api/badminton-teams/" + lateId + "/leave", {}, T.stu2);
+    ok(lateLeave.status === 409 && lateLeave.body.code === "NO_REFUND_AFTER_DEADLINE", "截止後退出唔退款", lateLeave.body);
+    ok(creditsOf("stu2") === 35.5, "截止後退出餘額不變（已扣場費）");
+
+    const transfer = await post("/api/badminton-teams/" + lateId + "/transfer", { email: "stu6@t.hk" }, T.stu2);
+    ok(transfer.status === 200, "截止後可以轉位", transfer.body);
+    ok(creditsOf("stu2") === 35.5 + 12.25, "轉位後原用戶取回 Credits");
+    ok(creditsOf("stu6") === 47.75, "接收者扣 12.25 Credits");
+
+    console.log("🧪 最低人數不足 → 全退");
+    const unfillSlot = atHour(72);
+    const unfillRes = await post("/api/badminton-teams", { ...unfillSlot, court: "3號場", skill_level: "不限", capacity: 4, min_players: 3, price_credits: 12.25 }, T.owner);
+    const uid2 = unfillRes.body.session.id;
+    await post("/api/badminton-teams/" + uid2 + "/join", {}, T.stu3);
+    await post("/api/badminton-teams/" + uid2 + "/join", {}, T.stu4);
+    const before = creditsOf("stu3");
+    const unfillProc = teams.processSession(db, uid2);
+    ok(unfillProc.unfilled === true && unfillProc.refunded === 2, "少過最低人數 → unfilled 並退款", unfillProc);
+    ok(creditsOf("stu3") === before + 12.25, "未成局 Credits 全退");
+
+    console.log("🧪 點名：出席／甩底");
+    const attSlot = atHour(0.4);
+    const attRes = await post("/api/badminton-teams", {
+      ...attSlot, court: "4號場", skill_level: "不限", capacity: 4, min_players: 2, price_credits: 10,
+      join_deadline: new Date(Date.now() + 10 * 60000).toISOString(),
+    }, T.owner);
+    const aid = attRes.body.session.id;
+    const a1 = await post("/api/badminton-teams/" + aid + "/join", {}, T.stu1);
+    const a2 = await post("/api/badminton-teams/" + aid + "/join", {}, T.stu2);
+    const att = await post("/api/badminton-teams/" + aid + "/attendance", {
+      records: [
+        { join_id: a1.body.join_id, status: "attended" },
+        { join_id: a2.body.join_id, status: "no_show" },
+      ],
+    }, T.owner);
+    ok(att.status === 200 && att.body.attended === 1 && att.body.no_show === 1, "場主可以點名", att.body);
+    const noShow = db.prepare("SELECT no_shows FROM badminton_player_stats WHERE user_id='stu2'").get();
+    ok(noShow && noShow.no_shows === 1, "冇到計入甩底紀錄", noShow);
+
+    console.log("🧪 天氣取消");
+    const weatherSlot = atHour(120);
+    const wRes = await post("/api/badminton-teams", { ...weatherSlot, court: "1號場", skill_level: "不限", capacity: 4, min_players: 2, price_credits: 10 }, T.owner);
+    const wid = wRes.body.session.id;
+    await post("/api/badminton-teams/" + wid + "/join", {}, T.stu1);
+    await post("/api/badminton-teams/" + wid + "/join", {}, T.stu2);
+    const b1 = creditsOf("stu1");
+    const wc = await post("/api/badminton-teams/" + wid + "/weather-cancel", { force: true, reason: "黑雨" }, T.owner);
+    ok(wc.status === 200 && wc.body.session.status === "cancelled" && wc.body.session.weather_cancelled === true, "天氣取消並標記", wc.body);
+    ok(creditsOf("stu1") === b1 + 10, "天氣取消全退");
+
+    console.log("🧪 賽果、對手確認、Elo、爭議、排名");
+    const m1 = await post("/api/badminton-teams/" + sid + "/matches", {
+      round_no: 1,
+      side_a: ["stu3", "stu4"],
+      side_b: ["stu5", "stu2"],
+      score_a: 21,
+      score_b: 18,
+    }, T.stu3);
+    ok(m1.status === 201 && m1.body.match.status === "pending", "記錄賽果後待對手確認", m1.body);
+    const mid = m1.body.match.id;
+    const confirmBySubmitter = await post("/api/badminton-teams/matches/" + mid + "/confirm", {}, T.stu3);
+    ok(confirmBySubmitter.status === 403, "提交者自己不能確認", confirmBySubmitter.body);
+    const confirmed = await post("/api/badminton-teams/matches/" + mid + "/confirm", {}, T.stu5);
+    ok(confirmed.status === 200 && confirmed.body.match.status === "confirmed", "對手確認後計入排名", confirmed.body);
+    const r3 = db.prepare("SELECT rating, wins, matches FROM badminton_player_stats WHERE user_id='stu3'").get();
+    const r5 = db.prepare("SELECT rating, losses FROM badminton_player_stats WHERE user_id='stu5'").get();
+    ok(r3.rating > 1000 && r3.wins === 1, "勝方 Elo 上升、勝場 +1", r3);
+    ok(r5.rating < 1000 && r5.losses === 1, "負方 Elo 下降、負場 +1", r5);
+    const again = await post("/api/badminton-teams/matches/" + mid + "/confirm", {}, T.stu1);
+    const r3after = db.prepare("SELECT rating FROM badminton_player_stats WHERE user_id='stu3'").get().rating;
+    ok(again.status === 200 && r3after === r3.rating, "重複確認不會重複計分", { again: again.body, r3after });
+
+    const m2 = await post("/api/badminton-teams/" + sid + "/matches", {
+      round_no: 2,
+      side_a: ["stu3", "stu2"],
+      side_b: ["stu4", "stu5"],
+      score_a: 15,
+      score_b: 21,
+    }, T.stu3);
+    const disp = await post("/api/badminton-teams/matches/" + m2.body.match.id + "/dispute", { reason: "比分錯誤" }, T.stu4);
+    ok(disp.status === 200 && disp.body.match.status === "disputed", "對手可以爭議賽果", disp.body);
+    const r4 = db.prepare("SELECT rating, matches FROM badminton_player_stats WHERE user_id='stu4'").get();
+    ok(r4.matches === 1, "爭議賽果不計入排名", r4);
+
+    const lbVenue = await get("/api/badminton-teams/leaderboard?venue_id=venue1&month=" + hkMonth(slot.start_time));
+    ok(lbVenue.status === 200 && lbVenue.body.leaderboard.some((x) => x.user_id === "stu3" && x.rank === 1), "排名榜按場地／月份", lbVenue.body);
+    const lbLevelHit = await get("/api/badminton-teams/leaderboard?level=初級");
+    const lbLevelMiss = await get("/api/badminton-teams/leaderboard?level=中級");
+    ok(lbLevelHit.body.leaderboard.length >= 1 && lbLevelMiss.body.leaderboard.length === 0, "排名榜按程度範圍過濾", { hit: lbLevelHit.body.leaderboard.length, miss: lbLevelMiss.body.leaderboard.length });
+
+    const profile = await get("/api/badminton-teams/me/profile", T.stu3);
+    ok(profile.status === 200 && profile.body.stats.wins >= 1 && profile.body.matches.length >= 1, "個人頁顯示成績與最近賽果", profile.body);
+    const lvl = await patch("/api/badminton-teams/me/profile", { level: "中級" }, T.stu1);
+    ok(lvl.status === 200 && lvl.body.user.level === "中級", "可以更新個人 7 級程度", lvl.body);
+
+    console.log("🧪 自動配對與建議");
+    const autoSlot = atHour(144);
+    const autoRes = await post("/api/badminton-teams", { ...autoSlot, court: "2號場", skill_level: "不限", capacity: 8, min_players: 4, price_credits: 8 }, T.owner);
+    const aid2 = autoRes.body.session.id;
+    for (const tk of [T.stu1, T.stu2, T.stu3, T.stu4]) await post("/api/badminton-teams/" + aid2 + "/join", {}, tk);
+    const auto = await post("/api/badminton-teams/" + aid2 + "/auto-match", { rounds: 3 }, T.owner);
+    ok(auto.status === 200 && auto.body.rounds === 3 && auto.body.pairings.length === 3, "自動配對 3 輪", auto.body);
+    const round1 = auto.body.pairings[0].players;
+    ok(round1.length === 4, "每輪 4 位參加者都有配對");
+    ok(round1.every((p) => p.partner.id !== p.user_id && p.opponents.length === 2), "每人有拍檔及兩名對手", round1);
+    const p1 = round1.find((x) => x.user_id === "stu1");
+    const p2 = auto.body.pairings[1].players.find((x) => x.user_id === "stu1");
+    ok(!!p1 && !!p2 && p1.partner.id !== p2.partner.id, "輪換配對，避免每次同一拍檔", { r1: p1 && p1.partner.id, r2: p2 && p2.partner.id });
+    const autoTooFew = await post("/api/badminton-teams/" + wid + "/auto-match", {}, T.owner);
+    ok(autoTooFew.status === 409, "已取消場次不能配對", autoTooFew.body);
+    const sugg = await get("/api/badminton-teams/suggestions", T.stu1);
+    ok(sugg.status === 200 && Array.isArray(sugg.body.sessions), "按積分／程度建議場次", sugg.body);
+
+    console.log("🧪 場主應收與場地月結");
+    const earn = await get("/api/badminton-teams/earnings", T.owner);
+    ok(earn.status === 200 && earn.body.earnings.some((e) => e.session_id === sid && e.status === "pending"), "成局後寫入場主應收（pending，未過數）", earn.body.earnings.map((e) => e.session_id));
+    const earnRow = earn.body.earnings.find((e) => e.session_id === sid);
+    ok(earnRow.gross_hkd === 490 && earnRow.commission_hkd === 98 && earnRow.net_hkd === 392, "應收 = 4 × 12.25 Credits × HK$10，平台 20%", earnRow);
+    const adminList = teams.adminEarnings(db, { month: hkMonth(slot.start_time) });
+    ok(adminList.length >= 1 && adminList.some((e) => e.id === earnRow.id), "管理員可以列出場主應收", adminList.length);
+
+    const month = hkMonth(slot.start_time);
+    const st = venueSettlement.computeSettlement("venue1", month);
+    ok(st.team_session_count >= 1 && st.gross_hkd >= 490, "場地月結包含羽毛球組隊收入", st);
+    ok(st.net_hkd >= 392, "月結淨額已扣平台佣金", st);
+    const paid = teams.markEarningsPaid(db, earnRow.id, "admin1");
+    ok(paid.earnings.status === "paid", "管理員標記過數（唔會自動加錢包）", paid.earnings);
+    const paidAgain = (() => { try { teams.markEarningsPaid(db, earnRow.id, "admin1"); return null; } catch (e) { return e; } })();
+    ok(paidAgain && paidAgain.code === "ALREADY_PROCESSED", "重複標記過數會拒絕", paidAgain && paidAgain.code);
+
+    ok(JSON.stringify(snap("opening-stu1")) === JSON.stringify(opening), "全部操作後，期初 ledger 行仍然不變");
+    ok(JSON.stringify(snap(spendRow.id)) === JSON.stringify(spendSnap), "扣款行唔會被退款改寫");
+  } catch (err) {
+    fail++;
+    console.log("  ❌ 測試中斷 — " + err.stack);
+  } finally {
+    server.close();
+    closeDb();
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try { fs.unlinkSync(process.env.DB_PATH + suffix); } catch (e) {}
+    }
+    console.log(fail ? `\n❌ ${fail} 項失敗，${pass} 項通過` : `\n✅ 全部通過（${pass}）`);
+    process.exit(fail ? 1 : 0);
+  }
+});

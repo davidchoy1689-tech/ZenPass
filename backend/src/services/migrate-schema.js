@@ -343,6 +343,10 @@ function runMigrations() {
   addColumnIfMissing(db, "partner_venues", "agreement_signer_title", "TEXT");
   addColumnIfMissing(db, "partner_venues", "agreement_terms_version", "TEXT");
   addColumnIfMissing(db, "partner_venues", "agreement_agreed_at", "TEXT");
+
+  // 2026-12-12：羽毛球組隊 — 場地實際球場名單（JSON 陣列）＋租場可指定場號
+  addColumnIfMissing(db, "partner_venues", "courts", "TEXT");
+  addColumnIfMissing(db, "venue_rentals", "court", "TEXT");
 }
 
 module.exports = { runMigrations };

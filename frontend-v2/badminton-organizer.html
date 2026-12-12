@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
+  <title>開羽毛球局 · ZenPass 禪流</title>
+  <meta name="description" content="自己訂場開局：設定最低成局人數、上限、截止時間、程度範圍，學生用 Credits 加入。點名、賽果、自動配對、排名一站搞掂。" />
+  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/polish.css?v=5" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+  <style>
+    .hero{background:linear-gradient(135deg,#065f46,#064e3b);color:#fff;border-radius:20px;padding:16px;margin:6px 0 12px}
+    .hero h2{margin:0;font-size:18px}
+    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.6}
+    .card .body{padding:14px}
+    .rental{border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px}
+    .rental b{font-size:14px}
+    .rental .s{display:block;font-size:12px;color:var(--text-muted);margin-top:3px;line-height:1.5}
+    .sess{border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
+    .sess h3{margin:0;font-size:15px}
+    .meta{font-size:12.5px;color:var(--text-muted);line-height:1.6;margin-top:4px}
+    .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .acts .btn{min-height:40px;padding:0 12px;font-size:12.5px}
+    .pill{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px;white-space:nowrap;background:#ecfdf5;color:#047857}
+    .panel{display:none;margin-top:8px;background:#f8fafc;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.6}
+    .toast5{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(15,23,42,.93);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:9999}
+    @media (min-width: 768px) and (max-width: 1023px) { body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; } }
+    @media (min-width: 1024px) { body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 960px; } }
+  </style>
+</head>
+<body class="zp-wide">
+  <div class="topbar" data-zp-topbar data-title="開羽毛球局" data-zp-back="my.html"></div>
+  <div class="wrap">
+    <div class="hero">
+      <h2>🏸 自己訂場，開局組隊</h2>
+      <p>揀你已租用的場地，設定最低成局人數、上限、截止時間同程度範圍。學生用 Credits 加入；夠最低人數就成局。滿額可候補，截止後可轉位。收入寫入「場主應收」，月結過數。</p>
+    </div>
+
+    <div id="loginBox" class="card" style="display:none"><div class="body">
+      <div class="muted">開局需要登入。</div>
+      <a class="btn btn-primary" style="margin-top:10px;min-height:44px" href="login.html?next=badminton-organizer.html">登入</a>
+    </div></div>
+
+    <div id="app" style="display:none">
+      <div class="section-title">我租用的場地</div>
+      <div class="card"><div class="body" id="rentals">載入中…</div></div>
+
+      <div class="section-title">開新局</div>
+      <div class="card"><div class="body">
+        <div class="muted" style="font-size:12.5px;mb:8px;line-height:1.6" id="pickHint">先喺上面揀一個租場，會自動填入場地同時間。</div>
+        <input type="hidden" id="tmVenue" />
+        <label class="lbl">日期</label><input class="fld" type="date" id="tmDate" />
+        <div style="display:flex;gap:8px">
+          <div style="flex:1"><label class="lbl">開始</label><input class="fld" type="time" id="tmStart" value="19:00" /></div>
+          <div style="flex:1"><label class="lbl">結束</label><input class="fld" type="time" id="tmEnd" value="20:00" /></div>
+        </div>
+        <label class="lbl">球場</label>
+        <select class="fld" id="tmCourtSel"></select>
+        <input class="fld" id="tmCourtText" maxlength="40" placeholder="例如 1號場" />
+        <div style="display:flex;gap:8px">
+          <div style="flex:1"><label class="lbl">程度（由）</label>
+            <select class="fld" id="tmSkillMin"><option>快樂</option><option>近初</option><option>初級</option><option>近初中</option><option>初中</option><option>初高</option><option>中級</option></select></div>
+          <div style="flex:1"><label class="lbl">程度（至）</label>
+            <select class="fld" id="tmSkillMax"><option>快樂</option><option>近初</option><option>初級</option><option>近初中</option><option>初中</option><option>初高</option><option selected>中級</option></select></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1"><label class="lbl">最低成局人數</label><input class="fld" id="tmMin" type="number" min="2" max="16" value="2" /></div>
+          <div style="flex:1"><label class="lbl">人數上限</label><input class="fld" id="tmCap" type="number" min="2" max="16" value="4" /></div>
+        </div>
+        <label class="lbl">報名截止（開場前幾分鐘）</label>
+        <input class="fld" id="tmDeadlineMin" type="number" min="5" max="1440" step="5" value="60" />
+        <label class="lbl">每人 Credits</label>
+        <input class="fld" id="tmPrice" type="number" min="0.01" max="999.99" step="0.01" value="12" />
+        <button class="btn btn-primary btn-block" id="tmAdd" type="button">開立組隊場次</button>
+      </div></div>
+
+      <div class="section-title">我開的場次</div>
+      <div class="card"><div class="body" id="tmList">載入中…</div></div>
+
+      <div style="display:flex;gap:10px;margin:14px 0 4px">
+        <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-leaderboard.html">🏆 排名榜</a>
+        <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-teams.html">睇公開場次</a>
+      </div>
+    </div>
+    <div class="spacer"></div>
+  </div>
+  <script src="assets/api.js?v=20"></script>
+  <script src="assets/nav.js?v=2" defer></script>
+  <script src="assets/footer.js?v=11" defer></script>
+  <script src="assets/zp-back.js?v=2" defer></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const LEVELS = ["快樂", "近初", "初級", "近初中", "初中", "初高", "中級"];
+    const when = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("zh-HK", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }); };
+    const hm = (t) => { const d = new Date(t); return isNaN(d) ? "" : d.toLocaleTimeString("zh-HK", { hour: "2-digit", minute: "2-digit", hour12: false }); };
+    function toast(m) { const t = document.createElement("div"); t.className = "toast5"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+    let ME = null, SESSIONS = [], RENTALS = [];
+
+    function toDateInput(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+    function toTimeInput(iso) { const d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+
+    async function loadRentals() {
+      const r = await api.get("/venue-rentals/my");
+      const box = $("rentals");
+      if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
+      RENTALS = ((r.data && r.data.data) || []).filter((x) => ["pending", "confirmed", "completed"].includes(x.status) && new Date(x.end_time) > new Date());
+      if (!RENTALS.length) {
+        box.innerHTML = '<div class="muted">你未有已確認的租場。先去 <a href="venue-rentals.html">預約場地</a>，再返嚟開局。</div>';
+        return;
+      }
+      box.innerHTML = RENTALS.slice(0, 12).map((x, i) => `<div class="rental">
+        <b>${esc(x.venue_name || "場地")}</b> <span class="pill">${esc({ pending: "待確認", confirmed: "已確認", completed: "已完成" }[x.status] || x.status)}</span>
+        <span class="s">${esc(when(x.start_time))} – ${esc(hm(x.end_time))}<br>${esc(x.district || "")}${x.district ? " · " : ""}租金 HK$${Number(x.price_hkd || 0).toFixed(2)}</span>
+        <button class="btn btn-secondary" type="button" style="margin-top:8px;min-height:40px" data-pick="${i}">用此租場開局</button>
+      </div>`).join("");
+      box.querySelectorAll("[data-pick]").forEach((btn) => {
+        btn.onclick = () => pickRental(RENTALS[Number(btn.getAttribute("data-pick"))]);
+      });
+    }
+
+    async function pickRental(x) {
+      $("tmVenue").value = x.venue_id;
+      $("tmDate").value = toDateInput(x.start_time);
+      $("tmStart").value = toTimeInput(x.start_time);
+      $("tmEnd").value = toTimeInput(x.end_time);
+      $("pickHint").textContent = `已揀：${x.venue_name}（${when(x.start_time)}）— 場次時間要喺租場時段之內。`;
+      const r = await api.get("/badminton-teams/courts?venue_id=" + encodeURIComponent(x.venue_id));
+      const sel = $("tmCourtSel"), txt = $("tmCourtText");
+      if (r.ok && r.data && r.data.venue && (r.data.venue.courts || []).length) {
+        sel.innerHTML = r.data.venue.courts.map((c) => `<option>${esc(c)}</option>`).join("");
+        sel.style.display = ""; txt.style.display = "none";
+      } else {
+        sel.style.display = "none"; txt.style.display = "";
+      }
+      window.scrollTo({ top: $("tmVenue").closest(".card").offsetTop - 20, behavior: "smooth" });
+    }
+
+    function courtValue() {
+      const sel = $("tmCourtSel"), txt = $("tmCourtText");
+      return (sel && sel.style.display !== "none" && sel.value) || (txt && txt.value.trim()) || "";
+    }
+
+    function renderSessions() {
+      const box = $("tmList");
+      const rows = SESSIONS.filter((t) => ["open", "full", "confirmed"].includes(t.status));
+      if (!rows.length) { box.innerHTML = '<div class="muted">未有進行中的場次。</div>'; return; }
+      box.innerHTML = rows.map((t) => {
+        const joined = (t.participants || []).filter((p) => ["joined", "attended", "no_show"].includes(p.status));
+        const wait = (t.participants || []).filter((p) => p.status === "waitlist");
+        const names = joined.map((p) => p.name + (p.status === "no_show" ? "（甩底）" : p.status === "attended" ? "（已到）" : "")).join("、");
+        const started = new Date(t.start_time) <= new Date();
+        const ended = new Date(t.end_time) <= new Date();
+        return `<div class="sess">
+          <div style="display:flex;justify-content:space-between;gap:10px">
+            <div><h3>${esc(t.venue_name || "場地")} · ${esc(t.court)}</h3>
+              <div class="meta">${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
+                ${t.joined_count}/${t.capacity} 人（最低 ${t.min_players}）${wait.length ? " · 候補 " + wait.length : ""} · ${Number(t.price_credits).toFixed(2)} Credits<br>
+                截止：${t.join_deadline ? esc(when(t.join_deadline)) : "—"}${names ? "<br>參加者：" + esc(names) : ""}
+                ${t.earnings ? `<br>應收：HK$${Number(t.earnings.net_hkd).toFixed(2)}（${t.earnings.status === "paid" ? "已過數" : "待月結"}）` : ""}
+              </div></div>
+            <span class="pill">${esc({ open: "招募中", full: "已滿", confirmed: "已成局" }[t.status] || t.status)}</span>
+          </div>
+          <div class="acts">
+            ${!ended ? `<button class="btn btn-secondary" data-act="cancel" data-id="${esc(t.id)}">取消</button>` : ""}
+            ${!ended ? `<button class="btn btn-secondary" data-act="weather" data-id="${esc(t.id)}">🌪️ 天氣取消</button>` : ""}
+            ${joined.length ? `<button class="btn btn-secondary" data-act="attend" data-id="${esc(t.id)}">點名</button>` : ""}
+            ${joined.length >= 4 ? `<button class="btn btn-secondary" data-act="auto" data-id="${esc(t.id)}">自動配對</button>` : ""}
+            ${joined.length >= 4 ? `<button class="btn btn-secondary" data-act="pairs" data-id="${esc(t.id)}">配對表</button>` : ""}
+            ${started ? `<button class="btn btn-primary" data-act="match" data-id="${esc(t.id)}">記錄賽果</button>` : ""}
+          </div>
+          <div class="panel" id="panel-${esc(t.id)}"></div>
+        </div>`;
+      }).join("");
+      box.querySelectorAll("[data-act]").forEach((btn) => {
+        btn.onclick = () => doAction(btn.getAttribute("data-act"), btn.getAttribute("data-id"));
+      });
+    }
+
+    async function loadSessions() {
+      const r = await api.get("/badminton-teams/mine");
+      SESSIONS = r.ok ? (r.data && r.data.sessions) || [] : [];
+      renderSessions();
+    }
+
+    function byId(id) { return SESSIONS.find((x) => x.id === id); }
+
+    async function doAction(act, id) {
+      if (act === "cancel") {
+        if (!confirm("取消此局？已加入學生會即時全數退回 Credits。")) return;
+        const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/cancel", {});
+        if (!r.ok) return alert((r.data && r.data.error) || "取消失敗");
+        toast(r.data.message || "已取消"); return loadSessions();
+      }
+      if (act === "weather") {
+        if (!confirm("因 8 號風球／黑雨取消？已加入學生會即時全額退回。")) return;
+        let r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/weather-cancel", { reason: "8號風球／黑雨" });
+        if (!r.ok && r.data && r.data.code === "NO_WEATHER_WARNING") {
+          if (!confirm((r.data.error || "天文台未有警告") + "\n\n仍然強制取消並全退？")) return;
+          r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/weather-cancel", { force: true, reason: "場主強制天氣取消" });
+        }
+        if (!r.ok) return alert((r.data && r.data.error) || "取消失敗");
+        toast(r.data.message || "已取消"); return loadSessions();
+      }
+      if (act === "attend") {
+        const t = byId(id); if (!t) return;
+        const joined = (t.participants || []).filter((p) => p.status === "joined");
+        const records = [];
+        for (const p of joined) {
+          const ans = prompt(`${p.name}：1 = 出席，2 = 甩底，留空 = 未點名`, "1");
+          if (ans === "1") records.push({ join_id: p.id, status: "attended" });
+          else if (ans === "2") records.push({ join_id: p.id, status: "no_show" });
+        }
+        if (!records.length) return;
+        const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/attendance", { records });
+        if (!r.ok) return alert((r.data && r.data.error) || "點名失敗");
+        toast(`已點名：出席 ${r.data.attended}，甩底 ${r.data.no_show}`); return loadSessions();
+      }
+      if (act === "auto") {
+        if (!confirm("自動分隊、輪換配對，並通知所有參加者？")) return;
+        const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/auto-match", { rounds: 3 });
+        if (!r.ok) return alert((r.data && r.data.error) || "配對失敗");
+        toast("已配對並通知參加者"); return showPanel(id, "pairs");
+      }
+      if (act === "pairs") return showPanel(id, "pairs");
+      if (act === "match") return showPanel(id, "match");
+    }
+
+    async function showPanel(id, mode) {
+      const panel = $("panel-" + id);
+      const t = byId(id);
+      if (!panel || !t) return;
+      if (panel.style.display === "block" && panel.dataset.mode === mode) { panel.style.display = "none"; return; }
+      panel.style.display = "block"; panel.dataset.mode = mode;
+      if (mode === "pairs") {
+        panel.innerHTML = "載入配對…";
+        const r = await api.get("/badminton-teams/" + encodeURIComponent(id) + "/pairings");
+        if (!r.ok) { panel.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
+        const rounds = (r.data && r.data.pairings) || [];
+        panel.innerHTML = rounds.length ? rounds.map((rd) => {
+          const seen = new Set(), lines = [];
+          rd.players.forEach((p) => { const k = p.slot + "|" + p.partner.id; if (seen.has(k)) return; seen.add(k); lines.push(`場 ${p.slot}：${esc(p.user_name)}＋${esc(p.partner.name)} vs ${esc(p.opponents[0].name)}＋${esc(p.opponents[1].name)}`); });
+          return `<div style="margin-bottom:6px"><b>第 ${rd.round_no} 輪</b><br>${lines.join("<br>")}</div>`;
+        }).join("") : "未配對。";
+        return;
+      }
+      const joined = (t.participants || []).filter((p) => ["joined", "attended", "no_show"].includes(p.status));
+      const opts = joined.map((p) => `<option value="${esc(p.user_id)}">${esc(p.name)}</option>`).join("");
+      const sel = (n) => `<select class="fld" id="mm-${esc(id)}-${n}">${opts}</select>`;
+      panel.innerHTML = `<b>記錄賽果</b>（對手確認後才計排名）
+        <div style="display:flex;gap:6px;margin-top:6px"><div style="flex:1">輪<input class="fld" id="mm-${esc(id)}-round" type="number" min="1" value="1" /></div>
+        <div style="flex:1">A<input class="fld" id="mm-${esc(id)}-sa" type="number" min="0" value="21" /></div>
+        <div style="flex:1">B<input class="fld" id="mm-${esc(id)}-sb" type="number" min="0" value="18" /></div></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><div style="flex:1">A1${sel("a1")}</div><div style="flex:1">A2${sel("a2")}</div></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><div style="flex:1">B1${sel("b1")}</div><div style="flex:1">B2${sel("b2")}</div></div>
+        <button class="btn btn-primary" type="button" style="margin-top:8px;min-height:40px" id="mm-${esc(id)}-go">提交</button>`;
+      $("mm-" + id + "-go").onclick = async () => {
+        const v = (n) => $("mm-" + id + "-" + n).value;
+        const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/matches", {
+          round_no: Number(v("round")), side_a: [v("a1"), v("a2")], side_b: [v("b1"), v("b2")],
+          score_a: Number(v("sa")), score_b: Number(v("sb")),
+        });
+        if (!r.ok) return alert((r.data && r.data.error) || "提交失敗");
+        toast("已提交，等對手確認"); panel.style.display = "none";
+      };
+    }
+
+    (async () => {
+      ME = await api.session();
+      if (!ME) { $("loginBox").style.display = "block"; return; }
+      $("app").style.display = "block";
+      await loadRentals();
+      await loadSessions();
+      const d = new Date(); d.setDate(d.getDate() + 1);
+      $("tmDate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      $("tmAdd").onclick = async () => {
+        const venueId = $("tmVenue").value;
+        const date = $("tmDate").value, start = $("tmStart").value, end = $("tmEnd").value;
+        const court = courtValue();
+        const min = Number($("tmMin").value), cap = Number($("tmCap").value);
+        const lo = $("tmSkillMin").value, hi = $("tmSkillMax").value;
+        const deadlineMin = Number($("tmDeadlineMin").value), price = Number($("tmPrice").value);
+        if (!venueId) return alert("請先喺上面揀一個租場");
+        if (!date || !start || !end) return alert("請填日期同時間");
+        if (!court) return alert("請填球場");
+        if (!Number.isInteger(cap) || cap < 2 || cap > 16) return alert("上限須為 2 至 16");
+        if (!Number.isInteger(min) || min < 2 || min > cap) return alert("最低成局人數須為 2 至上限");
+        if (LEVELS.indexOf(lo) > LEVELS.indexOf(hi)) return alert("程度範圍：由低至高");
+        if (!(deadlineMin >= 5)) return alert("截止須至少開場前 5 分鐘");
+        if (!(price > 0)) return alert("請填每人 Credits");
+        const btn = $("tmAdd"); btn.disabled = true;
+        const r = await api.post("/badminton-teams", {
+          venue_id: venueId, date, start, end, court,
+          skill_min: lo, skill_max: hi, min_players: min, capacity: cap,
+          deadline_minutes_before: deadlineMin, price_credits: Math.round(price * 100) / 100,
+        });
+        btn.disabled = false;
+        if (!r.ok) return alert((r.data && r.data.error) || "開立失敗");
+        toast("✅ 已開局");
+        await loadSessions();
+      };
+    })();
+  </script>
+</body>
+</html>

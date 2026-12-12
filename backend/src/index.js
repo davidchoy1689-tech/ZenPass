@@ -43,6 +43,7 @@ try {
   require("./services/quorum-worker").ensureSchema(getDb());
   require("./services/pass-deduction").ensureSchema(getDb());
   require("./services/checkin-access-token").ensureSchema(getDb());
+  require("./services/badminton-teams").ensureSchema(getDb());
 } catch (e) {
   logger.warn("[CHECKIN] schema 初始化失敗: " + e.message);
 }
@@ -451,6 +452,7 @@ app.use("/api/track", require("./routes/recommendations"));
 app.use("/api/pricing", require("./routes/pricing"));
 app.use("/api/pricing", require("./routes/pricing-engine"));
 app.use("/api/venue-rentals", require("./routes/venue-rentals"));
+app.use("/api/badminton-teams", require("./routes/badminton-teams"));
 app.use("/api/wallet", require("./routes/wallet"));
 app.use("/api/admin", require("./routes/deploy"));
 app.use("/api/reviews", require("./routes/verified-reviews"));
@@ -769,6 +771,21 @@ try {
   }, 45 * 1000);
 } catch (e) {
   console.error("[QUORUM] scheduler mount failed:", e.message);
+}
+
+// 羽毛球組隊：開場仍未滿人就退回 Credits（每 5 分鐘；列表／加入亦會掃一次）
+try {
+  const badmintonTeams = require("./services/badminton-teams");
+  const bdb = require("./services/database").getDb();
+  badmintonTeams.ensureSchema(bdb);
+  setInterval(() => {
+    try { badmintonTeams.settleUnfilled(bdb); } catch (e) { console.error("[BADMINTON]", e.message); }
+  }, 5 * 60 * 1000);
+  setTimeout(() => {
+    try { badmintonTeams.settleUnfilled(bdb); } catch (e) { console.error("[BADMINTON] boot:", e.message); }
+  }, 50 * 1000);
+} catch (e) {
+  console.error("[BADMINTON] scheduler mount failed:", e.message);
 }
 
 // Phase 2.1-RECON — 掉單補償 Worker（每 5 分鐘，指數退避）＋每日對帳

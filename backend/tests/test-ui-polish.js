@@ -202,7 +202,8 @@ console.log("\n🧪 15. 首頁機構級重構");
   const emoji = (visible.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length;
   ok("搜尋膠囊 .search-capsule", /class="search-capsule"/.test(home) && /id="qsGo"/.test(home));
   ok("保留搜尋參數 id", /id="qsArea"/.test(home) && /id="qsDate"/.test(home) && /id="qsCat"/.test(home));
-  ok("18 區平鋪已收納為 6 粒", (home.match(/class="loc-pill"/g) || []).length === 6 && !/explore\.html\?zone=ytm/.test(home));
+  // 2026-12-12：加入「羽毛球組隊」入口後為 7 粒
+  ok("18 區平鋪已收納為 7 粒", (home.match(/class="loc-pill"/g) || []).length === 7 && !/explore\.html\?zone=ytm/.test(home));
   ok("Header 次級導航", /class="header-nav"/.test(home) && /企業團建/.test(home));
   ok("三大守護卡 3 欄", /class="trust-cards"/.test(home) && /trust-card/.test(home) && /repeat\(3,1fr\)/.test(home));
   ok("信任卡用 SVG 非 Emoji", /class="trust-ic"><svg/.test(home) && !/shield-ic/.test(home));

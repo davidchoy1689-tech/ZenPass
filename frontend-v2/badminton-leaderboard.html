@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
+  <title>羽毛球排名榜 · ZenPass 禪流</title>
+  <meta name="description" content="羽毛球組隊排名：勝率、得失分、平台積分（Elo）。可按場地、程度、月份睇。" />
+  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/polish.css?v=5" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+  <style>
+    .hero{background:linear-gradient(135deg,#1d4ed8,#1e3a8a);color:#fff;border-radius:20px;padding:16px;margin:6px 0 12px}
+    .hero h2{margin:0;font-size:18px}
+    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.6}
+    .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .chip{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:99px;border:1px solid var(--border);background:var(--card);font-size:13px;font-weight:700;color:var(--text-muted);cursor:pointer}
+    .chip.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}
+    .filters select,.filters input{min-height:44px;border:1px solid var(--border);border-radius:10px;padding:0 10px;font-size:14px;background:var(--card);color:var(--text)}
+    .rank{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+    .rank:last-child{border-bottom:0}
+    .rank .no{width:32px;text-align:center;font-weight:900;font-size:15px;color:var(--text-muted)}
+    .rank .no.top{color:#b45309}
+    .rank .who{flex:1;min-width:0}
+    .rank .who b{display:block;font-size:14.5px}
+    .rank .who span{display:block;font-size:12px;color:var(--text-muted);margin-top:2px}
+    .rank .pts{text-align:right;font-weight:900;color:var(--brand-600);font-size:15px}
+    .rank .pts small{display:block;font-weight:600;font-size:11px;color:var(--text-muted)}
+    .statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+    .stat{background:#f8fafc;border-radius:12px;padding:10px;text-align:center}
+    .stat b{display:block;font-size:18px;color:var(--text)}
+    .stat span{font-size:11.5px;color:var(--text-muted)}
+    .hist{font-size:12.5px;color:var(--text-muted);padding:8px 0;border-bottom:1px dashed var(--border);display:flex;justify-content:space-between;gap:10px}
+    .hist:last-child{border-bottom:0}
+    .toast5{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(15,23,42,.93);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:9999}
+    @media (min-width: 768px) and (max-width: 1023px) { body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; } }
+    @media (min-width: 1024px) { body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 960px; } }
+  </style>
+</head>
+<body class="zp-wide">
+  <div class="topbar" data-zp-topbar data-title="羽毛球排名榜" data-zp-back="badminton-teams.html"></div>
+  <div class="wrap">
+    <div class="hero">
+      <h2>🏆 羽毛球排名榜</h2>
+      <p>只計已由對手確認的賽果。積分按對手強弱加減（Elo），勝率、得失分一齊睇。爭議賽果唔會計入。</p>
+    </div>
+
+    <div class="filters" id="filters">
+      <select id="fVenue" aria-label="場地"><option value="">全部場地</option></select>
+      <select id="fLevel" aria-label="程度">
+        <option value="">全部程度</option>
+        <option>快樂</option><option>近初</option><option>初級</option><option>近初中</option>
+        <option>初中</option><option>初高</option><option>中級</option>
+      </select>
+      <input id="fMonth" type="month" aria-label="月份" />
+      <button class="chip" id="fClear" type="button">清除</button>
+    </div>
+
+    <div class="section-title">排行榜</div>
+    <div class="card"><div class="body" id="board">載入中…</div></div>
+
+    <div class="section-title">我的成績</div>
+    <div class="card"><div class="body" id="me">登入後可以睇自己的成績與積分變化。</div></div>
+
+    <div class="section-title">最近積分變化</div>
+    <div class="card"><div class="body" id="hist">—</div></div>
+
+    <div style="display:flex;gap:10px;margin:14px 0 4px">
+      <a class="btn btn-primary" style="flex:1;min-height:44px" href="badminton-teams.html">返去組隊</a>
+    </div>
+    <div class="spacer"></div>
+  </div>
+  <script src="assets/api.js?v=20"></script>
+  <script src="assets/nav.js?v=2" defer></script>
+  <script src="assets/footer.js?v=11" defer></script>
+  <script src="assets/zp-back.js?v=2" defer></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let ME = null;
+    const now = new Date();
+    $("fMonth").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+
+    async function loadVenues() {
+      const r = await api.get("/badminton-teams/open");
+      if (!r.ok) return;
+      const seen = new Map();
+      ((r.data && r.data.sessions) || []).forEach((s) => { if (s.venue_id && !seen.has(s.venue_id)) seen.set(s.venue_id, s.venue_name || s.venue_id); });
+      $("fVenue").innerHTML = '<option value="">全部場地</option>' + [...seen].map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("");
+    }
+
+    async function loadBoard() {
+      const q = new URLSearchParams();
+      if ($("fVenue").value) q.set("venue_id", $("fVenue").value);
+      if ($("fLevel").value) q.set("level", $("fLevel").value);
+      if ($("fMonth").value) q.set("month", $("fMonth").value);
+      const r = await api.get("/badminton-teams/leaderboard?" + q.toString());
+      const box = $("board");
+      if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
+      const list = (r.data && r.data.leaderboard) || [];
+      if (!list.length) { box.innerHTML = '<div class="muted center" style="padding:10px 0">呢個篩選未有已確認賽果。</div>'; return; }
+      box.innerHTML = list.map((x) => `<div class="rank">
+        <div class="no ${x.rank <= 3 ? "top" : ""}">${x.rank <= 3 ? ["🥇", "🥈", "🥉"][x.rank - 1] : x.rank}</div>
+        <div class="who"><b>${esc(x.name)}</b><span>${x.matches} 場 · ${x.wins} 勝 ${x.losses} 負 · 勝率 ${x.win_rate}% · 得失分 ${x.point_diff >= 0 ? "+" : ""}${x.point_diff}${x.level ? " · " + esc(x.level) : ""}</span></div>
+        <div class="pts">${x.rating}<small>積分</small></div>
+      </div>`).join("");
+    }
+
+    async function loadMe() {
+      if (!ME) return;
+      const r = await api.get("/badminton-teams/me/profile");
+      if (!r.ok) return;
+      const s = r.data.stats || {};
+      $("me").innerHTML = `<div style="font-size:15px;font-weight:800">${esc((r.data.user && r.data.user.name) || "我")}
+        <span style="font-size:12px;font-weight:600;color:var(--text-muted)">${esc((r.data.user && r.data.user.level) || "未設定程度")}</span></div>
+        <div class="statgrid">
+          <div class="stat"><b>${s.rating}</b><span>積分</span></div>
+          <div class="stat"><b>${s.matches}</b><span>場數</span></div>
+          <div class="stat"><b>${s.win_rate}%</b><span>勝率</span></div>
+          <div class="stat"><b>${s.wins}</b><span>勝</span></div>
+          <div class="stat"><b>${s.losses}</b><span>負</span></div>
+          <div class="stat"><b>${s.no_shows}</b><span>甩底</span></div>
+        </div>
+        <div style="margin-top:8px;font-size:12.5px;color:var(--text-muted)">得失分：${s.points_for} / ${s.points_against}</div>`;
+      const h = (r.data.rating_history || []).slice(0, 10);
+      $("hist").innerHTML = h.length
+        ? h.map((x) => `<div class="hist"><span>${esc(new Date(x.created_at + (String(x.created_at).endsWith("Z") ? "" : "Z")).toLocaleString("zh-HK"))}</span><span style="font-weight:800;color:${x.delta >= 0 ? "#047857" : "#b91c1c"}">${x.delta >= 0 ? "+" : ""}${x.delta} → ${x.after}</span></div>`).join("")
+        : '<span class="muted">未有積分變化。</span>';
+    }
+
+    ["fVenue", "fLevel", "fMonth"].forEach((id) => { $(id).onchange = loadBoard; });
+    $("fClear").onclick = () => { $("fVenue").value = ""; $("fLevel").value = ""; $("fMonth").value = ""; loadBoard(); };
+
+    (async () => {
+      ME = await api.session();
+      await loadVenues();
+      const wanted = new URLSearchParams(location.search).get("venue_id");
+      if (wanted && [...$("fVenue").options].some((o) => o.value === wanted)) $("fVenue").value = wanted;
+      await loadBoard();
+      await loadMe();
+    })();
+  </script>
+</body>
+</html>
