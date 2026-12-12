@@ -184,8 +184,9 @@ function booking(id, uidUser, schId, { status = "confirmed", passId = null } = {
   console.log("\n🧪 7. 接線檢查");
   const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
   ok(/passDeduction\.planPassDeduction/.test(read("src/routes/bookings.js")), "book-with-pass 走 FIFO 引擎");
-  ok(/passDeduction\.planPassDeduction/.test(read("src/routes/private-slots.js")), "私人時段走 FIFO 引擎");
-  ok(/passDeduction\.applyPlanInTx/.test(read("src/routes/private-slots.js")), "私人時段用 applyPlanInTx");
+  // 2026-12-12：Pass 停售後私人時段改收 Credits，唔再經 FIFO 扣堂引擎
+  ok(!/passDeduction\.planPassDeduction/.test(read("src/routes/private-slots.js")), "私人時段已脫離 FIFO 扣堂");
+  ok(/creditLedger\.applyCredits/.test(read("src/routes/private-slots.js")), "私人時段改用 Credits 扣減");
   ok(/BOOKING_ALREADY_CANCELLED/.test(read("src/routes/checkin.js")), "verify-checkin 有取消硬防線");
   ok(/checkinAccessToken\.validate/.test(read("src/routes/checkin.js")), "verify-checkin 支援一次性憑證");
   ok(/bookings\/:id\/access-token/.test(read("src/routes/checkin.js")), "有簽發一次性憑證端點");

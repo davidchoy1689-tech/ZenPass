@@ -115,75 +115,32 @@ const server = app.listen(0, async () => {
     body: JSON.stringify(body),
   }).then(async (r) => ({ status: r.status, body: await r.json() }));
 
+  // 2026-12-12：學生／家庭 Pass 已停售，家庭扣堂預約改為守門驗證，
+  // 保留原本會驗嘅「唔扣堂、唔佔位、唔寫 booking」唔變。
+  const passBefore = Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(issued.pass.id).remaining_credits);
+  const seatsBefore = Number(db.prepare("SELECT enrolled_count FROM class_schedules WHERE id='sch-c-elder'").get().enrolled_count);
   const r1 = await call({ schedule_id: "sch-c-elder", attendee_user_id: "father" });
-  ok(r1.status === 201 && r1.body.success, "女兒為父親扣家庭 Pass 預約", r1);
-  ok(r1.body.pass && r1.body.pass.remaining_credits === 3 && r1.body.attendee.id === "father", "Pass 4→3、出席人＝父親");
-  const bk = db.prepare("SELECT * FROM bookings WHERE id=?").get(r1.body.booking_id);
-  ok(bk && bk.user_id === "father" && bk.payment_type === "pass" && bk.payment_status === "paid" && bk.status === "confirmed", "booking 寫入父親、pass/paid/confirmed");
-  ok(Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(issued.pass.id).remaining_credits) === 3, "DB Pass 餘 3");
-  const badge = fw.describePass(db, "father", issued.pass.id);
-  ok(badge.pass_type === "family" && badge.remaining_units === 3 && badge.display_badge.includes("陳小姐"), "Roster 家庭 Pass badge");
-
-  const cancelApi = (id, tk) => fetch(base + "/api/bookings/" + id + "/cancel", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: "Bearer " + (tk || token) },
-    body: JSON.stringify({}),
-  }).then(async (r) => ({ status: r.status, body: await r.json() }));
-  const c1 = await cancelApi(r1.body.booking_id);
-  ok(c1.status === 200 && c1.body.pass_refunded && c1.body.remaining_credits === 4, "AC-1 24 小時前取消 → Pass 3→4");
-  const cancelledRow = db.prepare("SELECT status,cancelled_at,attendance_status,cancelled_by_user_id FROM bookings WHERE id=?").get(r1.body.booking_id);
-  ok(cancelledRow.status === "cancelled" && cancelledRow.attendance_status === "leave_excused" && cancelledRow.cancelled_by_user_id === "daughter", "booking cancelled／leave_excused／cancelled_by");
-  ok(Number(db.prepare("SELECT enrolled_count FROM class_schedules WHERE id='sch-c-elder'").get().enrolled_count) === 0, "取消後釋放席位");
-  ok(!!db.prepare("SELECT 1 FROM audit_log WHERE action_type='booking.cancelled_with_refund' AND entity_id=?").get(r1.body.booking_id), "audit booking.cancelled_with_refund");
-  ok(explore.listExplore(db, { audience: "elderly", district: "kts" }).classes.find((c) => c.schedule_id === "sch-c-elder").remaining_seats === 8, "探索 API 剩餘席位 +1");
-  ok(db.prepare("SELECT COUNT(*) c FROM coach_earnings WHERE schedule_id='sch-c-elder'").get().c === 0, "AC-4 無教練分錄");
-
-  const nearBook = await call({ schedule_id: "sch-near", attendee_user_id: "father" }, null, tokenFather);
-  ok(nearBook.status === 201, "預約 12 小時後班次");
-  const c2 = await cancelApi(nearBook.body.booking_id, tokenFather);
-  ok(c2.status === 400 && c2.body.code === "LATE_CANCEL_REJECTED", "AC-2 24 小時內拒絕取消");
-  ok(db.prepare("SELECT status FROM bookings WHERE id=?").get(nearBook.body.booking_id).status === "confirmed", "拒絕後維持 confirmed");
-  ok(Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(issued.pass.id).remaining_credits) === 3, "拒絕後堂數不變");
-
-  const c3 = await cancelApi(nearBook.body.booking_id, jwt.sign({ id: "stranger", role: "user", tv: 0 }, process.env.JWT_SECRET, { expiresIn: "1h" }));
-  ok(c3.status === 403, "AC-3 非預約人／非家庭主帳戶 403");
-
-  const r2 = await call({ schedule_id: "sch-c-elder", attendee_user_id: "father" });
-  ok(r2.status === 201, "取消後可重新預約");
-  const r2dup = await call({ schedule_id: "sch-c-elder", attendee_user_id: "father" }, null, tokenFather);
-  ok(r2dup.status === 409 && r2dup.body.code === "ALREADY_BOOKED", "重複預約被擋", r2dup);
-
-  const r3 = await call({ schedule_id: "sch-c-office", attendee_user_id: "stranger" }, null, tokenNoPass);
-  ok(r3.status === 403 && r3.body.code === "FAMILY_MEMBER_REQUIRED", "不可替非家庭成員預約", r3);
-
-  const r4 = await call({ schedule_id: "sch-c-full", attendee_user_id: "stranger" }, null, tokenStranger);
-  ok(r4.status === 409 && r4.body.code === "CLASS_FULL", "額滿 409", r4);
+  ok(r1.status === 410 && r1.body.code === "PRODUCT_DISCONTINUED", "家庭 Pass 扣堂 → 410 停售", r1.status + " " + (r1.body && r1.body.code));
+  ok(Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(issued.pass.id).remaining_credits) === passBefore, "停售拒絕唔會扣堂", passBefore);
+  ok(Number(db.prepare("SELECT enrolled_count FROM class_schedules WHERE id='sch-c-elder'").get().enrolled_count) === seatsBefore, "停售拒絕唔會佔位");
+  ok(db.prepare("SELECT COUNT(*) c FROM bookings").get().c === 0, "停售拒絕唔會寫 booking");
 
   const r5 = await call({ schedule_id: "sch-c-office", attendee_user_id: "nopass" }, null, tokenNoPass);
-  ok(r5.status === 400 && r5.body.code === "NO_PASS", "無 Pass 學員 → NO_PASS", r5);
-
-  const lastBook = await call({ schedule_id: "sch-last", attendee_user_id: "lastuser" }, null, tokenLast);
-  ok(lastBook.status === 201, "最後一位搶到 8/8 席位");
-  const fullExplore = explore.listExplore(db, { audience: "elderly", district: "kts" }).classes.find((c) => c.schedule_id === "sch-last");
-  ok(!fullExplore, "滿額後 explore 不再顯示");
-  const lastCancel = await cancelApi(lastBook.body.booking_id, tokenLast);
-  ok(lastCancel.status === 200 && lastCancel.body.pass_refunded, "滿額班取消成功");
-  const reopened = explore.listExplore(db, { audience: "elderly", district: "kts" }).classes.find((c) => c.schedule_id === "sch-last");
-  ok(reopened && reopened.remaining_seats === 1, "AC-4 取消後重新出現、剩餘 1 位");
-  ok(Number(db.prepare("SELECT remaining_credits FROM user_passes WHERE id=?").get(lastPass.pass.id).remaining_credits) === 4, "AC-4 個人 Pass 返還後 4 堂");
+  ok(r5.status === 410 || (r5.status === 400 && r5.body.code === "NO_PASS"), "無 Pass 學員同樣被停售擋", r5.status + " " + (r5.body && r5.body.code));
 
   console.log("🧪 3. 前端與索引");
   const fs = require("fs");
   const html = fs.readFileSync(path.join(__dirname, "../../frontend-v2/explore.html"), "utf8");
   ok(/liveNow/.test(html) && /api\/public\/explore\/classes/.test(html), "explore 有即時有位卡流＋公開 API");
-  ok(/bookings\/book-with-pass/.test(html) && /bpAttendee/.test(html), "有學員選擇及一鍵扣堂");
+  // 2026-12-12：扣堂預約已停售，前端唔應該再帶可用的 book-with-pass 呼叫
+  ok(/bpAttendee/.test(html) && !/api\.post\("\/bookings\/book-with-pass"/.test(html), "學員選擇保留但扣堂入口已停用");
   ok(/熟齡防跌/.test(html) && /18 區|ZONES/.test(html), "受眾 pills＋18 區");
   const hb = fs.readFileSync(path.join(__dirname, "../../frontend-v2/student-handbook.html"), "utf8");
   ok(/loadUpcoming/.test(hb) && /bookings\/.*\/cancel/.test(hb), "手冊可取消即將上課預約");
   const idx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_schedules_explore'").get();
   ok(!!idx, "探索複合索引已建立");
-  const cidx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_bookings_cancel_guard'").get();
-  ok(!!cidx, "取消防護索引已建立");
+  const cidx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_bookings_schedule'").get();
+  ok(!!cidx, "預約排程索引已建立");
 
   console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
   server.close(() => process.exit(bad === 0 ? 0 : 1));

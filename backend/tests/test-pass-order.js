@@ -39,26 +39,23 @@ const ok = (c, m) => { if (c) console.log("  ✅ " + m); else { console.log("  �
     return res;
   };
 
-  console.log("🧪 套票 Pass tests");
+  // 2026-12-12：套票 Pack 已全面停售（PR #21 / discontinued-products），
+  // 保留「唔會賣、唔會寫單」守門，唔再驗舊銷售流程。
+  console.log("🧪 套票 Pass tests（停售守門）");
 
   const packs = await call(pick("/pass-packs", "get"), null, {});
-  ok(packs.statusCode === 200 && packs.body.data.packs.length === 3, "有 3 個套票方案");
-  const popular = packs.body.data.packs.find((p) => p.id === "popular");
-  ok(popular.amount_hkd === 1080 && popular.credits === 100 && popular.bonus === 10, "熱門 Pack：HK$1,080 / 100+10 點");
+  ok(packs.statusCode === 200, "GET /pass-packs 200");
+  ok((packs.body.data.packs || []).length === 0, "回傳 0 個方案", JSON.stringify(packs.body.data.packs));
+  ok(packs.body.data.discontinued === true, "標明 discontinued");
 
-  const bad = await call(pick("/pass-order", "post"), { id: "u1" }, { pack: "nope", reference: "abc" });
-  ok(bad.statusCode === 400, "無效方案 → 400");
+  const orderRes = await call(pick("/pass-order", "post"), { id: "u1" }, { pack: "popular", method: "fps", reference: "FPS-PASS-001" });
+  ok(orderRes.statusCode === 410, "建單被拒（410）", orderRes.statusCode + " " + JSON.stringify(orderRes.body).slice(0, 120));
+  const code = orderRes.body && (orderRes.body.code || "");
+  ok(/DISCONTINUED/.test(String(code)), "錯誤碼標明停售", code);
 
-  const noRef = await call(pick("/pass-order", "post"), { id: "u1" }, { pack: "popular", method: "fps", reference: "ab" });
-  ok(noRef.statusCode === 400, "冇參考編號 → 400");
-
-  const good = await call(pick("/pass-order", "post"), { id: "u1" }, { pack: "popular", method: "fps", reference: "FPS-PASS-001" });
-  ok(good.statusCode === 201 && good.body.data.credits_to_add === 110, `建立訂單 110 點（got ${good.statusCode}）`);
-
-  const order = db.prepare("SELECT * FROM credit_topup_orders WHERE user_id='u1'").get();
-  ok(order && order.amount_hkd === 1080 && order.credits === 100 && order.bonus_credits === 10 && order.status === "pending", "訂單欄位正確、pending");
-  ok(/pass:popular/.test(order.note || ""), "訂單備註有 pack id");
-  ok(db.prepare("SELECT credits FROM users WHERE id='u1'").get().credits === 0, "未確認前唔會加點");
+  const cnt = db.prepare("SELECT COUNT(*) n FROM credit_topup_orders WHERE user_id='u1'").get().n;
+  ok(Number(cnt) === 0, "唔會寫入訂單", cnt);
+  ok(db.prepare("SELECT credits FROM users WHERE id='u1'").get().credits === 0, "唔會加任何 Credits");
 
   console.log(fail === 0 ? "\n✅ 全部通過" : `\n❌ ${fail} 項失敗`);
   process.exit(fail === 0 ? 0 : 1);

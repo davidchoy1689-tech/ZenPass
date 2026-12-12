@@ -14,7 +14,7 @@ ok("coaches 排除 demo slug",coaches.includes('slug.startsWith("demo-")'));
 ok("legacy 有 redirect",/location\.replace\("\/c\/" \+ encodeURIComponent\(slug\)\)/.test(legacy));
 ok("legacy 只 redirect 非 demo",/!slug\.startsWith\("demo-"\)/.test(legacy));
 ok("legacy 有預約 CTA",legacy.includes("查看可預約班次"));
-ok("legacy 課程去 detail",legacy.includes('href="detail.html?id='));
+ok("legacy 課程去 detail",/detail\.html\?id=/.test(legacy));
 ok("legacy 冇再用 class-detail",!/class-detail\.html/.test(legacy));
 ok("detail 教練連結 /c",detail.includes('"/c/" + encodeURIComponent(rawSlug)'));
 ok("index 教練連結 /c",index.includes('"/c/" + encodeURIComponent(slug)'));

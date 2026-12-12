@@ -66,7 +66,8 @@ ok(
   /router\.post\("\/execute"[\s\S]{0,700}code: "DISABLED"/.test(src),
   "/execute 完全停用（admin 都唔可以無付款加點）",
 );
-  ok(/暫停用/.test(web), "前端顯示暫停用提示");
+  // 2026-12-12：文案由「暫停用」改為「套餐已停售」
+  ok(/已停售/.test(web), "前端顯示已停售提示");
   ok(/id="en"[^>]*disabled/.test(web), "前端開關已停用");
 
   console.log(fail === 0 ? "\n🎉 全部通過" : `\n❌ ${fail} 項失敗`);

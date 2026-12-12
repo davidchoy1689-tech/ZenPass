@@ -39,11 +39,11 @@ has("pricing-cards-grid", "pricing cards grid");
 has("ribbon-popular", "popular ribbon");
 has('id="planSinglePrice"', "single price");
 has('id="planSingleBtn"', "single CTA");
-has('id="planPassBtn"', "pass CTA");
-has("4 堂通行卡", "pass plan");
-has("平均每堂 $130", "pass average price");
-has('<span class="amount">520</span>', "pass price HK$520");
-has("有效期 60 天", "pass validity");
+// 2026-12-12：學生 4 堂通行卡銷售卡已停售並隱藏（PR #21），改為「唔會再出現」守門
+if (html.includes('id="planPassBtn"')) fails.push("pass CTA 應已移除");
+if (html.includes("平均每堂 $130")) fails.push("pass 平均價文案應已移除");
+if (html.includes("有效期 60 天")) fails.push("pass 有效期文案應已移除");
+has("pricing-options-section", "pricing section（保留但可隱藏）");
 has("tl-time", "stage duration badge");
 
 // 3 教練
@@ -97,15 +97,15 @@ has("dt-time-col", "session time column");
 has("dt-progress", "seat progress bar");
 has("dt-radio", "selected radio mark");
 has("tile-badge", "full-date badge");
-has("可扣通行卡", "pass perk badge");
+if (html.includes("可扣通行卡")) fails.push("pass perk badge 應已移除");
 has("Object.keys(byDay)", "date strip from real sessions");
 has('?q=', "q param support");
 const exp = fs.readFileSync(path.join(root, "explore.html"), "utf8");
 if (!exp.includes("detail.html?id=")) fails.push("explore cards should link to detail.html");
 const idx2 = fs.readFileSync(path.join(root, "index.html"), "utf8");
-if (!idx2.includes("/classes?limit=6&sort=popular")) fails.push("index hot rail should fetch real classes");
-if (!idx2.includes("booking_open) === 1")) fails.push("index hot rail should only show bookable classes");
-if (!idx2.includes("hotRail")) fails.push("index hotRail id");
+if (!idx2.includes("/api/public/explore/classes?limit=6")) fails.push("index 首發推薦應抓真實課程");
+if (!idx2.includes("remaining_seats")) fails.push("index 首發推薦應以剩餘席位判斷");
+if (!idx2.includes("launchRail")) fails.push("index launchRail id");
 const cd = fs.readFileSync(path.join(root, "class-detail.html"), "utf8");
 if (!cd.includes('location.replace("detail.html"')) fails.push("class-detail should redirect to detail");
 has("function goBook", "goBook");

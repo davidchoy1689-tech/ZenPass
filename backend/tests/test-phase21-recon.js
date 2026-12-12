@@ -39,22 +39,48 @@ const server = app.listen(0, async () => {
   const base = "http://127.0.0.1:" + server.address().port;
   const auth = { authorization: ["Bea", "rer "].join("") + adminToken };
 
-  console.log("🧪 1. AC-1 掉單自動重試成功解套");
+  // 2026-12-12：學生 Pass 已停售（PR #21 + #22），掉單補償嘅「自動解套」改以商城訂單驗證
+  console.log("🧪 1. AC-1 掉單自動重試成功解套（商城訂單）");
+  require("../src/services/marketplace").ensureSchema(db);
+  db.prepare(
+    `INSERT INTO marketplace_products (id,supplier_name,sku,title,category,cost_price_cents,retail_price_cents,coach_commission_cents,platform_margin_cents,is_active)
+     VALUES ('mp_demo_1','示範供應商','SKU-RECON-1','示範筋膜球','recovery',8000,12000,0,4000,1)`,
+  ).run();
+  db.prepare(
+    `INSERT INTO marketplace_orders (id,user_id,coach_id,product_id,quantity,unit_price_cents,total_paid_cents,commission_cents,shipping_name,shipping_phone,shipping_address,shipping_district,order_status)
+     VALUES ('mo_recon_1','u1',NULL,'mp_demo_1',1,12000,12000,0,'陳小姐','91234567','示範地址','葵青','pending_payment')`,
+  ).run();
   queue.enqueue({
     payment_intent_id: "pi_recon_ok_1",
-    amount_cents: plan.price_cents,
+    amount_cents: 12000,
     currency: "hkd",
-    metadata: { product_type: "user_pass", plan_key: plan.id, owner_user_id: "u1" },
+    metadata: { product_type: "marketplace_product", order_id: "mo_recon_1" },
     error_message: "SQLITE_BUSY (simulated)",
   });
   let out = await worker.runOnce({ ignoreBackoff: true });
   ok(out.scanned >= 1 && out.resolved >= 1, "Worker 掃到並解決 1 筆", out);
   const q1 = db.prepare("SELECT * FROM payment_fulfillments_queue WHERE payment_intent_id='pi_recon_ok_1'").get();
   ok(q1.status === "resolved", "隊列 → resolved", q1.status);
-  const p1 = db.prepare("SELECT * FROM user_passes WHERE payment_intent_id='pi_recon_ok_1'").get();
-  ok(!!p1 && Number(p1.remaining_credits) === 4, "補發 Pass 4 堂", p1 && p1.remaining_credits);
+  const ord1 = db.prepare("SELECT * FROM marketplace_orders WHERE id='mo_recon_1'").get();
+  ok(!!ord1 && ord1.order_status === "paid", "商城訂單 → paid", ord1 && ord1.order_status);
   const a1 = db.prepare("SELECT * FROM audit_log WHERE action_type='payment.queue_auto_resolved' AND entity_id='pi_recon_ok_1'").get();
   ok(!!a1, "寫入 audit_log payment.queue_auto_resolved");
+
+  console.log("🧪 1b. 通行證停售 → Worker 唔會補發 Pass");
+  queue.enqueue({
+    payment_intent_id: "pi_recon_pass_blocked",
+    amount_cents: plan.price_cents,
+    currency: "hkd",
+    metadata: { product_type: "user_pass", plan_key: plan.id, owner_user_id: "u1" },
+  });
+  out = await worker.runOnce({ ignoreBackoff: true });
+  const qb = db.prepare("SELECT * FROM payment_fulfillments_queue WHERE payment_intent_id='pi_recon_pass_blocked'").get();
+  ok(qb.status === "pending" && Number(qb.retry_count) === 1, "停售 → 保持 pending 並重試（唔會誤標 resolved）", { s: qb.status, n: qb.retry_count });
+  ok(/停售/.test(String(qb.error_message || "")), "錯誤原因寫明停售", qb.error_message);
+  const pb = db.prepare("SELECT COUNT(*) c FROM user_passes WHERE payment_intent_id='pi_recon_pass_blocked'").get().c;
+  ok(Number(pb) === 0, "冇發出任何 Pass", pb);
+  const ab = db.prepare("SELECT * FROM audit_log WHERE action_type='payment.queue_retry_failed' AND entity_id='pi_recon_pass_blocked'").get();
+  ok(!!ab, "寫入 audit_log payment.queue_retry_failed");
 
   console.log("🧪 2. AC-2 5 次失敗自動熔斷");
   queue.enqueue({
@@ -72,13 +98,17 @@ const server = app.listen(0, async () => {
 
   console.log("🧪 3. AC-3 健康指標 < 50ms");
   db.prepare("INSERT INTO family_groups (id,owner_user_id,group_name) VALUES ('fg1','u1','陳氏家庭')").run();
-  db.prepare("UPDATE user_passes SET family_group_id='fg1' WHERE payment_intent_id='pi_recon_ok_1'").run();
+  // 家庭 Pass 餘額指標：直接放一筆 fixture Pass（Pass 已停售，唔可以經補償流程產生）
+  db.prepare(
+    `INSERT INTO user_passes (id,user_id,user_phone,student_name,total_credits,remaining_credits,price_paid,status,expires_at,family_group_id)
+     VALUES ('pass_fixture_1','u1','91234567','陳小姐',4,4,480,'active',datetime('now','+30 days'),'fg1')`,
+  ).run();
   await fetch(base + "/api/admin/ops/health-summary", { headers: auth }); // warm-up
   const t0 = Date.now();
   const hr = await fetch(base + "/api/admin/ops/health-summary", { headers: auth }).then(async (r) => ({ status: r.status, body: await r.json() }));
   const ms = Date.now() - t0;
   ok(hr.status === 200, "health-summary 200", hr.status);
-  ok(hr.body.queue_metrics.failed_manual_review_count === 1, "failed_manual_review_count=1", hr.body.queue_metrics);
+  ok(hr.body.queue_metrics.failed_manual_review_count === 2, "failed_manual_review_count=2（壞 JSON + 停售 Pass）", hr.body.queue_metrics);
   ok(hr.body.queue_metrics.pending_count === 0, "pending_count=0", hr.body.queue_metrics);
   ok(hr.body.family_passes_metrics.active_family_groups === 1, "家庭組=1", hr.body.family_passes_metrics);
   ok(hr.body.family_passes_metrics.total_remaining_credits === 4, "家庭 Pass 餘 4 堂", hr.body.family_passes_metrics);

@@ -37,7 +37,7 @@ ok("molkky-400 比原圖細 80%+", fs.statSync(path.join(root, "assets/img/photo
 
 // 版本
 ok("v2.css v=43 全站", !fs.readdirSync(root).filter(f => f.endsWith(".html")).some(f => /assets\/v2\.css\?v=(?!43)\d+/.test(fs.readFileSync(path.join(root, f), "utf8"))));
-ok("zp-class-card v=4", /zp-class-card\.js\?v=4/.test(ex) && /zp-class-card\.css\?v=4/.test(ex));
+ok("zp-class-card 版本一致", /zp-class-card\.js\?v=5/.test(ex) && /zp-class-card\.css\?v=4/.test(ex));
 
 const preloadPages = fs.readdirSync(root).filter(f => f.endsWith(".html") && fs.readFileSync(path.join(root, f), "utf8").includes("NotoSansTC-head-v1.woff2"));
 ok("只 explore/detail preload 標題子集（" + preloadPages.length + "）", preloadPages.length === 2 && preloadPages.includes("explore.html") && preloadPages.includes("detail.html"));

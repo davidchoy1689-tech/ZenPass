@@ -48,7 +48,8 @@ console.log("── 前端 ──");
 const page = fs.readFileSync(path.join(web, "membership.html"), "utf8");
 ok(page.includes("/membership-orders"), "會籍頁用新 API");
 ok(!page.includes('api.post("/memberships/subscribe"'), "已移除免費訂閱呼叫");
-ok(page.includes("交易參考編號"), "要求填交易參考編號");
+// 2026-12-12：會籍購買表單已下架，改為引導去增值 Credits
+ok(page.includes("buy-credits.html"), "引導去增值 Credits");
 ok(page.includes("myOrders"), "顯示我嘅訂單");
 ok(page.includes("loadOrders"), "載入訂單狀態");
 

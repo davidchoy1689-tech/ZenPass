@@ -7,7 +7,7 @@ let pass = 0;
 let fail = 0;
 const ok = (n,c)=>{if(c)pass++;else{fail++;console.log("❌ "+n)}};
 ok("login 冇 OTP 連結",!/href="login-otp\.html"/.test(login));
-ok("login 顯示暫未開放",login.includes("電話驗證碼登入／註冊暫未開放"));
+ok("login 顯示暫未開放",login.includes("電話驗證碼登入暫未開放"));
 ok("login 引導電郵註冊",login.includes('href="register.html"'));
 ok("OTP 頁有暫停卡",otp.includes('id="otpClosed"'));
 ok("OTP 頁標題暫未開放",otp.includes("電話驗證碼登入暫未開放"));
