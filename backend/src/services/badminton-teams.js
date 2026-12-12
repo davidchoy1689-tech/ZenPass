@@ -640,6 +640,7 @@ function shapeSession(row, extra) {
     can_leave: open && myStatus === "joined",
     can_transfer: !started && ["open", "full", "confirmed"].includes(row.status) && myStatus === "joined",
     can_cancel_waitlist: open && myStatus === "waitlist",
+    is_demo: Number(row.is_demo) === 1,
     created_at: row.created_at,
   };
 }
