@@ -3,7 +3,7 @@
  * 靜態資源：cache-first
  * /api/：永不快取（確保資料即時）
  */
-const CACHE = "zenpass-v2-shell-v8";
+const CACHE = "zenpass-v2-shell-v9";
 const ASSETS = [
   "/",
   "/index.html",
@@ -11,7 +11,6 @@ const ASSETS = [
   "/offline.html",
   "/assets/v2.css",
   "/assets/fonts/NotoSansTC-subset-v3.woff2",
-  "/assets/api.js",
   "/assets/holidays.js",
   "/assets/sport-icons.js",
   "/manifest.json",
