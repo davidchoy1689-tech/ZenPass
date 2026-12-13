@@ -1668,7 +1668,10 @@
         }
       } catch (e) {}
 
-      panel().innerHTML = _mergeHtml + `<div class="card" style="margin-bottom:12px"><div class="body">
+      const roleNote = new URLSearchParams(location.search).get("role")
+        ? `<div class="card" style="margin-bottom:10px"><div class="body" style="font-size:12.5px;font-weight:700">👤 只顯示角色：<b>${esc2(new URLSearchParams(location.search).get("role"))}</b> · <a href="admin.html?tab=users${REAL_ONLY ? "&real=1" : ""}">顯示全部角色</a></div></div>`
+        : "";
+      panel().innerHTML = realNote("admin.html?tab=users") + roleNote + _mergeHtml + `<div class="card" style="margin-bottom:12px"><div class="body">
         <input id="userSearch" placeholder="🔍 搜尋姓名 / Email / 電話 / 編號…" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit" />
         <div class="kv" id="userCount" style="margin-top:6px"></div>
       </div></div><div id="userList"></div>`;
@@ -2231,8 +2234,8 @@
       const r = await api.get("/admin/classes?limit=100" + (REAL_ONLY ? "&real=1" : ""));
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.classes) || [];
-      if (!arr.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無課程。</div></div>`; return; }
-      panel().innerHTML = `<div class="card">${arr.map(c => `<div class="row" data-c="${esc2(c.id)}" style="cursor:pointer"><span>${esc2(c.title)}<div class="kv">${esc2(c.category||"")} · ${c.duration||""}分 · ${c.max_participants||""}人</div></span><span style="text-align:right">${c.price_hkd?money(c.price_hkd):((c.credits_cost||0)+"cr")} <span class="pill ${c.status==='active'?'ok':'off'}">${esc2(st(c.status))}</span> ›</span></div>`).join("")}</div>`;
+      if (!arr.length) { panel().innerHTML = realNote("admin.html?tab=classes") + `<div class="card"><div class="body muted center">暫無課程。</div></div>`; return; }
+      panel().innerHTML = realNote("admin.html?tab=classes") + `<div class="card">${arr.map(c => `<div class="row" data-c="${esc2(c.id)}" style="cursor:pointer"><span>${esc2(c.title)}<div class="kv">${esc2(c.category||"")} · ${c.duration||""}分 · ${c.max_participants||""}人</div></span><span style="text-align:right">${c.price_hkd?money(c.price_hkd):((c.credits_cost||0)+"cr")} <span class="pill ${c.status==='active'?'ok':'off'}">${esc2(st(c.status))}</span> ›</span></div>`).join("")}</div>`;
       panel().querySelectorAll("[data-c]").forEach(el => el.onclick = () => openCourse(el.dataset.c));
     }
     async function loadSchedules(o, classId) {
