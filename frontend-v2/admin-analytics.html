@@ -135,8 +135,9 @@
 
   function load(){
     $("genAt").textContent = "更新中…";
-    api.get("/admin/analytics/overview?days=30").then(function(d){
-      if(!d || !d.success) throw new Error((d&&d.error)||"讀取失敗");
+    api.get("/admin/analytics/overview?days=30").then(function(res){
+      var d = res && res.data ? res.data : res;   // api.js 回 { ok, status, data }
+      if(!d || !d.success) throw new Error((res && !res.ok ? "HTTP " + res.status + " · " : "") + ((d && d.error) || "讀取失敗"));
       render(d);
     }).catch(function(e){
       $("genAt").textContent = "讀取失敗：" + (e && e.message ? e.message : "請重新登入");

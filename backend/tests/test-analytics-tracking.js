@@ -166,6 +166,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const adminPage = fs.readFileSync(path.join(feDir, "admin-analytics.html"), "utf8");
   ok(adminPage.includes("/admin/analytics/overview"), "admin-analytics.html 接上新 API");
   ok(adminPage.includes("ZPRoles.guardPage"), "admin-analytics.html 有身份守衛");
+  ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
   console.log("\n" + (bad === 0 ? "✅ 全部通過" : "❌ 有失敗") + "：" + pass + " pass / " + bad + " fail");
   server.close();
