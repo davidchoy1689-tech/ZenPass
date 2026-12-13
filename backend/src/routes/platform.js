@@ -39,6 +39,8 @@ router.get("/config", (req, res) => {
         booking_hold_minutes: settings.num(db, "booking_hold_minutes", 10),
         // 🧪 示範班次可否報名（2026-11-30 David：要跑去付款頁）
         demo_bookable: demoMode.demoBookable(db),
+        // 📈 GA4（留空 = 只用內部統計）；前端 assets/analytics.js 會驗格式後才載入
+        ga4_id: String(settings.str(db, "analytics.ga4_id", "") || ""),
       },
     });
   } catch (e) {

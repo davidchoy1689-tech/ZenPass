@@ -28,6 +28,7 @@ const GROUPS = [
   { id: "weather", title: "🌦️ 天氣與停課", desc: "停課判斷界線、補償文案" },
   { id: "security", title: "🛡️ 安全與限流", desc: "限流門檻、反炒場、Bot 防護（super_admin）" },
   { id: "launch", title: "🚀 上線與對外", desc: "註冊開關、邀請碼、場地保單閘門（super_admin）" },
+  { id: "analytics", title: "📈 流量統計", desc: "GA4 追蹤 ID；內部頁面瀏覽統計會自動運作" },
 ];
 
 const ITEMS = [
@@ -631,6 +632,17 @@ const ITEMS = [
     type: "bool",
     default: true,
     desc: "開 = 示範班可正常報名並前往付款頁；關 = 回復只收候補留名（WhatsApp）",
+    access: "super",
+    wired: true,
+  },
+  {
+    key: "analytics.ga4_id",
+    group: "analytics",
+    label: "GA4 Measurement ID",
+    type: "string",
+    default: "",
+    maxLen: 30,
+    desc: "格式 G-XXXXXXXXXX。填入後全站自動載入 GA4（匿名 IP、不開廣告個人化）；留空只用內部統計",
     access: "super",
     wired: true,
   },

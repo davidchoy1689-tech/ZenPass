@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#050B18" />
+<meta name="robots" content="noindex" />
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+<title>流量與真實營運 · ZenPass</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<style>
+  :root{
+    --bg:#050A14; --panel:rgba(255,255,255,.04); --line:rgba(148,180,214,.16);
+    --ink:#EAF2FB; --dim:#8CA3BC; --dim2:#6C819A;
+    --g:#34D399; --amber:#F5C451; --red:#FB7185; --blue:#5FA8FF; --purple:#A78BFA;
+  }
+  *{box-sizing:border-box}
+  html,body{background:var(--bg)}
+  body{margin:0;min-height:100vh;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang HK","Noto Sans TC",sans-serif;font-feature-settings:"tnum" 1;
+    background:radial-gradient(900px 560px at 8% -10%,rgba(16,185,129,.16),transparent 60%),radial-gradient(800px 500px at 100% 0%,rgba(95,168,255,.13),transparent 62%),linear-gradient(180deg,#060C17,#050A14 60%,#04070F);
+    background-attachment:fixed;padding:0 0 48px;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 0}
+  .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:16px}
+  .top h1{font-size:19px;margin:0;font-weight:900;letter-spacing:-.02em;flex:1;min-width:220px;line-height:1.3}
+  .top h1 small{display:block;font-size:11.5px;color:var(--dim2);font-weight:700;margin-top:4px}
+  .btn{border:1px solid var(--line);background:rgba(255,255,255,.045);color:#D7E4F2;border-radius:999px;font:inherit;font-size:12px;font-weight:800;padding:9px 14px;cursor:pointer;text-decoration:none;transition:.18s;min-height:38px;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{border-color:rgba(148,180,214,.3);background:rgba(255,255,255,.08)}
+  .btn.on{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#A7F3D0}
+  .sec{margin:0 0 16px}
+  .sec-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 9px}
+  .sec-h h2{font-size:13px;margin:0;font-weight:900;letter-spacing:.02em;color:#CFE3F6}
+  .sec-h span{font-size:11.5px;color:var(--dim2);font-weight:700}
+  .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px 14px;min-height:86px}
+  .kpi .lab{font-size:11.5px;color:var(--dim);font-weight:800;letter-spacing:.01em}
+  .kpi .val{font-size:26px;font-weight:900;letter-spacing:-.03em;margin-top:7px;line-height:1}
+  .kpi .sub{font-size:11px;color:var(--dim2);font-weight:700;margin-top:6px}
+  .kpi.g .val{color:#7EF0C2} .kpi.b .val{color:#9CCBFF} .kpi.a .val{color:#FDE68A} .kpi.p .val{color:#C9B8FF}
+  .cols{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:900px){.cols{grid-template-columns:1.35fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .chart{display:flex;align-items:flex-end;gap:4px;height:150px;padding-top:10px}
+  .chart .bar{flex:1;min-width:3px;background:linear-gradient(180deg,rgba(52,211,153,.95),rgba(52,211,153,.28));border-radius:4px 4px 2px 2px;position:relative}
+  .chart .bar:hover{background:linear-gradient(180deg,#6EE7B7,rgba(52,211,153,.4))}
+  .chart-x{display:flex;justify-content:space-between;font-size:10.5px;color:var(--dim2);font-weight:700;margin-top:7px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(148,180,214,.09);font-size:13px}
+  .row:last-child{border-bottom:0}
+  .row .k{color:#D7E4F2;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%}
+  .row .v{font-weight:900;color:#A7F3D0;font-variant-numeric:tabular-nums}
+  .row .v.dim{color:var(--dim)}
+  .empty{color:var(--dim2);font-size:12.5px;padding:14px 2px;font-weight:700}
+  .note{font-size:12px;color:var(--dim);line-height:1.65;font-weight:600}
+  .warn{border-color:rgba(245,196,81,.35);background:rgba(245,196,81,.07)}
+  .warn b{color:#FDE68A}
+  .ok{border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.06)}
+  .pill{display:inline-block;font-size:10.5px;font-weight:900;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .pill.on{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.12);color:#A7F3D0}
+  .pill.off{border-color:rgba(245,196,81,.4);background:rgba(245,196,81,.1);color:#FDE68A}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>📈 流量與真實營運<small>頁面瀏覽 · 真實會員／教練／預約／收入（已剔除示範與測試帳號）</small></h1>
+    <a class="btn" href="admin.html">← 後台</a>
+    <button class="btn" id="reload">🔄 重新整理</button>
+  </div>
+
+  <section class="sec">
+    <div class="sec-h"><h2>今日流量</h2><span id="genAt"></span></div>
+    <div class="kpis">
+      <div class="kpi g"><div class="lab">今日瀏覽 (PV)</div><div class="val" id="pvToday">—</div><div class="sub" id="pvDelta">—</div></div>
+      <div class="kpi b"><div class="lab">近 7 日瀏覽</div><div class="val" id="pv7">—</div><div class="sub">每日平均 <span id="pv7avg">—</span></div></div>
+      <div class="kpi b"><div class="lab">近 30 日瀏覽</div><div class="val" id="pv30">—</div><div class="sub" id="lastPv">—</div></div>
+      <div class="kpi a"><div class="lab">GA4</div><div class="val" id="ga4State" style="font-size:18px">—</div><div class="sub" id="ga4Sub">—</div></div>
+    </div>
+  </section>
+
+  <section class="sec cols">
+    <div class="card">
+      <div class="sec-h"><h2>每日瀏覽走勢</h2><span id="chartSpan"></span></div>
+      <div class="chart" id="chart"></div>
+      <div class="chart-x"><span id="chartFrom"></span><span>今日</span></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h2>流量來源</h2><span>近 30 日</span></div>
+      <div id="refs"><div class="empty">未有數據</div></div>
+    </div>
+  </section>
+
+  <section class="sec cols">
+    <div class="card">
+      <div class="sec-h"><h2>熱門頁面</h2><span>近 30 日</span></div>
+      <div id="pages"><div class="empty">未有數據</div></div>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h2>每月收入（真實班）</h2><span>不含示範班</span></div>
+      <div id="revMonths"><div class="empty">未有數據</div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>真實營運數字</h2><span>已剔除 demo.* / prodtest / guest / test / e2e 帳號</span></div>
+    <div class="kpis">
+      <div class="kpi g"><div class="lab">真實會員</div><div class="val" id="rUsers">—</div><div class="sub">近 30 日新增 <span id="rNew">—</span></div></div>
+      <div class="kpi g"><div class="lab">真實教練</div><div class="val" id="rCoaches">—</div><div class="sub">含已核實教練</div></div>
+      <div class="kpi p"><div class="lab">企業客戶</div><div class="val" id="rCorp">—</div><div class="sub">員工 <span id="rCorpEmp">—</span> 人</div></div>
+      <div class="kpi a"><div class="lab">付費客人</div><div class="val" id="rPaidCust">—</div><div class="sub">曾成功付款</div></div>
+      <div class="kpi b"><div class="lab">真實預約</div><div class="val" id="rBookings">—</div><div class="sub">近 30 日 <span id="rBookings30">—</span></div></div>
+      <div class="kpi g"><div class="lab">累計收入</div><div class="val" id="rRev" style="font-size:22px">—</div><div class="sub">近 30 日 <span id="rRev30">—</span></div></div>
+      <div class="kpi b"><div class="lab">未來班次</div><div class="val" id="rUpcoming">—</div><div class="sub">已售座位 <span id="rSeats">—</span></div></div>
+      <div class="kpi a"><div class="lab">學生帳號</div><div class="val" id="rStudents">—</div><div class="sub">role=user</div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="card" id="ga4Card">
+      <div class="sec-h"><h2>GA4 設定</h2><span id="ga4Pill" class="pill">檢查中</span></div>
+      <p class="note" id="ga4Note">載入中…</p>
+    </div>
+  </section>
+</div>
+
+<script src="assets/api.js?v=21"></script>
+<script src="assets/roles.js?v=6"></script>
+<script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var num = function(n){ return Number(n||0).toLocaleString("en-HK"); };
+  var hkd = function(n){ return "HK$" + Number(n||0).toLocaleString("en-HK",{maximumFractionDigits:0}); };
+  var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); };
+
+  function load(){
+    $("genAt").textContent = "更新中…";
+    api.get("/admin/analytics/overview?days=30").then(function(d){
+      if(!d || !d.success) throw new Error((d&&d.error)||"讀取失敗");
+      render(d);
+    }).catch(function(e){
+      $("genAt").textContent = "讀取失敗：" + (e && e.message ? e.message : "請重新登入");
+    });
+  }
+
+  function render(d){
+    var t = d.traffic || {}, r = d.real || {}, tr = d.tracking || {};
+    $("genAt").textContent = "更新於 " + new Date().toLocaleTimeString("en-HK",{hour12:false});
+
+    $("pvToday").textContent = num(t.pv_today);
+    var diff = Number(t.pv_today||0) - Number(t.pv_yesterday||0);
+    $("pvDelta").textContent = diff===0 ? "＝ 昨日" : (diff>0?"▲ +":"▼ ") + num(Math.abs(diff)) + " 較昨日";
+    $("pv7").textContent = num(t.pv_7d);
+    $("pv7avg").textContent = num(Math.round((t.pv_7d||0)/7));
+    $("pv30").textContent = num(t.pv_30d);
+    $("lastPv").textContent = tr.last_pageview_at ? "最後一筆：" + String(tr.last_pageview_at).replace("T"," ").slice(0,16) + " UTC" : "尚無紀錄";
+
+    // GA4
+    $("ga4State").textContent = tr.ga4_configured ? "已啟用" : "未設定";
+    $("ga4Sub").textContent = tr.ga4_configured ? tr.ga4_id : "先填 Measurement ID";
+    var pill = $("ga4Pill"), note = $("ga4Note"), card = $("ga4Card");
+    card.className = "card " + (tr.ga4_configured ? "ok" : "warn");
+    pill.className = "pill " + (tr.ga4_configured ? "on" : "off");
+    pill.textContent = tr.ga4_configured ? "已啟用 " + tr.ga4_id : "未設定";
+    note.innerHTML = tr.ga4_configured
+      ? "全站已載入 GA4（匿名 IP、關閉廣告個人化）。<b>Google Analytics 報表約 24–48 小時後才有完整數據。</b>"
+      : "內部頁面瀏覽統計已自動運作，唔需要任何設定。若要 Google Analytics（UTM、裝置、地區、即時人數），請去 <a href='admin-settings.html' style='color:#9CCBFF'>系統參數 → 📈 流量統計</a> 填入 Measurement ID（<code>G-XXXXXXXXXX</code>）。";
+
+    // chart
+    var daily = t.daily || [];
+    var max = 1; daily.forEach(function(x){ if(x.views>max) max=x.views; });
+    var chart = $("chart"); chart.innerHTML = "";
+    if(!daily.length){ chart.innerHTML = '<div class="empty">未有瀏覽紀錄（追蹤已開啟，等第一位訪客）</div>'; }
+    daily.forEach(function(x){
+      var b = document.createElement("div");
+      b.className = "bar";
+      b.style.height = Math.max(2, Math.round((x.views/max)*138)) + "px";
+      b.title = x.d + "：" + num(x.views) + " 次瀏覽 / " + num(x.visitors) + " 個來源 IP";
+      chart.appendChild(b);
+    });
+    $("chartSpan").textContent = "合共 " + num(t.pv_30d) + " 次";
+    if(daily.length) $("chartFrom").textContent = daily[0].d;
+
+    // referrers
+    var refs = t.referrers || [];
+    $("refs").innerHTML = refs.length
+      ? refs.map(function(x){ return '<div class="row"><span class="k">'+esc(x.source)+'</span><span class="v">'+num(x.views)+'</span></div>'; }).join("")
+      : '<div class="empty">未有數據</div>';
+
+    // pages
+    var pages = t.top_pages || [];
+    $("pages").innerHTML = pages.length
+      ? pages.map(function(x){ return '<div class="row"><span class="k" title="'+esc(x.page)+'">'+esc(x.page)+'</span><span class="v">'+num(x.views)+'</span></div>'; }).join("")
+      : '<div class="empty">未有數據</div>';
+
+    // revenue by month
+    var rms = r.revenue_by_month || [];
+    $("revMonths").innerHTML = rms.length
+      ? rms.map(function(x){ return '<div class="row"><span class="k">'+esc(x.m)+'　<span style="color:#6C819A;font-weight:700">'+num(x.bookings)+' 張</span></span><span class="v">'+hkd(x.revenue)+'</span></div>'; }).join("")
+      : '<div class="empty">未有真實訂單</div>';
+
+    $("rUsers").textContent = num(r.users);
+    $("rNew").textContent = num(r.new_users_30d);
+    $("rCoaches").textContent = num(r.coaches);
+    $("rCorp").textContent = num(r.corporate_companies);
+    $("rCorpEmp").textContent = num(r.corporate_employees);
+    $("rPaidCust").textContent = num(r.paid_customers);
+    $("rBookings").textContent = num(r.bookings_total);
+    $("rBookings30").textContent = num(r.bookings_30d);
+    $("rRev").textContent = hkd(r.revenue_total);
+    $("rRev30").textContent = hkd(r.revenue_30d);
+    $("rUpcoming").textContent = num(r.upcoming_sessions);
+    $("rSeats").textContent = num(r.upcoming_booked_seats);
+    $("rStudents").textContent = num(r.students);
+  }
+
+  $("reload").addEventListener("click", load);
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+<script src="assets/zp-back.js?v=2" defer></script>
+</body>
+</html>

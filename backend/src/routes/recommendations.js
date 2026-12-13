@@ -4,8 +4,9 @@
 
 var express = require("express");
 var router = express.Router();
-var { authenticateToken, optionalAuth } = require("../middleware/auth");
+var { authenticateToken, optionalAuth, requirePermission } = require("../middleware/auth");
 var { publicFormLimiter } = require("../middleware/public-form-limit");
+var { getDb } = require("../services/database");
 var pageviewLimiter = publicFormLimiter({ max: 120, message: "請求太頻繁" });
 var {
   trackUserAction,
@@ -78,7 +79,6 @@ router.post("/pageview", pageviewLimiter, function (req, res) {
       return res.json({ tracked: false });
     }
 
-    const { getDb } = require("../services/database");
     var db = getDb();
 
     db.exec("CREATE TABLE IF NOT EXISTS pageviews (id INTEGER PRIMARY KEY AUTOINCREMENT, page TEXT NOT NULL, referrer TEXT DEFAULT '', title TEXT DEFAULT '', ip_hash TEXT DEFAULT '', user_agent TEXT DEFAULT '', viewed_at TEXT DEFAULT (datetime('now')))");
@@ -97,7 +97,7 @@ router.post("/pageview", pageviewLimiter, function (req, res) {
 });
 
 // ===== GET /api/track/pageviews/stats — 瀏覽統計報表 =====
-router.get("/pageviews/stats", function (req, res) {
+router.get("/pageviews/stats", authenticateToken, requirePermission("system.audit.view"), function (req, res) {
   try {
     var db = getDb();
     db.pragma("foreign_keys = ON");
