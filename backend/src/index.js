@@ -171,7 +171,11 @@ app.use((req, res, next) => {
     const nextUrl = encodeURIComponent(p === "/admin" ? "/admin.html" : p);
     return res.redirect(302, "/login.html?next=" + nextUrl);
   }
-  if (who.forbidden) return res.status(404).type("text/plain").send("Not found");
+  // 已登入但唔係管理員：以前回 404「Not found」→ 用戶以為頁面唔存在（2026-12-13 David 中招）
+  if (who.forbidden) {
+    const nextUrl = encodeURIComponent(p === "/admin" ? "/admin.html" : p);
+    return res.redirect(302, "/login.html?next=" + nextUrl + "&forbidden=1");
+  }
   if (p === "/admin") return res.redirect(302, "/admin.html");
   next();
 });

@@ -168,6 +168,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(adminPage.includes("ZPRoles.guardPage"), "admin-analytics.html 有身份守衛");
   ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
+  // ── 8) 入口／權限 UX
+  const adminHtml = fs.readFileSync(path.join(feDir, "admin.html"), "utf8");
+  ok(adminHtml.includes('href="admin-analytics.html"'), "後台側欄有「📈 流量與真實營運」入口");
+  const loginHtml = fs.readFileSync(path.join(feDir, "login.html"), "utf8");
+  ok(loginHtml.includes("forbidden"), "登入頁可顯示「此帳號沒有後台權限」");
+  const idx = fs.readFileSync(path.join(__dirname, "..", "src", "index.js"), "utf8");
+  ok(!/who\.forbidden\) return res\.status\(404\)/.test(idx), "非管理員開後台唔再回 404（改為引導登入）");
+
   console.log("\n" + (bad === 0 ? "✅ 全部通過" : "❌ 有失敗") + "：" + pass + " pass / " + bad + " fail");
   server.close();
   process.exit(bad === 0 ? 0 : 1);

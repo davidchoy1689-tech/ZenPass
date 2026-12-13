@@ -52,6 +52,17 @@
   <script src="assets/roles.js?v=6"></script>
   <script>
     const nextParam = new URLSearchParams(location.search).get("next");
+    const forbiddenParam = new URLSearchParams(location.search).get("forbidden");
+    if (forbiddenParam) {
+      // 已登入但帳號冇後台權限（例如教練／學員帳號開後台網址）
+      document.addEventListener("DOMContentLoaded", function () {
+        const m = document.getElementById("msg");
+        if (m) {
+          m.innerHTML = "⚠️ 此帳號沒有後台權限。請用管理員帳號登入，或<a href='my.html' style='font-weight:800'>返回我的頁面</a>。";
+          m.style.color = "#B45309";
+        }
+      });
+    }
     // 由教練／商戶入口入嚟 → 文案要對得上，唔好講「預約課堂」
     (function () {
       const sub = document.getElementById("loginSub");
