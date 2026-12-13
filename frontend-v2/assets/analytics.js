@@ -20,25 +20,40 @@
     if (/[?&]noanalytics=1/.test(location.search)) return;
   } catch (e) {}
 
+  // 只保留推廣參數；其餘（token／phone／email／code）一律丟棄
   var KEEP = ["src", "ref", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
-  function safePath() {
-    var path = location.pathname || "/";
-    var out = [];
+  function clean(url) {
     try {
-      var params = new URLSearchParams(location.search || "");
+      var out = url.origin + url.pathname;
+      var kept = [];
       for (var i = 0; i < KEEP.length; i++) {
-        var v = params.get(KEEP[i]);
-        if (v) out.push(KEEP[i] + "=" + encodeURIComponent(String(v).slice(0, 60)));
+        var v = url.searchParams.get(KEEP[i]);
+        if (v) kept.push(KEEP[i] + "=" + encodeURIComponent(String(v).slice(0, 60)));
       }
-    } catch (e) {}
-    return out.length ? path + "?" + out.join("&") : path;
+      return kept.length ? out + "?" + kept.join("&") : out;
+    } catch (e) {
+      return "";
+    }
+  }
+  function safePath() {
+    try { return clean(new URL(location.href)); } catch (e) { return location.pathname || "/"; }
+  }
+  // 內部跳轉嘅 referrer 一樣可能帶電話／token（例如 join.html?phone=…）→ 同樣要清乾淨
+  function safeReferrer() {
+    try {
+      if (!document.referrer) return "";
+      var u = new URL(document.referrer);
+      return u.origin === location.origin ? clean(u) : u.origin + u.pathname;
+    } catch (e) {
+      return "";
+    }
   }
 
   function sendPageview() {
     try {
       var payload = JSON.stringify({
         page: safePath(),
-        referrer: String(document.referrer || "").slice(0, 300),
+        referrer: safeReferrer(),
         title: String(document.title || "").slice(0, 120),
       });
       if (navigator.sendBeacon) {

@@ -160,6 +160,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(/\\\^\\\/admin/.test(jsSrc) || jsSrc.includes("^\\/admin"), "analytics.js 跳過 /admin 頁");
   ok(jsSrc.includes("G-"), "analytics.js 驗證 GA4 ID 格式");
   ok(jsSrc.includes("KEEP"), "analytics.js 只保留推廣 query 參數（丟棄電話／token）");
+  ok(jsSrc.includes("safeReferrer"), "analytics.js 會清洗 referrer（內部連結帶電話／token 都唔會寫入）");
+  ok(jsSrc.includes("analytics.js?v=2") === false, "(html 版本由注入檢查覆蓋)");
   ok(jsSrc.includes("sendBeacon"), "analytics.js 用 sendBeacon（唔阻頁面載入）");
   const adminPage = fs.readFileSync(path.join(feDir, "admin-analytics.html"), "utf8");
   ok(adminPage.includes("/admin/analytics/overview"), "admin-analytics.html 接上新 API");
