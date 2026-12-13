@@ -1432,9 +1432,12 @@
         const canBook = await demoBookableNow();
         if (!canBook) { renderDemoClass(cls, sessions, "full"); return; }
       }
-      // 📩 只有「待開班」（預覽／未開放，帶 wait=1）才留名；真班一律直接去付款
+      // 📩 待開班（未成團／未開放／帶 wait=1）→ 留名；已成團真班 → 付款
       const WAIT_MODE = new URLSearchParams(location.search).get("wait") === "1";
-      if (WAIT_MODE) {
+      const _minP = Math.max(1, Number(cls.min_participants) || 1);
+      const _sessEnrolled = (sessions || []).reduce((a, s2) => a + Number(s2.enrolled_count || 0), 0);
+      const _enrolled = cls.enrolled_count != null ? Number(cls.enrolled_count) : _sessEnrolled;
+      if (WAIT_MODE || (_minP > 1 && _enrolled < _minP && String(cls.status || "") !== "cancelled")) {
         renderDemoClass(cls, sessions, "open");
         return;
       }
