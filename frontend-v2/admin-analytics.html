@@ -36,6 +36,11 @@
   .kpi .lab{font-size:11.5px;color:var(--dim);font-weight:800;letter-spacing:.01em}
   .kpi .val{font-size:26px;font-weight:900;letter-spacing:-.03em;margin-top:7px;line-height:1}
   .kpi .sub{font-size:11px;color:var(--dim2);font-weight:700;margin-top:6px}
+  a.kpi{display:block;text-decoration:none;color:inherit;position:relative;transition:.18s}
+  a.kpi:hover{border-color:rgba(148,180,214,.34);background:rgba(255,255,255,.075);transform:translateY(-1px)}
+  a.kpi:focus-visible{outline:2px solid #5FA8FF;outline-offset:2px}
+  .kpi .go{float:right;color:var(--dim2);font-weight:900;font-size:15px;line-height:1}
+  a.kpi:hover .go{color:#A7F3D0}
   .kpi.g .val{color:#7EF0C2} .kpi.b .val{color:#9CCBFF} .kpi.a .val{color:#FDE68A} .kpi.p .val{color:#C9B8FF}
   .cols{display:grid;grid-template-columns:1fr;gap:12px}
   @media(min-width:900px){.cols{grid-template-columns:1.35fr 1fr}}
@@ -104,14 +109,38 @@
   <section class="sec">
     <div class="sec-h"><h2>真實營運數字</h2><span>已剔除 demo.* / prodtest / guest / test / e2e 帳號</span></div>
     <div class="kpis">
-      <div class="kpi g"><div class="lab">真實會員</div><div class="val" id="rUsers">—</div><div class="sub">近 30 日新增 <span id="rNew">—</span></div></div>
-      <div class="kpi g"><div class="lab">真實教練</div><div class="val" id="rCoaches">—</div><div class="sub">含已核實教練</div></div>
-      <div class="kpi p"><div class="lab">企業客戶</div><div class="val" id="rCorp">—</div><div class="sub">員工 <span id="rCorpEmp">—</span> 人</div></div>
-      <div class="kpi a"><div class="lab">付費客人</div><div class="val" id="rPaidCust">—</div><div class="sub">曾成功付款</div></div>
-      <div class="kpi b"><div class="lab">真實預約</div><div class="val" id="rBookings">—</div><div class="sub">近 30 日 <span id="rBookings30">—</span></div></div>
-      <div class="kpi g"><div class="lab">累計收入</div><div class="val" id="rRev" style="font-size:22px">—</div><div class="sub">近 30 日 <span id="rRev30">—</span></div></div>
-      <div class="kpi b"><div class="lab">未來班次</div><div class="val" id="rUpcoming">—</div><div class="sub">已售座位 <span id="rSeats">—</span></div></div>
-      <div class="kpi a"><div class="lab">學生帳號</div><div class="val" id="rStudents">—</div><div class="sub">role=user</div></div>
+      <a class="kpi g" href="admin.html?tab=users" aria-label="打開用戶名單">
+        <div class="lab">真實會員 <span class="go">›</span></div><div class="val" id="rUsers">—</div>
+        <div class="sub">近 30 日新增 <span id="rNew">—</span> · 睇名單</div>
+      </a>
+      <a class="kpi g" href="admin-coaches.html" aria-label="打開教練名冊">
+        <div class="lab">真實教練 <span class="go">›</span></div><div class="val" id="rCoaches">—</div>
+        <div class="sub">含已核實教練 · 睇名冊</div>
+      </a>
+      <a class="kpi p" href="admin.html?tab=corp" aria-label="打開企業客戶">
+        <div class="lab">企業客戶 <span class="go">›</span></div><div class="val" id="rCorp">—</div>
+        <div class="sub">員工 <span id="rCorpEmp">—</span> 人 · 睇企業</div>
+      </a>
+      <a class="kpi a" href="admin.html?tab=bookings" aria-label="打開預約紀錄">
+        <div class="lab">付費客人 <span class="go">›</span></div><div class="val" id="rPaidCust">—</div>
+        <div class="sub">曾成功付款 · 睇預約</div>
+      </a>
+      <a class="kpi b" href="admin.html?tab=bookings" aria-label="打開預約紀錄">
+        <div class="lab">真實預約 <span class="go">›</span></div><div class="val" id="rBookings">—</div>
+        <div class="sub">近 30 日 <span id="rBookings30">—</span> · 睇預約</div>
+      </a>
+      <a class="kpi g" href="admin-revenue.html" aria-label="打開收入報表">
+        <div class="lab">累計收入 <span class="go">›</span></div><div class="val" id="rRev" style="font-size:22px">—</div>
+        <div class="sub">近 30 日 <span id="rRev30">—</span> · 睇收入</div>
+      </a>
+      <a class="kpi b" href="admin-schedules.html" aria-label="打開班次表">
+        <div class="lab">未來班次 <span class="go">›</span></div><div class="val" id="rUpcoming">—</div>
+        <div class="sub">已售座位 <span id="rSeats">—</span> · 睇班次</div>
+      </a>
+      <a class="kpi a" href="admin.html?tab=users" aria-label="打開學生名單">
+        <div class="lab">學生帳號 <span class="go">›</span></div><div class="val" id="rStudents">—</div>
+        <div class="sub">role=user · 睇學生</div>
+      </a>
     </div>
   </section>
 

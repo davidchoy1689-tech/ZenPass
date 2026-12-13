@@ -169,6 +169,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
   // ── 8) 入口／權限 UX
+  ok(/href="admin\.html\?tab=users"/.test(adminPage), "真實會員卡可跳去用戶名單");
+  ok(/href="admin-coaches\.html"/.test(adminPage), "教練卡可跳去教練名冊");
+  ok(/href="admin-revenue\.html"/.test(adminPage), "收入卡可跳去收入報表");
+  ok(/href="admin-schedules\.html"/.test(adminPage), "班次卡可跳去班次表");
+  ok(/href="admin\.html\?tab=corp"/.test(adminPage), "企業卡可跳去企業客戶");
+  ok((adminPage.match(/id="rUsers"/g) || []).length === 1, "卡片改成連結後 KPI id 仍然存在（數值照更新）");
   const adminHtml = fs.readFileSync(path.join(feDir, "admin.html"), "utf8");
   ok(adminHtml.includes('href="admin-analytics.html"'), "後台側欄有「📈 流量與真實營運」入口");
   const loginHtml = fs.readFileSync(path.join(feDir, "login.html"), "utf8");
