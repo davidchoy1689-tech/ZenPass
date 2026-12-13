@@ -539,6 +539,92 @@ router.get("/classes", authenticateToken, requirePermission("ops.class.view"), (
   }
 });
 
+// ===== 👥 課程出席總覽（課程 → 每個時段 → 學員名單／出席／缺席）=====
+// 2026-12-14：後台課程列表「👥 學員」按鈕用；唯讀
+// 回傳：每個時段嘅已報人數（座位）、出席、缺席，同埋學員名單（可再跳去學員資料頁）
+router.get("/course-attendance/:id", authenticateToken, requirePermission("ops.class.view"), (req, res) => {
+  try {
+    const db = getDb();
+    const classId = String(req.params.id || "");
+    const course = db
+      .prepare("SELECT id, title, category, duration, max_participants, status FROM classes WHERE id = ?")
+      .get(classId);
+    if (!course) return res.status(404).json({ success: false, error: "課程不存在" });
+
+    const sessions = db
+      .prepare(
+        `SELECT id, start_time, end_time, status,
+                (SELECT COUNT(*) FROM bookings b WHERE b.schedule_id = s.id AND b.status IN ('confirmed','attended','no_show')) AS rows_count
+           FROM class_schedules s WHERE class_id = ? ORDER BY start_time DESC`,
+      )
+      .all(classId);
+
+    const rows = db
+      .prepare(
+        `SELECT b.id AS booking_id, b.schedule_id, b.user_id, b.status AS booking_status,
+                COALESCE(b.group_size,1) AS seats, u.name, u.phone,
+                (SELECT a.status FROM attendances a WHERE a.booking_id = b.id ORDER BY a.created_at DESC LIMIT 1) AS attendance_status,
+                (SELECT a.checkin_time FROM attendances a WHERE a.booking_id = b.id ORDER BY a.created_at DESC LIMIT 1) AS checkin_time
+           FROM bookings b JOIN users u ON u.id = b.user_id
+          WHERE b.class_id = ? AND b.status IN ('confirmed','attended','no_show')
+          ORDER BY b.schedule_id, u.name`,
+      )
+      .all(classId);
+
+    const bySession = new Map();
+    rows.forEach((r) => {
+      if (!bySession.has(r.schedule_id)) bySession.set(r.schedule_id, []);
+      bySession.get(r.schedule_id).push({
+        booking_id: r.booking_id,
+        user_id: r.user_id,
+        name: r.name || "",
+        phone_masked: r.phone ? String(r.phone).replace(/^(\d{4})\d{4}$/, "$1****") : "",
+        seats: Number(r.seats) || 1,
+        booking_status: r.booking_status,
+        attendance_status: r.attendance_status || "",
+        checkin_time: r.checkin_time || null,
+      });
+    });
+
+    let totals = { booked_seats: 0, present: 0, absent: 0, unmarked: 0, students: 0 };
+    const seen = new Set();
+    const out = sessions.map((s) => {
+      const students = bySession.get(s.id) || [];
+      let booked = 0, present = 0, absent = 0, unmarked = 0;
+      students.forEach((st) => {
+        booked += st.seats;
+        seen.add(st.user_id);
+        const isPresent = st.attendance_status === "present" || st.booking_status === "attended";
+        const isAbsent = st.attendance_status === "absent" || st.booking_status === "no_show";
+        if (isPresent) present += 1;
+        else if (isAbsent) absent += 1;
+        else unmarked += 1;
+      });
+      totals.booked_seats += booked;
+      totals.present += present;
+      totals.absent += absent;
+      totals.unmarked += unmarked;
+      return {
+        schedule_id: s.id,
+        start_time: s.start_time,
+        end_time: s.end_time,
+        status: s.status,
+        booked_seats: booked,
+        present,
+        absent,
+        unmarked,
+        students,
+      };
+    });
+    totals.students = seen.size;
+
+    res.json({ success: true, course, sessions: out, totals });
+  } catch (e) {
+    console.error("[COURSE-ATTENDANCE]", e.message);
+    res.status(500).json({ success: false, error: "讀取課程出席紀錄失敗" });
+  }
+});
+
 // ===== 🗄️ 資料庫管理台（唯讀，2026-12-02 擴充）=====
 // 設計原則：
 // 1. 只讀：冇 UPDATE／DELETE／DDL 入口，金錢表改動一律經 service 層 + audit_log

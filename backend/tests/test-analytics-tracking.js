@@ -62,6 +62,7 @@ const app = express();
 app.use(express.json());
 app.use("/api/platform", require("../src/routes/platform"));
 app.use("/api/track", require("../src/routes/recommendations"));
+app.use("/api/admin", require("../src/routes/admin"));
 app.use("/api/admin", require("../src/routes/admin-analytics"));
 const server = app.listen(0);
 const port = server.address().port;
@@ -167,6 +168,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(liveCls && Number(liveCls.upcoming_schedules) === 1, "未完結課程仍有 1 個未來時段");
   ok(typeof oldCls.last_start === "string" && oldCls.last_start.length >= 10, "回傳最後一堂日期（顯示用）");
 
+  // ── 5d) 課程出席總覽（課程 → 時段 → 學員，閉環）
+  db.prepare("INSERT INTO attendances (id, session_id, booking_id, student_name, status, checkin_time, created_at) VALUES (?,?,?,?,?,datetime('now'),datetime('now'))")
+    .run("att1", "s1", "b1", "Real One", "present");
+  const attRes = await fetch(base + "/api/admin/course-attendance/c_real");
+  const att = await attRes.json();
+  ok(attRes.status === 200 && att.success, "GET /course-attendance 回 200", attRes.status);
+  ok(att.course && att.course.id === "c_real", "回傳課程資料");
+  ok(att.sessions.length === 1, "回傳 1 個時段", att.sessions.length);
+  ok(att.sessions[0].booked_seats === 1 && att.sessions[0].present === 1, "時段統計：已報 1、出席 1", att.sessions[0]);
+  ok(att.sessions[0].students[0].user_id === "u_real1" && att.sessions[0].students[0].attendance_status === "present", "學員名單帶 user_id（可跳學員資料頁）");
+  ok(att.totals.students === 1 && att.totals.present === 1, "總計：1 位學員、1 出席");
+  const att404 = await fetch(base + "/api/admin/course-attendance/nope");
+  ok(att404.status === 404, "不存在課程回 404");
+
   // ── 6) 靜態注入
   const feDir = path.join(__dirname, "..", "..", "frontend-v2");
   const htmls = fs.readdirSync(feDir).filter((f) => f.endsWith(".html"));
@@ -195,6 +210,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(adminHtml2.includes("以往記錄 — 已完結課程"), "課程分頁有「以往記錄 — 已完結課程」分區");
   ok(adminHtml2.includes("classEnded") && adminHtml2.includes("upcoming_schedules"), "已完結判斷用未來時段數");
   ok(/opacity:\.5;filter:grayscale\(1\)/.test(adminHtml2), "已完結課程用灰色顯示（保留可撳）");
+  ok(adminHtml2.includes("openCourseStudents") && adminHtml2.includes("course-attendance"), "課程列有「👥 學員」並接出席 API");
+  ok(adminHtml2.includes("data-uid") && adminHtml2.includes("openUser("), "學員姓名可撳去學員資料（閉環）");
+  ok(adminHtml2.includes("class-detail.html?id="), "可跳前台課程頁");
+  ok(adminHtml2.includes('get("uid")'), "支援 ?tab=users&uid= 深層連結開學員資料");
   ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
   // ── 8) 入口／權限 UX

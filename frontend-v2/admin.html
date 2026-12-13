@@ -1679,6 +1679,9 @@
       if (inp) inp.oninput = () => renderUsers(inp.value.trim());
       renderUsers("");
       bindMergeButtons();
+      // 深層連結：admin.html?tab=users&uid=… 直接開該學員資料（課程出席頁可以一撳跳過嚟）
+      const uidParam = new URLSearchParams(location.search).get("uid");
+      if (uidParam) setTimeout(() => { try { openUser(uidParam); } catch (e) {} }, 300);
     }
     function renderUsers(q) {
       const box = $("userList"); if (!box) return;
@@ -2245,8 +2248,10 @@
         const isEnded = classEnded(c);
         const lastTxt = isEnded && c.last_start ? ` · 最後一堂 ${esc2(String(c.last_start).slice(0, 10))}` : "";
         return `<div class="row" data-c="${esc2(c.id)}" style="cursor:pointer${isEnded ? ";opacity:.5;filter:grayscale(1)" : ""}">
-          <span>${esc2(c.title)}<div class="kv">${esc2(c.category || "")} · ${c.duration || ""}分 · ${c.max_participants || ""}人${lastTxt}</div></span>
-          <span style="text-align:right">${c.price_hkd ? money(c.price_hkd) : ((c.credits_cost || 0) + "cr")}
+          <span style="flex:1;min-width:150px">${esc2(c.title)}<div class="kv">${esc2(c.category || "")} · ${c.duration || ""}分 · ${c.max_participants || ""}人${lastTxt}</div></span>
+          <span style="text-align:right;display:flex;gap:8px;align-items:center;justify-content:flex-end">
+            <button class="btn btn-secondary" type="button" data-att="${esc2(c.id)}" style="min-height:34px;padding:0 10px;font-size:12.5px">👥 學員</button>
+            ${c.price_hkd ? money(c.price_hkd) : ((c.credits_cost || 0) + "cr")}
             ${isEnded ? '<span class="pill off">已完結</span>' : `<span class="pill ${c.status === "active" ? "ok" : "off"}">${esc2(st(c.status))}</span>`} ›</span>
         </div>`;
       };
@@ -2258,6 +2263,9 @@
              <div class="card" style="background:rgba(148,180,214,.05)">${ended.map(rowHtml).join("")}</div>`
           : "");
       panel().querySelectorAll("[data-c]").forEach(el => el.onclick = () => openCourse(el.dataset.c));
+      panel().querySelectorAll("[data-att]").forEach((b) => {
+        b.onclick = (ev) => { ev.stopPropagation(); openCourseStudents(b.dataset.att); };
+      });
     }
     async function loadSchedules(o, classId) {
       const box = o.querySelector("#ef-sched"); if (!box) return;
@@ -2311,6 +2319,52 @@
         if (rr.ok && rr.data && rr.data.success) { alert("✅ 已新增時段"); loadSchedules(o, classId); }
         else alert("❌ " + ((rr.data && rr.data.error) || "新增失敗"));
       };
+    }
+
+    // 👥 課程出席總覽：課程 → 時段 → 學員（姓名可撳去學員資料頁）
+    async function openCourseStudents(id) {
+      const r = await api.get("/admin/course-attendance/" + encodeURIComponent(id));
+      if (!r.ok) { alert((r.data && r.data.error) || "載入失敗"); return; }
+      const d = r.data || {}, c = d.course || {}, t = d.totals || {}, sessions = d.sessions || [];
+      const fmt = (x) => {
+        const dt = new Date(String(x).replace(" ", "T"));
+        if (isNaN(dt)) return String(x || "");
+        const p = (n) => String(n).padStart(2, "0");
+        return `${dt.getMonth() + 1}/${dt.getDate()} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
+      };
+      const statusOf = (st) => {
+        if (st.attendance_status === "present" || st.booking_status === "attended") return '<span class="pill ok">✅ 出席</span>';
+        if (st.attendance_status === "absent" || st.booking_status === "no_show") return '<span class="pill off">❌ 缺席</span>';
+        return '<span class="pill">⏳ 未點名</span>';
+      };
+      const sessionHtml = sessions.map((s) => {
+        const rows = (s.students || []).map((st) => `
+          <div class="row" style="align-items:flex-start">
+            <span style="flex:1;min-width:140px"><button type="button" data-uid="${esc2(st.user_id)}" style="border:0;background:none;padding:0;font:inherit;font-weight:800;color:inherit;text-decoration:underline;cursor:pointer;text-align:left">${esc2(st.name || "（無名）")}</button>
+              <div class="kv">${esc2(st.phone_masked || "")}${st.seats > 1 ? " · " + st.seats + " 位" : ""}${st.checkin_time ? " · 簽到 " + esc2(fmt(st.checkin_time)) : ""}</div>
+            </span>
+            <span style="text-align:right">${statusOf(st)} ›</span>
+          </div>`).join("");
+        return `<div class="card" style="margin-top:10px"><div class="body">
+          <div style="font-weight:900;font-size:13px">${esc2(fmt(s.start_time))} ${s.status === "cancelled" ? '<span class="pill off">已取消</span>' : ""}</div>
+          <div class="kv" style="margin:4px 0 6px">已報 ${s.booked_seats} 位 · ✅ ${s.present} · ❌ ${s.absent} · ⏳ ${s.unmarked}</div>
+          ${rows || '<div class="muted" style="font-size:12.5px">呢個時段暫時冇學員。</div>'}
+        </div></div>`;
+      }).join("");
+
+      const o = openModal(`<h3>👥 學員出席 · ${esc2(c.title || "")}</h3>
+        <div class="kv" style="margin:6px 0 10px">已報座位 <b>${t.booked_seats || 0}</b> · 出席 <b>${t.present || 0}</b> · 缺席 <b>${t.absent || 0}</b> · 未點名 <b>${t.unmarked || 0}</b> · 不重複學員 <b>${t.students || 0}</b></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <a class="btn btn-secondary" href="class-detail.html?id=${encodeURIComponent(c.id)}" target="_blank" rel="noopener" style="text-decoration:none">🔗 前台課程頁</a>
+          <button class="btn btn-secondary" type="button" data-edit="${esc2(c.id)}">✏️ 編輯課程</button>
+        </div>
+        ${sessionHtml || '<div class="muted">此課程未有時段。</div>'}
+        <div class="actions"><button class="btn btn-primary" type="button" onclick="closeModal(this)">關閉</button></div>`);
+      o.querySelectorAll("[data-uid]").forEach((b) => {
+        b.onclick = () => openUser(b.dataset.uid);
+      });
+      const eb = o.querySelector("[data-edit]");
+      if (eb) eb.onclick = () => { closeModal(eb); openCourse(c.id); };
     }
 
     async function openCourse(id) {
