@@ -1414,9 +1414,10 @@
       // 📩 待成團／未開班：用「留名等開班」而唔係直接去付款頁
       const WAIT_MODE = new URLSearchParams(location.search).get("wait") === "1";
       const _minP = Math.max(1, Number(cls.min_participants) || 1);
-      const _enrolled = Number(cls.enrolled_count || 0);
-      const _hasEnrolled = Number.isFinite(Number(cls.enrolled_count));
-      if (WAIT_MODE || (_hasEnrolled && _minP > 1 && _enrolled < _minP && String(cls.status || "") !== "cancelled")) {
+      // 若課程層冇 enrolled_count，就用時段加總（避免永遠當「已成團」）
+      const _sessEnrolled = (sessions || []).reduce((a, s2) => a + Number(s2.enrolled_count || 0), 0);
+      const _enrolled = cls.enrolled_count != null ? Number(cls.enrolled_count) : _sessEnrolled;
+      if (WAIT_MODE || (_minP > 1 && _enrolled < _minP && String(cls.status || "") !== "cancelled")) {
         renderDemoClass(cls, sessions, "open");
         return;
       }
