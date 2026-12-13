@@ -1263,6 +1263,11 @@
     // 🧪 候補模式（demo.bookable=0）／待成團留名：只收姓名＋WhatsApp，唔會收款
     function renderDemoClass(cls, sess, mode) {
       const OPEN_MODE = mode === "open";
+      // 留名模式會提早 return，唔會行正常流程 → 一定要清走載入骨架，否則頁頂一大片空白
+      try {
+        const sk = document.getElementById("bookingSkeleton"); if (sk) sk.remove();
+        document.querySelectorAll(".sk-card, .skeleton").forEach((el) => el.remove());
+      } catch (e) {}
       const headTitle = OPEN_MODE ? "📩 留名等開班" : "🔒 已滿・加入候補";
       const headLead = OPEN_MODE
         ? "呢班未夠人開班。留低姓名同 WhatsApp，一夠人／一開班我哋會第一時間通知你，到時先付款，唔需要而家俾錢。"
