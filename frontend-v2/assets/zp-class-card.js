@@ -88,6 +88,7 @@
     var closed = item.booking_open === 0 || item.booking_open === false || item.booking_open === null || item.booking_open === undefined;
     var left = seats(item);
     var full = !expired && !closed && left === 0;
+    var isPreview = Number(item.is_demo) === 1 || item.is_demo === true || /^demo-/.test(String(item.id || ""));
     // 待成團（未夠最低人數）→ 主要引導留名，唔直接去付款
     var minNeeded = Math.max(1, Number(item.min_participants) || 1);
     var enrolledN = Number(item.enrolled_count || 0);
@@ -99,26 +100,19 @@
     var payMode = !modeWait && !expired;
     var minP = Math.max(1, Number(item.min_participants) || 1);
     var confirmed = Number(item.enrolled_count || 0) >= minP;
-    var isPreview = Number(item.is_demo) === 1 || item.is_demo === true || /^demo-/.test(String(item.id || ""));
     var price = feeOf(item);
     var promo = promoOf(item);
     var when = fmtWhen(item);
     var where = item.district || item.venue_name || "";
     var dur = Number(item.duration) || 0;
 
-    var stateChip = isPreview
-      ? '<span class="zc-chip tl hot">📣 即將開班 · 留名優先</span>'
-      : expired
-      ? '<span class="zc-chip tl muted">已完結</span>'
-      : closed
-        ? '<span class="zc-chip tl hot">📩 待開班 · 可留名</span>'
-        : full
-          ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
-          : unconfirmed
-            ? '<span class="zc-chip tl hot">📩 待成團 · 可留名</span>'
-            : confirmed
-            ? '<span class="zc-chip tl ok">🟢 確認開班</span>'
-            : '<span class="zc-chip tl hot">⏳ 待成團</span>';
+    var stateChip = expired
+      ? '<span class="zc-chip tl muted">🗄️ 已完結</span>'
+      : (full && !modeWait)
+        ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
+        : modeWait
+          ? '<span class="zc-chip tl hot">📩 招生中 · 留名等開班</span>'
+          : '<span class="zc-chip tl ok">🟢 確認開班</span>';
 
     var rating = Number(item.avg_rating || item.rating || 0);
     var starChip = rating > 0 ? '<span class="zc-chip tr muted">⭐ ' + rating.toFixed(1) + "</span>" : "";
