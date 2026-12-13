@@ -118,6 +118,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   insUser.run("u_guest", "guest+abc123@guest.zenpass.local", "Guest", "x", "user");
   insUser.run("u_prod", "prodtest-stu-1@prodtest.zenpass.hk", "Prod Test", "x", "user");
 
+  // 教練身份以 is_coach 為準（同教練名冊一致）
+  db.prepare("UPDATE users SET is_coach=1 WHERE id IN ('u_coach','u_demo1')").run();
+
   db.prepare("INSERT INTO classes (id,coach_id,title,category,duration,price_hkd,credits_cost,is_demo) VALUES (?,?,?,?,?,?,?,0)").run("c_real", "u_coach", "真實班", "fitness", 60, 140, 14);
   db.prepare("INSERT INTO classes (id,coach_id,title,category,duration,price_hkd,credits_cost,is_demo) VALUES (?,?,?,?,?,?,?,1)").run("c_demo", "u_demo1", "示範班", "fitness", 60, 140, 14);
   const insSched = db.prepare("INSERT INTO class_schedules (id,class_id,start_time,end_time,status) VALUES (?,?,datetime('now','+2 days'),datetime('now','+2 days','+1 hour'),'available')");
@@ -146,6 +149,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const adminSvc = require("../src/services/admin-service");
   const ru = adminSvc.listAllUsers({ realOnly: true });
   ok(ru.total === 3 && ru.real_only === true, "用戶列表 real=1 剔除 demo／guest／prodtest（3）", ru.total);
+  ok(adminSvc.listAllUsers({ realOnly: true, role: "user" }).total === 2, "用戶列表 real=1&role=user 只得真實學生（2）", adminSvc.listAllUsers({ realOnly: true, role: "user" }).total);
   ok(adminSvc.listAllUsers({}).total === 7, "用戶列表冇 real=1 時仍然顯示全部（7）", adminSvc.listAllUsers({}).total);
   const rb = adminSvc.listAllBookings({ real: "1", limit: 10 });
   ok(rb.total === 1, "預約列表 real=1 只計非示範班（1）", rb.total);
@@ -180,7 +184,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
   // ── 8) 入口／權限 UX
-  ok(/href="admin\.html\?tab=users&real=1"/.test(adminPage), "真實會員卡可跳去用戶名單（帶 real=1）");
+  ok(/href="admin\.html\?tab=users&real=1"/.test(adminPage), "真實帳號卡可跳去用戶名單（帶 real=1）");
+  ok(/href="admin\.html\?tab=users&real=1&role=user"/.test(adminPage), "學生卡可跳去用戶名單（帶 real=1&role=user）");
   ok(/href="admin-coaches\.html\?real=1"/.test(adminPage), "教練卡可跳去教練名冊（帶 real=1）");
   ok(/href="admin-ops\.html"/.test(adminPage), "收入卡可跳去資金總覽");
   ok(/href="admin\.html\?tab=classes&real=1"/.test(adminPage), "班次卡可跳去課程／時段（帶 real=1）");

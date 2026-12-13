@@ -411,18 +411,22 @@ function listAllUsers(opts) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
   const realOnly = !!(opts && (opts.realOnly === true || String(opts.realOnly) === "1"));
+  const role = String((opts && opts.role) || "").trim();
+  const conds = [];
+  if (realOnly) conds.push(NOT_REAL_EMAIL);
+  if (/^[a-z_]{3,20}$/.test(role)) conds.push("role = '" + role + "'");
 
   const users = db
     .prepare(
       `SELECT id, user_reference, email, name, phone, credits, membership_type,
               is_coach, coach_verified, lead_source, created_at
        FROM users
-       ${realOnly ? "WHERE " + NOT_REAL_EMAIL : ""}
+       ${conds.length ? "WHERE " + conds.join(" AND ") : ""}
        ORDER BY created_at DESC`
     )
     .all();
 
-  return { users, total: users.length, real_only: realOnly };
+  return { users, total: users.length, real_only: realOnly, role: role || null };
 }
 
 function getUserDetail(userId) {

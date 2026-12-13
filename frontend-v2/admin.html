@@ -1644,7 +1644,10 @@
     }
 
     async function usersTab() {
-      const r = await api.get("/admin/users?limit=500" + (REAL_ONLY ? "&real=1" : ""));
+      const ROLE_FILTER = new URLSearchParams(location.search).get("role") || "";
+      const r = await api.get(
+        "/admin/users?limit=500" + (REAL_ONLY ? "&real=1" : "") + (ROLE_FILTER ? "&role=" + encodeURIComponent(ROLE_FILTER) : ""),
+      );
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.users) || [];
       _usersCache = arr;

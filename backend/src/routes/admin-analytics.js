@@ -91,7 +91,8 @@ router.get("/analytics/overview", authenticateToken, requirePermission("system.a
     // ── 真實營運（剔走示範／測試）──
     const realUsers = one(`SELECT COUNT(*) FROM users WHERE ${NOT_REAL}`);
     const realStudents = one(`SELECT COUNT(*) FROM users WHERE role='user' AND ${NOT_REAL}`);
-    const realCoaches = one(`SELECT COUNT(*) FROM users WHERE (role='coach' OR coach_verified=1) AND ${NOT_REAL}`);
+    // 同「教練名冊」一致：以 is_coach 為準（super_admin 身兼教練亦計）
+    const realCoaches = one(`SELECT COUNT(*) FROM users WHERE is_coach=1 AND ${NOT_REAL}`);
     const newUsers30 = one(`SELECT COUNT(*) FROM users WHERE ${NOT_REAL} AND created_at >= datetime('now','-30 days')`);
 
     const corporate = one("SELECT COUNT(*) FROM corporate_companies");
@@ -126,6 +127,7 @@ router.get("/analytics/overview", authenticateToken, requirePermission("system.a
       )
       .all();
 
+    const classesReal = one(`SELECT COUNT(*) FROM classes WHERE COALESCE(is_demo,0)=0`);
     const upcomingSessions = one(
       `SELECT COUNT(*) FROM class_schedules s JOIN classes c ON c.id=s.class_id
         WHERE COALESCE(c.is_demo,0)=0 AND s.start_time > datetime('now')`,
@@ -173,6 +175,7 @@ router.get("/analytics/overview", authenticateToken, requirePermission("system.a
         revenue_30d: revenue30,
         paid_customers: paidCustomers,
         revenue_by_month: revenueByMonth,
+        classes: classesReal,
         upcoming_sessions: upcomingSessions,
         upcoming_booked_seats: upcomingSeats,
       },
