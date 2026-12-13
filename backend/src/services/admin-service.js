@@ -462,9 +462,10 @@ function getUserDetail(userId) {
 
 // ==================== Course Management ====================
 
-function listAllClasses() {
+function listAllClasses(opts) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
+  const realOnly = !!(opts && (opts.realOnly === true || String(opts.realOnly) === "1"));
 
   const classes = db
     .prepare(
@@ -472,11 +473,12 @@ function listAllClasses() {
               (SELECT COUNT(*) FROM class_schedules WHERE class_id = c.id) as total_schedules,
               (SELECT COUNT(*) FROM bookings WHERE class_id = c.id) as total_bookings
        FROM classes c JOIN users u ON c.coach_id = u.id
+       ${realOnly ? "WHERE COALESCE(c.is_demo,0) = 0" : ""}
        ORDER BY c.created_at DESC`
     )
     .all();
 
-  return { classes };
+  return { classes, total: classes.length, real_only: realOnly };
 }
 
 function getCourseDetail(courseId) {

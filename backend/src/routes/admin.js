@@ -528,7 +528,7 @@ router.delete("/users/:id/loyalty-tier", authenticateToken, requireAdmin, (req, 
 // ===== GET /api/admin/classes =====
 router.get("/classes", authenticateToken, requirePermission("ops.class.view"), (req, res) => {
   try {
-    const result = adminService.listAllClasses();
+    const result = adminService.listAllClasses({ realOnly: String(req.query.real || "") === "1" });
     res.json(result);
   } catch (err) {
     console.error("取課程列表錯誤:", err);

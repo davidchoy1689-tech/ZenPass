@@ -2225,7 +2225,7 @@
     }
 
     async function clsTab() {
-      const r = await api.get("/admin/classes?limit=100");
+      const r = await api.get("/admin/classes?limit=100" + (REAL_ONLY ? "&real=1" : ""));
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.classes) || [];
       if (!arr.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無課程。</div></div>`; return; }

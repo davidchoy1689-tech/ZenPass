@@ -150,6 +150,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rb = adminSvc.listAllBookings({ real: "1", limit: 10 });
   ok(rb.total === 1, "預約列表 real=1 只計非示範班（1）", rb.total);
   ok(adminSvc.listAllBookings({ limit: 10 }).total === 2, "預約列表冇 real=1 時計埋示範班（2）");
+  ok(adminSvc.listAllClasses({ realOnly: true }).total === 1, "課程列表 real=1 只計真實課程（1）", adminSvc.listAllClasses({ realOnly: true }).total);
+  ok(adminSvc.listAllClasses({}).total === 2, "課程列表冇 real=1 時計埋示範課程（2）");
 
   // ── 6) 靜態注入
   const feDir = path.join(__dirname, "..", "..", "frontend-v2");
@@ -180,8 +182,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // ── 8) 入口／權限 UX
   ok(/href="admin\.html\?tab=users&real=1"/.test(adminPage), "真實會員卡可跳去用戶名單（帶 real=1）");
   ok(/href="admin-coaches\.html\?real=1"/.test(adminPage), "教練卡可跳去教練名冊（帶 real=1）");
-  ok(/href="admin-revenue\.html"/.test(adminPage), "收入卡可跳去收入報表");
-  ok(/href="admin-schedules\.html"/.test(adminPage), "班次卡可跳去班次表");
+  ok(/href="admin-ops\.html"/.test(adminPage), "收入卡可跳去資金總覽");
+  ok(/href="admin\.html\?tab=classes&real=1"/.test(adminPage), "班次卡可跳去課程／時段（帶 real=1）");
   ok(/href="admin\.html\?tab=corp"/.test(adminPage), "企業卡可跳去企業客戶");
   ok((adminPage.match(/id="rUsers"/g) || []).length === 1, "卡片改成連結後 KPI id 仍然存在（數值照更新）");
   const adminHtml = fs.readFileSync(path.join(feDir, "admin.html"), "utf8");
