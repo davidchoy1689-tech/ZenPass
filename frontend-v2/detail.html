@@ -1437,11 +1437,7 @@
         return;
       }
       if (!sid) { flash("👆 請先撳上面嘅時段"); return; }
-      // 未夠最低人數 → 留名等開班（唔直接去付款）
-      const _min = Math.max(1, Number(CLS.min_participants) || 1);
-      const _en = Number(CLS.enrolled_count || 0);
-      const _wait = (_min > 1 && Number.isFinite(Number(CLS.enrolled_count)) && _en < _min) ? "&wait=1" : "";
-      location.href = "booking.html?id=" + encodeURIComponent(CLS.id) + "&sid=" + encodeURIComponent(sid) + _wait;
+      location.href = "booking.html?id=" + encodeURIComponent(CLS.id) + "&sid=" + encodeURIComponent(sid);
     }
     (function () {
       const m = document.getElementById("sheetMask");

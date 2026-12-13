@@ -106,11 +106,11 @@
       : expired
       ? '<span class="zc-chip tl muted">已完結</span>'
       : closed
-        ? '<span class="zc-chip tl full">🔒 未開放預約</span>'
+        ? '<span class="zc-chip tl hot">📩 待開班 · 可留名</span>'
         : full
           ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
           : unconfirmed
-            ? '<span class="zc-chip tl hot">📩 待成團 · 可留名</span>'
+            ? '<span class="zc-chip tl hot">⏳ 待成團</span>'
             : confirmed
             ? '<span class="zc-chip tl ok">🟢 確認開班</span>'
             : '<span class="zc-chip tl hot">⏳ 待成團</span>';
@@ -128,7 +128,7 @@
       ? '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
       : "";
 
-    var ctaText = isPreview || unconfirmed ? "留名" : expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
+    var ctaText = isPreview ? "留名" : expired ? "已完結" : closed ? "留名" : full ? "候補" : "預約";
     // 預覽卡（示範／即將開班）唔顯示價錢同假剩位，避免誤導
     var priceHtml = isPreview
       ? '<span class="zc-price"><b>即將開班</b></span>'
@@ -138,7 +138,7 @@
 
     var href = isPreview
       ? "booking.html?id=" + encodeURIComponent(item.id || "") + "&preview=1"
-      : unconfirmed
+      : closed
         ? "booking.html?id=" + encodeURIComponent(item.id || "") + "&wait=1"
         : opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
     return (
