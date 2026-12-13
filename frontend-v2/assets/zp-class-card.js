@@ -110,7 +110,7 @@
         : full
           ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
           : unconfirmed
-            ? '<span class="zc-chip tl hot">⏳ 待成團</span>'
+            ? '<span class="zc-chip tl hot">⏳ 待成團 · 可先付款</span>'
             : confirmed
             ? '<span class="zc-chip tl ok">🟢 確認開班</span>'
             : '<span class="zc-chip tl hot">⏳ 待成團</span>';
