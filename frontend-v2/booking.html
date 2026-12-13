@@ -1294,6 +1294,13 @@
         }
         const _hint = $("pickHint"); if (_hint) _hint.style.display = "none";
       } catch (e) {}
+      // 留名模式：唔好再顯示「揀日子／揀時段」，直接展示留名表單
+      try {
+        const mw = document.getElementById("multiWrap"); if (mw) mw.open = true;
+        ["dateChips", "daySlots", "banchips"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
+        document.querySelectorAll("#step1 .section-title").forEach((el) => { el.style.display = "none"; });
+        const st = document.querySelector(".zp-steps"); if (st) st.style.display = "none";
+      } catch (e) {}
       if (g) {
         g.innerHTML = `<div class="card" style="border:1.5px solid #fdba74;background:#fff7ed"><div class="body">
           <div style="font-size:15.5px;font-weight:800;color:#9a3412">${headTitle}</div>
@@ -1333,6 +1340,7 @@
         };
       }
       ["bookSticky", "banchips"].forEach((id) => { const el = $(id); if (el) el.style.display = "none"; });
+      setTimeout(() => { try { const n = document.getElementById("dwlName"); if (n) n.scrollIntoView({ block: "center" }); } catch (e) {} }, 120);
       // 候補流程冇「確認／付款」步驟 → 隱藏步驟條，避免誤導
       try { const st = document.querySelector(".zp-steps"); if (st) st.style.display = "none"; } catch (e) {}
       const p = $("profileWarn"); if (p) p.style.display = "none";
