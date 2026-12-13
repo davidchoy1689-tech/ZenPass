@@ -88,6 +88,10 @@
     var closed = item.booking_open === 0 || item.booking_open === false || item.booking_open === null || item.booking_open === undefined;
     var left = seats(item);
     var full = !expired && !closed && left === 0;
+    // 待成團（未夠最低人數）→ 主要引導留名，唔直接去付款
+    var minNeeded = Math.max(1, Number(item.min_participants) || 1);
+    var enrolledN = Number(item.enrolled_count || 0);
+    var unconfirmed = !isPreview && !expired && !closed && !full && minNeeded > 1 && enrolledN < minNeeded;
     var minP = Math.max(1, Number(item.min_participants) || 1);
     var confirmed = Number(item.enrolled_count || 0) >= minP;
     var isPreview = Number(item.is_demo) === 1 || item.is_demo === true || /^demo-/.test(String(item.id || ""));
@@ -105,7 +109,9 @@
         ? '<span class="zc-chip tl full">🔒 未開放預約</span>'
         : full
           ? '<span class="zc-chip tl full">🔔 已滿 · 可候補</span>'
-          : confirmed
+          : unconfirmed
+            ? '<span class="zc-chip tl hot">📩 待成團 · 可留名</span>'
+            : confirmed
             ? '<span class="zc-chip tl ok">🟢 確認開班</span>'
             : '<span class="zc-chip tl hot">⏳ 待成團</span>';
 
@@ -122,7 +128,7 @@
       ? '<span class="zc-coach"><span class="zc-avatar">' + esc(initials(item.coach_name)) + "</span>" + esc(item.coach_name) + "</span>"
       : "";
 
-    var ctaText = isPreview ? "留名" : expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
+    var ctaText = isPreview || unconfirmed ? "留名" : expired ? "已完結" : closed ? "未開放" : full ? "候補" : "預約";
     // 預覽卡（示範／即將開班）唔顯示價錢同假剩位，避免誤導
     var priceHtml = isPreview
       ? '<span class="zc-price"><b>即將開班</b></span>'
@@ -132,7 +138,9 @@
 
     var href = isPreview
       ? "booking.html?id=" + encodeURIComponent(item.id || "") + "&preview=1"
-      : opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
+      : unconfirmed
+        ? "booking.html?id=" + encodeURIComponent(item.id || "") + "&wait=1"
+        : opts.href || ("detail.html?id=" + encodeURIComponent(item.id || ""));
     return (
       '<a class="zc-card' + (expired ? " is-expired" : "") + (!isPreview && (full || closed) ? " is-full" : "") + (!isPreview && full ? "" : "") +
       '" href="' + esc(href) + '">' +

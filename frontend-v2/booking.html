@@ -1260,8 +1260,14 @@
       return _demoBookable;
     }
 
-    // 🧪 候補模式（demo.bookable=0）：只收候補留名（姓名＋WhatsApp），唔會收款
-    function renderDemoClass(cls, sess) {
+    // 🧪 候補模式（demo.bookable=0）／待成團留名：只收姓名＋WhatsApp，唔會收款
+    function renderDemoClass(cls, sess, mode) {
+      const OPEN_MODE = mode === "open";
+      const headTitle = OPEN_MODE ? "📩 留名等開班" : "🔒 已滿・加入候補";
+      const headLead = OPEN_MODE
+        ? "呢班未夠人開班。留低姓名同 WhatsApp，一夠人／一開班我哋會第一時間通知你，到時先付款，唔需要而家俾錢。"
+        : "留低姓名同 WhatsApp，有位或加開班次我哋會第一時間通知你，唔需要付款。";
+      const btnLabel = OPEN_MODE ? "📩 留名等開班" : "🔔 留名候補";
       const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       const wa = "https://wa.me/85290335538?text=" + encodeURIComponent("我想查詢：" + (cls.title || ""));
       const list = (sess || []).filter((s) => s && s.id);
@@ -1290,17 +1296,18 @@
       } catch (e) {}
       if (g) {
         g.innerHTML = `<div class="card" style="border:1.5px solid #fdba74;background:#fff7ed"><div class="body">
-          <div style="font-size:15.5px;font-weight:800;color:#9a3412">🔒 已滿・加入候補</div>
-          <p class="muted" style="margin:8px 0 0;font-size:13px;line-height:1.65">留低姓名同 WhatsApp，有位或加開班次我哋會第一時間通知你，唔需要付款。</p>
+          <div style="font-size:15.5px;font-weight:800;color:#9a3412">${headTitle}</div>
+          <p class="muted" style="margin:8px 0 0;font-size:13px;line-height:1.65">${headLead}</p>
           ${opts ? `<div style="margin-top:12px"><label class="muted" style="font-size:12px;font-weight:700">想候補邊一班？</label>
             <select id="dwlSess" style="width:100%;margin-top:6px;min-height:44px;border-radius:12px;border:1.5px solid #fdba74;padding:0 10px;background:#fff">${opts}</select></div>` : ""}
           <div style="margin-top:10px"><input id="dwlName" maxlength="40" placeholder="姓名 *" style="width:100%;min-height:44px;border-radius:12px;border:1.5px solid #fdba74;padding:0 12px;background:#fff" /></div>
           <div style="margin-top:8px"><input id="dwlPhone" type="tel" inputmode="numeric" maxlength="20" placeholder="WhatsApp 電話（8 位，可連 +852） *" style="width:100%;min-height:44px;border-radius:12px;border:1.5px solid #fdba74;padding:0 12px;background:#fff" /></div>
           <div style="margin-top:8px"><input id="dwlNote" maxlength="120" placeholder="備註（可選，例如想平日／週末）" style="width:100%;min-height:44px;border-radius:12px;border:1.5px solid #fdba74;padding:0 12px;background:#fff" /></div>
-          <button id="dwlGo" class="btn-primary" style="width:100%;margin-top:12px;min-height:48px">🔔 留名候補</button>
+          <button id="dwlGo" class="btn-primary" style="width:100%;margin-top:12px;min-height:48px">${btnLabel}</button>
           <div id="dwlMsg" class="muted" style="margin-top:8px;font-size:12.5px"></div>
           <a style="display:block;text-align:center;margin-top:10px;font-size:13px;color:#0f766e;text-decoration:none" href="explore.html">← 睇其他班次</a>
           <a style="display:block;text-align:center;margin-top:6px;font-size:12.5px;color:#9a3412;text-decoration:none" href="${wa}" target="_blank" rel="noopener">有特別安排？WhatsApp 我哋</a>
+          ${OPEN_MODE ? `<a id="dwlPay" style="display:block;text-align:center;margin-top:10px;font-size:12.5px;color:#0f766e;text-decoration:underline" href="booking.html?id=${encodeURIComponent(cls.id || "")}&sid=${encodeURIComponent((list[0] && list[0].id) || "")}">我已確定想上，立即付款鎖位 →</a>` : ""}
         </div></div>`;
         const go = $("dwlGo");
         if (go) go.onclick = async function () {
@@ -1315,12 +1322,12 @@
           if (!sid) { if (msg) msg.textContent = "暫時未有可候補時段，請 WhatsApp 我哋。"; return; }
           go.disabled = true; go.textContent = "登記中…";
           const r = await api.post("/waitlist/guest-join", { schedule_id: sid, name, phone, note, guests: 1 });
-          go.disabled = false; go.textContent = "🔔 留名候補";
+          go.disabled = false; go.textContent = btnLabel;
           if (!r.ok) { if (msg) msg.textContent = (r.data && r.data.error) || "登記失敗，請稍後再試"; return; }
           g.innerHTML = `<div class="card" style="border:1.5px solid #86efac;background:#f0fdf4"><div class="body" style="text-align:center">
             <div style="font-size:34px">🎉</div>
-            <div style="font-size:15.5px;font-weight:800;color:#047857">已留名候補</div>
-            <p class="muted" style="margin:6px 0 0;font-size:13px">我哋會盡快 WhatsApp 你（${esc(phone)}）。有位或加開班次會優先通知。</p>
+            <div style="font-size:15.5px;font-weight:800;color:#047857">${OPEN_MODE ? "已留名 · 等開班通知" : "已留名候補"}</div>
+            <p class="muted" style="margin:6px 0 0;font-size:13px">我哋會盡快 WhatsApp 你（${esc(phone)}）。${OPEN_MODE ? "一夠人／一開班會第一時間通知你，到時先付款。" : "有位或加開班次會優先通知。"}</p>
             <a style="display:block;text-align:center;margin-top:14px;font-size:13px;color:#0f766e;text-decoration:none" href="explore.html">← 繼續睇其他班次</a>
           </div></div>`;
         };
@@ -1402,7 +1409,16 @@
       // 🧪 示範班次：預設可以正常報名去付款頁；只有後台設 demo.bookable=0 才轉候補留名
       if (Number(cls.is_demo) === 1) {
         const canBook = await demoBookableNow();
-        if (!canBook) { renderDemoClass(cls, sessions); return; }
+        if (!canBook) { renderDemoClass(cls, sessions, "full"); return; }
+      }
+      // 📩 待成團／未開班：用「留名等開班」而唔係直接去付款頁
+      const WAIT_MODE = new URLSearchParams(location.search).get("wait") === "1";
+      const _minP = Math.max(1, Number(cls.min_participants) || 1);
+      const _enrolled = Number(cls.enrolled_count || 0);
+      const _hasEnrolled = Number.isFinite(Number(cls.enrolled_count));
+      if (WAIT_MODE || (_hasEnrolled && _minP > 1 && _enrolled < _minP && String(cls.status || "") !== "cancelled")) {
+        renderDemoClass(cls, sessions, "open");
+        return;
       }
       updateUpsell();
       // 🛡️ 具體運動固有風險（Volenti 抗辯證據鏈）

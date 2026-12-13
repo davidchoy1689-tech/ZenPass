@@ -154,7 +154,7 @@
           groups[m].map(s => {
             const left = (s.max_participants || 0) - (s.enrolled_count || 0);
             const full = left <= 0;
-            return `<a class="card" href="booking.html?id=${encodeURIComponent(id)}&sid=${encodeURIComponent(s.id)}"><div class="body" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            return `<a class="card" href="booking.html?id=${encodeURIComponent(id)}&sid=${encodeURIComponent(s.id)}${(Math.max(1, Number(c.min_participants)||1) > 1 && Number(s.enrolled_count||0) < Math.max(1, Number(c.min_participants)||1)) ? "&wait=1" : ""}"><div class="body" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
               <span>${dayLine(s)}</span>
               <span class="badge ${full ? "off" : "ok"}">${full ? "已滿" : "剩 " + left + " 位"}</span></div></a>`;
           }).join("")
@@ -167,7 +167,10 @@
         : `<div class="card"><div class="body muted">暫無評價。</div></div>`;
 
       if (!expired && !unopened) {
-        document.getElementById("book").href = "booking.html?id=" + encodeURIComponent(id) + (firstSid ? "&sid=" + encodeURIComponent(firstSid) : "");
+        const _minP = Math.max(1, Number(c.min_participants) || 1);
+        const _enr = Number(c.enrolled_count || 0);
+        const _w = (_minP > 1 && _enr < _minP) ? "&wait=1" : "";
+        document.getElementById("book").href = "booking.html?id=" + encodeURIComponent(id) + (firstSid ? "&sid=" + encodeURIComponent(firstSid) : "") + _w;
       }
 
       loadWish();
