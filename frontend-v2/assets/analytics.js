@@ -22,9 +22,9 @@
 
   // 只保留推廣參數；其餘（token／phone／email／code）一律丟棄
   var KEEP = ["src", "ref", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
-  function clean(url) {
+  function clean(url, withOrigin) {
     try {
-      var out = url.origin + url.pathname;
+      var out = (withOrigin ? url.origin : "") + url.pathname;
       var kept = [];
       for (var i = 0; i < KEEP.length; i++) {
         var v = url.searchParams.get(KEEP[i]);
@@ -36,14 +36,14 @@
     }
   }
   function safePath() {
-    try { return clean(new URL(location.href)); } catch (e) { return location.pathname || "/"; }
+    try { return clean(new URL(location.href), false); } catch (e) { return location.pathname || "/"; }
   }
   // 內部跳轉嘅 referrer 一樣可能帶電話／token（例如 join.html?phone=…）→ 同樣要清乾淨
   function safeReferrer() {
     try {
       if (!document.referrer) return "";
       var u = new URL(document.referrer);
-      return u.origin === location.origin ? clean(u) : u.origin + u.pathname;
+      return u.origin === location.origin ? clean(u, false) : u.origin + u.pathname;
     } catch (e) {
       return "";
     }
