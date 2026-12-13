@@ -360,13 +360,17 @@ function listAllBookings(query) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
 
-  const { status, page = 1, limit = 50 } = query;
+  const { status, page = 1, limit = 50, real } = query;
   let whereConditions = ["1=1"];
   let params = [];
 
   if (status) {
     whereConditions.push("b.status = ?");
     params.push(status);
+  }
+  // real=1：只計真實班（剔除示範班），同「📈 流量與真實營運」KPI 定義一致
+  if (String(real) === "1") {
+    whereConditions.push("COALESCE(c.is_demo,0) = 0");
   }
 
   const offset = (parseInt(page) - 1) * parseInt(limit);
@@ -389,26 +393,36 @@ function listAllBookings(query) {
     )
     .all(...params, parseInt(limit), offset);
 
-  const total = db.prepare(`SELECT COUNT(*) as count FROM bookings b WHERE ${whereClause}`).get(...params).count;
+  const total = db
+    .prepare(`SELECT COUNT(*) as count FROM bookings b JOIN classes c ON b.class_id = c.id WHERE ${whereClause}`)
+    .get(...params).count;
 
   return { bookings, total, page: parseInt(page), limit: parseInt(limit) };
 }
 
 // ==================== User Management ====================
 
-function listAllUsers() {
+// 示範／測試／自動建立帳號（同 admin-analytics KPI 用同一套定義）
+const NOT_REAL_EMAIL = `email NOT LIKE '%demo%' AND email NOT LIKE '%prodtest%' AND email NOT LIKE '%guest%'
+  AND email NOT LIKE '%e2e%' AND email NOT LIKE '%test%' AND email NOT LIKE '%sandbox%'
+  AND email NOT LIKE '%walkin%' AND email NOT LIKE '%walk.%'`;
+
+function listAllUsers(opts) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
+  const realOnly = !!(opts && (opts.realOnly === true || String(opts.realOnly) === "1"));
 
   const users = db
     .prepare(
       `SELECT id, user_reference, email, name, phone, credits, membership_type,
               is_coach, coach_verified, lead_source, created_at
-       FROM users ORDER BY created_at DESC`
+       FROM users
+       ${realOnly ? "WHERE " + NOT_REAL_EMAIL : ""}
+       ORDER BY created_at DESC`
     )
     .all();
 
-  return { users };
+  return { users, total: users.length, real_only: realOnly };
 }
 
 function getUserDetail(userId) {

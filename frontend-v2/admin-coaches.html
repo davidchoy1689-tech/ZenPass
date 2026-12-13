@@ -79,6 +79,9 @@
         <button class="btn btn-primary" id="add" style="min-height:42px">＋ 新增</button>
       </div>
       <div class="chips" id="chips"></div>
+      <div id="realNote" hidden style="margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.28);font-size:12.5px;font-weight:700;color:#A7F3D0">
+        📈 只顯示真實教練（已剔除示範／測試帳號）· <a href="admin-coaches.html" style="color:#9CCBFF">顯示全部</a>
+      </div>
       <div class="cardlist" id="list"><div class="empty">載入中…</div></div>
       <p class="mini" style="margin:12px 2px 0">🔒 銀行／FPS 只限營運管理員及核數查閱；客服級（platform_staff）不可見。</p>
     </div>
@@ -174,9 +177,16 @@
         return;
       }
       ALL = r.data.coaches || [];
+      // real=1：只顯示真實教練（剔除 demo／prodtest／e2e／test／sandbox 帳號），同流量頁 KPI 一致
+      const REAL_ONLY = new URLSearchParams(location.search).get("real") === "1";
+      if (REAL_ONLY) {
+        ALL = ALL.filter((c) => !/demo|prodtest|guest|e2e|sandbox|walkin|test/i.test(String(c.email || "")));
+      }
       SUMMARY = r.data.summary || {};
       GLOBAL_PCT = Number(r.data.global_commission_percent) || 80;
       renderStats();
+      const note = document.getElementById("realNote");
+      if (note) note.hidden = !REAL_ONLY;
       fillSports();
       renderList();
     }

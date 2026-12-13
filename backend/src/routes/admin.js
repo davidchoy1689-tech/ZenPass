@@ -435,7 +435,7 @@ router.get("/bookings", authenticateToken, requirePermission("ops.booking.view")
 // ===== GET /api/admin/users =====
 router.get("/users", authenticateToken, requirePermission("users.view"), (req, res) => {
   try {
-    const result = adminService.listAllUsers();
+    const result = adminService.listAllUsers({ realOnly: String(req.query.real || "") === "1" });
     res.json(result);
   } catch (err) {
     console.error("取用戶列表錯誤:", err);

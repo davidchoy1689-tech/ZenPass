@@ -599,12 +599,19 @@
       return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
     }
 
+    const REAL_ONLY = new URLSearchParams(location.search).get("real") === "1";
+    function realNote(allHref) {
+      return REAL_ONLY
+        ? `<div class="card" style="margin-bottom:10px"><div class="body" style="font-size:12.5px;font-weight:700">📈 只顯示真實資料（已剔除示範班／示範及測試帳號）· <a href="${allHref}">顯示全部</a></div></div>`
+        : "";
+    }
+
     async function bookingsTab() {
-      const r = await api.get("/admin/bookings?limit=100");
+      const r = await api.get("/admin/bookings?limit=100" + (REAL_ONLY ? "&real=1" : ""));
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.bookings) || [];
-      if (!arr.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無預約。</div></div>`; return; }
-      panel().innerHTML = `<div class="card">` + arr.map((b) => {
+      if (!arr.length) { panel().innerHTML = realNote("admin.html?tab=bookings") + `<div class="card"><div class="body muted center">暫無預約。</div></div>`; return; }
+      panel().innerHTML = realNote("admin.html?tab=bookings") + `<div class="card">` + arr.map((b) => {
         const isGuest = b.lead_source === "guest_checkout";
         const msg = `你好 ${b.user_name || ""}，ZenPass 預約通知：\n課程：${b.class_title || ""}\n時間：${fmtBkTime(b.start_time)}\n預約編號：${b.booking_reference || ""}\n狀態：${st(b.status)}\n如有問題請回覆此訊息。`;
         return `<div class="row" style="align-items:flex-start;gap:10px;flex-wrap:wrap">
@@ -1637,11 +1644,11 @@
     }
 
     async function usersTab() {
-      const r = await api.get("/admin/users?limit=500");
+      const r = await api.get("/admin/users?limit=500" + (REAL_ONLY ? "&real=1" : ""));
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.users) || [];
       _usersCache = arr;
-      if (!arr.length) { panel().innerHTML = `<div class="card"><div class="body muted center">暫無用戶。</div></div>`; return; }
+      if (!arr.length) { panel().innerHTML = realNote("admin.html?tab=users") + `<div class="card"><div class="body muted center">暫無用戶。</div></div>`; return; }
 
       // 🔗 可合併訪客帳號
       _mergeHtml = "";

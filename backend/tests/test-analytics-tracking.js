@@ -142,6 +142,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const cfg2 = await (await fetch(base + "/api/platform/config")).json();
   ok(cfg2.config.ga4_id === "G-TEST12345", "填 ID 後 /api/platform/config 立即反映", cfg2.config.ga4_id);
 
+  // ── 5b) 目的地頁面「真實資料」過濾（卡片互通）
+  const adminSvc = require("../src/services/admin-service");
+  const ru = adminSvc.listAllUsers({ realOnly: true });
+  ok(ru.total === 3 && ru.real_only === true, "用戶列表 real=1 剔除 demo／guest／prodtest（3）", ru.total);
+  ok(adminSvc.listAllUsers({}).total === 7, "用戶列表冇 real=1 時仍然顯示全部（7）", adminSvc.listAllUsers({}).total);
+  const rb = adminSvc.listAllBookings({ real: "1", limit: 10 });
+  ok(rb.total === 1, "預約列表 real=1 只計非示範班（1）", rb.total);
+  ok(adminSvc.listAllBookings({ limit: 10 }).total === 2, "預約列表冇 real=1 時計埋示範班（2）");
+
   // ── 6) 靜態注入
   const feDir = path.join(__dirname, "..", "..", "frontend-v2");
   const htmls = fs.readdirSync(feDir).filter((f) => f.endsWith(".html"));
@@ -169,8 +178,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(adminPage.includes("res.data"), "admin-analytics.html 用 api.js 的 {ok,status,data} 結構（唔會永遠讀取失敗）");
 
   // ── 8) 入口／權限 UX
-  ok(/href="admin\.html\?tab=users"/.test(adminPage), "真實會員卡可跳去用戶名單");
-  ok(/href="admin-coaches\.html"/.test(adminPage), "教練卡可跳去教練名冊");
+  ok(/href="admin\.html\?tab=users&real=1"/.test(adminPage), "真實會員卡可跳去用戶名單（帶 real=1）");
+  ok(/href="admin-coaches\.html\?real=1"/.test(adminPage), "教練卡可跳去教練名冊（帶 real=1）");
   ok(/href="admin-revenue\.html"/.test(adminPage), "收入卡可跳去收入報表");
   ok(/href="admin-schedules\.html"/.test(adminPage), "班次卡可跳去班次表");
   ok(/href="admin\.html\?tab=corp"/.test(adminPage), "企業卡可跳去企業客戶");
