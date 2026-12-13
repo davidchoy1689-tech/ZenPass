@@ -2230,12 +2230,33 @@
       };
     }
 
+    // 已完結＝所有時段都過咗（冇未來時段）。保留喺列表，但用灰色顯示，排最後。
+    function classEnded(c) {
+      return Number(c.total_schedules || 0) > 0 && Number(c.upcoming_schedules || 0) === 0;
+    }
     async function clsTab() {
       const r = await api.get("/admin/classes?limit=100" + (REAL_ONLY ? "&real=1" : ""));
       if (r.status === 401 || r.status === 403) return needAdmin();
       const arr = (r.data && r.data.classes) || [];
       if (!arr.length) { panel().innerHTML = realNote("admin.html?tab=classes") + `<div class="card"><div class="body muted center">暫無課程。</div></div>`; return; }
-      panel().innerHTML = realNote("admin.html?tab=classes") + `<div class="card">${arr.map(c => `<div class="row" data-c="${esc2(c.id)}" style="cursor:pointer"><span>${esc2(c.title)}<div class="kv">${esc2(c.category||"")} · ${c.duration||""}分 · ${c.max_participants||""}人</div></span><span style="text-align:right">${c.price_hkd?money(c.price_hkd):((c.credits_cost||0)+"cr")} <span class="pill ${c.status==='active'?'ok':'off'}">${esc2(st(c.status))}</span> ›</span></div>`).join("")}</div>`;
+      const active = arr.filter((c) => !classEnded(c));
+      const ended = arr.filter(classEnded);
+      const rowHtml = (c) => {
+        const isEnded = classEnded(c);
+        const lastTxt = isEnded && c.last_start ? ` · 最後一堂 ${esc2(String(c.last_start).slice(0, 10))}` : "";
+        return `<div class="row" data-c="${esc2(c.id)}" style="cursor:pointer${isEnded ? ";opacity:.5;filter:grayscale(1)" : ""}">
+          <span>${esc2(c.title)}<div class="kv">${esc2(c.category || "")} · ${c.duration || ""}分 · ${c.max_participants || ""}人${lastTxt}</div></span>
+          <span style="text-align:right">${c.price_hkd ? money(c.price_hkd) : ((c.credits_cost || 0) + "cr")}
+            ${isEnded ? '<span class="pill off">已完結</span>' : `<span class="pill ${c.status === "active" ? "ok" : "off"}">${esc2(st(c.status))}</span>`} ›</span>
+        </div>`;
+      };
+      panel().innerHTML = realNote("admin.html?tab=classes") +
+        `<div class="card"><div class="body" style="font-weight:800;font-size:12.5px">進行中／未開始（${active.length}）</div></div>` +
+        (active.length ? `<div class="card">${active.map(rowHtml).join("")}</div>` : "") +
+        (ended.length
+          ? `<div class="card" style="margin-top:12px"><div class="body" style="font-weight:800;font-size:12.5px">🗄️ 以往記錄 — 已完結課程（${ended.length}）</div></div>
+             <div class="card" style="background:rgba(148,180,214,.05)">${ended.map(rowHtml).join("")}</div>`
+          : "");
       panel().querySelectorAll("[data-c]").forEach(el => el.onclick = () => openCourse(el.dataset.c));
     }
     async function loadSchedules(o, classId) {

@@ -475,7 +475,9 @@ function listAllClasses(opts) {
     .prepare(
       `SELECT c.*, c.class_reference, u.name as coach_name, u.user_reference as coach_reference,
               (SELECT COUNT(*) FROM class_schedules WHERE class_id = c.id) as total_schedules,
-              (SELECT COUNT(*) FROM bookings WHERE class_id = c.id) as total_bookings
+              (SELECT COUNT(*) FROM bookings WHERE class_id = c.id) as total_bookings,
+              (SELECT COUNT(*) FROM class_schedules WHERE class_id = c.id AND start_time > datetime('now')) as upcoming_schedules,
+              (SELECT MAX(start_time) FROM class_schedules WHERE class_id = c.id) as last_start
        FROM classes c JOIN users u ON c.coach_id = u.id
        ${realOnly ? "WHERE COALESCE(c.is_demo,0) = 0" : ""}
        ORDER BY c.created_at DESC`
