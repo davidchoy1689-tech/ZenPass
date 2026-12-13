@@ -92,7 +92,8 @@ const cardJs = fs.readFileSync(path.join(root, "assets/zp-class-card.js"), "utf8
 has(exp + cardJs, "已滿", "explore locked label（已滿）");
 has(exp, "ZPClassCard.html", "explore 用課程卡組件");
 has(cardJs, "is-expired", "expired class 樣式");
-has(cardJs, 'full ? "候補"', "full state shows 候補");
+has(cardJs, '"候補"', "full state shows 候補");
+has(cardJs, "booking_mode", "卡片跟後端 booking_mode 決定 CTA（單一來源）");
 has(det, "已滿", "detail locked label（已滿）");
 has(det, "已完結", "detail expired label");
 has(css, ".card.expired", "grey css");

@@ -5,6 +5,7 @@
 const express = require("express");
 const { getDb } = require("../services/database");
 const { chargeCredits, creditSourceSql } = require("../utils/credits-cost");
+const { bookingMode } = require("../utils/booking-mode");
 
 const router = express.Router();
 
@@ -117,6 +118,11 @@ function listExplore(db, opts) {
     const limit = Math.min(Math.max(Number(opts && opts.limit) || 60, 1), 300);
     const includeFull = parseIncludeFull(opts && opts.include_full);
     const sort = parseSort(opts && opts.sort);
+    // 舊測試 DB 可能未有 min_participants 欄 → 動態 fallback，避免整條查詢爆
+    const _hasMinP = db.prepare("PRAGMA table_info(classes)").all().some((c) => c.name === "min_participants");
+    const MINP_SQL = _hasMinP ? "COALESCE(c.min_participants,1)" : "1";
+    const _hasOpen = db.prepare("PRAGMA table_info(classes)").all().some((c) => c.name === "booking_open");
+    const OPEN_SQL = _hasOpen ? "COALESCE(c.booking_open,0)" : "1";
 
     const where = [
       "COALESCE(s.status,'scheduled') NOT IN ('cancelled','completed')",
@@ -181,6 +187,8 @@ function listExplore(db, opts) {
            ${CAPACITY_SQL} - ${ENROLLED_SQL} AS remaining_seats,
            c.sport_slug,
            COALESCE(c.is_demo,0) AS is_demo,
+           ${MINP_SQL} AS min_participants,
+           ${OPEN_SQL} AS booking_open,
            c.image_url
          FROM class_schedules s
          JOIN classes c ON c.id = s.class_id
@@ -199,13 +207,20 @@ function listExplore(db, opts) {
         const enrolled = Number(r.enrolled_count);
         const remaining = Number(r.remaining_seats);
         const isFull = enrolled >= capacity;
+        const _bm = bookingMode(
+          { id: r.class_id, min_participants: r.min_participants, booking_open: r.booking_open, is_demo: r.is_demo, enrolled_count: enrolled },
+          null,
+          { hasFutureSessions: true },
+        );
         const row = {
           ...r,
           can_use_pass: true,
           remaining_seats: remaining,
           seats_left: Math.max(0, remaining),
           is_full: isFull,
-          cta: isFull ? "waitlist" : "book",
+          booking_mode: _bm.mode,
+          wait_reason: _bm.reason,
+          cta: _bm.mode === "wait" || isFull ? "waitlist" : "book",
           credits_cost: chargeCredits({
             price_hkd: r.price_hkd_raw,
             credits_cost: r.credits_cost_raw,
@@ -220,7 +235,7 @@ function listExplore(db, opts) {
         delete row.manual_credits_cost;
         delete row.manual_price_hkd;
         delete row.is_private;
-        if (isFull) row.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
+        if (isFull || _bm.mode === "wait") row.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
         return row;
       }),
       filters: { audience, district: district || "all", date, include_full: includeFull, sort },

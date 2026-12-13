@@ -376,7 +376,7 @@
 
   <script src="assets/covers.js?v=8"></script>
   <script src="assets/credits-display.js?v=1"></script>
-  <script src="assets/zp-class-card.js?v=9"></script>
+  <script src="assets/zp-class-card.js?v=10"></script>
   <script src="assets/api.js?v=21"></script>
   <script src="assets/roles.js?v=6"></script>
   <script src="assets/lifestyle-images.js?v=1"></script>
@@ -602,11 +602,15 @@
             const bookHref = "/booking.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "");
             const waitHref = c.waitlist_url || ("/detail.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&waitlist=1");
             const leftShown = realFull ? 0 : (c.seats_left != null ? c.seats_left : c.remaining_seats);
-            const cta = realFull
-              ? `<a class="lc-btn is-full" href="${exEsc(waitHref)}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
-              : demo
-                ? `<a class="lc-btn is-full" href="${bookHref}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
-                : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`;
+            const waitMode = String(c.booking_mode || "") === "wait";
+            const waitLink = "/booking.html?id=" + encodeURIComponent(c.class_id || "") + "&sid=" + encodeURIComponent(c.schedule_id || "") + "&wait=1";
+            const cta = waitMode
+              ? `<a class="lc-btn is-full" href="${exEsc(waitLink)}" style="text-decoration:none;text-align:center">📩 留名等開班</a>`
+              : realFull
+                ? `<a class="lc-btn is-full" href="${exEsc(waitHref)}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
+                : demo
+                  ? `<a class="lc-btn is-full" href="${bookHref}" style="text-decoration:none;text-align:center">已滿・加入候補</a>`
+                  : `<button data-live-book="${exEsc(c.schedule_id)}" data-live-class="${exEsc(c.class_id || "")}" data-live-title="${exEsc(c.course_title)}" aria-label="預約 ${exEsc(c.course_title)}">⚡ 立即預約</button>`;
             return `<div class="live-card">
               <span class="lc-aud">${c.studio_name ? "🏢 " + exEsc(c.studio_name) : exEsc(c.target_audience_label || "大眾體適能")}</span>${demo ? '<span class="lc-aud" style="background:#eef2ff;color:#4338ca;margin-left:4px">示範班</span>' : ""}
               <h4>${exEsc(c.course_title)}</h4>

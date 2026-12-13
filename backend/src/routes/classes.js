@@ -14,6 +14,7 @@ const {
 } = require("../middleware/auth");
 
 const { writeBlock } = require("../services/blockchain-audit");
+const { bookingMode } = require("../utils/booking-mode");
 
 const router = express.Router();
 
@@ -182,11 +183,18 @@ router.get("/", optionalAuth, cache(30), (req, res) => {
         }
       }
     }
-    const classesWithSchedule = classes.map((cls) => ({
-      ...cls,
-      audience_badge: familyWallet.badgesForAudience(cls.target_audience_enum),
-      schedules: scheduleMap[cls.id] || [],
-    }));
+    const classesWithSchedule = classes.map((cls) => {
+      const sc = scheduleMap[cls.id] || [];
+      const bm = bookingMode(cls, sc, { hasFutureSessions: sc.length > 0 });
+      return {
+        ...cls,
+        audience_badge: familyWallet.badgesForAudience(cls.target_audience_enum),
+        schedules: sc,
+        booking_mode: bm.mode,
+        wait_reason: bm.reason,
+        enrolled_total: bm.enrolled,
+      };
+    });
 
     res.json({
       classes: classesWithSchedule,
@@ -528,6 +536,10 @@ router.get("/:id", optionalAuth, (req, res) => {
       // 追蹤失敗唔影響 response
     }
 
+    const _bm = bookingMode(classData, schedules, { hasFutureSessions: schedules.length > 0 });
+    classData.booking_mode = _bm.mode;
+    classData.wait_reason = _bm.reason;
+    classData.enrolled_total = _bm.enrolled;
     res.json({
       class: classData,
       schedules,

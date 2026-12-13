@@ -1437,7 +1437,8 @@
       const _minP = Math.max(1, Number(cls.min_participants) || 1);
       const _sessEnrolled = (sessions || []).reduce((a, s2) => a + Number(s2.enrolled_count || 0), 0);
       const _enrolled = cls.enrolled_count != null ? Number(cls.enrolled_count) : _sessEnrolled;
-      if (WAIT_MODE || (_minP > 1 && _enrolled < _minP && String(cls.status || "") !== "cancelled")) {
+      const _bmWait = cls.booking_mode ? String(cls.booking_mode) === "wait" : (_minP > 1 && _enrolled < _minP);
+      if (WAIT_MODE || (_bmWait && String(cls.status || "") !== "cancelled")) {
         renderDemoClass(cls, sessions, "open");
         return;
       }

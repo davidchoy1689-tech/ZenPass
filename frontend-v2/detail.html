@@ -1439,7 +1439,7 @@
       if (!sid) { flash("👆 請先撳上面嘅時段"); return; }
       const _min = Math.max(1, Number(CLS.min_participants) || 1);
       const _en = Number(CLS.enrolled_count || 0);
-      const _wait = (_min > 1 && Number.isFinite(Number(CLS.enrolled_count)) && _en < _min) ? "&wait=1" : "";
+      const _wait = CLS.booking_mode ? (String(CLS.booking_mode) === "wait" ? "&wait=1" : "") : ((_min > 1 && _en < _min) ? "&wait=1" : "");
       location.href = "booking.html?id=" + encodeURIComponent(CLS.id) + "&sid=" + encodeURIComponent(sid) + _wait;
     }
     (function () {
