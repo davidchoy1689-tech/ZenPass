@@ -200,7 +200,8 @@
     .sport-strip{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px;margin:0 -16px;padding-left:16px;padding-right:16px;scrollbar-width:none}
     .sport-strip::-webkit-scrollbar{display:none}
     .sport-strip a span{font-size:15px}
-    .live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px}
+    .live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
+    #liveCount{white-space:nowrap}
     .live-strip{display:flex;gap:10px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
     .live-strip::-webkit-scrollbar{display:none}
     .live-card{flex:0 0 260px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:13px;box-shadow:0 4px 14px rgba(15,23,42,.05)}
@@ -229,7 +230,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 <link rel="preload" href="assets/fonts/NotoSansTC-head-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="assets/img/covers/stretch-400.webp" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/zp-class-card.css?v=5" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=6" />
   <style>
     /* ===== P0 可讀性／觸控／對比（2026-12-04）===== */
     .skip-link { background: #065f46; }
