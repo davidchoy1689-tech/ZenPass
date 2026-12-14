@@ -39,7 +39,7 @@
   <meta name="twitter:title" content="ZenPass 禪流 | 一Pass通行全城運動與新興運動體驗" />
   <meta name="twitter:description" content="免註冊即睇即開課堂，20 秒完成預約。芬蘭木柱、地板冰壺、布袋球、樂齡伸展、瑜伽等新興運動，全港 18 區。新客首堂半價 WELCOME50。" />
   <meta name="twitter:image" content="https://zenpass.hk/assets/og/zenpass-og.jpg" />
-  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
   <link rel="stylesheet" href="assets/editorial.css?v=1" />
   <link rel="stylesheet" href="assets/polish.css?v=8" />
 
@@ -80,7 +80,9 @@
   /* 桌面 Hero 雙欄（≥1024）：右側「下一個開班」卡絕對定位，唔影響左邊行高 */
   body.home .hero-next { display: none; }
   @media (min-width: 1024px) {
-    body.home .hero { position: relative; padding-right: 47%; }
+    /* 右側「下一個開班」係絕對定位。只收窄內文，header 保持全寬，避免導航字被拆成兩行。 */
+    body.home .hero { position: relative; padding-right: var(--dt-pad, 16px); }
+    body.home .hero > :not(.hero-top):not(.brand-topbar):not(.hero-next) { max-width: 53%; }
     body.home .hero > .hero-top { position: relative; z-index: 2; }
     body.home .hero-next {
       display: block;
@@ -135,27 +137,34 @@
   .brand-slogan{display:block;font-size:12px;line-height:1.35;color:#64748B;white-space:normal;overflow:visible;text-overflow:clip}
   @media (max-width: 767px) {
     body.home .hero-top.site-header {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "brand actions" "slogan slogan";
-      column-gap: 8px; row-gap: 1px; align-items: center;
+      display: flex; flex-wrap: wrap; align-items: center;
+      column-gap: 8px; row-gap: 2px;
     }
     body.home .brand-block { display: contents; }
-    body.home .brand-lockup { grid-area: brand; min-width: 0; }
-    body.home .hero-actions { grid-area: actions; margin-left: 0; }
-    body.home .brand-slogan { grid-area: slogan; white-space: nowrap; }
+    body.home .brand-lockup { flex: 0 0 auto; order: 1; }
+    body.home .hero-actions { order: 2; flex: 0 0 auto; margin-left: auto; justify-content: flex-end; }
+    body.home .brand-slogan { order: 3; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body.home .hscroll.loc-row,
+    body.home .hero-value-strip,
+    body.home .search-capsule-wrapper { min-width: 0; max-width: 100%; width: 100%; }
+    body.home .hero-value b,
+    body.home .hero-value span { overflow-wrap: anywhere; }
   }
   body.home .hero-btn[hidden],
   body.home .hero-chip[hidden],
   body.home .header-primary[hidden],
   body.home .header-ghost[hidden] { display: none !important; }
-  .header-nav{display:none;gap:16px;margin-left:8px}
-  .header-nav a{font-size:13px;color:#475569;text-decoration:none;font-weight:600}
+  .header-nav{display:none;gap:16px;margin-left:8px;flex-wrap:nowrap;align-items:center}
+  .header-nav a{font-size:13px;color:#475569;text-decoration:none;font-weight:600;white-space:nowrap;flex:0 0 auto}
+  .hero-logo{white-space:nowrap}
+  body.home .hero-top .header-primary{background:#064E3B !important;color:#fff !important;border-color:#064E3B !important}
+  body.home .hero-top .header-ghost{background:#fff !important;color:#334155 !important}
+  body.home .hero-top .hero-chip{flex-shrink:0;overflow:visible;max-width:none}
   .header-nav a:hover{color:var(--forest)}
   .site-header .hero-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
   .header-ghost{background:#fff;border:1px solid var(--line);color:#334155;font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:9px}
   .header-primary{background:var(--forest);border:1px solid var(--forest);color:#fff;font-size:12.5px;font-weight:800;padding:7px 13px;border-radius:9px}
-  @media (min-width:768px){ .header-nav{display:flex} .hero-logo{font-size:19px} .logo-mark{width:34px;height:34px} }
+  @media (min-width:768px){ .header-nav{display:flex;flex:0 0 auto} .hero-logo{font-size:19px} .logo-mark{width:34px;height:34px} .site-header{flex-wrap:nowrap} }
 
   .hero-sub{ margin:6px 0 16px; color:#334155; font-weight:600; font-size:15.5px}
   .search-capsule{ display:flex; align-items:stretch; gap:4px; padding:8px 10px; transition:border-color .2s ease, box-shadow .2s ease; border:2px solid #059669; background:#FFFFFF; border-radius:16px; box-shadow:0 8px 20px -2px rgba(5,150,105,.15),0 4px 8px -2px rgba(15,23,42,.08)}
@@ -539,7 +548,7 @@
       body.zp-wide .hero-top { max-width: 1120px; }
       /* 放寬後卡片跟住變密，避免每張拉到 500px 咁闊 */
       body.zp-wide .bento-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-      body.zp-wide .hero .search-capsule, body.zp-wide .hero-sub { max-width: 760px; margin-left: auto; margin-right: auto; }
+      body.home .hero .search-capsule, body.home .hero-sub { max-width: 100%; margin-left: 0; margin-right: 0; }
     }
 
     /* ===== P0-6 首頁可讀性（2026-12-04）：內文 ≥13px、主要 CTA ≥44px ===== */

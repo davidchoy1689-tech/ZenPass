@@ -228,7 +228,7 @@ const detailHtml = fs.readFileSync(path.join(__dirname, "../../frontend-v2/detai
 ok(indexHtml.includes("/api/public/explore/classes?limit=300&include_full=1&sort=available_first"), "首頁全部課程傳 include_full 與 available_first");
 const heroFetch = indexHtml.match(/fetch\("(\/api\/public\/explore\/classes\?limit=6[^"]*)"/);
 ok(heroFetch && heroFetch[1] === "/api/public/explore/classes?limit=6", "下一個開班維持 limit=6 且不傳 include_full", heroFetch && heroFetch[1]);
-ok(exploreHtml.includes("limit=16&include_full=1&sort=available_first") && exploreHtml.includes("班有位 · ") && exploreHtml.includes("班已滿"), "探索頁 limit 16、計數文案、include_full");
+ok(exploreHtml.includes("limit=16&include_full=1&sort=available_first") && exploreHtml.includes("個開課時段有位 · ") && exploreHtml.includes("個時段已滿"), "探索頁 limit 16、計數文案、include_full");
 ok(/private-slots/.test(exploreHtml) && /data-private-book/.test(exploreHtml), "私人時段模式維持");
 ok(mapHtml.includes("include_full=1") && mapHtml.includes("已滿・加入候補") && mapHtml.includes("用 Credits 預約"), "地圖傳 include_full，滿額與有位 CTA 並存");
 ok(/class="full-cta"/.test(mapHtml) && !/full-cta[^>]*data-book/.test(mapHtml), "滿額卡唔用 data-book");

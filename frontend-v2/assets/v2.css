@@ -227,6 +227,17 @@ a.chip:hover { background: var(--brand-100, #ffe9df); color: var(--brand-700); }
 .bottomnav a {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; font-size: 13px; color: var(--text-muted);
+  position: relative;
+}
+/* 手機底欄要留位，避免最後一塊內容貼住導航被蓋住。寬螢幕改用頁面內容，唔再疊手機底欄。 */
+@media (max-width: 1023px) {
+  .wrap { padding-bottom: calc(var(--nav-h) + 40px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 1024px) {
+  .bottomnav { display: none !important; }
+  .wrap { padding-bottom: 40px; }
+  .zp-footer { padding-bottom: 32px !important; }
+  .wa-float { bottom: 24px; }
 }
 .bottomnav a.active { color: var(--brand-700); font-weight: 700; }
 .bottomnav .ic { font-size: 20px; line-height: 1; }
@@ -440,7 +451,10 @@ a.chip:hover { background: var(--brand-100, #ffe9df); color: var(--brand-700); }
 
 /* ---- WhatsApp 浮動客服 ---- */
 .wa-float { position: fixed; right: 16px; bottom: 140px; z-index: 850; width: 54px; height: 54px; border-radius: 50%; background: #25D366; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 26px; text-decoration: none; box-shadow: 0 6px 18px rgba(37,211,102,.45); }
-.wa-float span { position: relative; z-index: 2; }
+.wa-float span {
+  position: relative; z-index: 2; width: 28px; height: 28px; display: block;
+  background: center / contain no-repeat url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 11.5a8.5 8.5 0 0 1-12.6 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z'/></svg>");
+}
 .wa-float::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #25D366; opacity: .55; animation: waPulse 2s infinite; z-index: 1; }
 .wa-float:active { transform: scale(.94); }
 @keyframes waPulse { 0% { transform: scale(1); opacity: .55; } 70% { transform: scale(1.7); opacity: 0; } 100% { transform: scale(1.7); opacity: 0; } }
