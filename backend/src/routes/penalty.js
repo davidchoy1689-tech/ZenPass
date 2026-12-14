@@ -153,11 +153,19 @@ function applyPenalty(userId, bookingId, penaltyCredits, reason, type = 'no_show
 }
 
 // ===== 1. POST /api/penalty/process-no-shows — 自動處理缺席 =====
+// 🔒 單飛互斥鎖：crontab（每 15 分鐘）同 zenpass-scheduler（每 5 分鐘）會同時打呢個 API，
+//    之前兩個請求同一秒入嚟，同一個 better-sqlite3 連線被重入 →「This database connection is busy executing a query」。
+let __noShowInFlight = false;
+
 router.post("/process-no-shows", adminOrLocal, (req, res) => {
+  if (__noShowInFlight) {
+    return res.json({ success: true, skipped: true, processed: 0, reason: "another run in progress" });
+  }
+  __noShowInFlight = true;
   try {
     const config = getPenaltyConfig();
     const db = getDb();
-    db.pragma("foreign_keys = ON");
+    try { db.pragma("foreign_keys = ON"); } catch (e) { /* busy：另一個查詢進行中，外鍵已喺連線層開咗 */ }
 
     const cutoffTime = new Date(Date.now() - config.graceMinutes * 60 * 1000).toISOString();
 
@@ -175,64 +183,74 @@ router.post("/process-no-shows", adminOrLocal, (req, res) => {
       `).all(cutoffTime);
 
     if (expiredBookings.length === 0) {
-
       return res.json({ processed: 0, message: "冇需要處理嘅缺席" });
     }
 
     const processed = [];
-    for (const booking of expiredBookings) {
-      const current = db.prepare("SELECT status FROM bookings WHERE id = ?").get(booking.id);
-      if (!current || current.status !== "confirmed") continue;
+    const notifyQueue = [];
 
-      // 1. 標記 no_show
-      db.prepare("UPDATE bookings SET status = 'no_show' WHERE id = ?").run(booking.id);
+    // ⚠️ 純同步 transaction：入面絕對唔可以有 await／async callback
+    const runAll = db.transaction((rows) => {
+      for (const booking of rows) {
+        const current = db.prepare("SELECT status FROM bookings WHERE id = ?").get(booking.id);
+        if (!current || current.status !== "confirmed") continue;
 
-      // 2. 釋放名額
-      // 同行票佔多個位：按實際 group_size 釋放
-      const noShowSeats = Math.max(1, Number(booking.group_size) || 1);
-      db.prepare("UPDATE class_schedules SET enrolled_count = MAX(0, enrolled_count - ?) WHERE id = ?")
-        .run(noShowSeats, booking.schedule_id);
+        db.prepare("UPDATE bookings SET status = 'no_show' WHERE id = ?").run(booking.id);
 
-      // 3. 扣罰款（class cost is already deducted at booking）
-      // No-show penalty = 2 credits extra (像 ClassPass 的 $15)
-      const classCost = booking.credits_cost || 12;
-      const penaltyTotal = config.noShowPenalty; // 2cr extra penalty
-      
-      const penaltyResult = applyPenalty(
-        booking.user_id,
-        booking.id,
-        penaltyTotal,
-        `缺席罰款附加費：${booking.class_title}（${booking.start_time}）— 已蝕 ${classCost} Credits + 罰 ${penaltyTotal} Credits`,
-        'no_show'
-      );
+        const noShowSeats = Math.max(1, Number(booking.group_size) || 1);
+        db.prepare("UPDATE class_schedules SET enrolled_count = MAX(0, enrolled_count - ?) WHERE id = ?")
+          .run(noShowSeats, booking.schedule_id);
 
-      if (penaltyResult && (penaltyResult.applied || penaltyResult.waived)) {
-        const isWaived = penaltyResult.waived;
-        // 4. 通知用戶
-        try {
-          const notifyType = isWaived ? 'no_show_waived' : 'no_show_penalty';
-          const notifyTitle = isWaived ? '⚠️ 缺席通知（首次豁免）' : '⚠️ 缺席罰款通知';
+        const classCost = booking.credits_cost || 12;
+        const penaltyTotal = config.noShowPenalty;
+
+        const penaltyResult = applyPenalty(
+          booking.user_id,
+          booking.id,
+          penaltyTotal,
+          `缺席罰款附加費：${booking.class_title}（${booking.start_time}）— 已蝕 ${classCost} Credits + 罰 ${penaltyTotal} Credits`,
+          'no_show'
+        );
+
+        if (penaltyResult && (penaltyResult.applied || penaltyResult.waived)) {
+          const isWaived = penaltyResult.waived;
           const notifyMsg = isWaived
             ? `「${booking.class_title}」你已缺席。由於係首次違規，今次豁免罰款。下次缺席會扣 ${penaltyTotal} Credits。`
             : `「${booking.class_title}」你已缺席。該次預約嘅 ${classCost} Credits 已扣除，另加 ${penaltyTotal} Credits 缺席罰款。`;
-          sendNotification(booking.user_id, notifyType, notifyTitle, notifyMsg,
-            { booking_id: booking.id, class_cost: classCost, penalty: isWaived ? 0 : penaltyTotal });
-        } catch (e) {}
 
-        try {
-          trackBookingChange(booking.id, "system", "confirmed", isWaived ? 'no_show_waived' : 'no_show', req);
-        } catch (e) {}
+          // 通知唔喺 transaction 內發，收集後喺 commit 之後逐個發
+          notifyQueue.push({
+            userId: booking.user_id,
+            type: isWaived ? "no_show_waived" : "no_show_penalty",
+            data: { booking_id: booking.id, class_cost: classCost, penalty: isWaived ? 0 : penaltyTotal, message: notifyMsg },
+          });
 
-        console.log(`[PENALTY] No-show: user=${booking.user_id} booking=${booking.id} cost=${classCost} penalty=${isWaived ? 'WAIVED' : penaltyTotal}`);
+          try {
+            trackBookingChange(booking.id, "system", "confirmed", isWaived ? 'no_show_waived' : 'no_show', req);
+          } catch (e) {}
+
+          console.log(`[PENALTY] No-show: user=${booking.user_id} booking=${booking.id} cost=${classCost} penalty=${isWaived ? 'WAIVED' : penaltyTotal}`);
+        }
+
+        processed.push({
+          booking_id: booking.id,
+          user_id: booking.user_id,
+          class_title: booking.class_title,
+          class_cost: classCost,
+          penalty_deducted: penaltyTotal,
+        });
       }
+    });
 
-      processed.push({
-        booking_id: booking.id,
-        user_id: booking.user_id,
-        class_title: booking.class_title,
-        class_cost: classCost,
-        penalty_deducted: penaltyTotal,
-      });
+    runAll(expiredBookings);
+
+    // DB 已 commit：通知改為獨立 try/catch，失敗絕不影響回傳
+    for (const n of notifyQueue) {
+      try {
+        sendNotification(n.type, { recipient: n.userId, data: n.data });
+      } catch (notifyErr) {
+        console.error("[PENALTY] notify error:", notifyErr.message);
+      }
     }
 
     res.json({
@@ -244,6 +262,8 @@ router.post("/process-no-shows", adminOrLocal, (req, res) => {
   } catch (err) {
     console.error("[PENALTY] process-no-shows error:", err);
     res.status(500).json({ success: false, error: "處理缺席失敗", details: err.message });
+  } finally {
+    __noShowInFlight = false;
   }
 });
 
