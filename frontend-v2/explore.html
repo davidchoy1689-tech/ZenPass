@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>探索課程 · ZenPass 禪流</title>
   <meta name="description" content="即時搜尋全港新興運動、樂齡伸展、瑜伽及 1對1 PT 課堂：按地區、日期、平日日間時段篩選，免註冊 20 秒完成預約。" />
-  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
   <link rel="stylesheet" href="assets/font-head.css?v=2" />
   <link rel="stylesheet" href="assets/editorial.css?v=1" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
@@ -18,10 +18,13 @@
     body { color: #14181f; background: #f6f8f7; }
     /* ===== explore.html 專屬樣式（2026-10-23 v3）===== */
     .wrap.ex-wrap { padding-top: 0; }
+    /* 卡片封面有 transform / will-change，要收進較低的層，先至唔會蓋住 sticky 搜尋列 */
+    .ex-wrap > :not(.ex-toolbar) { position: relative; z-index: 0; }
 
     /* ---- Sticky 搜尋 / Filter 工具列 ---- */
     .ex-toolbar {
       position: sticky; top: var(--ex-top, 52px); z-index: 18;
+      isolation: isolate;
       margin: 0 calc(var(--s4) * -1);
       padding: 10px var(--s4) 8px;
       background: rgba(246, 248, 247, .86);
@@ -226,7 +229,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 <link rel="preload" href="assets/fonts/NotoSansTC-head-v1.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" as="image" href="assets/img/covers/stretch-400.webp" fetchpriority="high" />
-  <link rel="stylesheet" href="assets/zp-class-card.css?v=4" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=5" />
   <style>
     /* ===== P0 可讀性／觸控／對比（2026-12-04）===== */
     .skip-link { background: #065f46; }
@@ -376,7 +379,7 @@
 
   <script src="assets/covers.js?v=8"></script>
   <script src="assets/credits-display.js?v=1"></script>
-  <script src="assets/zp-class-card.js?v=11"></script>
+  <script src="assets/zp-class-card.js?v=12"></script>
   <script src="assets/api.js?v=21"></script>
   <script src="assets/roles.js?v=6"></script>
   <script src="assets/lifestyle-images.js?v=1"></script>
@@ -588,7 +591,7 @@
         const fullN = counts && counts.full != null
           ? Number(counts.full)
           : rows.filter((c) => c.is_full === true || c.cta === "waitlist").length;
-        document.getElementById("liveCount").textContent = rows.length ? (availableN + " 班有位 · " + fullN + " 班已滿") : "";
+        document.getElementById("liveCount").textContent = rows.length ? (availableN + " 個開課時段有位 · " + fullN + " 個時段已滿") : "";
         if (!rows.length) {
           box.innerHTML = '<div class="live-empty">呢個組合暫時未有即時有位班次，試下切換地區或受眾。</div>';
           return;

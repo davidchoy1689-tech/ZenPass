@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>羽毛球組隊 · ZenPass 禪流</title>
   <meta name="description" content="場主開立的羽毛球場次。用 Credits 加入，滿額可排候補；截止前退出全退，截止後可轉位。1 Credit = HK$10。" />
-  <link rel="stylesheet" href="assets/v2.css?v=43" />
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
   <link rel="stylesheet" href="assets/nav.css?v=1" />
@@ -27,8 +27,13 @@
     .p-full{background:#fff7ed;color:#b45309}
     .p-wait{background:#eff6ff;color:#1d4ed8}
     .p-off{background:#f1f5f9;color:#64748b}
-    .fee{text-align:right;white-space:nowrap}
+    .fee{text-align:right;white-space:nowrap;flex:0 0 auto}
     .fee b{font-size:16px;color:var(--brand-600);display:block}
+    .sess .top > div:first-child{min-width:0}
+    .sess h3{word-break:keep-all;overflow-wrap:normal}
+    .sug-side{flex:0 0 auto;text-align:right}
+    .sug-price{white-space:nowrap;display:inline-block}
+    .rowline > span:first-child{min-width:0;flex:1 1 auto}
     .fee small{font-size:11px;color:var(--text-muted);font-weight:600}
     .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
     .acts .btn{min-height:44px;padding:0 14px;font-size:13px;flex:1 1 auto}
@@ -213,13 +218,27 @@ setTimeout(function () {
       bind(box);
     }
 
-    function renderSuggest(list) {
+    function renderSuggest(list, openIds) {
       const box = $("suggestList");
       if (!ME) { box.innerHTML = '<div class="muted">登入後，系統會按你的程度同積分建議合適場次。</div>'; return; }
-      if (!list.length) { box.innerHTML = '<div class="muted">暫時未有合適建議，試下去「招募中場次」睇全部。</div>'; return; }
-      box.innerHTML = list.map((s) => `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+      const seen = openIds || new Set();
+      const unique = (list || []).filter((s) => !seen.has(String(s.id)));
+      if (!unique.length) {
+        box.innerHTML = (list && list.length)
+          ? '<div class="muted">合適場次已列在下面「招募中場次」，每場只顯示一次。</div>'
+          : '<div class="muted">暫時未有合適建議，試下去「招募中場次」睇全部。</div>';
+        return;
+      }
+      list = unique;
+      box.innerHTML = list.map((s) => {
+        const demo = Number(s.is_demo) === 1;
+        const action = demo
+          ? '<span class="pill p-off">示範場次</span>'
+          : `<a href="#" data-join="${esc(s.id)}" style="font-size:12.5px">加入</a>`;
+        return `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
         <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · 平均積分 ${s.avg_rating}（差距 ${s.rating_gap}）</span></span>
-        <span style="text-align:right"><b>${Number(s.price_credits).toFixed(2)}</b> cr<br><a href="#" data-join="${esc(s.id)}" style="font-size:12.5px">加入</a></span></div>`).join("");
+        <span class="sug-side"><span class="sug-price"><b>${Number(s.price_credits).toFixed(2)}</b> cr</span><br>${action}</span></div>`;
+      }).join("");
       bind(box);
     }
 
@@ -273,11 +292,13 @@ setTimeout(function () {
       }
       renderBalance();
       const open = await api.get("/badminton-teams/open");
+      const openSessions = open.ok ? ((open.data && open.data.sessions) || []) : [];
       if (!open.ok) $("openList").textContent = (open.data && open.data.error) || "讀取失敗";
-      else renderOpen((open.data && open.data.sessions) || []);
-      if (!ME) { renderSuggest([]); renderMine([]); return; }
+      else renderOpen(openSessions);
+      const openIds = new Set(openSessions.map((s) => String(s.id)));
+      if (!ME) { renderSuggest([], openIds); renderMine([]); return; }
       const sugg = await api.get("/badminton-teams/suggestions");
-      renderSuggest(sugg.ok ? (sugg.data && sugg.data.sessions) || [] : []);
+      renderSuggest(sugg.ok ? (sugg.data && sugg.data.sessions) || [] : [], openIds);
       const mine = await api.get("/badminton-teams/joined");
       renderMine(mine.ok ? (mine.data && mine.data.joins) || [] : []);
     }
