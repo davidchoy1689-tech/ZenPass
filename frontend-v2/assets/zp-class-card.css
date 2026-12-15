@@ -29,14 +29,14 @@
 .zc-chip{
   position:absolute;z-index:2;display:inline-flex;align-items:flex-start;flex-wrap:wrap;gap:4px;
   max-width:calc(100% - 18px);white-space:normal;
-  font-size:13px;font-weight:800;line-height:1.25;padding:6px 10px;border-radius:999px;
-  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  font-size:13px;font-weight:800;line-height:1.25;padding:5px 8px;border-radius:6px;
+  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
 }
 .zc-chip-keep{white-space:nowrap}
 .zc-chip.tl{top:9px;left:9px}
 .zc-chip.tr{top:9px;right:9px}
-.zc-chip.ok{background:rgba(6,78,59,.82);color:#d1fae5}
-.zc-chip.hot{background:rgba(154,52,18,.85);color:#ffedd5}
+.zc-chip.ok{background:rgba(6,78,59,.94);color:#d1fae5}
+.zc-chip.hot{background:rgba(154,52,18,.94);color:#ffedd5}
 .zc-chip.full{background:#0f172a;color:#f8fafc}
 .zc-chip.muted{background:#1e293b;color:#f1f5f9}
 .zc-chip.trial{background:rgba(180,83,9,.9);color:#fff7ed}
@@ -47,7 +47,7 @@
 .zc-price b{font-size:22px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .zc-price s{font-size:13px;opacity:.9;margin-right:5px}
 .zc-price small{font-size:13px;font-weight:800;opacity:.95;margin-left:3px}
-.zc-seats{color:#fff;font-size:13px;font-weight:800;background:rgba(15,23,42,.72);border:1px solid rgba(255,255,255,.45);padding:6px 10px;border-radius:999px;white-space:nowrap}
+.zc-seats{color:#fff;font-size:13px;font-weight:800;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.28);padding:5px 8px;border-radius:6px;white-space:nowrap}
 
 /* 內容 */
 .zc-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px;flex:1}

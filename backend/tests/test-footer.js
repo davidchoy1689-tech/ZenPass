@@ -53,8 +53,17 @@ for (const p of mustPages) {
   if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=11'));
 }
 
-// 8. 版本一致
-const htmls = fs.readdirSync(root).filter(f => f.endsWith('.html'));
+// 7b. 補上頁腳嘅公開頁、運動頁同後台（唔包括即時轉跳、列印頁、dev、圖示目錄）
+const covered = ['class-card-template.html', 'coach-announcements.html', 'coach-checkin.html', 'coach-decisions.html', 'coach-detail.html', 'coach-earnings.html', 'coach-handbook.html', 'coach-promo.html', 'coach-reviews.html', 'coach-roster.html', 'coach-scanner.html', 'coach-schedule.html', 'coach-students-import.html', 'coach-students.html', 'corporate-dashboard.html', 'corporate-home.html', 'inbox.html', 'login-otp.html', 'offline.html', 'org-payout.html', 'pass-token.html', 'senior-view.html', 'student-handbook.html', 'studio-portal.html', 'verify-phone.html', 's/air-storm.html', 's/cornhole.html', 's/flexi-bar.html', 's/floor-curling.html', 's/kids.html', 's/molkky.html', 's/nordic-walking.html', 's/rouliqiu.html', 's/roundnet.html', 's/stretch.html', 'admin.html', 'admin-analytics.html', 'admin-audit-report.html', 'admin-class-card.html', 'admin-coach-public.html', 'admin-coaches.html', 'admin-db.html', 'admin-launch-tracker.html', 'admin-live.html', 'admin-revenue.html', 'admin-risk-console.html', 'admin-schedules.html', 'admin-settings.html'];
+for (const p of covered) {
+  const f = path.join(root, p);
+  ok('有檔案 ' + p, fs.existsSync(f));
+  if (fs.existsSync(f)) ok('已載入 footer ' + p, fs.readFileSync(f, 'utf8').includes('footer.js?v=11'));
+}
+
+// 8. 版本一致（根目錄同運動頁）
+const htmls = fs.readdirSync(root).filter(f => f.endsWith('.html'))
+  .concat(fs.readdirSync(path.join(root, 's')).filter(f => f.endsWith('.html')).map(f => path.join('s', f)));
 const stale = htmls.filter(f => /footer\.js\?v=(?!11)\d+/.test(fs.readFileSync(path.join(root, f), 'utf8')));
 ok('所有頁面用 v=11（舊版：' + stale.join(',') + '）', stale.length === 0);
 

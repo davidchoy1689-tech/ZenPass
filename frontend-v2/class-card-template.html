@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>課程卡片 · ZenPass</title>
+  <title>課程 · ZenPass</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <link rel="stylesheet" href="assets/zp-class-card.css?v=6" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=7" />
   <style>
     :root{--bg:#f6f8fb;--ink:#0f172a;--dim:#64748b;--line:#e2e8f0}
     *{box-sizing:border-box}
@@ -27,52 +27,53 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>課程卡片</h1>
-    <div class="sub">ZenPass 課程卡片樣式：探索頁、教練頁、推廣頁共用同一款，資料即時同步。</div>
+    <h1>課程</h1>
 
     <div class="grid" id="demo"></div>
 
     <div class="row" style="margin-top:16px">
-      <button class="btn" onclick="window.print()">🖨️ 列印／存 PDF</button>
+      <button class="btn" onclick="window.print()">列印／存 PDF</button>
       <span class="hint">卡片比例 16:10，截圖可直接用於 WhatsApp／IG 推廣。</span>
     </div>
 
-    <div class="panel">
-      <h2>狀態一覽</h2>
-      <div class="hint">🟢 確認開班｜⏳ 待成團｜🔥 剩餘少位｜🔔 已滿（可候補）｜🔒 未開放預約｜已完結（淡化）</div>
-    </div>
   </div>
 
   <script src="assets/zp-back.js?v=2" defer></script>
-  <script src="assets/zp-class-card.js?v=12"></script>
+  <script src="assets/zp-class-card.js?v=14"></script>
   <script>
+    // 未來某日、固定香港時間 11:30（唔好用開啟頁面嗰刻）
+    function sampleStart(daysAhead) {
+      const hk = new Date(Date.now() + 8 * 3600e3);
+      return new Date(Date.UTC(hk.getUTCFullYear(), hk.getUTCMonth(), hk.getUTCDate() + daysAhead, 3, 30, 0)).toISOString();
+    }
     const samples = [
       {
-        id: "demo-1", title: "芬蘭木柱 Mölkky 新手體驗班", price_hkd: 140, booking_open: 1,
-        district: "觀塘", venue_name: "新興運動推廣社", duration: 90, coach_name: "陳志豪",
+        id: "demo-001", title: "芬蘭木柱 Mölkky 新手體驗班", price_hkd: 140, booking_open: 1,
+        district: "葵青", venue_name: "青衣楓樹窩體育館", duration: 90, coach_name: "陳志豪",
         enrolled_count: 6, min_participants: 4, max_participants: 10, seats_left: 4,
-        next_start: new Date(Date.now() + 2 * 864e5).toISOString(), sport_slug: "molkky", avg_rating: 4.8,
+        next_start: sampleStart(2), sport_slug: "molkky", avg_rating: 4.8,
       },
       {
-        id: "demo-2", title: "長者深層伸展・防跌強肌", price_hkd: 120, booking_open: 1,
-        district: "葵青", venue_name: "葵芳社區中心", duration: 60, coach_name: "靜儀導師",
+        id: "demo-002", title: "芬蘭木柱・週末親子同樂", price_hkd: 120, booking_open: 1,
+        district: "沙田", venue_name: "沙田源禾路體育館", duration: 60, coach_name: "靜儀導師",
         enrolled_count: 2, min_participants: 4, max_participants: 8, seats_left: 6,
-        next_start: new Date(Date.now() + 3 * 864e5).toISOString(), sport_slug: "stretching", promo_price_hkd: 60,
+        next_start: sampleStart(3), sport_slug: "molkky", promo_price_hkd: 60,
       },
       {
-        id: "demo-3", title: "兒童體適能遊戲班（4–6 歲）", price_hkd: 160, booking_open: 1,
-        district: "沙田", venue_name: "沙田體育館", duration: 60, coach_name: "黃嘉欣",
+        id: "demo-003", title: "地板冰壺 Floor Curling 入門", price_hkd: 160, booking_open: 1,
+        district: "觀塘", venue_name: "觀塘曉光街體育館", duration: 60, coach_name: "黃嘉欣",
         enrolled_count: 8, min_participants: 6, max_participants: 8, seats_left: 0,
-        next_start: new Date(Date.now() + 1 * 864e5).toISOString(), sport_slug: "kids",
+        next_start: sampleStart(1), sport_slug: "floor-curling",
       },
       {
-        id: "demo-4", title: "地板冰壺體驗日", price_hkd: 150, booking_open: 1,
-        district: "灣仔", venue_name: "灣仔活動室", duration: 90, coach_name: "李俊賢",
+        id: "demo-004", title: "地板冰壺・樂齡策略班", price_hkd: 150, booking_open: 1,
+        district: "黃大仙", venue_name: "摩士公園體育館", duration: 90, coach_name: "李俊賢",
         enrolled_count: 2, min_participants: 4, max_participants: 12, seats_left: 3,
-        next_start: new Date(Date.now() + 4 * 864e5).toISOString(), sport_slug: "floor-curling",
+        next_start: sampleStart(4), sport_slug: "floor-curling",
       },
     ];
     ZPClassCard.mount(document.getElementById("demo"), samples);
   </script>
+  <script src="assets/footer.js?v=11" defer></script>
 </body>
 </html>

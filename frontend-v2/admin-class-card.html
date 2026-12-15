@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>課程卡管理 · ZenPass</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <link rel="stylesheet" href="assets/zp-class-card.css?v=6" />
+  <link rel="stylesheet" href="assets/zp-class-card.css?v=7" />
   <style>
     :root{--bg:#f6f8fb;--ink:#0f172a;--dim:#64748b;--line:#e2e8f0;--teal:#0d9488}
     *{box-sizing:border-box}
@@ -28,12 +28,12 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>🧩 課程卡管理</h1>
+    <h1>課程卡管理</h1>
     <div class="sub">預覽真實課程卡片與開發者重用方法（僅管理員可見，公開頁面不會顯示）。</div>
 
     <div class="row" style="margin-bottom:12px">
-      <button class="btn primary" id="reload">🔄 重新載入真實課程</button>
-      <button class="btn" onclick="window.print()">🖨️ 列印／存 PDF</button>
+      <button class="btn primary" id="reload">重新載入真實課程</button>
+      <button class="btn" onclick="window.print()">列印／存 PDF</button>
       <a class="btn" href="class-card-template.html" style="text-decoration:none">公開卡片頁 ›</a>
       <span class="hint" id="status">載入中…</span>
     </div>
@@ -43,36 +43,36 @@
 
     <div class="panel">
       <h2>給開發者：重用方法 <span class="tag">後台專用</span></h2>
-      <div class="hint" style="margin-bottom:10px">其他頁面想用同一款卡片，撳「📋 複製用法」貼落去即可。改 <code>assets/zp-class-card.js</code> 一個檔案，全站卡片同步。</div>
+      <div class="hint" style="margin-bottom:10px">其他頁面想用同一款卡片，撳「複製用法」貼落去即可。改 <code>assets/zp-class-card.js</code> 一個檔案，全站卡片同步。</div>
       <pre><code id="snippet">&lt;link rel="stylesheet" href="assets/zp-class-card.css"&gt;
 &lt;script src="assets/zp-class-card.js"&gt;&lt;/script&gt;
 
 &lt;div id="list"&gt;&lt;/div&gt;
 &lt;script&gt;ZPClassCard.mount(document.getElementById("list"), classes);&lt;/script&gt;</code></pre>
       <div class="row" style="margin-top:10px">
-        <button class="btn primary" id="copy">📋 複製用法</button>
+        <button class="btn primary" id="copy">複製用法</button>
         <span class="hint">資料格式同 <code>GET /api/classes</code> 一致。</span>
       </div>
     </div>
 
-    <div class="panel">
-      <h2>狀態一覽</h2>
-      <div class="hint">🟢 確認開班｜⏳ 待成團｜🔥 剩餘少位｜🔒 已滿（可候補）｜已完結（淡化）</div>
-    </div>
   </div>
 
   <script src="assets/api.js?v=21"></script>
   <script src="assets/roles.js?v=6"></script>
   <script>if(!localStorage.getItem("admin_token_backup")){ZPRoles.guardPage("staff");}</script>
   <script src="assets/zp-back.js?v=2" defer></script>
-  <script src="assets/zp-class-card.js?v=12"></script>
+  <script src="assets/zp-class-card.js?v=14"></script>
   <script>
     const $ = (id) => document.getElementById(id);
+    function sampleStart(daysAhead) {
+      const hk = new Date(Date.now() + 8 * 3600e3);
+      return new Date(Date.UTC(hk.getUTCFullYear(), hk.getUTCMonth(), hk.getUTCDate() + daysAhead, 3, 30, 0)).toISOString();
+    }
     const FALLBACK = [
-      { id:"demo-1", title:"芬蘭木柱 Mölkky 新手體驗班", price_hkd:140, booking_open:1, district:"觀塘", venue_name:"新興運動推廣社", duration:90, coach_name:"陳志豪", enrolled_count:6, min_participants:4, max_participants:10, seats_left:4, next_start:new Date(Date.now()+2*864e5).toISOString(), sport_slug:"molkky", avg_rating:4.8 },
-      { id:"demo-2", title:"長者深層伸展・防跌強肌", price_hkd:120, booking_open:1, district:"葵青", venue_name:"葵芳社區中心", duration:60, coach_name:"靜儀導師", enrolled_count:2, min_participants:4, max_participants:8, seats_left:6, next_start:new Date(Date.now()+3*864e5).toISOString(), sport_slug:"stretching", promo_price_hkd:60 },
-      { id:"demo-3", title:"兒童體適能遊戲班（4–6 歲）", price_hkd:160, booking_open:1, district:"沙田", venue_name:"沙田體育館", duration:60, coach_name:"黃嘉欣", enrolled_count:8, min_participants:6, max_participants:8, seats_left:0, next_start:new Date(Date.now()+1*864e5).toISOString(), sport_slug:"kids" },
-      { id:"demo-4", title:"地板冰壺體驗日", price_hkd:150, booking_open:1, district:"灣仔", venue_name:"灣仔活動室", duration:90, coach_name:"李俊賢", enrolled_count:2, min_participants:4, max_participants:12, seats_left:3, next_start:new Date(Date.now()+4*864e5).toISOString(), sport_slug:"floor-curling" },
+      { id:"demo-001", title:"芬蘭木柱 Mölkky 新手體驗班", price_hkd:140, booking_open:1, district:"葵青", venue_name:"青衣楓樹窩體育館", duration:90, coach_name:"陳志豪", enrolled_count:6, min_participants:4, max_participants:10, seats_left:4, next_start:sampleStart(2), sport_slug:"molkky", avg_rating:4.8 },
+      { id:"demo-002", title:"芬蘭木柱・週末親子同樂", price_hkd:120, booking_open:1, district:"沙田", venue_name:"沙田源禾路體育館", duration:60, coach_name:"靜儀導師", enrolled_count:2, min_participants:4, max_participants:8, seats_left:6, next_start:sampleStart(3), sport_slug:"molkky", promo_price_hkd:60 },
+      { id:"demo-003", title:"地板冰壺 Floor Curling 入門", price_hkd:160, booking_open:1, district:"觀塘", venue_name:"觀塘曉光街體育館", duration:60, coach_name:"黃嘉欣", enrolled_count:8, min_participants:6, max_participants:8, seats_left:0, next_start:sampleStart(1), sport_slug:"floor-curling" },
+      { id:"demo-004", title:"地板冰壺・樂齡策略班", price_hkd:150, booking_open:1, district:"黃大仙", venue_name:"摩士公園體育館", duration:90, coach_name:"李俊賢", enrolled_count:2, min_participants:4, max_participants:12, seats_left:3, next_start:sampleStart(4), sport_slug:"floor-curling" },
     ];
 
     async function load() {
@@ -101,9 +101,10 @@
             '<div id="list"></div>\n' + S + ">" +
             'ZPClassCard.mount(document.getElementById("list"), classes);' + E,
         );
-        $("status").textContent = "✅ 已複製用法";
+        $("status").textContent = "已複製用法";
       } catch (e) { $("status").textContent = "複製失敗（請手動選取）"; }
     };
   </script>
+  <script src="assets/footer.js?v=11" defer></script>
 </body>
 </html>
