@@ -110,20 +110,20 @@
     var dur = Number(item.duration) || 0;
 
     var stateChip = expired
-      ? '<span class="zc-chip tl muted">🗄️ 已完結</span>'
+      ? '<span class="zc-chip tl muted">已完結</span>'
       : (full && !modeWait)
-        ? '<span class="zc-chip tl full">🔔 已滿 · <span class="zc-chip-keep">可候補</span></span>'
+        ? '<span class="zc-chip tl full">已滿 · <span class="zc-chip-keep">可候補</span></span>'
         : modeWait
-          ? '<span class="zc-chip tl hot">📩 招生中 · <span class="zc-chip-keep">留名等開班</span></span>'
-          : '<span class="zc-chip tl ok">🟢 確認開班</span>';
+          ? '<span class="zc-chip tl hot">招生中 · <span class="zc-chip-keep">留名等開班</span></span>'
+          : '<span class="zc-chip tl ok">確認開班</span>';
 
     var rating = Number(item.avg_rating || item.rating || 0);
-    var starChip = rating > 0 ? '<span class="zc-chip tr muted">⭐ ' + rating.toFixed(1) + "</span>" : "";
-    var seatChip = !expired && !closed && !full && left != null && left <= 5 ? '<span class="zc-seats">🔥 剩 ' + left + " 位</span>" : "";
+    var starChip = rating > 0 ? '<span class="zc-chip tr muted">' + rating.toFixed(1) + "</span>" : "";
+    var seatChip = !expired && !closed && !full && left != null && left <= 5 ? '<span class="zc-seats">剩 ' + left + " 位</span>" : "";
 
     var metaParts = [];
-    if (where) metaParts.push("📍 " + esc(where));
-    if (dur) metaParts.push("⏱ " + dur + " 分鐘");
+    if (where) metaParts.push(esc(where));
+    if (dur) metaParts.push(dur + " 分鐘");
     var meta = metaParts.join('<span class="dot">·</span>');
 
     var coach = item.coach_name
@@ -152,7 +152,7 @@
       '<div class="zc-body">' +
       '<h3 class="zc-title">' + esc(item.title || "未命名課程") + "</h3>" +
       (meta ? '<p class="zc-meta">' + meta + "</p>" : "") +
-      (whenParts ? '<p class="zc-when"><span class="zc-when-date">📅 ' + esc(whenParts.date) + '</span>' + (whenParts.time ? '<span class="zc-when-time">' + esc(whenParts.time) + "</span>" : "") + "</p>" : "") +
+      (whenParts ? '<p class="zc-when"><span class="zc-when-date">' + esc(whenParts.date) + '</span>' + (whenParts.time ? '<span class="zc-when-time">' + esc(whenParts.time) + "</span>" : "") + "</p>" : "") +
       coach +
       '<div class="zc-foot">' +
       '<span class="zc-cta">' + ctaText + "</span>" +

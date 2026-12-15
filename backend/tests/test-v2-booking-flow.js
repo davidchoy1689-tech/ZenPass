@@ -33,9 +33,9 @@ has(bk, "applyPromo", "booking auto-apply");
 // 3) 信任元素
 // 2026-12-03：卡片改由 assets/zp-class-card.js 渲染
 const cardSrc = require("fs").readFileSync(require("path").join(__dirname, "../../frontend-v2/assets/zp-class-card.js"), "utf8");
-has(cardSrc, "⭐ ", "rating trust badge");
+has(cardSrc, "rating.toFixed(1)", "rating trust badge");
 has(cardSrc, "zc-seats", "seats left badge");
-has(cardSrc, "🔥 剩 ", "seats left text");
+has(cardSrc, "剩 ", "seats left text");
 has(css, ".trust", "trust css");
 
 // 4) 完成頁
