@@ -37,39 +37,40 @@
       <span class="hint">卡片比例 16:10，截圖可直接用於 WhatsApp／IG 推廣。</span>
     </div>
 
-    <div class="panel">
-      <h2>狀態一覽</h2>
-      <div class="hint">確認開班｜待成團｜剩餘少位｜已滿（可候補）｜未開放預約｜已完結（淡化）</div>
-    </div>
   </div>
 
   <script src="assets/zp-back.js?v=2" defer></script>
-  <script src="assets/zp-class-card.js?v=13"></script>
+  <script src="assets/zp-class-card.js?v=14"></script>
   <script>
+    // 未來某日、固定香港時間 11:30（唔好用開啟頁面嗰刻）
+    function sampleStart(daysAhead) {
+      const hk = new Date(Date.now() + 8 * 3600e3);
+      return new Date(Date.UTC(hk.getUTCFullYear(), hk.getUTCMonth(), hk.getUTCDate() + daysAhead, 3, 30, 0)).toISOString();
+    }
     const samples = [
       {
         id: "demo-001", title: "芬蘭木柱 Mölkky 新手體驗班", price_hkd: 140, booking_open: 1,
-        district: "觀塘", venue_name: "新興運動推廣社", duration: 90, coach_name: "陳志豪",
+        district: "葵青", venue_name: "青衣楓樹窩體育館", duration: 90, coach_name: "陳志豪",
         enrolled_count: 6, min_participants: 4, max_participants: 10, seats_left: 4,
-        next_start: new Date(Date.now() + 2 * 864e5).toISOString(), sport_slug: "molkky", avg_rating: 4.8,
+        next_start: sampleStart(2), sport_slug: "molkky", avg_rating: 4.8,
       },
       {
         id: "demo-002", title: "芬蘭木柱・週末親子同樂", price_hkd: 120, booking_open: 1,
-        district: "葵青", venue_name: "葵芳社區中心", duration: 60, coach_name: "靜儀導師",
+        district: "沙田", venue_name: "沙田源禾路體育館", duration: 60, coach_name: "靜儀導師",
         enrolled_count: 2, min_participants: 4, max_participants: 8, seats_left: 6,
-        next_start: new Date(Date.now() + 3 * 864e5).toISOString(), sport_slug: "stretching", promo_price_hkd: 60,
+        next_start: sampleStart(3), sport_slug: "molkky", promo_price_hkd: 60,
       },
       {
         id: "demo-003", title: "地板冰壺 Floor Curling 入門", price_hkd: 160, booking_open: 1,
-        district: "沙田", venue_name: "沙田體育館", duration: 60, coach_name: "黃嘉欣",
+        district: "觀塘", venue_name: "觀塘曉光街體育館", duration: 60, coach_name: "黃嘉欣",
         enrolled_count: 8, min_participants: 6, max_participants: 8, seats_left: 0,
-        next_start: new Date(Date.now() + 1 * 864e5).toISOString(), sport_slug: "kids",
+        next_start: sampleStart(1), sport_slug: "floor-curling",
       },
       {
         id: "demo-004", title: "地板冰壺・樂齡策略班", price_hkd: 150, booking_open: 1,
-        district: "灣仔", venue_name: "灣仔活動室", duration: 90, coach_name: "李俊賢",
+        district: "黃大仙", venue_name: "摩士公園體育館", duration: 90, coach_name: "李俊賢",
         enrolled_count: 2, min_participants: 4, max_participants: 12, seats_left: 3,
-        next_start: new Date(Date.now() + 4 * 864e5).toISOString(), sport_slug: "floor-curling",
+        next_start: sampleStart(4), sport_slug: "floor-curling",
       },
     ];
     ZPClassCard.mount(document.getElementById("demo"), samples);
