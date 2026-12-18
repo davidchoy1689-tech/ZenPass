@@ -495,10 +495,13 @@ router.get("/:id", optionalAuth, (req, res) => {
     if (langs.length) classData.coach_stats.push({ v: String(langs.length), k: "授課語言" });
 
     // Get schedules
-    const schedules = db
+    let seatSvc = null;
+    try { seatSvc = require("../services/class-seats"); seatSvc.ensureSeatSchema(db); } catch (e) {}
+    let schedules = db
       .prepare(
         `
-      SELECT id, title, start_time, end_time, enrolled_count, max_participants, status, notes
+      SELECT id, title, start_time, end_time, enrolled_count, max_participants, status, notes,
+             booking_open, platform_listing, own_reserved
       FROM class_schedules
       WHERE class_id = ? AND datetime(start_time) > datetime('now') AND datetime(start_time) <= datetime('now','+2 months')
       ORDER BY start_time ASC
@@ -506,6 +509,21 @@ router.get("/:id", optionalAuth, (req, res) => {
     `,
       )
       .all(req.params.id);
+    const isOwner = !!(req.user && classData.coach_id === req.user.id);
+    const classWasInternal = Number(classData.booking_open) !== 1;
+    if (!isOwner && classWasInternal) {
+      const opened = schedules.filter((s) => Number(s.booking_open) === 1);
+      if (opened.length) {
+        schedules = opened;
+        classData.booking_open = 1;
+      }
+    }
+    const forming = schedules.reduce((sum, s) => {
+      return sum + Math.max(0, Number(s.own_reserved) || 0) + Math.max(0, Number(s.enrolled_count) || 0);
+    }, 0);
+    if (seatSvc && !isOwner) {
+      schedules = schedules.map((s) => seatSvc.presentPublic(db, s, classData));
+    }
 
     // Get reviews (from attended bookings)
     const reviews = db
@@ -536,7 +554,7 @@ router.get("/:id", optionalAuth, (req, res) => {
       // 追蹤失敗唔影響 response
     }
 
-    const _bm = bookingMode(classData, schedules, { hasFutureSessions: schedules.length > 0 });
+    const _bm = bookingMode(Object.assign({}, classData, { enrolled_count: forming }), schedules, { hasFutureSessions: schedules.length > 0 });
     classData.booking_mode = _bm.mode;
     classData.wait_reason = _bm.reason;
     classData.enrolled_total = _bm.enrolled;
@@ -668,6 +686,7 @@ router.put("/:id", authenticateToken, requireCoach, (req, res) => {
 
     const updates = [];
     const params = [];
+    const priceTouched = req.body.price_hkd !== undefined;
     // 🛡️ 修正 credits_cost 漏填（0）嘅課程；只改有價錢嘅課
     {
       const { normalizeCreditsCost } = require("../utils/credits-cost");
@@ -675,10 +694,89 @@ router.put("/:id", authenticateToken, requireCoach, (req, res) => {
         req.body.price_hkd !== undefined ? req.body.price_hkd : classData.price_hkd;
       if (req.body.credits_cost !== undefined) {
         req.body.credits_cost = normalizeCreditsCost(req.body.credits_cost, effectivePrice);
-      } else if (Number(classData.credits_cost || 0) <= 0 && Number(effectivePrice) > 0) {
+      } else if (priceTouched || (Number(classData.credits_cost || 0) <= 0 && Number(effectivePrice) > 0)) {
+        // 改價時 credits 跟新價錢，只影響之後的預約；已付款 booking 金額唔改。
         req.body.credits_cost = normalizeCreditsCost(0, effectivePrice);
       }
     }
+    if (req.body.title !== undefined) {
+      const title = String(req.body.title || "").trim();
+      if (title.length < 2) return res.status(400).json({ success: false, error: "請填課程名稱" });
+      req.body.title = title.slice(0, 80);
+    }
+    if (req.body.category !== undefined) {
+      const category = String(req.body.category || "").trim();
+      if (!category) return res.status(400).json({ success: false, error: "請填類別" });
+      req.body.category = category.slice(0, 40);
+    }
+    if (req.body.sport_slug !== undefined) {
+      req.body.sport_slug = String(req.body.sport_slug || "").trim().slice(0, 40) || null;
+    }
+    if (req.body.description !== undefined) {
+      req.body.description = String(req.body.description || "").slice(0, 2000);
+    }
+    if (req.body.duration !== undefined) {
+      const dur = Math.round(Number(req.body.duration));
+      if (!Number.isInteger(dur) || dur < 15 || dur > 480) {
+        return res.status(400).json({ success: false, error: "時長要介乎 15–480 分鐘" });
+      }
+      req.body.duration = dur;
+    }
+    if (req.body.total_sessions !== undefined) {
+      const n = Math.round(Number(req.body.total_sessions));
+      if (!Number.isInteger(n) || n < 1 || n > 60) {
+        return res.status(400).json({ success: false, error: "課程堂數要係 1–60 的整數" });
+      }
+      req.body.total_sessions = n;
+    }
+    if (req.body.max_participants !== undefined) {
+      const cap = Math.round(Number(req.body.max_participants));
+      if (!Number.isInteger(cap) || cap < 1 || cap > 200) {
+        return res.status(400).json({ success: false, error: "人數上限要介乎 1–200" });
+      }
+      let seats;
+      try { seats = require("../services/class-seats"); seats.ensureSeatSchema(db); } catch (e) { seats = null; }
+      const sessions = db.prepare(
+        "SELECT id, status FROM class_schedules WHERE class_id = ?",
+      ).all(req.params.id);
+      for (const s of sessions) {
+        if (["cancelled", "completed"].includes(String(s.status))) continue;
+        const occupied = seats ? seats.occupiedSeats(db, s.id) : 0;
+        if (occupied > cap) {
+          return res.status(409).json({
+            success: false,
+            error: `已有 ${occupied} 位學員，人數上限唔可以少過 ${occupied}`,
+            code: "BELOW_OCCUPIED",
+            occupied,
+          });
+        }
+      }
+      req.body.max_participants = cap;
+    }
+    if (req.body.min_participants !== undefined) {
+      const n = Math.round(Number(req.body.min_participants));
+      const max = req.body.max_participants !== undefined
+        ? Number(req.body.max_participants)
+        : Number(classData.max_participants) || 1;
+      if (!Number.isInteger(n) || n < 1 || n > 200) {
+        return res.status(400).json({ success: false, error: "最低成團人數要介乎 1–200" });
+      }
+      if (n > max) {
+        return res.status(400).json({ success: false, error: "最低成團人數唔可以多過人數上限" });
+      }
+      req.body.min_participants = n;
+    }
+    if (req.body.venue_name !== undefined) {
+      const name = String(req.body.venue_name || "").trim();
+      if (!name) return res.status(400).json({ success: false, error: "請填場地名稱" });
+      req.body.venue_name = name.slice(0, 120);
+    }
+    if (req.body.venue_address !== undefined) {
+      req.body.venue_address = String(req.body.venue_address || "").trim().slice(0, 200);
+    }
+    // 編輯唔可以順便開班或上架。
+    delete req.body.booking_open;
+    delete req.body.status;
     const allowedFields = [
       "title",
       "title_en",
@@ -689,6 +787,8 @@ router.put("/:id", authenticateToken, requireCoach, (req, res) => {
       "difficulty",
       "duration",
       "max_participants",
+      "min_participants",
+      "total_sessions",
       "price_hkd",
       "credits_cost",
       "venue_name",
@@ -742,6 +842,39 @@ router.put("/:id", authenticateToken, requireCoach, (req, res) => {
       ...params,
     );
 
+    // 改時長：未開始的堂，完結時間跟新時長。唔改 booking_open。
+    if (req.body.duration !== undefined && Number(req.body.duration) !== Number(classData.duration)) {
+      const durMin = Number(req.body.duration);
+      const rows = db.prepare(
+        "SELECT id, start_time, status FROM class_schedules WHERE class_id = ?",
+      ).all(req.params.id);
+      const updEnd = db.prepare("UPDATE class_schedules SET end_time = ? WHERE id = ?");
+      for (const s of rows) {
+        if (["cancelled", "completed"].includes(String(s.status))) continue;
+        const raw = String(s.start_time || "");
+        const start = /[zZ]$|[+-]\d\d:?\d\d$/.test(raw) ? new Date(raw) : new Date(raw.replace(" ", "T") + "Z");
+        if (isNaN(start.getTime()) || start.getTime() <= Date.now()) continue;
+        updEnd.run(new Date(start.getTime() + durMin * 60000).toISOString(), s.id);
+      }
+    }
+
+    // 人數上限收窄時，未開始而且名額高過新上限的堂一併收窄（已佔位已在上面擋過）。
+    if (req.body.max_participants !== undefined && Number(req.body.max_participants) < Number(classData.max_participants || 0)) {
+      const cap = Number(req.body.max_participants);
+      const rows = db.prepare(
+        "SELECT id, start_time, max_participants, status FROM class_schedules WHERE class_id = ?",
+      ).all(req.params.id);
+      const updCap = db.prepare("UPDATE class_schedules SET max_participants = ? WHERE id = ?");
+      for (const s of rows) {
+        if (["cancelled", "completed"].includes(String(s.status))) continue;
+        if (Number(s.max_participants) <= cap) continue;
+        const raw = String(s.start_time || "");
+        const start = /[zZ]$|[+-]\d\d:?\d\d$/.test(raw) ? new Date(raw) : new Date(raw.replace(" ", "T") + "Z");
+        if (isNaN(start.getTime()) || start.getTime() <= Date.now()) continue;
+        updCap.run(cap, s.id);
+      }
+    }
+
     // ⛓️ 區塊鏈：記錄課程更新
     try {
       writeBlock({
@@ -761,7 +894,13 @@ router.put("/:id", authenticateToken, requireCoach, (req, res) => {
       console.error("⚠️ Blockchain write failed (class update):", bcErr.message);
     }
 
-    res.json({ message: "課程已更新" });
+    const next = db.prepare(
+      `SELECT id, title, sport_slug, category, duration, max_participants, min_participants,
+              price_hkd, credits_cost, total_sessions, description, venue_name, venue_address,
+              district, booking_open
+         FROM classes WHERE id = ?`,
+    ).get(req.params.id);
+    res.json({ message: "課程已更新", booking_open: next ? next.booking_open : classData.booking_open, class: next });
   } catch (err) {
     console.error("更新課程錯誤:", err);
     res.status(500).json({ success: false, error: "無法更新課程" });

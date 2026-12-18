@@ -74,9 +74,10 @@ const server = app.listen(0, async () => {
   ok(created.status === 201 && created.body.success, "建立班次 201", created);
   const sid = created.body.schedule_id;
   const cls = db.prepare("SELECT * FROM class_schedules WHERE id=?").get(sid);
-  ok(cls && cls.booking_open === 1 && cls.status === "available" && cls.coach_id === "coachA", "schedule 即時開放／狀態 available");
+  ok(cls && cls.booking_open === 0 && cls.status === "available" && cls.coach_id === "coachA", "schedule 預設內部／狀態 available");
   const pub = explore.listExplore(db, { audience: "office_worker", district: "灣仔" }).classes.find((c) => c.schedule_id === sid);
-  ok(pub && pub.remaining_seats === 8, "AC-1 探索大廳即時可見、剩 8 位");
+  ok(!pub, "新班唔會自動出現喺探索大廳");
+  ok(Number(db.prepare("SELECT booking_open FROM classes WHERE id=?").get(created.body.class_id).booking_open) === 0, "課程 booking_open 預設 0");
   const presets2 = await get("/api/coach/schedule-presets");
   ok((presets2.body.courses || []).some((c) => c.title === "辦公室肩頸深層解壓"), "開班後自動記住課程範本");
 

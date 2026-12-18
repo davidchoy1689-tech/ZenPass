@@ -1073,6 +1073,10 @@ CREATE TABLE IF NOT EXISTS users (
   try {
     db.exec("ALTER TABLE class_schedules ADD COLUMN coach_override_id TEXT");
   } catch (e) {/* unused /*/}
+  // 內部班：自有佔位、剩餘席位上架、每堂內容。預設 0，唔改現有公開班的 booking_open。
+  try { db.exec("ALTER TABLE class_schedules ADD COLUMN own_reserved INTEGER NOT NULL DEFAULT 0"); } catch (e) {/* unused /*/}
+  try { db.exec("ALTER TABLE class_schedules ADD COLUMN platform_listing INTEGER NOT NULL DEFAULT 0"); } catch (e) {/* unused /*/}
+  try { db.exec("ALTER TABLE class_schedules ADD COLUMN session_content TEXT"); } catch (e) {/* unused /*/}
   // 工單七：推廣來源追蹤（UTM）
   try {
     db.exec("ALTER TABLE bookings ADD COLUMN utm_source TEXT");

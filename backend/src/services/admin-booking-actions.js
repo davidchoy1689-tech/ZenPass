@@ -58,6 +58,7 @@ function seatCount(db, userId, scheduleId) {
 
 // ===== 改期：整組同行 booking 一齊搬 =====
 function rescheduleBooking(db, { bookingId, newScheduleId, reason, actorId, ip, ua }) {
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   if (!bookingId || !newScheduleId) throw new ActionError("INVALID_INPUT", "缺少 booking 或新班次");
   if (!reason || String(reason).trim().length < 4) throw new ActionError("REASON_REQUIRED", "請填寫改期原因（最少 4 個字）");
 
@@ -92,7 +93,7 @@ function rescheduleBooking(db, { bookingId, newScheduleId, reason, actorId, ip, 
     // 原子扣新班名額（避免超賣）
     const upd = db
       .prepare(
-        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id=? AND enrolled_count + ? <= max_participants",
+        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id=? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
       )
       .run(seats, target.id, seats);
     if (upd.changes === 0) throw new ActionError("CLASS_FULL", "目標班次名額不足", 409);
@@ -150,6 +151,7 @@ function rescheduleBooking(db, { bookingId, newScheduleId, reason, actorId, ip, 
 
 // ===== 加位升級：補 HK$100 → 多開 1 個位（朋友建訪客帳號，名冊可分開顯示） =====
 function upgradeSeats(db, { bookingId, friendName, friendPhone, topUpAmount, paymentReference, actorId, ip, ua }) {
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   const amount = money(topUpAmount);
   if (!bookingId) throw new ActionError("INVALID_INPUT", "缺少 booking");
   const name = String(friendName || "").trim();
@@ -181,7 +183,7 @@ function upgradeSeats(db, { bookingId, friendName, friendPhone, topUpAmount, pay
 
     const upd = db
       .prepare(
-        "UPDATE class_schedules SET enrolled_count = enrolled_count + 1 WHERE id=? AND enrolled_count + 1 <= max_participants",
+        "UPDATE class_schedules SET enrolled_count = enrolled_count + 1 WHERE id=? AND enrolled_count + 1 <= max_participants - COALESCE(own_reserved,0)",
       )
       .run(sched.id);
     if (upd.changes === 0) throw new ActionError("CLASS_FULL", "班次已滿", 409);

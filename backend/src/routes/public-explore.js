@@ -61,8 +61,8 @@ function normalizeDistrict(raw) {
 }
 
 const SORTS = ["time_asc", "available_first", "time_desc"];
-const CAPACITY_SQL = "COALESCE(s.max_participants, c.max_participants, 20)";
-const ENROLLED_SQL = "COALESCE(s.enrolled_count, 0)";
+const LEGACY_CAPACITY_SQL = "COALESCE(s.max_participants, c.max_participants, 20)";
+const LEGACY_ENROLLED_SQL = "COALESCE(s.enrolled_count, 0)";
 
 function invalidParam(code, error) {
   const err = new Error(error);
@@ -99,10 +99,10 @@ function parseSort(raw) {
   throw invalidParam("INVALID_SORT", "sort 只接受 time_asc、available_first 或 time_desc");
 }
 
-function orderSql(sort) {
+function orderSql(sort, enrolledSql, capacitySql) {
   if (sort === "time_desc") return "datetime(s.start_time) DESC, s.id ASC";
   if (sort === "available_first") {
-    return `CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 1 ELSE 0 END ASC, datetime(s.start_time) ASC, s.id ASC`;
+    return `CASE WHEN ${enrolledSql} >= ${capacitySql} THEN 1 ELSE 0 END ASC, datetime(s.start_time) ASC, s.id ASC`;
   }
   return "datetime(s.start_time) ASC, s.id ASC";
 }
@@ -123,6 +123,17 @@ function listExplore(db, opts) {
     const MINP_SQL = _hasMinP ? "COALESCE(c.min_participants,1)" : "1";
     const _hasOpen = db.prepare("PRAGMA table_info(classes)").all().some((c) => c.name === "booking_open");
     const OPEN_SQL = _hasOpen ? "COALESCE(c.booking_open,0)" : "1";
+    let capacitySql = LEGACY_CAPACITY_SQL;
+    let enrolledSql = LEGACY_ENROLLED_SQL;
+    let ownSql = "0";
+    let holdSql = "0";
+    try {
+      const seatSql = require("../services/class-seats").exploreSeatSql(db);
+      capacitySql = seatSql.capacitySql;
+      enrolledSql = seatSql.enrolledSql;
+      ownSql = seatSql.ownSql;
+      holdSql = seatSql.hold;
+    } catch (e) {}
 
     const where = [
       "COALESCE(s.status,'scheduled') NOT IN ('cancelled','completed')",
@@ -150,14 +161,14 @@ function listExplore(db, opts) {
       where.push("datetime(s.start_time) <= datetime('now','+7 days')");
     }
     if (!includeFull) {
-      where.push(`${CAPACITY_SQL} > ${ENROLLED_SQL}`);
+      where.push(`${capacitySql} > ${enrolledSql}`);
     }
 
     const countRow = db
       .prepare(
         `SELECT COUNT(*) AS total,
-                COALESCE(SUM(CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 1 ELSE 0 END), 0) AS full_n,
-                COALESCE(SUM(CASE WHEN ${ENROLLED_SQL} >= ${CAPACITY_SQL} THEN 0 ELSE 1 END), 0) AS available_n
+                COALESCE(SUM(CASE WHEN ${enrolledSql} >= ${capacitySql} THEN 1 ELSE 0 END), 0) AS full_n,
+                COALESCE(SUM(CASE WHEN ${enrolledSql} >= ${capacitySql} THEN 0 ELSE 1 END), 0) AS available_n
            FROM class_schedules s
            JOIN classes c ON c.id = s.class_id
           WHERE ${where.join(" AND ")}`,
@@ -182,9 +193,12 @@ function listExplore(db, opts) {
            COALESCE(u.name, '') AS coach_name,
            COALESCE(c.price_hkd_cents, CAST(ROUND(COALESCE(c.price_hkd,0)*100) AS INTEGER)) AS price_cents,
            ${creditSourceSql(db)},
-           ${CAPACITY_SQL} AS capacity,
-           ${ENROLLED_SQL} AS enrolled_count,
-           ${CAPACITY_SQL} - ${ENROLLED_SQL} AS remaining_seats,
+           ${capacitySql} AS capacity,
+           ${enrolledSql} AS enrolled_count,
+           ${capacitySql} - ${enrolledSql} AS remaining_seats,
+           ${ownSql} AS own_booked_seats,
+           ${holdSql} AS own_reserved_seats,
+           COALESCE(s.platform_listing,0) AS platform_listing,
            c.sport_slug,
            COALESCE(c.is_demo,0) AS is_demo,
            ${MINP_SQL} AS min_participants,
@@ -195,7 +209,7 @@ function listExplore(db, opts) {
          LEFT JOIN merchant_studios ms ON ms.id = s.studio_id
          LEFT JOIN users u ON u.id = COALESCE(s.coach_override_id, c.coach_id)
          WHERE ${where.join(" AND ")}
-         ORDER BY ${orderSql(sort)}
+         ORDER BY ${orderSql(sort, enrolledSql, capacitySql)}
          LIMIT ?`,
       )
       .all(...params, limit);
@@ -207,8 +221,11 @@ function listExplore(db, opts) {
         const enrolled = Number(r.enrolled_count);
         const remaining = Number(r.remaining_seats);
         const isFull = enrolled >= capacity;
+        const formingEnrolled = Number(r.platform_listing) === 1
+          ? enrolled + Number(r.own_reserved_seats) + Number(r.own_booked_seats)
+          : enrolled;
         const _bm = bookingMode(
-          { id: r.class_id, min_participants: r.min_participants, booking_open: r.booking_open, is_demo: r.is_demo, enrolled_count: enrolled },
+          { id: r.class_id, min_participants: r.min_participants, booking_open: r.booking_open, is_demo: r.is_demo, enrolled_count: formingEnrolled },
           null,
           { hasFutureSessions: true },
         );
@@ -235,6 +252,9 @@ function listExplore(db, opts) {
         delete row.manual_credits_cost;
         delete row.manual_price_hkd;
         delete row.is_private;
+        delete row.own_booked_seats;
+        delete row.own_reserved_seats;
+        delete row.platform_listing;
         if (isFull || _bm.mode === "wait") row.waitlist_url = waitlistUrl(r.class_id, r.schedule_id);
         return row;
       }),

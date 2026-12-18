@@ -80,6 +80,7 @@ function extendHold(db, { bookingId, minutes = 60, actorId = null } = {}) {
 /** 還原已取消訂單 → confirmed（有名額才可） */
 function restoreBooking(db, { bookingId, reason, actorId = null, markPaid = true, force = false } = {}) {
   ensureHoldCols(db);
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   const why = String(reason || "").trim().slice(0, 200);
   if (why.length < 4) throw new HoldError("REASON_REQUIRED", "請填寫還原原因（最少 4 字）", 400);
 
@@ -109,7 +110,7 @@ function restoreBooking(db, { bookingId, reason, actorId = null, markPaid = true
     const seats = Math.max(1, Number(b.group_size) || 1);
     const cap = db
       .prepare(
-        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id=? AND enrolled_count + ? <= max_participants",
+        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id=? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
       )
       .run(seats, b.schedule_id, seats);
     if (cap.changes === 0) {

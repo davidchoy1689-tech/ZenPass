@@ -283,13 +283,16 @@
     if (!list.length && !locks.length) { $("agenda").innerHTML = '<div class="s-empty">呢日冇課堂<br><span style="font-size:12px">撳右上「＋」或下面「開新班」</span></div>'; return; }
     $("agenda").innerHTML =
       list.map((s) => {
-        const full = Number(s.enrolled_count || s.booked || 0) >= Number(s.max_participants || 0);
+        const capN = Number(s.capacity != null ? s.capacity : s.max_participants) || 0;
+        const remainN = s.remaining_seats != null ? Number(s.remaining_seats) : (capN - (Number(s.booked) || 0));
+        const full = remainN <= 0 && capN > 0;
+        const internal = s.class_booking_open != null && Number(s.class_booking_open) !== 1 && Number(s.platform_listing) !== 1 && Number(s.legacy_public) !== 1;
         const subLabel = ({ pending: "🟡 等待代堂回覆", accepted: "🟡 代堂已接受，待核准", approved: "🟢 已交託代堂", declined: "🔴 代堂已拒絕", withdrawn: "⚪ 代堂已撤回", expired: "⚪ 代堂邀請已過期", superseded: "⚪ 代堂已由他人接手", rejected: "🔴 代堂被拒" })[s.sub_status] || "";
-        const badge = s.status === "cancelled" ? "已取消" : subLabel || (full ? "🔥 已滿" : "🟢 可預約");
+        const badge = s.status === "cancelled" ? "已取消" : subLabel || (internal && full ? "內部已滿" : internal ? "內部班" : (full ? "🔥 已滿" : "🟢 可預約"));
         return `<div class="s-card ${full ? "full" : ""} ${s.status === "cancelled" ? "cancelled" : ""}" data-sid="${esc(s.id)}">
           <div class="s-time">${span(s.start_time, s.end_time)}</div>
           <div class="s-title">${esc(s.title)}</div>
-          <div class="s-meta">${esc(txt(s.venue_name, "場地待定"))} · ${seats(s.booked, s.max_participants)} 人</div>
+          <div class="s-meta">${esc(txt(s.venue_name, "場地待定"))} · 名額 ${capN} · 自有學生 ${Number(s.own_seats) || 0} · 剩餘 ${Math.max(0, remainN)}</div>
           <span class="s-badge ${s.sub_status === "pending" ? "pending" : full ? "hot" : "ok"}">${badge}</span>
         </div>`;
       }).join("") +
@@ -310,7 +313,11 @@
       <div class="s-row"><span>時間</span><b>${span(s.start_time, s.end_time)}</b></div>
       <div class="s-row"><span>場地</span><b>${esc(txt(s.venue_name, "場地待定"))}</b></div>
       <div class="s-row"><span>導航</span><b><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((s.venue_name || "") + " " + (s.venue_address || ""))}" target="_blank" rel="noopener" style="color:#047857;text-decoration:none">🗺️ 開啟 Google Maps</a></b></div>
-      <div class="s-row"><span>人數</span><b>${seats(s.booked, s.max_participants)}</b></div>
+      <div class="s-row"><span>名額</span><b>${Number(s.capacity != null ? s.capacity : s.max_participants) || 0}</b></div>
+      <div class="s-row"><span>自有學生</span><b>${Number(s.own_seats) || 0}</b></div>
+      <div class="s-row"><span>平台引流</span><b>${Number(s.platform_seats) || 0}</b></div>
+      <div class="s-row"><span>剩餘席位</span><b class="seat-remain">${Math.max(0, s.remaining_seats != null ? Number(s.remaining_seats) : 0)}</b></div>
+      ${Number(s.can_publish_leftover) === 1 ? '<button class="s-sub" id="pubLeft">放上平台收生</button>' : (Number(s.platform_listing) === 1 ? '<div class="s-row"><span>平台</span><b>已放出剩餘席位</b></div>' : (Number(s.legacy_public) === 1 ? '<div class="s-row"><span>平台</span><b>已在平台</b></div>' : (s.remaining_seats != null && Number(s.remaining_seats) <= 0 ? '<div class="s-row"><span>平台</span><b>已滿，保持內部</b></div>' : '')))}
       <div class="s-row"><span>預計教練收益</span><b>${num(s.price_hkd) == null ? "—" : money(est)}</b></div>
       <div class="s-actions" style="margin-top:14px">
         <a class="s-sub" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:#fff;color:#0F172A;border:1.5px solid #CBD5E1" href="coach-roster.html?schedule_id=${encodeURIComponent(s.id)}">📋 點名冊</a>
@@ -326,6 +333,16 @@
       </div>
       <div style="font-size:11.5px;color:#94a3b8;margin-top:8px">有學生嘅班唔可以即時取消；提交後由營運審批（會通知學員同安排退款）。</div>`;
     $("sheet").classList.add("on");
+    if ($("pubLeft")) $("pubLeft").onclick = async () => {
+      const b = $("pubLeft");
+      b.disabled = true;
+      const rr = await api.post("/coach/schedules/" + encodeURIComponent(s.id) + "/publish-leftover", {});
+      b.disabled = false;
+      if (!rr.ok) { toast((rr.data && rr.data.error) || "未能放上平台"); return; }
+      toast((rr.data && rr.data.message) || "已放出剩餘席位");
+      $("sheet").classList.remove("on");
+      load();
+    };
     if ($("subBtn")) $("subBtn").onclick = () => substitute(s.id);
     if ($("withdrawBtn")) $("withdrawBtn").onclick = () => withdrawSub(myReq.id, $("withdrawBtn"));
     $("reqCancelBtn").onclick = () => requestChange(s, "cancel_session");
@@ -471,9 +488,11 @@
       <label>分區</label><input id="qDistrict" placeholder="例：灣仔">
       <div style="display:flex;gap:8px"><div style="flex:1"><label>人數上限</label><input type="number" id="qCap" min="1" max="50" value="8"></div>
       <div style="flex:1"><label>單堂 HK$</label><input type="number" id="qPrice" min="100" max="250" value="140"></div></div>
-      <label>重複開班</label>
-      <select id="qRepeat"><option value="1">只開一次</option><option value="4">每週 × 4 次</option><option value="8">每週 × 8 次</option><option value="12">每週 × 12 次</option></select>
-      <button class="s-sub" id="qGo">🚀 立即發布（同步探索大廳）</button>
+      <label>課程堂數（每週一堂，1–26，之後可以改）</label>
+      <input type="number" id="qSessions" min="1" max="26" value="1">
+      <label>課程簡介</label>
+      <textarea id="qIntro" maxlength="1000" rows="2" placeholder="可選，之後可以改"></textarea>
+      <button class="s-sub" id="qGo">建立內部班（唔會自動上探索頁）</button>
       <div id="qMsg" style="font-size:12.5px;color:#b45309;margin-top:8px"></div>`;
     $("sheet").classList.add("on");
     if (preDate) {
@@ -519,8 +538,8 @@
       if (title.length < 2) return ($("qMsg").textContent = "請填課程名稱");
       if (!date || !st || !et) return ($("qMsg").textContent = "請選擇日期時間");
       if (!venue_name) return ($("qMsg").textContent = "請選擇場地");
-      const btn = $("qGo"); btn.disabled = true; btn.textContent = "發布中…";
-      const repeat = Number(($("qRepeat") || {}).value || 1);
+      const btn = $("qGo"); btn.disabled = true; btn.textContent = "建立中…";
+      const repeat = Math.max(1, Math.min(26, Math.round(Number(($("qSessions") || {}).value || 1))));
       const r2 = await api.post(repeat > 1 ? "/coach/schedules/create-series" : "/coach/schedules/create", {
         course_title: title,
         target_audience_enum: $("qAud").value,
@@ -532,8 +551,10 @@
         capacity: Number($("qCap").value),
         price_per_class_cents: Math.round(Number($("qPrice").value) * 100),
         repeat_weeks: repeat,
+        total_sessions: repeat,
+        description: ($("qIntro") && $("qIntro").value.trim()) || "",
       });
-      btn.disabled = false; btn.textContent = "🚀 立即發布（同步探索大廳）";
+      btn.disabled = false; btn.textContent = "建立內部班（唔會自動上探索頁）";
       if (r2.ok) {
         const doneCount = repeat > 1 ? ((r2.data && r2.data.created) || []).length : 1;
         const when = (date || "").replace(/-/g, "/") + " " + st + "–" + et;
@@ -541,7 +562,7 @@
           <div style="font-size:44px;line-height:1">✅</div>
           <h3 style="margin:8px 0 4px">已建立</h3>
           <div style="font-size:14px;color:#334155;line-height:1.7">${esc(title)}<br>${esc(when)}<br>${venue_name}</div>
-          <div style="font-size:12.5px;color:#0f766e;margin-top:8px">${doneCount > 1 ? `已排 ${doneCount} 個星期` : "已同步到探索大廳"}</div>
+          <div style="font-size:12.5px;color:#0f766e;margin-top:8px">${(r2.data && r2.data.visibility) === "public" ? "已加到現有公開班，維持平台公開" : (doneCount > 1 ? `已排 ${doneCount} 堂內部班，未放上探索頁` : "已建立內部班，未放上探索頁")}</div>
           <div style="display:flex;gap:8px;margin-top:16px">
             <button class="s-sub" id="doneView" style="flex:1">📋 查看更表</button>
             <button class="s-sub" id="doneAgain" style="flex:1;background:#fff;color:#0F172A;border:1.5px solid #CBD5E1">＋ 再開一班</button>

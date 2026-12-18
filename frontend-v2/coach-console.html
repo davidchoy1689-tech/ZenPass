@@ -63,11 +63,11 @@
     .cls-menu-item{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:800;color:#0F172A;text-decoration:none;white-space:nowrap}
     .cls-menu-item:hover{background:#F8FAFC}
 
-    .sess-row{display:flex;gap:10px;align-items:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:13px;padding:9px 10px;margin-bottom:8px}
+    .sess-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:13px;padding:9px 10px;margin-bottom:8px}
     .sess-date{flex:0 0 auto;width:52px;text-align:center;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:5px 0}
     .sess-date .md{font-size:13.5px;font-weight:900;line-height:1.1;color:#0F172A}
     .sess-date .wd{font-size:10px;font-weight:800;color:#94A3B8;margin-top:1px}
-    .sess-main{flex:1;min-width:0}
+    .sess-main{flex:1 1 auto;min-width:0}
     .sess-main .tm{font-size:13.5px;font-weight:800}
     .sess-main .fill{margin-top:6px;height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden}
     .sess-main .fill i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34D399,#059669)}
@@ -77,10 +77,22 @@
     .sess-cancel.soft{border-color:#E2E8F0;color:#64748B}
     .sess-row.cancelled{opacity:.6}
     .sess-row.cancelled .fill i{background:#CBD5E1}
-    .addslot{display:grid;grid-template-columns:1.15fr .85fr auto;gap:8px;align-items:end;margin-top:10px}
+    .edit-box{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:10px}
+    .edit-box h4{margin:0 0 8px;font-size:15px}
+    .edit-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .edit-actions .btn{flex:1 1 140px;min-height:44px}
+    .sess-tools{flex:1 0 100%;min-width:100%}
+    .own-step{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:nowrap}
+    .own-step .own-label{flex:0 1 auto;min-width:0;white-space:nowrap}
+    .own-step b{flex:0 0 auto;min-width:1.5em;text-align:center}
+    .own-step button{flex:0 0 44px;width:44px;min-width:44px;padding:0}
+    .addslot{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
     .addslot .fld2{margin-bottom:0}
     .addslot button{min-height:44px;padding:0 14px;white-space:nowrap}
-    @media (max-width:380px){ .addslot{grid-template-columns:1fr 1fr} .addslot button{grid-column:span 2} }
+    @media (max-width:560px){
+      .addslot{grid-template-columns:1fr 1fr}
+      .addslot button{grid-column:1 / -1;width:100%}
+    }
   
     /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 1200 */
     @media (min-width: 768px) and (max-width: 1023px) {
@@ -111,7 +123,7 @@
     <div id="app" hidden>
       <div class="card" style="margin-bottom:12px"><div class="body">
         <b style="font-size:16px">📋 我嘅班別</b>
-        <div class="muted2" style="margin-top:4px">新開班要平台開通後才會喺探索頁公開（防止價格／場地出錯）。</div>
+        <div class="muted2" style="margin-top:4px">新班預設只留喺你的教練介面（更表、自有學生、收入），唔會自動出現喺探索頁。有剩餘席位先可以放上平台收生。</div>
         <button class="btn btn-secondary btn-block" id="drillBtn" type="button" style="margin-top:10px">📋 15 分鐘演練引導</button>
         <a class="btn btn-secondary btn-block" href="coach-students-import.html" style="margin-top:8px;display:flex;align-items:center;justify-content:center;text-decoration:none">👥 匯入現有學生（WhatsApp 名單）</a>
       </div></div>
@@ -205,6 +217,12 @@
             <div><label class="lbl2">最低成團人數</label><input class="fld2" id="cMin" type="number" value="4" min="1" max="40" /></div>
             <div><label class="lbl2">每堂價格（HK$）</label><input class="fld2" id="cPrice" type="number" value="150" min="0" step="10" /></div>
           </div>
+          <div class="grid2">
+            <div><label class="lbl2">課程堂數</label><input class="fld2" id="cSessions" type="number" min="1" max="60" placeholder="例如 6" /></div>
+            <div class="muted2" style="align-self:end;margin-bottom:10px">堂數由你設定同修改，唔會鎖定 4 堂。</div>
+          </div>
+          <label class="lbl2">課程簡介</label>
+          <textarea class="fld2" id="cIntro" maxlength="2000" rows="3" placeholder="呢個課程教咩、適合邊類學員。之後可以再改。"></textarea>
 
           <label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;font-size:13px;min-height:44px">
             <input type="checkbox" id="cVip" checked style="width:18px;height:18px;margin-top:2px" />
@@ -221,7 +239,7 @@
           <button class="btn btn-secondary btn-block" id="addSlot" type="button" style="margin-bottom:12px">＋ 加多一個時段</button>
 
           <div id="zpPhotoMount" style="margin-top:10px"></div>
-          <button class="btn btn-primary btn-block" id="createBtn" type="button">提交開班（待平台開通）</button>
+          <button class="btn btn-primary btn-block" id="createBtn" type="button">建立內部班</button>
           <div class="muted2" id="createMsg" style="margin-top:8px"></div>
         </div>
       </details>
@@ -261,6 +279,19 @@
       t.className = "toast2"; t.textContent = msg;
       document.body.appendChild(t);
       setTimeout(() => t.remove(), 2800);
+    }
+    let CLASS_MAP = {};
+    function hkDateTime(v) {
+      const d = HkTime.parse(v || "");
+      if (isNaN(d)) return { date: "", time: "" };
+      const f = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false,
+      });
+      const o = {};
+      for (const x of f.formatToParts(d)) o[x.type] = x.value;
+      const hour = o.hour === "24" ? "00" : o.hour;
+      return { date: `${o.year}-${o.month}-${o.day}`, time: `${hour}:${o.minute}` };
     }
     const hkt = (s) => {
       if (!s) return "";
@@ -396,6 +427,8 @@
       box.innerHTML = '<div class="card"><div class="body muted center">載入中…</div></div>';
       const r = await api.get("/coach/my-classes");
       const arr = (r.data && r.data.classes) || [];
+      CLASS_MAP = {};
+      arr.forEach((c) => { CLASS_MAP[c.id] = c; });
 
       const live = arr.filter((c) => c.status === "active" && Number(c.booking_open) === 1).length;
       const wait = arr.filter((c) => c.status === "active" && Number(c.booking_open) !== 1).length;
@@ -404,8 +437,8 @@
       if (hero) {
         hero.innerHTML =
           `<div class="cc-kpi"><div class="n">${arr.length}</div><div class="k">總班數</div></div>` +
-          `<div class="cc-kpi live"><div class="n">${live}</div><div class="k">開放中</div></div>` +
-          `<div class="cc-kpi wait"><div class="n">${wait}</div><div class="k">待開通</div></div>`;
+          `<div class="cc-kpi live"><div class="n">${live}</div><div class="k">已在平台</div></div>` +
+          `<div class="cc-kpi wait"><div class="n">${wait}</div><div class="k">內部班</div></div>`;
         hero.title = off ? `已下架 ${off} 班` : "";
       }
 
@@ -418,8 +451,13 @@
         const open = Number(c.booking_open) === 1;
         const isActive = c.status === "active";
         const tone = isActive ? (open ? "is-open" : "is-wait") : "is-off";
+        const listed = Number(c.listed_sessions) > 0;
         const st = isActive
-          ? (open ? '<span class="badge-st st-open">🟢 開放中</span>' : '<span class="badge-st st-pending">⏳ 待開通</span>')
+          ? (open
+            ? '<span class="badge-st st-open">🟢 已在平台</span>'
+            : (listed
+              ? '<span class="badge-st st-open">🔒 內部班 · 已放剩餘席位</span>'
+              : '<span class="badge-st st-pending">🔒 內部班</span>'))
           : '<span class="badge-st st-off">已下架</span>';
         return `<div class="card cls-card ${tone}" style="margin-bottom:10px"><span class="cls-stripe"></span><div class="body">
           <div class="cls-head">
@@ -435,6 +473,7 @@
           </div>
           <div class="cls-actions">
             <button class="btn btn-secondary" style="min-height:44px;padding:0 14px;font-size:13px" data-sess="${esc(c.id)}">📅 管理時段</button>
+            ${isActive && !open ? `<button class="btn btn-primary" type="button" style="min-height:44px;padding:0 14px;font-size:13px" data-edit="${esc(c.id)}">編輯</button>` : ""}
             <div class="cls-more-wrap">
               <button class="btn btn-secondary cls-more" type="button" data-more="${esc(c.id)}" aria-label="更多操作" aria-haspopup="true" aria-expanded="false">⋯</button>
               <div class="cls-menu" id="more-${esc(c.id)}" hidden>
@@ -442,10 +481,12 @@
               </div>
             </div>
           </div>
+          <div id="edit-${esc(c.id)}"></div>
           <div id="sess-${esc(c.id)}" style="margin-top:10px"></div>
         </div></div>`;
       }).join("");
       box.querySelectorAll("[data-sess]").forEach((b) => (b.onclick = () => toggleSessions(b.dataset.sess, b)));
+      box.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openClassEdit(b.dataset.edit)));
       box.querySelectorAll("[data-more]").forEach((b) => (b.onclick = (e) => {
         e.stopPropagation();
         const menu = $("more-" + b.dataset.more);
@@ -457,6 +498,79 @@
       }));
     }
 
+    function openClassEdit(id) {
+      const box = $("edit-" + id);
+      if (!box) return;
+      if (box.dataset.on === "1") { box.innerHTML = ""; box.dataset.on = "0"; return; }
+      const c = CLASS_MAP[id] || {};
+      const sportOpts = `<option value=""${c.sport_slug ? "" : " selected"}>— 未設定 —</option>` +
+        SPORTS.map(([v, n]) => `<option value="${esc(v)}"${c.sport_slug === v ? " selected" : ""}>${n}</option>`).join("");
+      const cats = ["新興運動", "身心伸展", "健體及新興", "戶外及體能", "兒童健體"];
+      if (c.category && cats.indexOf(c.category) < 0) cats.unshift(c.category);
+      const catOpts = cats.map((n) => `<option${c.category === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+      box.dataset.on = "1";
+      box.innerHTML = `<form class="edit-box" id="edit-form-${esc(id)}">
+        <h4>編輯內部班</h4>
+        <p class="muted2" style="margin:0 0 8px">改價只影響之後的報名，已付款預約金額唔會改。儲存唔會把內部班放上平台。</p>
+        <label class="lbl2">課程名稱</label>
+        <input class="fld2" name="title" maxlength="80" required value="${esc(c.title || "")}" />
+        <div class="grid2">
+          <div><label class="lbl2">運動項目</label><select class="fld2" name="sport_slug">${sportOpts}</select></div>
+          <div><label class="lbl2">類別</label><select class="fld2" name="category">${catOpts}</select></div>
+        </div>
+        <div class="grid2">
+          <div><label class="lbl2">時長（分鐘）</label><input class="fld2" name="duration" type="number" min="15" max="480" step="15" required value="${Number(c.duration) || 60}" /></div>
+          <div><label class="lbl2">課程堂數</label><input class="fld2" name="total_sessions" type="number" min="1" max="60" required value="${Number(c.total_sessions) || 1}" /></div>
+        </div>
+        <div class="grid2">
+          <div><label class="lbl2">每班人數上限</label><input class="fld2" name="max_participants" type="number" min="1" max="200" required value="${Number(c.max_participants) || 8}" /></div>
+          <div><label class="lbl2">最低成團人數</label><input class="fld2" name="min_participants" type="number" min="1" max="200" required value="${Number(c.min_participants) || 1}" /></div>
+        </div>
+        <div class="grid2">
+          <div><label class="lbl2">每堂價格（HK$）</label><input class="fld2" name="price_hkd" type="number" min="0" step="10" required value="${Number(c.price_hkd) || 0}" /></div>
+          <div><label class="lbl2">場地名稱</label><input class="fld2" name="venue_name" maxlength="120" required value="${esc(c.venue_name || "")}" /></div>
+        </div>
+        <label class="lbl2">場地地址</label>
+        <input class="fld2" name="venue_address" maxlength="200" value="${esc(c.venue_address || "")}" />
+        <label class="lbl2">課程簡介</label>
+        <textarea class="fld2" name="description" maxlength="2000" rows="3">${esc(c.description || "")}</textarea>
+        <div class="edit-actions">
+          <button class="btn btn-primary" type="submit">儲存班別</button>
+          <button class="btn btn-secondary" type="button" data-cancel-class>取消</button>
+        </div>
+        <div class="muted2" data-edit-msg style="margin-top:8px"></div>
+      </form>`;
+      box.querySelector("[data-cancel-class]").onclick = () => {
+        box.innerHTML = "";
+        box.dataset.on = "0";
+      };
+      box.querySelector("form").onsubmit = async (ev) => {
+        ev.preventDefault();
+        const f = new FormData(ev.target);
+        const msg = box.querySelector("[data-edit-msg]");
+        const body = {
+          title: String(f.get("title") || "").trim(),
+          sport_slug: f.get("sport_slug"),
+          category: f.get("category"),
+          duration: Number(f.get("duration")),
+          total_sessions: Number(f.get("total_sessions")),
+          max_participants: Number(f.get("max_participants")),
+          min_participants: Number(f.get("min_participants")),
+          price_hkd: Number(f.get("price_hkd")),
+          venue_name: String(f.get("venue_name") || "").trim(),
+          venue_address: String(f.get("venue_address") || "").trim(),
+          description: String(f.get("description") || ""),
+        };
+        const btn = ev.target.querySelector("button[type=submit]");
+        btn.disabled = true;
+        const rr = await api.put("/classes/" + encodeURIComponent(id), body);
+        btn.disabled = false;
+        if (!rr.ok) { msg.textContent = (rr.data && rr.data.error) || "儲存失敗"; return; }
+        toast("已儲存班別");
+        loadClasses();
+      };
+    }
+
     async function toggleSessions(id, btn) {
       const box = $("sess-" + id);
       if (box.dataset.on === "1") { box.innerHTML = ""; box.dataset.on = "0"; btn.textContent = "📅 管理時段"; return; }
@@ -464,30 +578,88 @@
       box.innerHTML = '<div class="muted2">載入中…</div>';
       const r = await api.get("/coach/classes/" + encodeURIComponent(id) + "/sessions");
       const ss = (r.data && r.data.sessions) || [];
+      const clsMeta = (r.data && r.data.class) || {};
       const upcoming = ss.filter((s) => s.status !== "cancelled" && HkTime.parse(s.start_time).getTime() > Date.now()).length;
 
       const rows = ss.map((s) => {
         const booked = Number(s.booked) || 0;
-        const cap = Number(s.max_participants) || 0;
+        const cap = Number(s.capacity != null ? s.capacity : s.max_participants) || 0;
+        const own = Number(s.own_seats) || 0;
+        const plat = Number(s.platform_seats) || 0;
+        const remainRaw = s.remaining_seats != null ? Number(s.remaining_seats) : (cap - own - plat);
+        const remain = Math.max(0, remainRaw);
+        const reserved = Number(s.own_reserved) || 0;
         const cancelled = s.status === "cancelled";
+        const listing = Number(s.platform_listing) === 1;
+        const legacy = Number(s.legacy_public) === 1;
+        const canPub = Number(s.can_publish_leftover) === 1;
         const p = hkParts(s.start_time) || { md: "—", wd: "", hm: "" };
+        const when = hkDateTime(s.start_time);
         const e = hkParts(s.end_time);
-        const pct = cap > 0 ? Math.min(100, Math.round((booked / cap) * 100)) : 0;
-        return `<div class="sess-row${cancelled ? " cancelled" : ""}">
+        const pct = cap > 0 ? Math.min(100, Math.round(((own + plat) / cap) * 100)) : 0;
+        const action = cancelled ? ""
+          : canPub
+            ? `<button class="btn btn-primary" type="button" data-publish="${esc(s.id)}" style="min-height:44px">放上平台收生</button>`
+            : listing
+              ? `<div class="muted2">已放上平台 · 平台剩餘 ${remain} 位</div>`
+              : legacy
+                ? `<div class="muted2">已在平台，維持現況</div>`
+                : `<div class="muted2">已滿，保持內部</div>`;
+        return `<div class="sess-row${cancelled ? " cancelled" : ""}" style="align-items:flex-start" data-seat-card="${esc(s.id)}">
           <div class="sess-date"><div class="md">${esc(p.md)}</div><div class="wd">${esc(p.wd)}</div></div>
           <div class="sess-main">
             <div class="tm">${esc(p.hm)}${e ? "–" + esc(e.hm) : ""}</div>
             <div class="fill"><i style="width:${cancelled ? 0 : pct}%"></i></div>
-            <div class="sub">${cancelled ? "已取消" : `已報 ${booked} / ${cap} 人${cap && booked >= cap ? " · 滿額" : ""}`}</div>
+            <div class="sub seat-counts">名額 ${cap} · 自有學生 ${own} · 平台引流 ${plat} · 剩餘 ${remain}</div>
           </div>
           <div class="sess-side">
             ${cancelled ? "" : `<button class="sess-cancel${booked > 0 ? "" : " soft"}" data-cancel="${esc(s.id)}" data-booked="${booked}">${booked > 0 ? "🚨 緊急取消（退堂給學員）" : "取消此時段"}</button>`}
           </div>
+          ${cancelled ? "" : `<div class="sess-tools">
+            <div class="own-step">
+              <span class="muted2 own-label">未入名冊佔位</span>
+              <button class="btn btn-secondary" type="button" data-own="${esc(s.id)}" data-delta="-1" data-now="${reserved}" aria-label="減少佔位">−</button>
+              <b>${reserved}</b>
+              <button class="btn btn-secondary" type="button" data-own="${esc(s.id)}" data-delta="1" data-now="${reserved}" aria-label="增加佔位">＋</button>
+            </div>
+            <button class="btn btn-secondary" type="button" data-open-sess="${esc(s.id)}" style="min-height:44px;margin-top:8px">編輯此時段</button>
+            <div class="edit-box" data-sess-edit="${esc(s.id)}" hidden>
+              <h4>編輯此時段</h4>
+              <div class="grid2">
+                <div><label class="lbl2">日期</label><input class="fld2" type="date" data-ed-date="${esc(s.id)}" value="${esc(when.date)}" /></div>
+                <div><label class="lbl2">開始時間</label><input class="fld2" type="time" data-ed-time="${esc(s.id)}" value="${esc(when.time)}" /></div>
+              </div>
+              <label class="lbl2">此時段名稱</label>
+              <input class="fld2" data-ed-title="${esc(s.id)}" maxlength="60" value="${esc(s.title || "")}" placeholder="留空就跟課程名稱" />
+              <label class="lbl2">此時段名額</label>
+              <input class="fld2" type="number" min="1" max="200" data-ed-cap="${esc(s.id)}" value="${cap}" />
+              <label class="lbl2">本堂內容</label>
+              <textarea class="fld2" data-content="${esc(s.id)}" maxlength="2000" rows="2" placeholder="呢一堂教咩">${esc(s.session_content || "")}</textarea>
+              ${s.series_id ? `<label class="lbl2">改期範圍</label><select class="fld2" data-ed-scope="${esc(s.id)}"><option value="one">只改這一堂</option><option value="following">這一堂及之後同系列</option><option value="all">整個系列未完結的堂</option></select>` : ""}
+              <div class="edit-actions">
+                <button class="btn btn-primary" type="button" data-save-sess="${esc(s.id)}">儲存此時段</button>
+                <button class="btn btn-secondary" type="button" data-cancel-sess="${esc(s.id)}">取消</button>
+              </div>
+              <div class="muted2" data-sess-msg="${esc(s.id)}" style="margin-top:6px"></div>
+            </div>
+            <div style="margin-top:8px">${action}</div>
+          </div>`}
         </div>`;
       }).join("") || '<div class="muted2">未有時段</div>';
 
+      box._sessOrig = {};
+      ss.forEach((s) => {
+        const when0 = hkDateTime(s.start_time);
+        box._sessOrig[s.id] = {
+          date: when0.date,
+          time: when0.time,
+          title: s.title || "",
+          cap: Number(s.capacity != null ? s.capacity : s.max_participants) || 0,
+          content: s.session_content || "",
+        };
+      });
       box.innerHTML =
-        `<div class="muted2" style="margin:2px 0 8px">共 ${ss.length} 個時段${upcoming ? ` · ${upcoming} 個即將開班` : ""}</div>` +
+        `<div class="muted2" style="margin:2px 0 8px">共 ${ss.length} 個時段${upcoming ? ` · ${upcoming} 個即將開班` : ""} · 課程堂數 ${Number(clsMeta.total_sessions) || 1}</div>` +
         rows +
         `<div class="addslot">
           <div><label class="lbl2">日期</label><input class="fld2" type="date" id="nd-${esc(id)}" /></div>
@@ -499,6 +671,119 @@
         const rr = await api.post("/coach/schedules/" + encodeURIComponent(b.dataset.cancel) + "/cancel", {});
         if (rr.ok) { toast("已取消時段"); toggleSessions(id, btn); toggleSessions(id, btn); }
         else alert((rr.data && rr.data.error) || "取消失敗");
+      }));
+      function sessFields(sid) {
+        return {
+          date: (box.querySelector('[data-ed-date="' + sid + '"]') || {}).value || "",
+          time: (box.querySelector('[data-ed-time="' + sid + '"]') || {}).value || "",
+          title: (box.querySelector('[data-ed-title="' + sid + '"]') || {}).value || "",
+          cap: (box.querySelector('[data-ed-cap="' + sid + '"]') || {}).value,
+          content: (box.querySelector('[data-content="' + sid + '"]') || {}).value || "",
+        };
+      }
+      function restoreSess(sid) {
+        const orig = (box._sessOrig && box._sessOrig[sid]) || {};
+        const set = (sel, val) => { const el = box.querySelector(sel); if (el) el.value = val == null ? "" : val; };
+        set('[data-ed-date="' + sid + '"]', orig.date || "");
+        set('[data-ed-time="' + sid + '"]', orig.time || "");
+        set('[data-ed-title="' + sid + '"]', orig.title || "");
+        set('[data-ed-cap="' + sid + '"]', orig.cap);
+        set('[data-content="' + sid + '"]', orig.content || "");
+        const scope = box.querySelector('[data-ed-scope="' + sid + '"]');
+        if (scope) scope.value = "one";
+        const msg = box.querySelector('[data-sess-msg="' + sid + '"]');
+        if (msg) msg.textContent = "";
+      }
+      function closeSess(sid, restore) {
+        if (restore) restoreSess(sid);
+        const form = box.querySelector('[data-sess-edit="' + sid + '"]');
+        const open = box.querySelector('[data-open-sess="' + sid + '"]');
+        if (form) form.hidden = true;
+        if (open) open.hidden = false;
+      }
+      box.querySelectorAll("[data-open-sess]").forEach((b) => (b.onclick = () => {
+        const sid = b.dataset.openSess;
+        box.querySelectorAll("[data-sess-edit]").forEach((form) => {
+          if (form.getAttribute("data-sess-edit") !== sid && !form.hidden) closeSess(form.getAttribute("data-sess-edit"), true);
+        });
+        const form = box.querySelector('[data-sess-edit="' + sid + '"]');
+        if (form) form.hidden = false;
+        b.hidden = true;
+      }));
+      box.querySelectorAll("[data-cancel-sess]").forEach((b) => (b.onclick = () => closeSess(b.dataset.cancelSess, true)));
+      box.querySelectorAll("[data-publish]").forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        const rr = await api.post("/coach/schedules/" + encodeURIComponent(b.dataset.publish) + "/publish-leftover", {});
+        b.disabled = false;
+        if (rr.ok) { toast((rr.data && rr.data.message) || "已放出剩餘席位"); toggleSessions(id, btn); toggleSessions(id, btn); loadClasses(); }
+        else alert((rr.data && rr.data.error) || "未能放上平台");
+      }));
+      box.querySelectorAll("[data-own]").forEach((b) => (b.onclick = async () => {
+        const next = Number(b.dataset.now) + Number(b.dataset.delta);
+        if (next < 0) return;
+        const rr = await api.post("/coach/schedules/" + encodeURIComponent(b.dataset.own) + "/own-seats", { own_reserved: next });
+        if (rr.ok) { toggleSessions(id, btn); toggleSessions(id, btn); }
+        else alert((rr.data && rr.data.error) || "佔位更新失敗");
+      }));
+      box.querySelectorAll("[data-save-sess]").forEach((b) => (b.onclick = async () => {
+        const sid = b.dataset.saveSess;
+        const msg = box.querySelector('[data-sess-msg="' + sid + '"]');
+        const cur = sessFields(sid);
+        const date = cur.date;
+        const time = cur.time;
+        const title = cur.title;
+        const content = cur.content;
+        const cap = Number(cur.cap);
+        const scopeEl = box.querySelector('[data-ed-scope="' + sid + '"]');
+        const orig = (box._sessOrig && box._sessOrig[sid]) || {};
+        const timeChanged = date !== orig.date || time !== orig.time;
+        const metaChanged = String(title) !== String(orig.title || "") || cap !== Number(orig.cap);
+        const contentChanged = String(content) !== String(orig.content || "");
+        if (!timeChanged && !metaChanged && !contentChanged) {
+          closeSess(sid, false);
+          toast("沒有需要儲存的改動");
+          return;
+        }
+        b.disabled = true;
+        const saved = [];
+        const missed = [];
+        if (timeChanged) {
+          const payload = { date, start_time: time, scope: scopeEl ? scopeEl.value : "one" };
+          let rr = await api.post("/coach/sessions/" + encodeURIComponent(sid) + "/reschedule", payload);
+          if (!rr.ok && rr.data && rr.data.code === "NEED_FORCE") {
+            if (!confirm(rr.data.error || "新時間不足 24 小時，而且已有學生。確定通知學生並改期？")) {
+              b.disabled = false;
+              if (msg) msg.textContent = "未確認改期，這次沒有儲存。";
+              return;
+            }
+            payload.force = true;
+            rr = await api.post("/coach/sessions/" + encodeURIComponent(sid) + "/reschedule", payload);
+          }
+          if (rr.ok) { saved.push("時間"); orig.date = date; orig.time = time; }
+          else missed.push("時間（" + ((rr.data && rr.data.error) || "改期失敗") + "）");
+        }
+        if (metaChanged) {
+          const patch = {};
+          if (String(title) !== String(orig.title || "")) patch.title = title;
+          if (cap !== Number(orig.cap)) patch.max_participants = cap;
+          const rr = await api.patch("/coach/schedules/" + encodeURIComponent(sid), patch);
+          if (rr.ok) { saved.push("名稱同名額"); orig.title = title; orig.cap = cap; }
+          else missed.push("名稱同名額（" + ((rr.data && rr.data.error) || "更新失敗") + "）");
+        }
+        if (contentChanged) {
+          const rr = await api.patch("/coach/schedules/" + encodeURIComponent(sid) + "/content", { session_content: content });
+          if (rr.ok) { saved.push("本堂內容"); orig.content = content; }
+          else missed.push("本堂內容（" + ((rr.data && rr.data.error) || "儲存失敗") + "）");
+        }
+        b.disabled = false;
+        if (!missed.length) {
+          toast("已儲存此時段");
+          toggleSessions(id, btn); toggleSessions(id, btn);
+          return;
+        }
+        if (msg) {
+          msg.textContent = (saved.length ? "已儲存" + saved.join("、") + "。" : "") + "未儲存：" + missed.join("、") + "。";
+        }
       }));
       const addBtn = box.querySelector("#na-" + id);
       if (addBtn) addBtn.onclick = async () => {
@@ -571,7 +856,7 @@
       ov.innerHTML = `<div style="background:#fff;border-radius:20px;padding:20px;max-width:400px;width:100%;color:#0f172a">
         <div style="font-size:34px">🎉</div>
         <b style="display:block;font-size:17px;margin-top:6px">班別已建立</b>
-        <div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.6">${esc(title)}${when ? " · " + esc(when) : ""}<br>平台開通後學生即可報名；而家可以先分享俾學員。</div>
+        <div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.6">${esc(title)}${when ? " · " + esc(when) : ""}<br>班別留喺你的教練介面。有剩餘席位先可以放上平台收生。</div>
         <div style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px;font-size:11.5px;word-break:break-all">${esc(link)}</div>
         <button class="btn btn-secondary btn-block" id="shCopy" style="margin-top:10px">📋 複製報名連結</button>
         <a class="btn btn-primary btn-block" id="shWa" style="margin-top:8px;background:#25d366;color:#04331c" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">💬 分享至 WhatsApp</a>
@@ -636,6 +921,8 @@
         max_participants: Number($("cMax").value) || 20,
         min_participants: Number($("cMin").value) || 4,
         price_hkd: Number($("cPrice").value) || 150,
+        total_sessions: Number($("cSessions").value) || slots.length || 1,
+        description: ($("cIntro") && $("cIntro").value.trim()) || "",
         vip_priority_hours: $("cVip") && $("cVip").checked ? 24 : 0,
         venue: venueId ? { partner_venue_id: venueId } : { name: $("cVenueName").value.trim(), address: $("cVenueAddr").value.trim() },
         schedules: slots,
@@ -650,10 +937,10 @@
       const btn = $("createBtn");
       btn.disabled = true; btn.textContent = "提交中…";
       const r = await api.post("/coach/classes", body);
-      btn.disabled = false; btn.textContent = "提交開班（待平台開通）";
+      btn.disabled = false; btn.textContent = "建立內部班";
       if (!r.ok) { msg.textContent = (r.data && r.data.error) || "開班失敗"; return; }
       msg.textContent = "";
-      toast("✅ 已建立，待平台開通");
+      toast("✅ 已建立內部班");
       // 記住今次設定，下次一撳帶入
       try {
         localStorage.setItem("zenpass_last_class_template", JSON.stringify({

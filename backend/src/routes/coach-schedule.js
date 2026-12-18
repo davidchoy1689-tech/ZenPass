@@ -68,6 +68,7 @@ router.get("/schedule", (req, res) => {
     }));
     if (from) sessions = sessions.filter((s) => s.start_time.slice(0, 10) >= from);
     if (to) sessions = sessions.filter((s) => s.start_time.slice(0, 10) <= to);
+    try { sessions = require("../services/class-seats").decorateRows(db, sessions); } catch (e) {}
 
     const locks = db
       .prepare("SELECT * FROM coach_unavailability WHERE coach_id=? ORDER BY start_time")

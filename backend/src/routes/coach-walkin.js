@@ -27,9 +27,10 @@ function cols(db, t) {
 }
 
 function loadSchedule(db, sessionId) {
+  try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
   return db
     .prepare(
-      `SELECT s.id, s.class_id, s.start_time, s.end_time, s.max_participants, s.coach_override_id,
+      `SELECT s.id, s.class_id, s.start_time, s.end_time, s.max_participants, s.coach_override_id, s.own_reserved,
               c.coach_id, c.title, c.price_hkd, c.max_participants AS class_max, c.venue_name
          FROM class_schedules s JOIN classes c ON c.id = s.class_id WHERE s.id = ?`,
     )
@@ -175,6 +176,7 @@ function handleWalkIn(req, res) {
     if (!sessionId) return res.status(400).json({ success: false, error: "缺少班次" });
     if (phone.length !== 8) return res.status(400).json({ success: false, error: "請輸入 8 位香港電話" });
 
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
     const s = loadSchedule(db, sessionId);
     if (!s) return res.status(404).json({ success: false, error: "找不到班次" });
     if (!mayTeach(s, req.user)) return res.status(403).json({ success: false, error: "只限此堂教練" });
@@ -192,7 +194,8 @@ function handleWalkIn(req, res) {
     if (!bcols.includes("collected_by")) { db.exec("ALTER TABLE bookings ADD COLUMN collected_by TEXT"); bcols.push("collected_by"); }
     const acols = cols(db, "attendances");
 
-    const cap = Number(s.max_participants || s.class_max || 0);
+      const cap = Number(s.max_participants || s.class_max || 0);
+      const reserved = Math.max(0, Number(s.own_reserved) || 0);
     const now = new Date().toISOString().replace("T", " ").slice(0, 19);
     const actualCoachId = s.coach_override_id || s.coach_id;
 
@@ -232,7 +235,7 @@ function handleWalkIn(req, res) {
       const used = db
         .prepare("SELECT COUNT(*) c FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended')")
         .get(sessionId).c;
-      if (cap > 0 && used >= cap && !allowOverbook) {
+      if (cap > 0 && used + reserved >= cap && !allowOverbook) {
         const e = new Error("課堂已滿額，是否超額補錄？");
         e.statusCode = 409;
         e.code = "CLASS_FULL";

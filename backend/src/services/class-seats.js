@@ -1,0 +1,384 @@
+/**
+ * 教練內部班席位
+ *
+ * - 新班預設內部：唔自動上探索頁。
+ * - 教練撳「放上平台收生」先放出剩餘席位，唔係成個名額。
+ * - 自有學生之後加入，會收窄已放出嘅平台席位。
+ * - 點名紀錄唔參與席位或上架決定。
+ *
+ * 已在平台公開（booking_open=1 且未用本功能標成 leftover）嘅班次唔會被拉返內部。
+ */
+const { audit } = require("./audit");
+
+const READY = new WeakSet();
+const BOOKED = "('confirmed','attended','pending_payment','no_show')";
+
+function ensureSeatSchema(db) {
+  if (!db || READY.has(db)) return;
+  const sched = db.prepare("PRAGMA table_info(class_schedules)").all().map((c) => c.name);
+  if (sched.length) {
+    if (!sched.includes("booking_open")) db.exec("ALTER TABLE class_schedules ADD COLUMN booking_open INTEGER");
+    if (!sched.includes("own_reserved")) db.exec("ALTER TABLE class_schedules ADD COLUMN own_reserved INTEGER NOT NULL DEFAULT 0");
+    if (!sched.includes("platform_listing")) db.exec("ALTER TABLE class_schedules ADD COLUMN platform_listing INTEGER NOT NULL DEFAULT 0");
+    if (!sched.includes("session_content")) db.exec("ALTER TABLE class_schedules ADD COLUMN session_content TEXT");
+  }
+  const classes = db.prepare("PRAGMA table_info(classes)").all().map((c) => c.name);
+  if (classes.length && !classes.includes("total_sessions")) {
+    db.exec("ALTER TABLE classes ADD COLUMN total_sessions INTEGER DEFAULT 1");
+  }
+  READY.add(db);
+}
+
+function groupExpr(db) {
+  try {
+    const cols = db.prepare("PRAGMA table_info(bookings)").all().map((c) => c.name);
+    return cols.includes("group_size") ? "COALESCE(b.group_size,1)" : "1";
+  } catch (e) {
+    return "1";
+  }
+}
+
+function loadSplits(db, ids) {
+  const map = new Map();
+  if (!ids.length) return map;
+  try { require("./coach-affiliate").ensureSchema(db); } catch (e) {}
+  const gs = groupExpr(db);
+  const ph = ids.map(() => "?").join(",");
+  let rows = [];
+  try {
+    rows = db.prepare(
+      `SELECT b.schedule_id AS id,
+              SUM(CASE
+                    WHEN f.origin_coach_id IS NOT NULL
+                     AND f.origin_coach_id = COALESCE(s.coach_override_id, s.coach_id, c.coach_id)
+                    THEN ${gs} ELSE 0 END) AS own_booked,
+              SUM(CASE
+                    WHEN f.origin_coach_id IS NOT NULL
+                     AND f.origin_coach_id = COALESCE(s.coach_override_id, s.coach_id, c.coach_id)
+                    THEN 0 ELSE ${gs} END) AS platform_booked
+         FROM bookings b
+         JOIN class_schedules s ON s.id = b.schedule_id
+         JOIN classes c ON c.id = s.class_id
+         LEFT JOIN student_coach_affiliations f
+           ON f.student_user_id = b.user_id AND f.status = 'active'
+        WHERE b.schedule_id IN (${ph})
+          AND b.status IN ${BOOKED}
+        GROUP BY b.schedule_id`,
+    ).all(...ids);
+  } catch (e) {
+    return map;
+  }
+  for (const r of rows) {
+    map.set(String(r.id), {
+      own_booked: Number(r.own_booked) || 0,
+      platform_booked: Number(r.platform_booked) || 0,
+    });
+  }
+  return map;
+}
+
+function seatView(row, split, classBookingOpen) {
+  const cap = Number(row.max_participants) || 0;
+  const reserved = Math.max(0, Number(row.own_reserved) || 0);
+  const ownBooked = Math.max(0, Number(split && split.own_booked) || 0);
+  const platformBooked = Math.max(0, Number(split && split.platform_booked) || 0);
+  const enrolled = Math.max(0, Number(row.enrolled_count) || 0);
+  const occupied = Math.max(enrolled, ownBooked + platformBooked);
+  const platformSeats = Math.max(0, occupied - ownBooked);
+  const ownSeats = reserved + ownBooked;
+  const remaining = cap - reserved - occupied;
+  const listing = Number(row.platform_listing) === 1;
+  const classOpen = Number(classBookingOpen) === 1;
+  const schedFlag = row.schedule_booking_open;
+  const scheduleIsOpen = schedFlag == null ? classOpen : Number(schedFlag) === 1;
+  const legacyPublic = scheduleIsOpen && !listing && classOpen;
+  const cancelled = String(row.status || "") === "cancelled";
+  return {
+    capacity: cap,
+    own_seats: ownSeats,
+    own_reserved: reserved,
+    own_booked: ownBooked,
+    platform_seats: platformSeats,
+    remaining_seats: remaining,
+    platform_listing: listing ? 1 : 0,
+    legacy_public: legacyPublic ? 1 : 0,
+    can_publish_leftover: !cancelled && !legacyPublic && !listing && remaining > 0 ? 1 : 0,
+    class_booking_open: classOpen ? 1 : 0,
+  };
+}
+
+function decorateRows(db, rows) {
+  ensureSeatSchema(db);
+  const list = rows || [];
+  if (!list.length) return list;
+  const ids = list.map((r) => String(r.id)).filter(Boolean);
+  if (!ids.length) return list;
+  const ph = ids.map(() => "?").join(",");
+  let info = [];
+  try {
+    info = db.prepare(
+      `SELECT s.id, s.own_reserved, s.platform_listing, s.booking_open AS schedule_booking_open,
+              s.session_content, s.enrolled_count, s.max_participants, s.status,
+              c.booking_open AS class_booking_open, c.total_sessions, c.description
+         FROM class_schedules s JOIN classes c ON c.id = s.class_id
+        WHERE s.id IN (${ph})`,
+    ).all(...ids);
+  } catch (e) {
+    return list;
+  }
+  const byId = new Map(info.map((r) => [String(r.id), r]));
+  const splits = loadSplits(db, ids);
+  return list.map((r) => {
+    const meta = byId.get(String(r.id));
+    if (!meta) return r;
+    const view = seatView(
+      {
+        max_participants: meta.max_participants != null ? meta.max_participants : r.max_participants,
+        own_reserved: meta.own_reserved,
+        platform_listing: meta.platform_listing,
+        enrolled_count: meta.enrolled_count != null ? meta.enrolled_count : r.enrolled_count,
+        status: meta.status || r.status,
+        schedule_booking_open: meta.schedule_booking_open,
+      },
+      splits.get(String(r.id)),
+      meta.class_booking_open,
+    );
+    return Object.assign({}, r, view, {
+      session_content: meta.session_content || "",
+      total_sessions: Math.max(1, Number(meta.total_sessions) || 1),
+      description: meta.description || "",
+    });
+  });
+}
+
+function loadOwned(db, scheduleId, userId) {
+  ensureSeatSchema(db);
+  const row = db.prepare(
+    `SELECT s.*, c.coach_id AS class_coach_id, c.booking_open AS class_booking_open,
+            c.title AS class_title, c.max_participants AS class_max
+       FROM class_schedules s JOIN classes c ON c.id = s.class_id
+      WHERE s.id = ?`,
+  ).get(scheduleId);
+  if (!row) return { status: 404, error: "時段不存在" };
+  if (row.class_coach_id !== userId) return { status: 403, error: "你無權限操作此班" };
+  return { row };
+}
+
+function occupiedOf(db, row) {
+  const split = loadSplits(db, [row.id]).get(String(row.id)) || { own_booked: 0, platform_booked: 0 };
+  const enrolled = Number(row.enrolled_count) || 0;
+  const cap = Number(row.max_participants) || Number(row.class_max) || 0;
+  return {
+    split,
+    cap,
+    occupied: Math.max(enrolled, split.own_booked + split.platform_booked),
+    ownBooked: split.own_booked,
+    platformBooked: split.platform_booked,
+  };
+}
+
+function viewPayload(db, row) {
+  const occ = occupiedOf(db, row);
+  const fresh = db.prepare(
+    `SELECT s.own_reserved, s.platform_listing, s.booking_open AS schedule_booking_open, s.enrolled_count,
+            s.max_participants, s.status, c.booking_open AS class_booking_open
+       FROM class_schedules s JOIN classes c ON c.id = s.class_id WHERE s.id = ?`,
+  ).get(row.id);
+  const view = seatView(
+    {
+      max_participants: fresh.max_participants,
+      own_reserved: fresh.own_reserved,
+      platform_listing: fresh.platform_listing,
+      enrolled_count: fresh.enrolled_count,
+      status: fresh.status,
+      schedule_booking_open: fresh.schedule_booking_open,
+    },
+    { own_booked: occ.ownBooked, platform_booked: occ.platformBooked },
+    fresh.class_booking_open,
+  );
+  return Object.assign({ success: true }, view, { schedule_id: row.id, class_id: row.class_id });
+}
+
+function setOwnReserved(db, scheduleId, userId, count) {
+  const owned = loadOwned(db, scheduleId, userId);
+  if (owned.error) return owned;
+  const n = Number(count);
+  if (!Number.isInteger(n) || n < 0 || n > 500) {
+    return { status: 400, error: "佔位人數要係 0 或以上的整數" };
+  }
+  const { occupied, cap } = occupiedOf(db, owned.row);
+  if (cap > 0 && n + occupied > cap) {
+    return {
+      status: 409,
+      error: "自有學生同平台學生唔可以佔同一個位",
+      code: "SEATS_TAKEN",
+      remaining_seats: Math.max(0, cap - occupied),
+    };
+  }
+  db.prepare("UPDATE class_schedules SET own_reserved = ? WHERE id = ?").run(n, owned.row.id);
+  try {
+    audit({
+      actionType: "coach.own_seats_set",
+      entityType: "class_schedule",
+      entityId: owned.row.id,
+      userId,
+      newValues: { own_reserved: n, occupied, capacity: cap },
+      description: "教練更新自有學生佔位",
+    });
+  } catch (e) {}
+  return { status: 200, body: viewPayload(db, owned.row) };
+}
+
+function publishLeftover(db, scheduleId, userId) {
+  const owned = loadOwned(db, scheduleId, userId);
+  if (owned.error) return owned;
+  const row = owned.row;
+  if (String(row.status || "") === "cancelled") {
+    return { status: 400, error: "班次已取消" };
+  }
+  const listing = Number(row.platform_listing) === 1;
+  const classOpen = Number(row.class_booking_open) === 1;
+  const scheduleIsOpen = row.booking_open == null ? classOpen : Number(row.booking_open) === 1;
+  if (!listing && scheduleIsOpen && classOpen) {
+    return {
+      status: 200,
+      body: {
+        success: true,
+        already_public: true,
+        message: "呢班已經喺平台公開，維持現況",
+        schedule_id: row.id,
+      },
+    };
+  }
+  const reserved = Math.max(0, Number(row.own_reserved) || 0);
+  const { occupied, cap } = occupiedOf(db, row);
+  const remaining = cap - reserved - occupied;
+  if (listing) {
+    return {
+      status: 200,
+      body: Object.assign(viewPayload(db, row), {
+        already_published: true,
+        message: "剩餘席位已經喺平台",
+      }),
+    };
+  }
+  if (!(remaining > 0)) {
+    return {
+      status: 409,
+      error: "沒有剩餘席位，班次保持內部",
+      code: "FULL",
+      remaining_seats: remaining,
+    };
+  }
+  db.prepare(
+    "UPDATE class_schedules SET platform_listing = 1, booking_open = 1 WHERE id = ?",
+  ).run(row.id);
+  try {
+    audit({
+      actionType: "coach.leftover_published",
+      entityType: "class_schedule",
+      entityId: row.id,
+      userId,
+      newValues: { released_seats: remaining, capacity: cap, own_reserved: reserved, occupied },
+      description: "教練放出剩餘席位到平台",
+    });
+  } catch (e) {}
+  return {
+    status: 200,
+    body: Object.assign(viewPayload(db, row), {
+      released_seats: remaining,
+      message: `已放出剩餘 ${remaining} 個席位`,
+    }),
+  };
+}
+
+function presentPublic(db, schedule, cls) {
+  ensureSeatSchema(db);
+  if (!schedule) return schedule;
+  const listing = Number(schedule.platform_listing) === 1;
+  const reserved = Math.max(0, Number(schedule.own_reserved) || 0);
+  if (!listing && !reserved) return schedule;
+  const split = loadSplits(db, [schedule.id]).get(String(schedule.id)) || { own_booked: 0, platform_booked: 0 };
+  const cap = Number(schedule.max_participants) || Number(cls && cls.max_participants) || 0;
+  const enrolled = Number(schedule.enrolled_count) || 0;
+  if (!listing) {
+    return Object.assign({}, schedule, { max_participants: Math.max(0, cap - reserved) });
+  }
+  const occupied = Math.max(enrolled, split.own_booked + split.platform_booked);
+  return Object.assign({}, schedule, {
+    max_participants: Math.max(0, cap - reserved - split.own_booked),
+    enrolled_count: Math.max(0, occupied - split.own_booked),
+  });
+}
+
+function exploreSeatSql(db) {
+  ensureSeatSchema(db);
+  try { require("./coach-affiliate").ensureSchema(db); } catch (e) {}
+  const gs = groupExpr(db);
+  const coachExpr = "COALESCE(s.coach_override_id, s.coach_id, c.coach_id)";
+  const ownSql =
+    `(SELECT COALESCE(SUM(${gs}),0) FROM bookings b
+       LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status = 'active'
+      WHERE b.schedule_id = s.id AND b.status IN ${BOOKED}
+        AND f.origin_coach_id = ${coachExpr})`;
+  const platSql =
+    `(SELECT COALESCE(SUM(${gs}),0) FROM bookings b
+       LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status = 'active'
+      WHERE b.schedule_id = s.id AND b.status IN ${BOOKED}
+        AND COALESCE(f.origin_coach_id,'') <> ${coachExpr})`;
+  const rawCap = "COALESCE(s.max_participants, c.max_participants, 20)";
+  const hold = "COALESCE(s.own_reserved,0)";
+  const capacitySql =
+    `CASE WHEN COALESCE(s.platform_listing,0) = 1 THEN MAX(0, ${rawCap} - ${hold} - ${ownSql}) ELSE (${rawCap} - ${hold}) END`;
+  const enrolledSql =
+    `CASE WHEN COALESCE(s.platform_listing,0) = 1 THEN ${platSql} ELSE COALESCE(s.enrolled_count,0) END`;
+  return { capacitySql, enrolledSql, ownSql, hold };
+}
+
+/** 預約原子加位：已佔位的自有席位唔可以再賣一次。own_reserved 預設 0，舊班行為不變。 */
+function enrollCapSql() {
+  return "enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)";
+}
+
+/** 已佔席位：未入名冊的自有佔位 + 有效預約（含待付款、缺席）。 */
+function occupiedSeats(db, scheduleId) {
+  ensureSeatSchema(db);
+  let reserved = 0;
+  try {
+    const row = db.prepare("SELECT COALESCE(own_reserved,0) AS n FROM class_schedules WHERE id=?").get(scheduleId);
+    reserved = row ? Number(row.n) || 0 : 0;
+  } catch (e) {}
+  let booked = 0;
+  try {
+    booked = Number(
+      db.prepare(
+        `SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c
+           FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+      ).get(scheduleId).c,
+    ) || 0;
+  } catch (e) {
+    try {
+      booked = Number(
+        db.prepare(
+          `SELECT COUNT(*) AS c FROM bookings
+            WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+        ).get(scheduleId).c,
+      ) || 0;
+    } catch (e2) {
+      booked = 0;
+    }
+  }
+  return reserved + booked;
+}
+
+module.exports = {
+  ensureSeatSchema,
+  decorateRows,
+  setOwnReserved,
+  publishLeftover,
+  presentPublic,
+  exploreSeatSql,
+  enrollCapSql,
+  occupiedSeats,
+  seatView,
+};

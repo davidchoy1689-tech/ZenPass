@@ -319,9 +319,10 @@ function releaseExpiredHolds(db, scheduleId) {
 
 function incrementEnrolledCount(db, scheduleId, seats = 1) {
   const n = Math.max(1, Number(seats) || 1);
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   return db
     .prepare(
-      "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants",
+      "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
     )
     .run(n, scheduleId, n);
 }
@@ -805,6 +806,7 @@ function checkVipPriorityWindow(db, cls, userId, now = new Date()) {
 function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = false }) {
   const db = getDb();
   db.pragma("foreign_keys = ON");
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   const passes = require("./passes");
   try { passes.ensureSchema(db); } catch (e) {}
 
@@ -830,7 +832,7 @@ function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = fals
 
   const target = db
     .prepare(
-      `SELECT id, class_id, start_time, end_time, status, max_participants, enrolled_count
+      `SELECT id, class_id, start_time, end_time, status, max_participants, enrolled_count, own_reserved
          FROM class_schedules WHERE id = ?`,
     )
     .get(targetScheduleId);
@@ -850,7 +852,7 @@ function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = fals
     return fail(409, "目標班次已取消或已開始", "TARGET_UNAVAILABLE");
   }
   const seats = Math.max(1, Number(booking.group_size) || 1);
-  if (Number(target.enrolled_count) + seats > Number(target.max_participants)) {
+  if (Number(target.enrolled_count) + seats > Number(target.max_participants) - (Number(target.own_reserved) || 0)) {
     return fail(409, "目標班次已滿額", "TARGET_FULL");
   }
   const dup = db
@@ -868,7 +870,7 @@ function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = fals
 
     const inc = db
       .prepare(
-        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants",
+        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
       )
       .run(seats, target.id, seats);
     if (inc.changes !== 1) throw Object.assign(new Error("目標班次已滿額"), { http: 409, code: "TARGET_FULL" });
@@ -1073,7 +1075,13 @@ function createBooking(req, options = {}) {
   if (!clsGuard || clsGuard.status !== "active") {
     return { status: 400, body: { success: false, error: "此課程已完結或已下架" } };
   }
-  if (clsGuard.booking_open === 0) {
+  // 時段明確開放（放出剩餘席位）可以預約，即使課程本身仍係內部。
+  // 時段明確關閉就唔收，同探索頁 COALESCE(schedule, class) 一致。
+  const scheduleExplicit = schedule.booking_open;
+  const scheduleOpen = scheduleExplicit == null
+    ? Number(clsGuard.booking_open == null ? 1 : clsGuard.booking_open) === 1
+    : Number(scheduleExplicit) === 1;
+  if (!scheduleOpen) {
     return { status: 400, body: { success: false, error: "此課程暫未開放預約，敬請期待" } };
   }
 

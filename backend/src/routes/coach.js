@@ -396,13 +396,15 @@ router.get("/my-classes", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     db.pragma("foreign_keys = ON");
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
 
     const classes = db
       .prepare(
         `
       SELECT c.*, 
         (SELECT COUNT(*) FROM bookings WHERE class_id = c.id AND status = 'confirmed') as upcoming_bookings,
-        (SELECT COUNT(*) FROM bookings WHERE class_id = c.id AND status = 'attended') as total_attended
+        (SELECT COUNT(*) FROM bookings WHERE class_id = c.id AND status = 'attended') as total_attended,
+        (SELECT COUNT(*) FROM class_schedules ps WHERE ps.class_id = c.id AND COALESCE(ps.platform_listing,0) = 1 AND COALESCE(ps.status,'') <> 'cancelled') as listed_sessions
       FROM classes c
       WHERE c.coach_id = ? AND COALESCE(c.status,'active') <> 'deleted'
       ORDER BY c.created_at DESC
@@ -678,9 +680,11 @@ router.post("/schedules", authenticateToken, require("./../middleware/idempotenc
     }
 
     // ── 一次過插入（單一 transaction，避免半成功）──
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
+    const inheritedOpen = Number(classData.booking_open) === 1 ? 1 : 0;
     const insertSchedule = db.prepare(
-      `INSERT INTO class_schedules (id, class_id, start_time, end_time, recurring, max_participants, series_id, title, timezone)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO class_schedules (id, class_id, start_time, end_time, recurring, max_participants, series_id, title, timezone, booking_open, own_reserved, platform_listing)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
     );
     const tx = db.transaction(() => {
       for (const p of kept) {
@@ -695,6 +699,7 @@ router.post("/schedules", authenticateToken, require("./../middleware/idempotenc
           kept.length > 1 && !seriesId ? "ser_" + uuidv4().replace(/-/g, "").slice(0, 10) : seriesId,
           sessionTitle,
           HK_TZ,
+          inheritedOpen,
         );
         scheduleIds.push(id);
       }
@@ -794,13 +799,18 @@ router.patch("/schedules/:id", authenticateToken, require("./../middleware/idemp
       if (!Number.isInteger(cap) || cap < 1 || cap > 200) {
         return res.status(400).json({ success: false, error: "名額要介乎 1–200 人" });
       }
-      const booked = Number(
-        db.prepare(
-          "SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c FROM bookings WHERE schedule_id = ? AND status IN ('confirmed','attended')",
-        ).get(id).c,
-      ) || 0;
+      let booked = 0;
+      try {
+        booked = require("../services/class-seats").occupiedSeats(db, id);
+      } catch (e) {
+        booked = Number(
+          db.prepare(
+            "SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c FROM bookings WHERE schedule_id = ? AND status IN ('confirmed','attended')",
+          ).get(id).c,
+        ) || 0;
+      }
       if (cap < booked) {
-        return res.status(409).json({ success: false, error: `已有 ${booked} 位學員，名額唔可以少過 ${booked}` });
+        return res.status(409).json({ success: false, error: `已有 ${booked} 位學員，名額唔可以少過 ${booked}`, code: "BELOW_OCCUPIED", occupied: booked });
       }
       sets.push("max_participants = ?"); params.push(cap);
       newCap = cap;
@@ -994,13 +1004,21 @@ router.post("/classes", authenticateToken, (req, res) => {
     // 合作教練開班維持最少 3 Credits；只把 price/10 由整數四捨五入改成 2 位小數。
     const credits = Number(credits_cost) || Math.max(3, require("../utils/credits-cost").hkdToCredits(finalPrice));
     const classId = uuidv4();
+    let totalSessions = schedules.length;
+    if (req.body.total_sessions != null && req.body.total_sessions !== "") {
+      totalSessions = Math.round(Number(req.body.total_sessions));
+      if (!Number.isInteger(totalSessions) || totalSessions < 1 || totalSessions > 60) {
+        return res.status(400).json({ success: false, error: "課程堂數要係 1–60 的整數" });
+      }
+    }
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
 
     db.prepare(
       `INSERT INTO classes (id, coach_id, title, description, category, difficulty,
          duration, max_participants, price_hkd, credits_cost, venue_name, venue_address,
          target_audience, image_url, partner_venue_id, partner_id, district, sport_slug,
-         status, booking_open, vip_priority_hours, min_participants, photos_gallery, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, ?, ?, ?, datetime('now'), datetime('now'))`,
+         status, booking_open, vip_priority_hours, min_participants, photos_gallery, total_sessions, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 0, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
     ).run(
       classId, me.id, title, description || "", category, difficulty || "beginner",
       Number(duration), Number(max_participants) || 15, finalPrice, credits,
@@ -1009,22 +1027,23 @@ router.post("/classes", authenticateToken, (req, res) => {
       req.body.vip_priority_hours === 0 ? 0 : 24,
       Math.max(1, Number(req.body.min_participants) || 1),
       photos.length ? JSON.stringify(photos) : null,
+      totalSessions,
     );
 
     const ids = [];
     for (const s of schedules) {
       const sid = uuidv4();
       db.prepare(
-        `INSERT INTO class_schedules (id, class_id, start_time, end_time, max_participants, enrolled_count, status, created_at)
-         VALUES (?, ?, ?, ?, ?, 0, 'available', datetime('now'))`,
+        `INSERT INTO class_schedules (id, class_id, start_time, end_time, max_participants, enrolled_count, status, booking_open, own_reserved, platform_listing, created_at)
+         VALUES (?, ?, ?, ?, ?, 0, 'available', 0, 0, 0, datetime('now'))`,
       ).run(sid, classId, s.start_time, s.end_time, Number(s.max_participants) || Number(max_participants) || 15);
       ids.push(sid);
     }
 
     res.status(201).json({
       success: true,
-      message: "✅ 已建立班別，待平台開通後會喺探索頁公開",
-      data: { id: classId, schedules: ids.length, district: district || null, booking_open: 0 },
+      message: "✅ 已建立內部班，只顯示喺你的教練介面。有剩餘席位先可以放上平台收生。",
+      data: { id: classId, schedules: ids.length, district: district || null, booking_open: 0, visibility: "internal", total_sessions: totalSessions },
     });
   } catch (err) {
     console.error("coach/classes POST error:", err.message);
@@ -1094,6 +1113,7 @@ router.get("/sessions", authenticateToken, (req, res) => {
     if (filter === "upcoming") out = out.slice().sort((a, b) => a.start_ms - b.start_ms);
     if (filter === "completed") out = out.slice().sort((a, b) => b.start_ms - a.start_ms);
     if (filter === "all") out = out.slice().sort((a, b) => a.start_ms - b.start_ms);
+    try { out = require("../services/class-seats").decorateRows(db, out); } catch (e) {}
     res.json({ success: true, filter, sessions: out });
   } catch (err) {
     console.error("coach/sessions error:", err.message);
@@ -1204,7 +1224,8 @@ router.post(
 router.get("/classes/:id/sessions", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    const cls = db.prepare("SELECT id, title, coach_id, booking_open, min_participants, max_participants, duration FROM classes WHERE id = ?").get(req.params.id);
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
+    const cls = db.prepare("SELECT id, title, description, coach_id, booking_open, min_participants, max_participants, duration, total_sessions FROM classes WHERE id = ?").get(req.params.id);
     if (!cls) return res.status(404).json({ success: false, error: "課程不存在" });
     if (cls.coach_id !== req.user.id) return res.status(403).json({ success: false, error: "你無權限睇此課程" });
     const rows = db
@@ -1213,7 +1234,9 @@ router.get("/classes/:id/sessions", authenticateToken, (req, res) => {
          FROM class_schedules s WHERE s.class_id = ? ORDER BY s.start_time ASC`,
       )
       .all(cls.id);
-    res.json({ success: true, class: cls, sessions: rows });
+    let sessions = rows;
+    try { sessions = require("../services/class-seats").decorateRows(db, rows); } catch (e) {}
+    res.json({ success: true, class: cls, sessions });
   } catch (err) {
     res.status(500).json({ success: false, error: "讀取時段失敗" });
   }
