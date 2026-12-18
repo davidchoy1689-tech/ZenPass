@@ -112,6 +112,7 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     ensureSchedulingSchema(db);
+    try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
     const me = db.prepare("SELECT id,name,is_coach,coach_verified FROM users WHERE id=?").get(req.user.id);
     if (!me || !me.is_coach) return res.status(403).json({ success: false, error: "只限已批核教練開班" });
     if (me.coach_verified === 0) return res.status(403).json({ success: false, error: "教練資質尚未核實" });
@@ -143,6 +144,13 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
     const priceCents = Number(b.price_per_class_cents || b.price_cents || 0);
     if (!Number.isInteger(priceCents) || priceCents < 10000 || priceCents > 25000) {
       return res.status(400).json({ success: false, error: "單堂定價必須 HK$100–250" });
+    }
+    let totalSessions = null;
+    if (b.total_sessions != null && b.total_sessions !== "") {
+      totalSessions = Math.round(Number(b.total_sessions));
+      if (!Number.isInteger(totalSessions) || totalSessions < 1 || totalSessions > 60) {
+        return res.status(400).json({ success: false, error: "課程堂數要係 1–60 的整數" });
+      }
     }
 
     const st = toUtc(start);
@@ -198,8 +206,8 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
         `INSERT INTO classes
            (id,coach_id,title,description,category,duration,max_participants,price_hkd,price_hkd_cents,credits_cost,
             venue_name,venue_address,target_audience,target_audience_enum,target_audience_label,district,
-            status,booking_open,min_participants,created_at,updated_at)
-         VALUES (?,?,?,?, 'fitness', ?,?,?,?,?, ?,?,?,?,?,?, 'active',1,1,datetime('now'),datetime('now'))`,
+            status,booking_open,min_participants,total_sessions,created_at,updated_at)
+         VALUES (?,?,?,?, 'fitness', ?,?,?,?,?, ?,?,?,?,?,?, 'active',0,1,?,datetime('now'),datetime('now'))`,
       ).run(
         classId,
         req.user.id,
@@ -216,20 +224,26 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
         audience,
         label,
         district || null,
+        totalSessions || 1,
       );
     } else {
       const credits = hkdToCredits(priceCents / 100);
+      // 唔改 booking_open：已公開嘅班維持公開，內部班維持內部。
       db.prepare(
-        "UPDATE classes SET booking_open=1, status='active', target_audience_enum=?, target_audience_label=?, max_participants=?, price_hkd=?, price_hkd_cents=?, credits_cost=? WHERE id=?",
+        "UPDATE classes SET status='active', target_audience_enum=?, target_audience_label=?, max_participants=?, price_hkd=?, price_hkd_cents=?, credits_cost=? WHERE id=?",
       ).run(audience, label, capacity, priceCents / 100, priceCents, credits, classId);
+      if (totalSessions) {
+        db.prepare("UPDATE classes SET total_sessions=? WHERE id=?").run(totalSessions, classId);
+      }
     }
+    const scheduleOpen = cls && Number(cls.booking_open) === 1 ? 1 : 0;
 
     const scheduleId = uuidv4();
     db.prepare(
       `INSERT INTO class_schedules
-         (id,class_id,coach_id,created_by_coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,district,created_at)
-       VALUES (?,?,?,?,?,?,?,0,'available',1,?,datetime('now'))`,
-    ).run(scheduleId, classId, req.user.id, req.user.id, st, et, capacity, district || null);
+         (id,class_id,coach_id,created_by_coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,platform_listing,own_reserved,district,created_at)
+       VALUES (?,?,?,?,?,?,?,0,'available',?,0,0,?,datetime('now'))`,
+    ).run(scheduleId, classId, req.user.id, req.user.id, st, et, capacity, scheduleOpen, district || null);
     const tpl = db
       .prepare("SELECT id FROM course_templates WHERE coach_id=? AND title=? LIMIT 1")
       .get(req.user.id, title);
@@ -265,8 +279,10 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
       success: true,
       class_id: classId,
       schedule_id: scheduleId,
-      booking_open: 1,
-      message: "已發布，並同步至探索大廳",
+      booking_open: scheduleOpen,
+      visibility: scheduleOpen === 1 ? "public" : "internal",
+      total_sessions: totalSessions || (cls ? Number(cls.total_sessions) || 1 : 1),
+      message: scheduleOpen === 1 ? "已加到現有公開班，維持平台公開" : "已建立內部班，未放上探索頁",
     });
   } catch (e) {
     if (inTx) { try { getDb().exec("ROLLBACK"); } catch (x) {} }

@@ -585,12 +585,16 @@
         return;
       }
       box.innerHTML = `<div class="card">${list.map((x) => {
-        const cap = Number(x.max_participants) || 0;
+        const cap = Number(x.capacity != null ? x.capacity : x.max_participants) || 0;
         const booked = Number(x.booked) || 0;
+        const own = Number(x.own_seats) || 0;
+        const plat = Number(x.platform_seats) || 0;
+        const remain = x.remaining_seats != null ? Math.max(0, Number(x.remaining_seats)) : Math.max(0, cap - booked);
         const min = Math.max(1, Number(x.min_participants) || 1);
-        const pct = cap ? Math.min(100, Math.round((booked / cap) * 100)) : 0;
+        const pct = cap ? Math.min(100, Math.round(((own + plat) || booked) / cap * 100)) : 0;
         const noClass = x.status === "cancelled";
-        const tag = noClass ? "⚪ 已取消" : booked >= cap && cap ? "🔵 已滿額" : booked >= min ? "🟢 已開班" : `🟡 報名中（差 ${min - booked} 人）`;
+        const knownInternal = x.class_booking_open != null && Number(x.class_booking_open) !== 1 && Number(x.platform_listing) !== 1 && Number(x.legacy_public) !== 1;
+        const tag = noClass ? "⚪ 已取消" : knownInternal && remain <= 0 ? "🔒 內部已滿" : knownInternal ? "🔒 內部班" : booked >= cap && cap ? "🔵 已滿額" : booked >= min ? "🟢 已開班" : `🟡 報名中（差 ${min - booked} 人）`;
         const price = Number(x.price_hkd) || 0;
         const rate = 0.8;
         const net = (x.est_net != null) ? Number(x.est_net) : Math.round(booked * price * 0.8);
@@ -600,7 +604,7 @@
           <div class="m" style="font-size:13.5px;color:var(--text);font-weight:700;margin-top:4px">${esc(x.title)}</div>
           <div class="m">📍 ${esc(x.venue_name || "場地待定")}${x.district ? " · " + esc(x.district) : ""}</div>
           <div class="bar"><i style="width:${pct}%"></i></div>
-          <div class="m">👥 ${booked} / ${cap || "?"} 人（最低成團 ${min}）</div>
+          <div class="m seat-counts">👥 名額 ${cap || "?"} · 自有學生 ${own} · 平台引流 ${plat} · 剩餘 ${remain}（最低成團 ${min}）</div>
           <div class="money">
             <span>教練預估 <b>${hkd(net)}</b></span>
             ${venueRent ? `<span>場地成本 <b style="color:#b45309">${hkd(venueRent)}</b></span>` : `<span class="muted">場地：自租／未綁定</span>`}
@@ -612,8 +616,18 @@
             <button class="btn btn-secondary" data-ag-cal="${esc(x.id)}">📅 日曆</button>
             ${x.venue_phone ? `<button class="btn btn-secondary" data-ag-notify="${esc(x.id)}">💬 通知場主</button>` : ""}
             ${!noClass && booked < min ? `<button class="btn btn-secondary" data-ag-recruit="${esc(x.id)}" style="background:#25d366;color:#04331c;border-color:#25d366">💬 招募</button>` : ""}
+            ${Number(x.can_publish_leftover) === 1 ? `<button class="btn btn-primary" data-ag-publish="${esc(x.id)}">放上平台收生</button>` : ""}
           </div></div>`;
       }).join("")}</div>`;
+      box.querySelectorAll("[data-ag-publish]").forEach((b) => (b.onclick = async (ev) => {
+        ev.stopPropagation();
+        b.disabled = true;
+        const rr = await api.post("/coach/schedules/" + encodeURIComponent(b.dataset.agPublish) + "/publish-leftover", {});
+        b.disabled = false;
+        if (!rr.ok) { alert((rr.data && rr.data.error) || "未能放上平台"); return; }
+        toast((rr.data && rr.data.message) || "已放出剩餘席位");
+        loadCal();
+      }));
       box.querySelectorAll("[data-ag-roster]").forEach((b) => (b.onclick = () => roster(b.dataset.agRoster)));
       box.querySelectorAll("[data-ag-edit]").forEach((b) => (b.onclick = () => quickSheet(null, b.dataset.agEdit)));
       box.querySelectorAll("[data-ag-notify]").forEach((b) => (b.onclick = () => {

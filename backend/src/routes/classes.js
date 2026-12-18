@@ -495,10 +495,13 @@ router.get("/:id", optionalAuth, (req, res) => {
     if (langs.length) classData.coach_stats.push({ v: String(langs.length), k: "授課語言" });
 
     // Get schedules
-    const schedules = db
+    let seatSvc = null;
+    try { seatSvc = require("../services/class-seats"); seatSvc.ensureSeatSchema(db); } catch (e) {}
+    let schedules = db
       .prepare(
         `
-      SELECT id, title, start_time, end_time, enrolled_count, max_participants, status, notes
+      SELECT id, title, start_time, end_time, enrolled_count, max_participants, status, notes,
+             booking_open, platform_listing, own_reserved
       FROM class_schedules
       WHERE class_id = ? AND datetime(start_time) > datetime('now') AND datetime(start_time) <= datetime('now','+2 months')
       ORDER BY start_time ASC
@@ -506,6 +509,21 @@ router.get("/:id", optionalAuth, (req, res) => {
     `,
       )
       .all(req.params.id);
+    const isOwner = !!(req.user && classData.coach_id === req.user.id);
+    const classWasInternal = Number(classData.booking_open) !== 1;
+    if (!isOwner && classWasInternal) {
+      const opened = schedules.filter((s) => Number(s.booking_open) === 1);
+      if (opened.length) {
+        schedules = opened;
+        classData.booking_open = 1;
+      }
+    }
+    const forming = schedules.reduce((sum, s) => {
+      return sum + Math.max(0, Number(s.own_reserved) || 0) + Math.max(0, Number(s.enrolled_count) || 0);
+    }, 0);
+    if (seatSvc && !isOwner) {
+      schedules = schedules.map((s) => seatSvc.presentPublic(db, s, classData));
+    }
 
     // Get reviews (from attended bookings)
     const reviews = db
@@ -536,7 +554,7 @@ router.get("/:id", optionalAuth, (req, res) => {
       // 追蹤失敗唔影響 response
     }
 
-    const _bm = bookingMode(classData, schedules, { hasFutureSessions: schedules.length > 0 });
+    const _bm = bookingMode(Object.assign({}, classData, { enrolled_count: forming }), schedules, { hasFutureSessions: schedules.length > 0 });
     classData.booking_mode = _bm.mode;
     classData.wait_reason = _bm.reason;
     classData.enrolled_total = _bm.enrolled;

@@ -26,6 +26,7 @@ function rescheduleBooking({
   auditFn = DEFAULT_AUDIT,
 } = {}) {
   if (!db) db = require("./database").getDb();
+  try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   const fail = (status, error, code) => ({ status, body: { success: false, error, code } });
 
   try {
@@ -96,7 +97,7 @@ function rescheduleBooking({
       if (!dec.changes) throw new Error("舊班次更新失敗");
       const inc = db
         .prepare(
-          "UPDATE class_schedules SET enrolled_count = COALESCE(enrolled_count,0) + ? WHERE id = ? AND COALESCE(enrolled_count,0) + ? <= COALESCE(max_participants,0)",
+          "UPDATE class_schedules SET enrolled_count = COALESCE(enrolled_count,0) + ? WHERE id = ? AND COALESCE(enrolled_count,0) + ? <= COALESCE(max_participants,0) - COALESCE(own_reserved,0)",
         )
         .run(seats, targetId, seats);
       if (!inc.changes) throw new Error("新班次已滿");
