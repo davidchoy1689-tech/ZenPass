@@ -799,13 +799,18 @@ router.patch("/schedules/:id", authenticateToken, require("./../middleware/idemp
       if (!Number.isInteger(cap) || cap < 1 || cap > 200) {
         return res.status(400).json({ success: false, error: "名額要介乎 1–200 人" });
       }
-      const booked = Number(
-        db.prepare(
-          "SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c FROM bookings WHERE schedule_id = ? AND status IN ('confirmed','attended')",
-        ).get(id).c,
-      ) || 0;
+      let booked = 0;
+      try {
+        booked = require("../services/class-seats").occupiedSeats(db, id);
+      } catch (e) {
+        booked = Number(
+          db.prepare(
+            "SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c FROM bookings WHERE schedule_id = ? AND status IN ('confirmed','attended')",
+          ).get(id).c,
+        ) || 0;
+      }
       if (cap < booked) {
-        return res.status(409).json({ success: false, error: `已有 ${booked} 位學員，名額唔可以少過 ${booked}` });
+        return res.status(409).json({ success: false, error: `已有 ${booked} 位學員，名額唔可以少過 ${booked}`, code: "BELOW_OCCUPIED", occupied: booked });
       }
       sets.push("max_participants = ?"); params.push(cap);
       newCap = cap;

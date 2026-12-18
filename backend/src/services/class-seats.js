@@ -340,6 +340,37 @@ function enrollCapSql() {
   return "enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)";
 }
 
+/** 已佔席位：未入名冊的自有佔位 + 有效預約（含待付款、缺席）。 */
+function occupiedSeats(db, scheduleId) {
+  ensureSeatSchema(db);
+  let reserved = 0;
+  try {
+    const row = db.prepare("SELECT COALESCE(own_reserved,0) AS n FROM class_schedules WHERE id=?").get(scheduleId);
+    reserved = row ? Number(row.n) || 0 : 0;
+  } catch (e) {}
+  let booked = 0;
+  try {
+    booked = Number(
+      db.prepare(
+        `SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c
+           FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+      ).get(scheduleId).c,
+    ) || 0;
+  } catch (e) {
+    try {
+      booked = Number(
+        db.prepare(
+          `SELECT COUNT(*) AS c FROM bookings
+            WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+        ).get(scheduleId).c,
+      ) || 0;
+    } catch (e2) {
+      booked = 0;
+    }
+  }
+  return reserved + booked;
+}
+
 module.exports = {
   ensureSeatSchema,
   decorateRows,
@@ -348,5 +379,6 @@ module.exports = {
   presentPublic,
   exploreSeatSql,
   enrollCapSql,
+  occupiedSeats,
   seatView,
 };
