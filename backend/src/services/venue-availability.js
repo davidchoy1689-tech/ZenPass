@@ -2,7 +2,7 @@
  * 場地可用性共用層（2026-12-07）
  * 租場 booking / available / 後續檔期 UI 必須用同一套規則：
  *   venue_rentals + class_schedules + venue_blackouts + business_hours
- *   + badminton_team_sessions（場主羽毛球組隊佔用場地檔期）
+ *   + badminton_team_sessions（綁定 ZenPass 場地的組隊佔用場地檔期；場外場地唔計）
  *
  * 注意：唔改租金、佣金、退款或分賬公式；呢層只負責「呢個時段用唔用得」。
  */
@@ -239,6 +239,17 @@ function findVenueConflict(db, venueId, startTime, endTime, opts = {}) {
  * 場地喺呢段時間有冇未取消的羽毛球組隊（任何場號）。
  * 表未建立就當冇，避免舊測試庫報錯。
  */
+function outsideSessionSql(db) {
+  try {
+    const has = db
+      .prepare("PRAGMA table_info(badminton_team_sessions)")
+      .all()
+      .some((c) => c.name === "venue_source");
+    if (has) return " AND COALESCE(venue_source, 'partner') <> 'outside'";
+  } catch (e) {}
+  return "";
+}
+
 function teamSessionsBlocking(db, venueId, startTime, endTime, court) {
   if (!hasTable(db, "badminton_team_sessions")) return null;
   const start = parseDate(startTime);
@@ -256,6 +267,7 @@ function teamSessionsBlocking(db, venueId, startTime, endTime, court) {
             AND datetime(start_time) < datetime(?)
             AND datetime(end_time) > datetime(?)
             AND (? IS NULL OR ? = '' OR court = ?)
+            ${outsideSessionSql(db)}
           LIMIT 1`,
       )
       .get(venueId, et, st, court || null, court || null, court || null);
@@ -318,7 +330,8 @@ function venueBlockedSlots(db, venueId, fromIso, toIso) {
               WHERE venue_id = ?
                 AND status IN ('open','full','confirmed')
                 AND datetime(start_time) < datetime(?)
-                AND datetime(end_time) > datetime(?)`,
+                AND datetime(end_time) > datetime(?)
+                ${outsideSessionSql(db)}`,
           )
           .all(venueId, et, st);
       }

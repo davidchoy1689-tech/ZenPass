@@ -5,9 +5,10 @@
 
 ## 角色
 
-- **場主**：自己訂場開局的人（`venue_rentals.coach_id`），或者場地負責人。
+- **場主**：自己訂場開局的人（`venue_rentals.coach_id`），場地負責人，或者填了場外場地名稱的人。
   - 訂場人開局時，系統會核對租場時段是否覆蓋場次時間，並連結 `rental_id`。
-  - 只有羽毛球場地可以開局（名稱／類別／設施含「羽毛球／badminton」；瑜伽／健身等會拒絕）。
+  - 只有 ZenPass 羽毛球場地可以按合作場地開局（名稱／類別／設施含「羽毛球／badminton」；瑜伽／健身等會拒絕）。
+  - 場外場地：請求冇 `venue_id`、有 `venue_name`（可加 `outside_venue: true`）。`venue_id` 留空，`venue_source = outside`。唔核實場外訂場，唔呼叫場地檔期檢查，亦唔會擋住其他 ZenPass 場地。同一場外名稱＋同一場號＋重疊時間先會互撞。有 `venue_id` 的請求仍然走合作場地／租場，唔會因為多填名稱而變成場外場地。
 - **學員**：用 Credits 加入；可設定自己的 7 級程度。
 
 ## 規則
@@ -26,13 +27,13 @@
 | 賽果 | 場主或參加者記錄拍檔／對手／比分；要對手確認才計入 Elo |
 | 爭議 | 對手可提出爭議，該場不計分 |
 | 自動配對 | 按 Elo 及程度分隊，輪換拍檔，推送每人拍檔／對手／出場次序 |
-| 建議 | 按個人程度及場次平均積分排序；賽果確認後推送下一場建議 |
+| 建議 | 按個人程度及場次平均積分排序；賽果確認後推送下一場建議，並附積分差距 120 以內、已有確認賽果的拍檔（同一則通知、同一個建議區） |
 
 ## API
 
 ```
 GET    /api/badminton-teams/open
-GET    /api/badminton-teams/suggestions
+GET    /api/badminton-teams/suggestions   （sessions + partners）
 GET    /api/badminton-teams/joined
 GET    /api/badminton-teams/mine
 GET    /api/badminton-teams/courts?venue_id=
@@ -87,6 +88,7 @@ node tests/test-venue-rental-integrity.js
 
 ## 已知限制 / 未做
 
+- 場外場地的訂場無法核實。系統只保存場主填的名稱同場號，唔會向康文署或任何外部系統查訂場。
 - 場地租用目前仍以「整個場地」為單位；`venue_rentals.court` 已支援 API 及前端選填，但課堂 `class_schedules` 冇球場欄，課堂仍會擋整個場地。
 - 轉位需要對方已有 ZenPass 帳戶及足夠 Credits（未做邀請付款連結）。
 - 管理員「場主應收」暫只有 API，未加入 admin-ops 分頁。

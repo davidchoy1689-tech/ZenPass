@@ -2,7 +2,9 @@
  * 羽毛球組隊 v2（場主＝自己訂場開局的人／場地負責人）
  *
  * 規則：
- *  - 只有羽毛球場地可以開局；場主由場地實際球場名單揀場號。
+ *  - 合作場地或已租用該場地的訂場人，沿用原有開局；場主由場地實際球場名單揀場號。
+ *  - 場外場地（例如康文署）只需填場地名稱同場號，唔需要合作場地或 ZenPass 租場。
+ *    場外場地冇訂場紀錄可核實，亦唔會鎖定其他 ZenPass 場地檔期。
  *  - 場主分開設定「最低成局人數」同「人數上限」，並設定報名截止時間。
  *  - 截止前退出全退；截止後退出唔退，但可以將個位轉畀另一位用戶。
  *  - 滿額可以排候補，有人退出會自動補上並扣 Credits。
@@ -40,6 +42,8 @@ const MAX_MINUTES = 240;
 const MAX_PRICE = 999.99;
 const DEFAULT_DEADLINE_MINUTES = 60;
 const DEFAULT_COMMISSION_RATE = 0.15;
+const PARTNER_RATING_GAP = 120;
+const PARTNER_LIMIT = 5;
 const ACTIVE = ["open", "full", "confirmed"];
 const JOIN_ACTIVE = ["joined", "attended", "no_show"];
 const BADMINTON_HINTS = ["羽毛球", "羽球", "badminton"];
@@ -104,11 +108,12 @@ function addColumn(db, table, column, ddl) {
   }
 }
 
-function ensureSchema(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS badminton_team_sessions (
+const SESSIONS_DDL = `
+    CREATE TABLE badminton_team_sessions (
       id TEXT PRIMARY KEY,
-      venue_id TEXT NOT NULL,
+      venue_id TEXT,
+      outside_venue_name TEXT,
+      venue_source TEXT NOT NULL DEFAULT 'partner',
       rental_id TEXT,
       payee_user_id TEXT,
       court TEXT NOT NULL,
@@ -132,7 +137,58 @@ function ensureSchema(db) {
       cancelled_at TEXT,
       settled_at TEXT,
       is_demo INTEGER DEFAULT 0
+    );`;
+
+function recreateSessionIndexes(db) {
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_bmt_venue_time ON badminton_team_sessions(venue_id, start_time);
+    CREATE INDEX IF NOT EXISTS idx_bmt_status_start ON badminton_team_sessions(status, start_time);
+    CREATE INDEX IF NOT EXISTS idx_bmt_deadline ON badminton_team_sessions(status, join_deadline);
+    CREATE INDEX IF NOT EXISTS idx_bmt_outside_name ON badminton_team_sessions(venue_source, outside_venue_name, court, start_time);
+  `);
+}
+
+/**
+ * 舊表 venue_id 係 NOT NULL。重建時保留全部舊行，新行先可以唔綁合作場地。
+ * 已係可空的表唔會重建。
+ */
+function migrateNullableVenueId(db) {
+  if (!tableExists(db, "badminton_team_sessions")) return;
+  const info = db.prepare("PRAGMA table_info(badminton_team_sessions)").all();
+  const venue = info.find((c) => c.name === "venue_id");
+  if (!venue || Number(venue.notnull) !== 1) {
+    recreateSessionIndexes(db);
+    return;
+  }
+  const oldNames = info.map((c) => c.name);
+  const tx = db.transaction(() => {
+    db.exec("DROP INDEX IF EXISTS idx_bmt_venue_time");
+    db.exec("DROP INDEX IF EXISTS idx_bmt_status_start");
+    db.exec("DROP INDEX IF EXISTS idx_bmt_deadline");
+    db.exec("DROP INDEX IF EXISTS idx_bmt_outside_name");
+    try {
+      db.prepare(
+        "UPDATE badminton_team_sessions SET venue_source = 'partner' WHERE venue_source IS NULL OR venue_source = ''",
+      ).run();
+    } catch (e) {}
+    db.exec("ALTER TABLE badminton_team_sessions RENAME TO badminton_team_sessions_pre_outside");
+    db.exec(SESSIONS_DDL);
+    const newNames = new Set(db.prepare("PRAGMA table_info(badminton_team_sessions)").all().map((c) => c.name));
+    const cols = oldNames.filter((n) => newNames.has(n));
+    if (!cols.length) throw new Error("badminton session migration has no shared columns");
+    const list = cols.join(", ");
+    db.exec(
+      `INSERT INTO badminton_team_sessions (${list}) SELECT ${list} FROM badminton_team_sessions_pre_outside`,
     );
+    db.exec("DROP TABLE badminton_team_sessions_pre_outside");
+    recreateSessionIndexes(db);
+  });
+  tx();
+}
+
+function ensureSchema(db) {
+  if (!tableExists(db, "badminton_team_sessions")) db.exec(SESSIONS_DDL);
+  db.exec(`
     CREATE TABLE IF NOT EXISTS badminton_team_joins (
       id TEXT PRIMARY KEY,
       session_id TEXT NOT NULL,
@@ -144,9 +200,6 @@ function ensureSchema(db) {
       refunded_at TEXT,
       note TEXT
     );
-    CREATE INDEX IF NOT EXISTS idx_bmt_venue_time ON badminton_team_sessions(venue_id, start_time);
-    CREATE INDEX IF NOT EXISTS idx_bmt_status_start ON badminton_team_sessions(status, start_time);
-    CREATE INDEX IF NOT EXISTS idx_bmt_deadline ON badminton_team_sessions(status, join_deadline);
     CREATE INDEX IF NOT EXISTS idx_bmt_join_session ON badminton_team_joins(session_id, status);
     CREATE INDEX IF NOT EXISTS idx_bmt_join_user ON badminton_team_joins(user_id, status);
     CREATE UNIQUE INDEX IF NOT EXISTS ux_bmt_join_once
@@ -241,6 +294,14 @@ function ensureSchema(db) {
   addColumn(db, "badminton_team_sessions", "weather_cancelled", "INTEGER DEFAULT 0");
   addColumn(db, "badminton_team_sessions", "cancelled_by", "TEXT");
   addColumn(db, "badminton_team_sessions", "deadline_processed_at", "TEXT");
+  addColumn(db, "badminton_team_sessions", "outside_venue_name", "TEXT");
+  addColumn(db, "badminton_team_sessions", "venue_source", "TEXT DEFAULT 'partner'");
+  try {
+    db.prepare(
+      "UPDATE badminton_team_sessions SET venue_source = 'partner' WHERE venue_source IS NULL OR venue_source = ''",
+    ).run();
+  } catch (e) {}
+  migrateNullableVenueId(db);
 
   migrateJoinsTable(db);
 
@@ -391,6 +452,27 @@ function courtOptions(db, venue) {
   const n = m ? Math.min(20, Math.max(1, Number(m[1]))) : 0;
   if (n) return Array.from({ length: n }, (_, i) => `${i + 1}號場`);
   return [];
+}
+
+function cleanVenueName(name) {
+  return String(name || "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * 冇 venue_id、但有場地名稱（或明確標成 outside）先係場外場地。
+ * 有 venue_id 就一定走返合作場地／租場，避免用名稱繞過檔期檢查。
+ */
+function outsideVenueRequest(body) {
+  const src = body || {};
+  if (String(src.venue_id || "").trim()) return null;
+  const name = cleanVenueName(src.venue_name || src.outside_venue_name || "");
+  const flagged =
+    src.outside_venue === true ||
+    src.outside_venue === 1 ||
+    String(src.outside_venue || "").toLowerCase() === "true" ||
+    String(src.venue_source || "").trim() === "outside";
+  if (!name && !flagged) return null;
+  return { name };
 }
 
 function resolveVenueAccess(db, userId, body, start, end) {
@@ -610,10 +692,13 @@ function shapeSession(row, extra) {
   const started = !!(start && now.getTime() >= start.getTime());
   const open = ["open", "full"].includes(row.status) && !deadlinePassed && !started;
   const myStatus = (extra && extra.my_status) || null;
+  const outside = row.venue_source === "outside" || (!row.venue_id && !!row.outside_venue_name);
   return {
     id: row.id,
-    venue_id: row.venue_id,
-    venue_name: row.venue_name || (extra && extra.venue_name) || null,
+    venue_id: row.venue_id || null,
+    venue_name: row.venue_name || row.outside_venue_name || (extra && extra.venue_name) || null,
+    venue_source: outside ? "outside" : "partner",
+    outside_venue: outside,
     district: row.venue_district || row.district || null,
     court: row.court,
     skill_level: row.skill_level || skillLabel(row.skill_min, row.skill_max),
@@ -646,7 +731,7 @@ function shapeSession(row, extra) {
 }
 
 function sessionSelectSql(where) {
-  return `SELECT s.*, v.name AS venue_name, v.district AS venue_district,
+  return `SELECT s.*, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name, v.district AS venue_district,
                  (SELECT COUNT(*) FROM badminton_team_joins j
                    WHERE j.session_id = s.id AND j.status IN ('joined','attended','no_show')) AS joined_count,
                  (SELECT COUNT(*) FROM badminton_team_joins j
@@ -724,6 +809,28 @@ function sameCourtClash(db, venueId, court, start, end, excludeId) {
   };
 }
 
+function outsideCourtClash(db, venueName, court, start, end, excludeId) {
+  const row = db
+    .prepare(
+      `SELECT id, court, outside_venue_name, start_time FROM badminton_team_sessions
+        WHERE COALESCE(venue_source, 'partner') = 'outside'
+          AND lower(outside_venue_name) = lower(?)
+          AND court = ?
+          AND status IN ('open','full','confirmed')
+          AND datetime(start_time) < datetime(?)
+          AND datetime(end_time) > datetime(?)
+          AND (? IS NULL OR id <> ?)
+        LIMIT 1`,
+    )
+    .get(venueName, court, toSqlUtc(end), toSqlUtc(start), excludeId || null, excludeId || null);
+  if (!row) return null;
+  return {
+    code: "TEAM_COURT_CONFLICT",
+    reason: `此時段此場外場地（${venueName} ${court}）已有羽毛球組隊`,
+    ref: row.id,
+  };
+}
+
 function createSession(db, userId, body, now = new Date()) {
   ensureSchema(db);
   const src = body || {};
@@ -732,18 +839,31 @@ function createSession(db, userId, body, now = new Date()) {
   if (end <= start) throw teamError("INVALID_TIME", 400, "結束時間要遲過開始時間");
   if (start.getTime() <= now.getTime()) throw teamError("INVALID_TIME", 400, "不可建立已開始的場次");
 
-  const access = resolveVenueAccess(db, userId, src, start, end);
-  const venue = access.venue;
-  if (!isBadmintonVenue(venue)) {
-    throw teamError("NOT_BADMINTON_VENUE", 400, "只有羽毛球場地可以開局");
-  }
-
-  const options = courtOptions(db, venue);
+  const outside = outsideVenueRequest(src);
+  let venue = null;
+  let rental = null;
+  let payee = userId;
+  let outsideName = null;
   let court = String(src.court || "").trim().slice(0, 40);
-  if (!court && options.length) court = options[0];
-  if (!court) throw teamError("INVALID_COURT", 400, "請填球場（例如 1號場）");
-  if (venue.courts && options.length && !options.includes(court)) {
-    throw teamError("INVALID_COURT", 400, `請由場地實際球場名單揀場號：${options.join("、")}`);
+  if (outside) {
+    outsideName = outside.name;
+    if (!outsideName) throw teamError("INVALID_VENUE", 400, "請填場外場地名稱");
+    if (outsideName.length > 80) throw teamError("INVALID_VENUE", 400, "場地名稱最多 80 字");
+    if (!court) throw teamError("INVALID_COURT", 400, "請填球場（例如 1號場）");
+  } else {
+    const access = resolveVenueAccess(db, userId, src, start, end);
+    venue = access.venue;
+    rental = access.rental;
+    payee = access.payee;
+    if (!isBadmintonVenue(venue)) {
+      throw teamError("NOT_BADMINTON_VENUE", 400, "只有羽毛球場地可以開局");
+    }
+    const options = courtOptions(db, venue);
+    if (!court && options.length) court = options[0];
+    if (!court) throw teamError("INVALID_COURT", 400, "請填球場（例如 1號場）");
+    if (venue.courts && options.length && !options.includes(court)) {
+      throw teamError("INVALID_COURT", 400, `請由場地實際球場名單揀場號：${options.join("、")}`);
+    }
   }
 
   const range = skillRangeFromBody(src);
@@ -790,26 +910,34 @@ function createSession(db, userId, body, now = new Date()) {
 
   const id = uuidv4();
   const tx = db.transaction(() => {
-    const conflict = findVenueConflict(db, venue.id, start.toISOString(), end.toISOString(), {
-      ignoreTeamSessions: true,
-      excludeRentalId: access.rental ? access.rental.id : null,
-    });
-    if (conflict) {
-      const status = ["VENUE_NOT_FOUND", "INVALID_TIME", "OUTSIDE_BUSINESS_HOURS"].includes(conflict.code) ? 400 : 409;
-      throw teamError(conflict.code || "SCHEDULE_CONFLICT", status, conflict.reason || "此時段與場地檔期衝突");
+    if (outsideName) {
+      // 場外場地冇 ZenPass 訂場紀錄，唔查、唔鎖合作場地檔期。
+      const courtHit = outsideCourtClash(db, outsideName, court, start, end, null);
+      if (courtHit) throw teamError(courtHit.code, 409, courtHit.reason);
+    } else {
+      const conflict = findVenueConflict(db, venue.id, start.toISOString(), end.toISOString(), {
+        ignoreTeamSessions: true,
+        excludeRentalId: rental ? rental.id : null,
+      });
+      if (conflict) {
+        const status = ["VENUE_NOT_FOUND", "INVALID_TIME", "OUTSIDE_BUSINESS_HOURS"].includes(conflict.code) ? 400 : 409;
+        throw teamError(conflict.code || "SCHEDULE_CONFLICT", status, conflict.reason || "此時段與場地檔期衝突");
+      }
+      const courtHit = sameCourtClash(db, venue.id, court, start, end, null);
+      if (courtHit) throw teamError(courtHit.code, 409, courtHit.reason);
     }
-    const courtHit = sameCourtClash(db, venue.id, court, start, end, null);
-    if (courtHit) throw teamError(courtHit.code, 409, courtHit.reason);
     db.prepare(
       `INSERT INTO badminton_team_sessions
-         (id, venue_id, rental_id, payee_user_id, court, skill_level, skill_min, skill_max,
+         (id, venue_id, outside_venue_name, venue_source, rental_id, payee_user_id, court, skill_level, skill_min, skill_max,
           capacity, min_players, price_credits, join_deadline, start_time, end_time, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
     ).run(
       id,
-      venue.id,
-      access.rental ? access.rental.id : null,
-      access.payee,
+      venue ? venue.id : null,
+      outsideName,
+      outsideName ? "outside" : "partner",
+      rental ? rental.id : null,
+      payee,
       court,
       skillLabel(range.min, range.max),
       range.min,
@@ -908,7 +1036,7 @@ function listJoined(db, userId, now = new Date()) {
   const rows = db
     .prepare(
       `SELECT j.id AS join_id, j.status AS join_status, j.credits_charged, j.joined_at, j.refunded_at, j.note,
-              s.*, v.name AS venue_name, v.district AS venue_district,
+              s.*, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name, v.district AS venue_district,
               (SELECT COUNT(*) FROM badminton_team_joins jj
                 WHERE jj.session_id = s.id AND jj.status IN ('joined','attended','no_show')) AS joined_count,
               (SELECT COUNT(*) FROM badminton_team_joins jj
@@ -1704,15 +1832,26 @@ function confirmMatch(db, userId, matchId) {
         { match_id: matchId, session_id: m.session_id },
       );
       try {
-        const next = suggestions(db, p.user_id)[0];
-        if (next) {
-          notifyUser(
-            db,
-            p.user_id,
-            "🏸 下一場建議",
-            `${next.venue_name || "場地"} · ${next.court}（${next.skill_level}）${toIso(next.start_time).slice(0, 16).replace("T", " ")}，平均積分 ${next.avg_rating}。`,
-            { session_id: next.id },
-          );
+        const pack = suggestionPack(db, p.user_id);
+        const next = pack.sessions[0];
+        const partners = pack.partners || [];
+        if (next || partners.length) {
+          const lines = [];
+          if (next) {
+            lines.push(
+              `${next.venue_name || "場地"} · ${next.court}（${next.skill_level}）${toIso(next.start_time).slice(0, 16).replace("T", " ")}，平均積分 ${next.avg_rating}。`,
+            );
+          }
+          if (partners.length) {
+            lines.push(
+              "積分相近的拍檔：" +
+                partners.map((x) => `${x.name}（${x.rating}，差距 ${x.rating_gap}）`).join("、"),
+            );
+          }
+          notifyUser(db, p.user_id, next ? "🏸 下一場建議" : "🏸 建議拍檔", lines.join("\n"), {
+            session_id: next ? next.id : null,
+            partner_ids: partners.map((x) => x.user_id),
+          });
         }
       } catch (e) {}
     }
@@ -1823,7 +1962,7 @@ function profile(db, userId) {
   };
   const matches = db
     .prepare(
-      `SELECT m.*, s.venue_id, s.court, s.start_time, v.name AS venue_name
+      `SELECT m.*, s.venue_id, s.court, s.start_time, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name
          FROM badminton_team_match_players p
          JOIN badminton_team_matches m ON m.id = p.match_id
          JOIN badminton_team_sessions s ON s.id = m.session_id
@@ -2035,12 +2174,48 @@ function listPairings(db, sessionId) {
     .map((round) => ({ round_no: Number(round), players: byRound[round] }));
 }
 
-function suggestions(db, userId, now = new Date()) {
+function myRatingOf(db, userId) {
+  return (
+    Number((db.prepare("SELECT rating FROM badminton_player_stats WHERE user_id = ?").get(userId) || {}).rating) ||
+    1000
+  );
+}
+
+/** 已有確認賽果、積分差距在 PARTNER_RATING_GAP 以內的其他球員。唔回傳電話或電郵。 */
+function suggestedPartners(db, userId) {
+  const myRating = myRatingOf(db, userId);
+  let rows = [];
+  try {
+    rows = db
+      .prepare(
+        `SELECT u.id AS user_id, u.name, u.badminton_level, st.rating, st.matches
+           FROM badminton_player_stats st
+           JOIN users u ON u.id = st.user_id
+          WHERE st.user_id <> ?
+            AND COALESCE(u.is_active, 1) = 1
+            AND st.matches > 0
+            AND ABS(st.rating - ?) <= ?
+          ORDER BY ABS(st.rating - ?) ASC, st.matches DESC, u.name ASC
+          LIMIT ?`,
+      )
+      .all(userId, myRating, PARTNER_RATING_GAP, myRating, PARTNER_LIMIT);
+  } catch (e) {
+    return [];
+  }
+  return rows.map((r) => ({
+    user_id: r.user_id,
+    name: r.name || "球員",
+    level: r.badminton_level || null,
+    rating: Math.round(Number(r.rating) || 1000),
+    rating_gap: Math.round(Math.abs(Number(r.rating) - myRating)),
+    matches: Number(r.matches) || 0,
+  }));
+}
+
+function suggestionPack(db, userId, now = new Date()) {
   ensureSchema(db);
   const me = db.prepare("SELECT badminton_level FROM users WHERE id = ?").get(userId);
-  const myRating = Number(
-    (db.prepare("SELECT rating FROM badminton_player_stats WHERE user_id = ?").get(userId) || {}).rating,
-  ) || 1000;
+  const myRating = myRatingOf(db, userId);
   const rows = db
     .prepare(
       sessionSelectSql(
@@ -2049,7 +2224,7 @@ function suggestions(db, userId, now = new Date()) {
       ),
     )
     .all(toSqlUtc(now), toSqlUtc(now));
-  return rows
+  const sessions = rows
     .map((row) => {
       const shaped = shapeSession(row, { now });
       const joinedRatings = db
@@ -2073,6 +2248,11 @@ function suggestions(db, userId, now = new Date()) {
     .filter((s) => s.skill_match)
     .sort((a, b) => a.rating_gap - b.rating_gap)
     .slice(0, 6);
+  return { sessions, partners: suggestedPartners(db, userId) };
+}
+
+function suggestions(db, userId, now = new Date()) {
+  return suggestionPack(db, userId, now).sessions;
 }
 
 function earningsForUser(db, userId, month) {
@@ -2085,7 +2265,7 @@ function earningsForUser(db, userId, month) {
   }
   return db
     .prepare(
-      `SELECT e.*, s.court, s.start_time, v.name AS venue_name
+      `SELECT e.*, s.court, s.start_time, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name
          FROM badminton_team_earnings e
          LEFT JOIN badminton_team_sessions s ON s.id = e.session_id
          LEFT JOIN partner_venues v ON v.id = e.venue_id
@@ -2112,7 +2292,7 @@ function adminEarnings(db, query) {
   return db
     .prepare(
       `SELECT e.*, u.name AS payee_name, u.phone AS payee_phone, u.email AS payee_email,
-              s.court, s.start_time, v.name AS venue_name
+              s.court, s.start_time, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name
          FROM badminton_team_earnings e
          LEFT JOIN users u ON u.id = e.payee_user_id
          LEFT JOIN badminton_team_sessions s ON s.id = e.session_id
@@ -2179,6 +2359,8 @@ module.exports = {
   autoMatch,
   listPairings,
   suggestions,
+  suggestionPack,
+  suggestedPartners,
   courtOptions,
   venueForUser,
   isBadmintonVenue,

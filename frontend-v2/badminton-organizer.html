@@ -36,7 +36,7 @@
   <div class="wrap">
     <div class="hero">
       <h2>🏸 開局組隊</h2>
-      <p>由你已租用的場地開局：設定最低成局人數、上限、截止時間同程度範圍。學生用 Credits 加入；夠最低人數就成局，滿額可候補、截止後可轉位。收入寫入「場主應收」，月結過數。</p>
+      <p>用已租用的 ZenPass 場地，或填場外場地名稱（例如康文署）開局。場外場地冇訂場紀錄可核實，亦唔會佔用其他 ZenPass 場地檔期。學生用 Credits 加入；夠最低人數就成局。收入寫入「場主應收」，月結過數。</p>
     </div>
 
     <div id="loginBox" class="card" style="display:none"><div class="body">
@@ -50,7 +50,15 @@
 
       <div class="section-title">開新局</div>
       <div class="card"><div class="body">
-        <div class="muted" style="font-size:12.5px;mb:8px;line-height:1.6" id="pickHint">先喺上面揀一個租場，會自動填入場地同時間。</div>
+        <div class="muted" style="font-size:12.5px;margin-bottom:8px;line-height:1.6" id="pickHint">先喺上面揀一個租場，會自動填入場地同時間。或者改為場外場地，只填名稱同場號。</div>
+        <label class="lbl">開局方式</label>
+        <select class="fld" id="tmMode" aria-label="開局方式">
+          <option value="rental">ZenPass 合作場地／已租場</option>
+          <option value="outside">場外場地（只填名稱，不核實訂場）</option>
+        </select>
+        <label class="lbl" id="tmOutsideLabel" style="display:none">場地名稱</label>
+        <input class="fld" id="tmOutsideName" maxlength="80" placeholder="例如 維多利亞公園體育館" style="display:none" />
+        <div class="muted" id="tmOutsideNote" style="display:none;font-size:12.5px;line-height:1.6;margin-bottom:8px">場外場地沒有 ZenPass 訂場紀錄，系統不會核實你是否已訂到該場，亦不會佔用其他 ZenPass 場地檔期。</div>
         <input type="hidden" id="tmVenue" />
         <label class="lbl">日期</label><input class="fld" type="date" id="tmDate" />
         <div style="display:flex;gap:8px">
@@ -124,7 +132,7 @@ setTimeout(function () {
       if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
       RENTALS = ((r.data && r.data.data) || []).filter((x) => ["pending", "confirmed", "completed"].includes(x.status) && new Date(x.end_time) > new Date());
       if (!RENTALS.length) {
-        box.innerHTML = '<div class="muted">你未有已確認的租場。先去 <a href="venue-rentals.html">預約場地</a>，再返嚟開局。</div>';
+        box.innerHTML = '<div class="muted">你未有已確認的 ZenPass 租場。可以去 <a href="venue-rentals.html">預約場地</a>，或者喺下面改為「場外場地」，填名稱同場號開局。場外訂場不會被核實。</div>';
         return;
       }
       box.innerHTML = RENTALS.slice(0, 12).map((x, i) => `<div class="rental">
@@ -172,7 +180,7 @@ setTimeout(function () {
         return `<div class="sess">
           <div style="display:flex;justify-content:space-between;gap:10px">
             <div><h3>${esc(t.venue_name || "場地")} · ${esc(t.court)}</h3>
-              <div class="meta">${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
+              <div class="meta">${t.outside_venue ? "場外場地 · 訂場未能核實<br>" : ""}${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
                 ${t.joined_count}/${t.capacity} 人（最低 ${t.min_players}）${wait.length ? " · 候補 " + wait.length : ""} · ${Number(t.price_credits).toFixed(2)} Credits<br>
                 截止：${t.join_deadline ? esc(when(t.join_deadline)) : "—"}${names ? "<br>參加者：" + esc(names) : ""}
                 ${t.earnings ? `<br>應收：HK$${Number(t.earnings.net_hkd).toFixed(2)}（${t.earnings.status === "paid" ? "已過數" : "待月結"}）` : ""}
@@ -287,6 +295,25 @@ setTimeout(function () {
       ME = await api.session();
       if (!ME) { $("loginBox").style.display = "block"; return; }
       $("app").style.display = "block";
+      $("tmMode").onchange = () => {
+        const outside = $("tmMode").value === "outside";
+        $("tmOutsideLabel").style.display = outside ? "" : "none";
+        $("tmOutsideName").style.display = outside ? "" : "none";
+        $("tmOutsideNote").style.display = outside ? "" : "none";
+        const sel = $("tmCourtSel"), txt = $("tmCourtText");
+        if (outside) {
+          sel.style.display = "none";
+          txt.style.display = "";
+          $("pickHint").textContent = "場外場地：填名稱同場號即可。系統不會核實訂場，亦不會鎖定 ZenPass 場地檔期。";
+        } else if ($("tmVenue").value) {
+          if (sel.options.length) { sel.style.display = ""; txt.style.display = "none"; }
+          $("pickHint").textContent = "已揀租場。場次時間要喺租場時段之內。";
+        } else {
+          sel.style.display = "none";
+          txt.style.display = "";
+          $("pickHint").textContent = "先喺上面揀一個租場，會自動填入場地同時間。或者改為場外場地，只填名稱同場號。";
+        }
+      };
       await loadRentals();
       await loadSessions();
       // 由租場紀錄「開局組隊」過嚟：?rental=<id> 自動揀返該租場
@@ -300,13 +327,18 @@ setTimeout(function () {
       const d = new Date(); d.setDate(d.getDate() + 1);
       $("tmDate").value = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
       $("tmAdd").onclick = async () => {
+        const outside = $("tmMode").value === "outside";
         const venueId = $("tmVenue").value;
+        const outsideName = ($("tmOutsideName").value || "").replace(/\s+/g, " ").trim();
         const date = $("tmDate").value, start = $("tmStart").value, end = $("tmEnd").value;
         const court = courtValue();
         const min = Number($("tmMin").value), cap = Number($("tmCap").value);
         const lo = $("tmSkillMin").value, hi = $("tmSkillMax").value;
         const deadlineMin = Number($("tmDeadlineMin").value), price = Number($("tmPrice").value);
-        if (!venueId) return alert("請先喺上面揀一個租場");
+        if (outside) {
+          if (!outsideName) return alert("請填場外場地名稱");
+          if (outsideName.length > 80) return alert("場地名稱最多 80 字");
+        } else if (!venueId) return alert("請先喺上面揀一個租場");
         if (!date || !start || !end) return alert("請填日期同時間");
         if (!court) return alert("請填球場");
         if (!Number.isInteger(cap) || cap < 2 || cap > 16) return alert("上限須為 2 至 16");
@@ -315,11 +347,18 @@ setTimeout(function () {
         if (!(deadlineMin >= 5)) return alert("截止須至少開場前 5 分鐘");
         if (!(price > 0)) return alert("請填每人 Credits");
         const btn = $("tmAdd"); btn.disabled = true;
-        const r = await api.post("/badminton-teams", {
-          venue_id: venueId, date, start, end, court,
+        const payload = {
+          date, start, end, court,
           skill_min: lo, skill_max: hi, min_players: min, capacity: cap,
           deadline_minutes_before: deadlineMin, price_credits: Math.round(price * 100) / 100,
-        });
+        };
+        if (outside) {
+          payload.venue_name = outsideName;
+          payload.outside_venue = true;
+        } else {
+          payload.venue_id = venueId;
+        }
+        const r = await api.post("/badminton-teams", payload);
         btn.disabled = false;
         if (!r.ok) return alert((r.data && r.data.error) || "開立失敗");
         toast("✅ 已開局");

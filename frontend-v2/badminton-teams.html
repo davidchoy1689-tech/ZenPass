@@ -64,8 +64,8 @@
 
     <div class="card" style="margin-bottom:12px"><div class="body" id="balance">正在讀取 Credits…</div></div>
     <div class="card" style="margin-bottom:12px"><div class="body" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-      <div><b style="font-size:14px">我 book 咗場，想開局？</b><div class="muted" style="font-size:12.5px;margin-top:2px">用「租用場地」嘅租場紀錄一撳「開局組隊」就得。</div></div>
-      <a class="btn btn-primary" style="min-height:44px" href="venue-rentals.html">🏸 去租場／開局</a>
+      <div><b style="font-size:14px">我 book 咗場，想開局？</b><div class="muted" style="font-size:12.5px;margin-top:2px">ZenPass 租場可以一撳開局。康文署或其他場外場地，直接填場地名稱同場號（訂場不會被核實）。</div></div>
+      <a class="btn btn-primary" style="min-height:44px" href="badminton-organizer.html">🏸 開局組隊</a>
     </div></div>
 
 
@@ -177,7 +177,7 @@ setTimeout(function () {
       return `<div class="sess" data-session="${esc(s.id)}">
         <div class="top">
           <div><h3>${esc(s.venue_name || "場地")} · ${esc(s.court)}</h3>
-            <div class="meta">${esc(when(s.start_time))} – ${esc(hm(s.end_time))}<br>
+            <div class="meta">${s.outside_venue ? "場外場地 · 訂場未能核實<br>" : ""}${esc(when(s.start_time))} – ${esc(hm(s.end_time))}<br>
               ${esc(s.district || "")}${s.district ? " · " : ""}程度 <b>${esc(s.skill_level)}</b><br>
               最低成局 <b>${s.min_players}</b> 人 · 上限 <b>${s.capacity}</b> 人 · 已加入 <b>${s.joined_count}</b>${s.waitlist_count ? ` · 候補 <b>${s.waitlist_count}</b>` : ""}<br>
               <span style="color:${s.deadline_passed ? "#b45309" : "var(--text-muted)"}">${s.join_deadline ? esc(left(s.join_deadline)) : ""}</span>
@@ -218,27 +218,32 @@ setTimeout(function () {
       bind(box);
     }
 
-    function renderSuggest(list, openIds) {
+    function renderSuggest(list, openIds, partners) {
       const box = $("suggestList");
-      if (!ME) { box.innerHTML = '<div class="muted">登入後，系統會按你的程度同積分建議合適場次。</div>'; return; }
+      if (!ME) { box.innerHTML = '<div class="muted">登入後，系統會按你的程度同積分建議合適場次，並建議積分相近的拍檔。</div>'; return; }
       const seen = openIds || new Set();
       const unique = (list || []).filter((s) => !seen.has(String(s.id)));
+      const people = partners || [];
+      let sessionHtml = "";
       if (!unique.length) {
-        box.innerHTML = (list && list.length)
+        sessionHtml = (list && list.length)
           ? '<div class="muted">合適場次已列在下面「招募中場次」，每場只顯示一次。</div>'
-          : '<div class="muted">暫時未有合適建議，試下去「招募中場次」睇全部。</div>';
-        return;
+          : '<div class="muted">暫時未有合適場次建議，試下去「招募中場次」睇全部。</div>';
+      } else {
+        sessionHtml = unique.map((s) => {
+          const demo = Number(s.is_demo) === 1;
+          const action = demo
+            ? '<span class="pill p-off">示範場次</span>'
+            : `<a href="#" data-join="${esc(s.id)}" style="font-size:12.5px">加入</a>`;
+          return `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
+          <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · 平均積分 ${s.avg_rating}（差距 ${s.rating_gap}）</span></span>
+          <span class="sug-side"><span class="sug-price"><b>${Number(s.price_credits).toFixed(2)}</b> cr</span><br>${action}</span></div>`;
+        }).join("");
       }
-      list = unique;
-      box.innerHTML = list.map((s) => {
-        const demo = Number(s.is_demo) === 1;
-        const action = demo
-          ? '<span class="pill p-off">示範場次</span>'
-          : `<a href="#" data-join="${esc(s.id)}" style="font-size:12.5px">加入</a>`;
-        return `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
-        <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · 平均積分 ${s.avg_rating}（差距 ${s.rating_gap}）</span></span>
-        <span class="sug-side"><span class="sug-price"><b>${Number(s.price_credits).toFixed(2)}</b> cr</span><br>${action}</span></div>`;
-      }).join("");
+      const partnerHtml = people.length
+        ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><b style="font-size:13px">積分相近的拍檔</b>${people.map((p) => `<div class="rowline"><span><b>${esc(p.name || "球員")}</b><span class="s">${p.level ? esc(p.level) + " · " : ""}積分 ${Number(p.rating)}（差距 ${Number(p.rating_gap)}）· ${Number(p.matches) || 0} 場已確認</span></span></div>`).join("")}</div>`
+        : "";
+      box.innerHTML = sessionHtml + partnerHtml;
       bind(box);
     }
 
@@ -296,9 +301,13 @@ setTimeout(function () {
       if (!open.ok) $("openList").textContent = (open.data && open.data.error) || "讀取失敗";
       else renderOpen(openSessions);
       const openIds = new Set(openSessions.map((s) => String(s.id)));
-      if (!ME) { renderSuggest([], openIds); renderMine([]); return; }
+      if (!ME) { renderSuggest([], openIds, []); renderMine([]); return; }
       const sugg = await api.get("/badminton-teams/suggestions");
-      renderSuggest(sugg.ok ? (sugg.data && sugg.data.sessions) || [] : [], openIds);
+      renderSuggest(
+        sugg.ok ? (sugg.data && sugg.data.sessions) || [] : [],
+        openIds,
+        sugg.ok ? (sugg.data && sugg.data.partners) || [] : [],
+      );
       const mine = await api.get("/badminton-teams/joined");
       renderMine(mine.ok ? (mine.data && mine.data.joins) || [] : []);
     }

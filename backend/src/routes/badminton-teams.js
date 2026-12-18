@@ -2,7 +2,7 @@
  * 羽毛球場主組隊 v2 API
  *
  *  場主
- *   POST   /api/badminton-teams                     開局（場地負責人或已租用該場地的訂場人）
+ *   POST   /api/badminton-teams                     開局（合作場地負責人、已租用該場地的訂場人，或填場外場地名稱）
  *   GET    /api/badminton-teams/mine                我開的場次
  *   POST   /api/badminton-teams/:id/cancel          取消（全退）
  *   POST   /api/badminton-teams/:id/weather-cancel  8 號風球／黑雨取消（全退）
@@ -20,7 +20,7 @@
  *   POST   /api/badminton-teams/:id/join            加入（滿額自動候補）
  *   POST   /api/badminton-teams/:id/leave           截止前退出（全退）
  *   POST   /api/badminton-teams/:id/transfer        轉位畀另一位用戶
- *   GET    /api/badminton-teams/suggestions         按積分／程度建議場次
+ *   GET    /api/badminton-teams/suggestions         按積分／程度建議場次，並附積分相近的拍檔
  *
  *  賽果／排名
  *   POST   /api/badminton-teams/matches/:matchId/confirm
@@ -66,8 +66,9 @@ router.get("/open", optionalAuth, (req, res) => {
 
 router.get("/suggestions", optionalAuth, (req, res) => {
   try {
-    if (!req.user) return res.json({ success: true, sessions: [] });
-    res.json({ success: true, sessions: teams.suggestions(getDb(), req.user.id) });
+    if (!req.user) return res.json({ success: true, sessions: [], partners: [] });
+    const pack = teams.suggestionPack(getDb(), req.user.id);
+    res.json({ success: true, sessions: pack.sessions, partners: pack.partners });
   } catch (err) {
     return sendErr(res, err);
   }
