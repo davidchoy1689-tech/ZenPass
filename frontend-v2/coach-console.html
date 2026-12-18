@@ -63,11 +63,11 @@
     .cls-menu-item{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:800;color:#0F172A;text-decoration:none;white-space:nowrap}
     .cls-menu-item:hover{background:#F8FAFC}
 
-    .sess-row{display:flex;gap:10px;align-items:center;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:13px;padding:9px 10px;margin-bottom:8px}
+    .sess-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:13px;padding:9px 10px;margin-bottom:8px}
     .sess-date{flex:0 0 auto;width:52px;text-align:center;background:#fff;border:1px solid #E2E8F0;border-radius:10px;padding:5px 0}
     .sess-date .md{font-size:13.5px;font-weight:900;line-height:1.1;color:#0F172A}
     .sess-date .wd{font-size:10px;font-weight:800;color:#94A3B8;margin-top:1px}
-    .sess-main{flex:1;min-width:0}
+    .sess-main{flex:1 1 auto;min-width:0}
     .sess-main .tm{font-size:13.5px;font-weight:800}
     .sess-main .fill{margin-top:6px;height:6px;border-radius:999px;background:#E2E8F0;overflow:hidden}
     .sess-main .fill i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#34D399,#059669)}
@@ -81,9 +81,9 @@
     .edit-box h4{margin:0 0 8px;font-size:15px}
     .edit-actions{display:flex;gap:8px;flex-wrap:wrap}
     .edit-actions .btn{flex:1 1 140px;min-height:44px}
-    .sess-tools{flex:1 0 100%;min-width:0}
+    .sess-tools{flex:1 0 100%;min-width:100%}
     .own-step{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:nowrap}
-    .own-step .own-label{flex:1 1 auto;min-width:0;white-space:nowrap}
+    .own-step .own-label{flex:0 1 auto;min-width:0;white-space:nowrap}
     .own-step b{flex:0 0 auto;min-width:1.5em;text-align:center}
     .own-step button{flex:0 0 44px;width:44px;min-width:44px;padding:0}
     .addslot{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}
@@ -92,7 +92,6 @@
     @media (max-width:560px){
       .addslot{grid-template-columns:1fr 1fr}
       .addslot button{grid-column:1 / -1;width:100%}
-      .sess-row{flex-wrap:wrap}
     }
   
     /* 桌面寬屏（zp-wide）：手機不變，平板 860，桌面 1200 */
