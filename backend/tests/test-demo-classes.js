@@ -179,8 +179,14 @@ const audit = DB.prepare("SELECT * FROM audit_log WHERE action_type='demo.purge.
 ok(!!audit && audit.entity_type === "platform" && audit.entity_id === "demo", "有寫入 audit_log 軟下架事件");
 let auditVals = {};
 try { auditVals = JSON.parse(audit.new_values || "{}"); } catch (e) {}
-ok(auditVals.classes === 40 && auditVals.future_schedules_cancelled === 248 && auditVals.bookings_preserved === 1,
-  "audit_log 記錄影響數量（40 班／248 時段／1 預約保留）", auditVals);
+// 唔硬編碼時段總數：示範時段數會跟「今日 → 未來 N 週」日期滾動而變（曾經寫死 248 所以過期）
+ok(
+  auditVals.classes === 40 &&
+    Number(auditVals.future_schedules_cancelled) > 0 &&
+    auditVals.bookings_preserved === 1,
+  `audit_log 記錄影響數量（40 班／${auditVals.future_schedules_cancelled} 時段／1 預約保留）`,
+  auditVals,
+);
 ok(fs.existsSync(tmpLog) && /soft_hide/.test(fs.readFileSync(tmpLog, "utf8")), "purge 執行 log 有寫入");
 
 DB.prepare("DELETE FROM bookings WHERE id='bk1'").run(); // 測試清理（temp DB）
