@@ -30,10 +30,10 @@
       <p class="muted" id="loginSub">登入去預約你嘅課堂</p>
     </div>
     <div class="stack">
-      <input class="field" id="email" placeholder="電郵" type="email" autocomplete="username" />
-      <input class="field" id="pw" placeholder="密碼" type="password" autocomplete="current-password" />
+      <input class="field" id="email" data-testid="login-email" placeholder="電郵" type="email" autocomplete="username" />
+      <input class="field" id="pw" data-testid="login-password" placeholder="密碼" type="password" autocomplete="current-password" />
       <div style="text-align:right;margin-top:-4px"><a href="forgot.html" style="font-size:13px;color:var(--brand-600);font-weight:600">忘記密碼？</a></div>
-      <button class="btn btn-primary btn-block" id="go">登入</button>
+      <button class="btn btn-primary btn-block" id="go" data-testid="login-submit">登入</button>
       <div role="note" style="background:#F8FAFC;color:#475569;border:1.5px solid #CBD5E1;border-radius:14px;padding:13px 14px;font-size:13.5px;line-height:1.6">
         📱 電話驗證碼登入／註冊暫未開放（SMS 未啟用）。請用上方電郵＋密碼登入，或<a href="register.html" style="color:#065F46;font-weight:800">用電郵註冊</a>。
       </div>

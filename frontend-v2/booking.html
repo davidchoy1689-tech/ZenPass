@@ -616,12 +616,12 @@
       <div class="card"><div class="body">
         <label class="muted" for="promo" style="display:block;font-size:14px;margin-bottom:6px">優惠碼（可選）</label>
         <div class="promo-row">
-          <input id="promo" placeholder="輸入優惠碼，例如 WELCOME50" autocomplete="off"
+          <input id="promo" data-testid="promo-code-input" placeholder="輸入優惠碼，例如 WELCOME50" autocomplete="off"
             autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="32"
             aria-describedby="promoMsg" aria-invalid="false" />
-          <button class="btn btn-primary" id="applyPromo" type="button">一鍵套用</button>
+          <button class="btn btn-primary" id="applyPromo" data-testid="promo-apply" type="button">一鍵套用</button>
         </div>
-        <div id="promoMsg" class="promo-msg" role="status" aria-live="polite"></div>
+        <div id="promoMsg" class="promo-msg" data-testid="discount-summary" role="status" aria-live="polite"></div>
         <div id="promoAuto" class="promo-auto" hidden>
           <span id="promoAutoText"></span>
           <button type="button" id="promoAutoOff">取消套用</button>
@@ -654,7 +654,7 @@
       <div class="spacer"></div>
       <div class="grid2" style="margin-bottom:8px">
         <button class="btn btn-secondary" id="back1">上一步</button>
-        <button class="btn btn-primary" id="toStep3">確認付款</button>
+        <button class="btn btn-primary" id="toStep3" data-testid="to-step3">確認付款</button>
       </div>
       <div class="zp-book-sticky" id="bookSticky">
         <div class="zp-sum" id="stickySum">—<small id="stickyCount">已選 0 堂</small></div>
@@ -667,10 +667,10 @@
         <span class="beacon"></span>名額已為你保留 · <b id="countdown">15:00</b>
       </div>
       <div class="section-title">付款</div>
-      <div class="card" id="paySummary"></div>
+      <div class="card" id="paySummary" data-testid="pay-summary"></div>
       <div class="spacer"></div>
       <div class="spacer"></div>
-      <button class="btn btn-primary btn-block" id="payNow">立即確認預約</button>
+      <button class="btn btn-primary btn-block" id="payNow" data-testid="pay-now">立即確認預約</button>
       <div class="spacer"></div>
       <button class="btn btn-ghost btn-block" id="back2">返回</button>
     </section>
@@ -715,7 +715,7 @@
         <h2 style="margin:0 0 6px" id="doneTitle">預約成功！</h2>
         <p class="muted" id="doneMsg" style="margin:0"></p>
       </div>
-      <div class="done-card" id="doneSummary"></div>
+      <div class="done-card" id="doneSummary" data-testid="done-summary"></div>
       <div class="done-card" id="checkinWindow">
         <b style="font-size:14px">📍 到場簽到安排</b>
         <div style="font-size:13.5px;line-height:1.7;margin-top:6px;color:#334155">

@@ -402,7 +402,7 @@
       const who = b.student_name && api.getUser() && b.user_id !== api.getUser().id ? "👨‍👩‍👧 " + esc(b.student_name) : "";
       const ref = b.booking_reference ? "編號 " + esc(b.booking_reference) : "";
       const subline = [b.coach_name ? "🧑‍🏫 " + esc(b.coach_name) : "", who, ref].filter(Boolean).join(" · ");
-      return `<article class="bk2-card${isCancelled ? " is-cancelled" : ""}">
+      return `<article class="bk2-card${isCancelled ? " is-cancelled" : ""}" data-testid="booking-item" data-booking-id="${esc(b.id)}">
         <div class="bk2-card-top">
           <div class="bk2-card-date" aria-hidden="true"><span class="d">${esc(bits.d)}</span><span class="m">${esc(bits.m)}</span></div>
           <div class="bk2-card-main">
@@ -411,7 +411,7 @@
             <p class="bk2-line">📍 ${esc(b.venue_name || "場地待定")}${b.venue_address ? " · " + esc(b.venue_address) : ""}</p>
             ${subline ? `<p class="bk2-line">${subline}</p>` : ""}
           </div>
-          <div class="bk2-badge">${submitted ? '<span class="badge warn">待核實</span>' : badge(b.status)}</div>
+          <div class="bk2-badge" data-testid="booking-status">${submitted ? '<span class="badge warn">待核實</span>' : badge(b.status)}</div>
         </div>
         ${timeline(b)}
         ${(() => { try { const t = b.coach_tags ? (typeof b.coach_tags === "string" ? JSON.parse(b.coach_tags) : b.coach_tags) : []; if (!t || !t.length) return ""; const map = { energetic: "😊 精神好", moves_well: "💪 動作跟到", tight: "⚠️ 筋膜偏緊" }; return `<div class="bk2-line" style="margin-top:8px;font-weight:800">導師評語：${t.map(k => map[k] || k).join("　")}</div>`; } catch (e) { return ""; } })()}

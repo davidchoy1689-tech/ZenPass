@@ -31,11 +31,11 @@
     </div>
     <div class="banner" style="margin-bottom:10px">🎉 新用戶首堂半價 · 結帳用碼 <b>WELCOME50</b></div>
     <div class="stack">
-      <input class="field" id="name" placeholder="姓名" autocomplete="name" />
-      <input class="field" id="email" placeholder="電郵" type="email" autocomplete="username" />
-      <input class="field" id="phone" placeholder="電話（必填，8 位）" type="tel" inputmode="tel" autocomplete="tel" required />
-      <input class="field" id="pw" placeholder="密碼（至少 8 位，含英文字母及數字）" type="password" autocomplete="new-password" />
-      <input class="field" id="pw2" placeholder="確認密碼" type="password" autocomplete="new-password" />
+      <input class="field" id="name" data-testid="register-name" placeholder="姓名" autocomplete="name" />
+      <input class="field" id="email" data-testid="register-email" placeholder="電郵" type="email" autocomplete="username" />
+      <input class="field" id="phone" data-testid="register-phone" placeholder="電話（必填，8 位）" type="tel" inputmode="tel" autocomplete="tel" required />
+      <input class="field" id="pw" data-testid="register-password" placeholder="密碼（至少 8 位，含英文字母及數字）" type="password" autocomplete="new-password" />
+      <input class="field" id="pw2" data-testid="register-password2" placeholder="確認密碼" type="password" autocomplete="new-password" />
       <label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:#475569;margin:-2px 0 2px;cursor:pointer">
         <input type="checkbox" id="showPw" style="width:18px;height:18px" /> 顯示密碼
       </label>
@@ -58,8 +58,8 @@
           </div>
         </div>
       </details>
-      <button class="btn btn-primary btn-block" id="go">註冊</button>
-      <div id="msg" class="muted center" style="font-size:13px"></div>
+      <button class="btn btn-primary btn-block" id="go" data-testid="register-submit">註冊</button>
+      <div id="msg" class="muted center" data-testid="register-message" style="font-size:13px"></div>
     </div>
     <div class="spacer"></div>
     <p class="muted center" style="font-size:13px">已有帳戶？<a style="color:var(--brand-600);font-weight:700" href="login.html">登入</a></p>
