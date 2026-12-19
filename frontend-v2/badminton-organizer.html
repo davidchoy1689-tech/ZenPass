@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>開羽毛球局 · ZenPass 禪流</title>
-  <meta name="description" content="自己訂場開局：設定最低成局人數、上限、截止時間、程度範圍，學生用 Credits 加入。點名、賽果、自動配對、排名一站搞掂。" />
+  <meta name="description" content="自行訂場開局：設定最低成局人數、上限、截止時間和程度範圍，學生用 Credits 加入。可點名、記錄賽果、自動配對和查看排名。" />
   <link rel="stylesheet" href="assets/v2.css?v=44" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
@@ -36,7 +36,7 @@
   <div class="wrap">
     <div class="hero">
       <h2>🏸 開局組隊</h2>
-      <p>用已租用的 ZenPass 場地，或填場外場地名稱（例如康文署）開局。場外場地冇訂場紀錄可核實，亦唔會佔用其他 ZenPass 場地檔期。學生用 Credits 加入；夠最低人數就成局。收入寫入「場主應收」，月結過數。</p>
+      <p>先選擇開局方式：使用 ZenPass 租用場地，或自行填寫其他場地名稱。然後設定日期、時間、球場、程度範圍、最低成局人數、人數上限、報名截止時間和每人 Credits。學生用 Credits 加入；達到最低人數即成局。人數已滿時可以候補。報名截止後，名額可以轉讓給其他用戶。收入記入「場主應收」，並於月結時過數。</p>
     </div>
 
     <div id="loginBox" class="card" style="display:none"><div class="body">
@@ -50,15 +50,15 @@
 
       <div class="section-title">開新局</div>
       <div class="card"><div class="body">
-        <div class="muted" style="font-size:12.5px;margin-bottom:8px;line-height:1.6" id="pickHint">先喺上面揀一個租場，會自動填入場地同時間。或者改為場外場地，只填名稱同場號。</div>
+        <div class="muted" style="font-size:12.5px;margin-bottom:8px;line-height:1.6" id="pickHint">先在上方選擇一筆租用紀錄，系統會自動填入場地和時間。或者選擇「其他場地」，自行填寫名稱和球場。</div>
         <label class="lbl">開局方式</label>
         <select class="fld" id="tmMode" aria-label="開局方式">
-          <option value="rental">ZenPass 合作場地／已租場</option>
-          <option value="outside">場外場地（只填名稱，不核實訂場）</option>
+          <option value="rental">ZenPass 租用場地</option>
+          <option value="outside">其他場地（自行填寫名稱）</option>
         </select>
         <label class="lbl" id="tmOutsideLabel" style="display:none">場地名稱</label>
         <input class="fld" id="tmOutsideName" maxlength="80" placeholder="例如 維多利亞公園體育館" style="display:none" />
-        <div class="muted" id="tmOutsideNote" style="display:none;font-size:12.5px;line-height:1.6;margin-bottom:8px">場外場地沒有 ZenPass 訂場紀錄，系統不會核實你是否已訂到該場，亦不會佔用其他 ZenPass 場地檔期。</div>
+        <div class="muted" id="tmOutsideNote" style="display:none;font-size:12.5px;line-height:1.6;margin-bottom:8px">請填寫場地名稱和球場。</div>
         <input type="hidden" id="tmVenue" />
         <label class="lbl">日期</label><input class="fld" type="date" id="tmDate" />
         <div style="display:flex;gap:8px">
@@ -90,7 +90,7 @@
 
       <div style="display:flex;gap:10px;margin:14px 0 4px">
         <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-leaderboard.html">🏆 排名榜</a>
-        <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-teams.html">睇公開場次</a>
+        <a class="btn btn-secondary" style="flex:1;min-height:44px" href="badminton-teams.html">查看公開場次</a>
       </div>
     </div>
     <div class="spacer"></div>
@@ -132,13 +132,13 @@ setTimeout(function () {
       if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
       RENTALS = ((r.data && r.data.data) || []).filter((x) => ["pending", "confirmed", "completed"].includes(x.status) && new Date(x.end_time) > new Date());
       if (!RENTALS.length) {
-        box.innerHTML = '<div class="muted">你未有已確認的 ZenPass 租場。可以去 <a href="venue-rentals.html">預約場地</a>，或者喺下面改為「場外場地」，填名稱同場號開局。場外訂場不會被核實。</div>';
+        box.innerHTML = '<div class="muted">你尚未有已確認的 ZenPass 租用紀錄。可以前往 <a href="venue-rentals.html">預約場地</a>，或在下方選擇「其他場地」，自行填寫場地名稱和球場開局。</div>';
         return;
       }
       box.innerHTML = RENTALS.slice(0, 12).map((x, i) => `<div class="rental">
         <b>${esc(x.venue_name || "場地")}</b> <span class="pill">${esc({ pending: "待確認", confirmed: "已確認", completed: "已完成" }[x.status] || x.status)}</span>
         <span class="s">${esc(when(x.start_time))} – ${esc(hm(x.end_time))}<br>${esc(x.district || "")}${x.district ? " · " : ""}租金 HK$${Number(x.price_hkd || 0).toFixed(2)}</span>
-        <button class="btn btn-secondary" type="button" style="margin-top:8px;min-height:40px" data-pick="${i}">用此租場開局</button>
+        <button class="btn btn-secondary" type="button" style="margin-top:8px;min-height:40px" data-pick="${i}">用此租用紀錄開局</button>
       </div>`).join("");
       box.querySelectorAll("[data-pick]").forEach((btn) => {
         btn.onclick = () => pickRental(RENTALS[Number(btn.getAttribute("data-pick"))]);
@@ -150,7 +150,7 @@ setTimeout(function () {
       $("tmDate").value = toDateInput(x.start_time);
       $("tmStart").value = toTimeInput(x.start_time);
       $("tmEnd").value = toTimeInput(x.end_time);
-      $("pickHint").textContent = `已揀：${x.venue_name}（${when(x.start_time)}）— 場次時間要喺租場時段之內。`;
+      $("pickHint").textContent = `已選擇：${x.venue_name}（${when(x.start_time)}）。場次時間須在租用時段之內。`;
       const r = await api.get("/badminton-teams/courts?venue_id=" + encodeURIComponent(x.venue_id));
       const sel = $("tmCourtSel"), txt = $("tmCourtText");
       if (r.ok && r.data && r.data.venue && (r.data.venue.courts || []).length) {
@@ -170,17 +170,17 @@ setTimeout(function () {
     function renderSessions() {
       const box = $("tmList");
       const rows = SESSIONS.filter((t) => ["open", "full", "confirmed"].includes(t.status));
-      if (!rows.length) { box.innerHTML = '<div class="muted">未有進行中的場次。</div>'; return; }
+      if (!rows.length) { box.innerHTML = '<div class="muted">尚未有進行中的場次。</div>'; return; }
       box.innerHTML = rows.map((t) => {
         const joined = (t.participants || []).filter((p) => ["joined", "attended", "no_show"].includes(p.status));
         const wait = (t.participants || []).filter((p) => p.status === "waitlist");
-        const names = joined.map((p) => p.name + (p.status === "no_show" ? "（甩底）" : p.status === "attended" ? "（已到）" : "")).join("、");
+        const names = joined.map((p) => p.name + (p.status === "no_show" ? "（缺席）" : p.status === "attended" ? "（已出席）" : "")).join("、");
         const started = new Date(t.start_time) <= new Date();
         const ended = new Date(t.end_time) <= new Date();
         return `<div class="sess">
           <div style="display:flex;justify-content:space-between;gap:10px">
             <div><h3>${esc(t.venue_name || "場地")} · ${esc(t.court)}</h3>
-              <div class="meta">${t.outside_venue ? "場外場地 · 訂場未能核實<br>" : ""}${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
+              <div class="meta">${t.outside_venue ? "自行訂場<br>" : ""}${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
                 ${t.joined_count}/${t.capacity} 人（最低 ${t.min_players}）${wait.length ? " · 候補 " + wait.length : ""} · ${Number(t.price_credits).toFixed(2)} Credits<br>
                 截止：${t.join_deadline ? esc(when(t.join_deadline)) : "—"}${names ? "<br>參加者：" + esc(names) : ""}
                 ${t.earnings ? `<br>應收：HK$${Number(t.earnings.net_hkd).toFixed(2)}（${t.earnings.status === "paid" ? "已過數" : "待月結"}）` : ""}
@@ -233,14 +233,14 @@ setTimeout(function () {
         const joined = (t.participants || []).filter((p) => p.status === "joined");
         const records = [];
         for (const p of joined) {
-          const ans = prompt(`${p.name}：1 = 出席，2 = 甩底，留空 = 未點名`, "1");
+          const ans = prompt(`${p.name}：1 = 出席，2 = 缺席，留空 = 未點名`, "1");
           if (ans === "1") records.push({ join_id: p.id, status: "attended" });
           else if (ans === "2") records.push({ join_id: p.id, status: "no_show" });
         }
         if (!records.length) return;
         const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/attendance", { records });
         if (!r.ok) return alert((r.data && r.data.error) || "點名失敗");
-        toast(`已點名：出席 ${r.data.attended}，甩底 ${r.data.no_show}`); return loadSessions();
+        toast(`已點名：出席 ${r.data.attended}，缺席 ${r.data.no_show}`); return loadSessions();
       }
       if (act === "auto") {
         if (!confirm("自動分隊、輪換配對，並通知所有參加者？")) return;
@@ -259,7 +259,7 @@ setTimeout(function () {
       if (panel.style.display === "block" && panel.dataset.mode === mode) { panel.style.display = "none"; return; }
       panel.style.display = "block"; panel.dataset.mode = mode;
       if (mode === "pairs") {
-        panel.innerHTML = "載入配對…";
+        panel.innerHTML = "正在載入配對…";
         const r = await api.get("/badminton-teams/" + encodeURIComponent(id) + "/pairings");
         if (!r.ok) { panel.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
         const rounds = (r.data && r.data.pairings) || [];
@@ -267,7 +267,7 @@ setTimeout(function () {
           const seen = new Set(), lines = [];
           rd.players.forEach((p) => { const k = p.slot + "|" + p.partner.id; if (seen.has(k)) return; seen.add(k); lines.push(`場 ${p.slot}：${esc(p.user_name)}＋${esc(p.partner.name)} vs ${esc(p.opponents[0].name)}＋${esc(p.opponents[1].name)}`); });
           return `<div style="margin-bottom:6px"><b>第 ${rd.round_no} 輪</b><br>${lines.join("<br>")}</div>`;
-        }).join("") : "未配對。";
+        }).join("") : "尚未配對。";
         return;
       }
       const joined = (t.participants || []).filter((p) => ["joined", "attended", "no_show"].includes(p.status));
@@ -287,7 +287,7 @@ setTimeout(function () {
           score_a: Number(v("sa")), score_b: Number(v("sb")),
         });
         if (!r.ok) return alert((r.data && r.data.error) || "提交失敗");
-        toast("已提交，等對手確認"); panel.style.display = "none";
+        toast("已提交，等待對手確認"); panel.style.display = "none";
       };
     }
 
@@ -304,14 +304,14 @@ setTimeout(function () {
         if (outside) {
           sel.style.display = "none";
           txt.style.display = "";
-          $("pickHint").textContent = "場外場地：填名稱同場號即可。系統不會核實訂場，亦不會鎖定 ZenPass 場地檔期。";
+          $("pickHint").textContent = "請填寫場地名稱和球場，然後設定日期、時間和其他開局資料。";
         } else if ($("tmVenue").value) {
           if (sel.options.length) { sel.style.display = ""; txt.style.display = "none"; }
-          $("pickHint").textContent = "已揀租場。場次時間要喺租場時段之內。";
+          $("pickHint").textContent = "已選擇租用紀錄。場次時間須在租用時段之內。";
         } else {
           sel.style.display = "none";
           txt.style.display = "";
-          $("pickHint").textContent = "先喺上面揀一個租場，會自動填入場地同時間。或者改為場外場地，只填名稱同場號。";
+          $("pickHint").textContent = "先在上方選擇一筆租用紀錄，系統會自動填入場地和時間。或者選擇「其他場地」，自行填寫名稱和球場。";
         }
       };
       await loadRentals();
@@ -336,16 +336,16 @@ setTimeout(function () {
         const lo = $("tmSkillMin").value, hi = $("tmSkillMax").value;
         const deadlineMin = Number($("tmDeadlineMin").value), price = Number($("tmPrice").value);
         if (outside) {
-          if (!outsideName) return alert("請填場外場地名稱");
+          if (!outsideName) return alert("請填寫場地名稱");
           if (outsideName.length > 80) return alert("場地名稱最多 80 字");
-        } else if (!venueId) return alert("請先喺上面揀一個租場");
-        if (!date || !start || !end) return alert("請填日期同時間");
-        if (!court) return alert("請填球場");
-        if (!Number.isInteger(cap) || cap < 2 || cap > 16) return alert("上限須為 2 至 16");
+        } else if (!venueId) return alert("請先在上方選擇一筆租用紀錄");
+        if (!date || !start || !end) return alert("請填寫日期和時間");
+        if (!court) return alert("請填寫球場");
+        if (!Number.isInteger(cap) || cap < 2 || cap > 16) return alert("人數上限須為 2 至 16");
         if (!Number.isInteger(min) || min < 2 || min > cap) return alert("最低成局人數須為 2 至上限");
-        if (LEVELS.indexOf(lo) > LEVELS.indexOf(hi)) return alert("程度範圍：由低至高");
-        if (!(deadlineMin >= 5)) return alert("截止須至少開場前 5 分鐘");
-        if (!(price > 0)) return alert("請填每人 Credits");
+        if (LEVELS.indexOf(lo) > LEVELS.indexOf(hi)) return alert("程度範圍須由低至高");
+        if (!(deadlineMin >= 5)) return alert("報名截止須至少在開場前 5 分鐘");
+        if (!(price > 0)) return alert("請填寫每人 Credits");
         const btn = $("tmAdd"); btn.disabled = true;
         const payload = {
           date, start, end, court,
@@ -361,7 +361,7 @@ setTimeout(function () {
         const r = await api.post("/badminton-teams", payload);
         btn.disabled = false;
         if (!r.ok) return alert((r.data && r.data.error) || "開立失敗");
-        toast("✅ 已開局");
+        toast("✅ 已開立場次");
         await loadSessions();
       };
     })();

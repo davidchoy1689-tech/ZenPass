@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
   <title>羽毛球排名榜 · ZenPass 禪流</title>
-  <meta name="description" content="羽毛球組隊排名：勝率、得失分、平台積分（Elo）。可按場地、程度、月份睇。" />
+  <meta name="description" content="羽毛球組隊排名：勝率、得失分、平台積分（Elo）。可按場地、程度、月份查看。" />
   <link rel="stylesheet" href="assets/v2.css?v=44" />
   <link rel="stylesheet" href="assets/polish.css?v=5" />
   <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
@@ -44,7 +44,7 @@
   <div class="wrap">
     <div class="hero">
       <h2>🏆 羽毛球排名榜</h2>
-      <p>只計已由對手確認的賽果。積分按對手強弱加減（Elo），勝率、得失分一齊睇。爭議賽果唔會計入。</p>
+      <p>只計算已由對手確認的賽果。積分按對手強弱加減（Elo），並顯示勝率和得失分。有爭議的賽果不會計入。</p>
     </div>
 
     <div class="filters" id="filters">
@@ -62,13 +62,13 @@
     <div class="card"><div class="body" id="board">載入中…</div></div>
 
     <div class="section-title">我的成績</div>
-    <div class="card"><div class="body" id="me">登入後可以睇自己的成績與積分變化。</div></div>
+    <div class="card"><div class="body" id="me">登入後可以查看自己的成績與積分變化。</div></div>
 
     <div class="section-title">最近積分變化</div>
     <div class="card"><div class="body" id="hist">—</div></div>
 
     <div style="display:flex;gap:10px;margin:14px 0 4px">
-      <a class="btn btn-primary" style="flex:1;min-height:44px" href="badminton-teams.html">返去組隊</a>
+      <a class="btn btn-primary" style="flex:1;min-height:44px" href="badminton-teams.html">返回組隊</a>
     </div>
     <div class="spacer"></div>
   </div>
@@ -115,7 +115,7 @@ setTimeout(function () {
       const box = $("board");
       if (!r.ok) { box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
       const list = (r.data && r.data.leaderboard) || [];
-      if (!list.length) { box.innerHTML = '<div class="muted center" style="padding:10px 0">呢個篩選未有已確認賽果。</div>'; return; }
+      if (!list.length) { box.innerHTML = '<div class="muted center" style="padding:10px 0">此篩選尚未有已確認賽果。</div>'; return; }
       box.innerHTML = list.map((x) => `<div class="rank">
         <div class="no ${x.rank <= 3 ? "top" : ""}">${x.rank <= 3 ? ["🥇", "🥈", "🥉"][x.rank - 1] : x.rank}</div>
         <div class="who"><b>${esc(x.name)}</b><span>${x.matches} 場 · ${x.wins} 勝 ${x.losses} 負 · 勝率 ${x.win_rate}% · 得失分 ${x.point_diff >= 0 ? "+" : ""}${x.point_diff}${x.level ? " · " + esc(x.level) : ""}</span></div>
@@ -136,13 +136,13 @@ setTimeout(function () {
           <div class="stat"><b>${s.win_rate}%</b><span>勝率</span></div>
           <div class="stat"><b>${s.wins}</b><span>勝</span></div>
           <div class="stat"><b>${s.losses}</b><span>負</span></div>
-          <div class="stat"><b>${s.no_shows}</b><span>甩底</span></div>
+          <div class="stat"><b>${s.no_shows}</b><span>缺席</span></div>
         </div>
         <div style="margin-top:8px;font-size:12.5px;color:var(--text-muted)">得失分：${s.points_for} / ${s.points_against}</div>`;
       const h = (r.data.rating_history || []).slice(0, 10);
       $("hist").innerHTML = h.length
         ? h.map((x) => `<div class="hist"><span>${esc(new Date(x.created_at + (String(x.created_at).endsWith("Z") ? "" : "Z")).toLocaleString("zh-HK"))}</span><span style="font-weight:800;color:${x.delta >= 0 ? "#047857" : "#b91c1c"}">${x.delta >= 0 ? "+" : ""}${x.delta} → ${x.after}</span></div>`).join("")
-        : '<span class="muted">未有積分變化。</span>';
+        : '<span class="muted">尚未有積分變化。</span>';
     }
 
     ["fVenue", "fLevel", "fMonth"].forEach((id) => { $(id).onchange = loadBoard; });
