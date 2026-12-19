@@ -12,7 +12,7 @@ const jwt = require("jsonwebtoken");
 const { getDb, closeDb } = require("../src/services/database");
 const teams = require("../src/services/badminton-teams");
 const venueSettlement = require("../src/services/venue-settlement");
-const { findVenueConflict } = require("../src/services/venue-availability");
+const { findVenueConflict, teamSessionsBlocking } = require("../src/services/venue-availability");
 
 const db = getDb();
 db.exec(`
@@ -245,6 +245,78 @@ const server = app.listen(0, async () => {
     const sameCourt = await post("/api/badminton-teams", { ...baseBody, court: "1號場" }, T.owner);
     ok(sameCourt.status === 409 && sameCourt.body.code === "TEAM_COURT_CONFLICT", "同一球場撞期被拒", sameCourt.body);
 
+    console.log("🧪 場外場地");
+    const outSlot = atHour(200);
+    const outside = await post("/api/badminton-teams", {
+      ...outSlot, venue_name: "維多利亞公園體育館", court: "3號場",
+      skill_min: "初級", skill_max: "初中", capacity: 4, min_players: 2, price_credits: 10,
+    }, T.stu1);
+    ok(outside.status === 201 && outside.body.session.venue_source === "outside" && outside.body.session.outside_venue === true, "學生可以只填場外場地名稱開局", outside.body);
+    ok(!outside.body.session.venue_id && outside.body.session.venue_name === "維多利亞公園體育館" && outside.body.session.court === "3號場", "場外場次保存名稱同場號，冇合作場地 id", outside.body.session);
+    const outsideAgain = await post("/api/badminton-teams", {
+      ...outSlot, venue_name: "  維多利亞公園體育館  ", court: "3號場", capacity: 4, price_credits: 10,
+    }, T.stu2);
+    ok(outsideAgain.status === 409 && outsideAgain.body.code === "TEAM_COURT_CONFLICT", "同一場外名稱同場號撞期被拒", outsideAgain.body);
+    const otherOutside = await post("/api/badminton-teams", {
+      ...outSlot, venue_name: "鰂魚涌公園體育館", court: "3號場", capacity: 4, price_credits: 10,
+    }, T.stu2);
+    ok(otherOutside.status === 201 && otherOutside.body.session.venue_name === "鰂魚涌公園體育館", "另一個場外場地同時段可以開局", otherOutside.body);
+    const zenSameTime = await post("/api/badminton-teams", { ...outSlot, court: "4號場", capacity: 4, price_credits: 10 }, T.owner);
+    ok(zenSameTime.status === 201 && zenSameTime.body.session.venue_id === "venue1", "場外場次唔會擋住合作場地同時段開局", zenSameTime.body);
+    const block = teamSessionsBlocking(db, "venue1", outSlot.start_time, outSlot.end_time, null);
+    ok(!block || block.ref !== outside.body.session.id, "檔期檢查唔會把場外場次當成 ZenPass 場地佔用", block);
+    const namedBypass = await post("/api/badminton-teams", {
+      ...atHour(210), venue_id: "venue1", venue_name: "假康文署場", court: "1號場", capacity: 4, price_credits: 10,
+    }, T.stu1);
+    ok(namedBypass.status === 403 && namedBypass.body.code === "NO_VENUE_OR_RENTAL", "有 venue_id 但冇租場時，唔會變成場外場地", namedBypass.body);
+
+    const clashSlot = atHour(220);
+    const clashStart = teams.parseTime(clashSlot.start_time);
+    const clashEnd = teams.parseTime(clashSlot.end_time);
+    db.prepare("INSERT INTO classes (id, title, partner_venue_id, status) VALUES ('cls-block','擋期班','venue1','active')").run();
+    db.prepare("INSERT INTO class_schedules (id, class_id, start_time, end_time, status) VALUES ('sch-block','cls-block',?,?, 'available')").run(teams.toSqlUtc(clashStart), teams.toSqlUtc(clashEnd));
+    const outsideDuringClass = await post("/api/badminton-teams", {
+      ...clashSlot, venue_name: "摩士公園體育館", court: "A場", capacity: 4, price_credits: 10,
+    }, T.stu2);
+    ok(outsideDuringClass.status === 201, "場外場地唔受 ZenPass 課堂檔期阻擋", outsideDuringClass.body);
+    const partnerBlocked = await post("/api/badminton-teams", { ...clashSlot, court: "1號場", capacity: 4, price_credits: 10 }, T.owner);
+    ok(partnerBlocked.status === 409 && partnerBlocked.body.code === "VENUE_CLASS_CONFLICT", "合作場地同時段仍然檢查檔期", partnerBlocked.body);
+    const classHit = findVenueConflict(db, "venue1", clashSlot.start_time, clashSlot.end_time);
+    ok(classHit && classHit.type === "class" && classHit.ref !== outsideDuringClass.body.session.id, "檔期衝突仍然係課堂，唔係場外組隊", classHit);
+
+    {
+      const Database = require("better-sqlite3");
+      const old = new Database(":memory:");
+      old.exec(`CREATE TABLE badminton_team_sessions (
+        id TEXT PRIMARY KEY,
+        venue_id TEXT NOT NULL,
+        court TEXT NOT NULL,
+        skill_level TEXT NOT NULL,
+        capacity INTEGER NOT NULL,
+        price_credits REAL NOT NULL,
+        start_time TEXT NOT NULL,
+        end_time TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        created_by TEXT NOT NULL
+      )`);
+      old.prepare(
+        `INSERT INTO badminton_team_sessions (id, venue_id, court, skill_level, capacity, price_credits, start_time, end_time, created_by)
+         VALUES ('old1','venue1','1號場','初級',4,10,'2026-12-20 10:00:00','2026-12-20 11:00:00','owner1')`,
+      ).run();
+      teams.ensureSchema(old);
+      const kept = old.prepare("SELECT venue_id, venue_source FROM badminton_team_sessions WHERE id='old1'").get();
+      ok(kept && kept.venue_id === "venue1" && kept.venue_source === "partner", "舊場次遷移後仍然綁住合作場地", kept);
+      const info = old.prepare("PRAGMA table_info(badminton_team_sessions)").all().find((c) => c.name === "venue_id");
+      ok(info && Number(info.notnull) === 0, "遷移後 venue_id 可以留空");
+      old.prepare(
+        `INSERT INTO badminton_team_sessions
+           (id, venue_id, outside_venue_name, venue_source, court, skill_level, capacity, min_players, price_credits, start_time, end_time, status, created_by)
+         VALUES ('out-mig', NULL, '公園', 'outside', '1號場', '初級', 4, 2, 10, '2026-12-21 10:00:00', '2026-12-21 11:00:00', 'open', 'stu1')`,
+      ).run();
+      ok(old.prepare("SELECT outside_venue_name FROM badminton_team_sessions WHERE id='out-mig'").get().outside_venue_name === "公園", "遷移後可以寫入場外場次");
+      old.close();
+    }
+
     console.log("🧪 加入、候補、截止前退出、自動補上");
     const low = await post("/api/badminton-teams/" + sid + "/join", {}, T.low);
     ok(low.status === 400 && low.body.code === "INSUFFICIENT_CREDITS", "Credits 不足被拒", low.body);
@@ -404,8 +476,22 @@ const server = app.listen(0, async () => {
     ok(!!p1 && !!p2 && p1.partner.id !== p2.partner.id, "輪換配對，避免每次同一拍檔", { r1: p1 && p1.partner.id, r2: p2 && p2.partner.id });
     const autoTooFew = await post("/api/badminton-teams/" + wid + "/auto-match", {}, T.owner);
     ok(autoTooFew.status === 409, "已取消場次不能配對", autoTooFew.body);
-    const sugg = await get("/api/badminton-teams/suggestions", T.stu1);
-    ok(sugg.status === 200 && Array.isArray(sugg.body.sessions), "按積分／程度建議場次", sugg.body);
+    db.prepare(
+      "INSERT INTO badminton_player_stats (user_id, matches, wins, losses, points_for, points_against, no_shows, rating) VALUES ('stu6', 4, 3, 1, 80, 40, 0, 1600)",
+    ).run();
+    const sugg = await get("/api/badminton-teams/suggestions", T.stu3);
+    ok(sugg.status === 200 && Array.isArray(sugg.body.sessions) && Array.isArray(sugg.body.partners), "按積分／程度建議場次，並附拍檔", sugg.body);
+    ok(
+      sugg.body.partners.some((p) => p.user_id === "stu5" && p.rating_gap <= 120) &&
+        sugg.body.partners.every((p) => p.user_id !== "stu3" && p.rating_gap <= 120 && !p.email && !p.phone),
+      "確認賽果後建議積分相近的其他球員，唔包括自己",
+      sugg.body.partners,
+    );
+    ok(!sugg.body.partners.some((p) => p.user_id === "stu6"), "積分差距太大的球員唔會建議", sugg.body.partners);
+    const note = db.prepare(
+      "SELECT title, message FROM notifications WHERE user_id='stu3' AND title='🏸 下一場建議' ORDER BY created_at DESC LIMIT 1",
+    ).get();
+    ok(note && note.message.includes("平均積分") && note.message.includes("積分相近的拍檔") && note.message.includes("學員五"), "下一場建議通知同時列出拍檔", note);
 
     console.log("🧪 場主應收與場地月結");
     const earn = await get("/api/badminton-teams/earnings", T.owner);
