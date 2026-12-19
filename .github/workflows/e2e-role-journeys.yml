@@ -1,0 +1,80 @@
+name: e2e-role-journeys
+
+# 多角色 E2E 旅程（student / corp / coach）
+# 完全隔離：唔連生產 DB、唔寄真 email、唔會部署
+#
+# 本機重跑：
+#   npx playwright test --project=student --project=corp --project=coach
+
+on:
+  push:
+    branches: [main, develop, 'test/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-role-journeys-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-roles:
+    name: Role journeys (student / corp / coach)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JWT_SECRET: ci-only-jwt-secret-please-rotate-0123456789abcdef
+      CI: 'true'
+      E2E_PORT: '3199'
+      BASE_URL: http://127.0.0.1:3199
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+
+      - name: Install root dependencies (Playwright)
+        run: npm ci
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Build isolated E2E database (schema snapshot + fixtures)
+        run: |
+          DB_PATH=/tmp/zp-e2e/e2e.db node backend/scripts/e2e-db-reset.js
+          sqlite3 /tmp/zp-e2e/e2e.db "SELECT 'e2e users', COUNT(*) FROM users WHERE id LIKE 'e2e-%';" || true
+
+      - name: Run role journeys
+        # playwright.config.ts 的 webServer 會用 scripts/e2e-server.sh --reset 起隔離 server
+        run: npx playwright test --project=student --project=corp --project=coach --reporter=line,html
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-server-log-${{ github.run_id }}
+          path: /tmp/zp-e2e/server.log
+          retention-days: 14
+          if-no-files-found: ignore

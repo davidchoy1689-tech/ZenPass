@@ -22,5 +22,7 @@ if [ ! -f "$DB_PATH" ] || [ "${1:-}" = "--reset" ]; then
   node "$ROOT/backend/scripts/e2e-db-reset.js" > /dev/null
 fi
 
+mkdir -p "$(dirname "$DB_PATH")"
 cd "$ROOT/backend"
-exec node src/index.js
+# 同時寫 log（CI 失敗時上傳）
+node src/index.js 2>&1 | tee "$(dirname "$DB_PATH")/server.log"
