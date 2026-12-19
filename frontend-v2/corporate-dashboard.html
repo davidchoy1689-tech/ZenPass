@@ -146,7 +146,7 @@
     <!-- EMPLOYEES -->
     <section class="page" id="page-employees">
       <button class="back" data-page="overview">← 返回總覽</button>
-      <div class="card"><h2>員工 <button class="btn" id="inviteBtn" type="button">＋ 邀請員工</button></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>工作電郵</th><th>本月已用</th><th>狀態</th></tr></thead><tbody id="empBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
+      <div class="card"><h2>員工 <button class="btn" id="inviteBtn" type="button">＋ 邀請員工</button></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>工作電郵</th><th>本月已用</th><th>狀態</th></tr></thead><tbody id="empBody" data-testid="hr-employees-table"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
       <div class="card"><h2>邀請紀錄</h2><div class="table-wrap"><table><thead><tr><th>工作電郵</th><th>狀態</th><th>到期／接受</th><th>操作</th></tr></thead><tbody id="inviteBody"><tr><td colspan="4" class="muted">載入中…</td></tr></tbody></table></div></div>
       <div class="card"><h2>活躍率</h2><div class="bar"><i id="empBar" style="width:0%"></i></div><p class="muted" id="empHint">—</p></div>
     </section>
@@ -154,7 +154,7 @@
     <!-- BOOKINGS -->
     <section class="page" id="page-bookings">
       <button class="back" data-page="overview">← 返回總覽</button>
-      <div class="card"><h2>本月預約紀錄 <span class="muted" id="bkTotal"></span></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>課堂</th><th>日期／時間</th><th>金額</th><th>狀態</th></tr></thead><tbody id="bkBody"><tr><td colspan="5" class="muted">載入中…</td></tr></tbody></table></div></div>
+      <div class="card"><h2>本月預約紀錄 <span class="muted" id="bkTotal"></span></h2><div class="table-wrap"><table><thead><tr><th>員工</th><th>課堂</th><th>日期／時間</th><th>金額</th><th>狀態</th></tr></thead><tbody id="bkBody" data-testid="hr-bookings-table"><tr><td colspan="5" class="muted">載入中…</td></tr></tbody></table></div></div>
     </section>
 
     <!-- CREDITS -->

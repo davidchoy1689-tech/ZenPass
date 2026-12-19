@@ -107,6 +107,65 @@ db.prepare(
      enrolled_count=0, status='available', session_state='scheduled'`,
 ).run(start.toISOString(), end.toISOString());
 
+// 教練已簽「獨立合約人協議」（ca-v1-2026-10），否則教練後台會彈協議 modal
+db.prepare(
+  `INSERT INTO coach_credentials (id, user_id, status, insurance_expiry_date, license_expiry,
+                                  agreement_version, agreement_ack_at)
+   VALUES ('e2e-cred-coach-1', 'e2e-coach-1', 'verified', '2027-12-31', '2027-12-31',
+           'ca-v1-2026-10', datetime('now'))
+   ON CONFLICT(id) DO UPDATE SET status='verified', insurance_expiry_date='2027-12-31',
+     license_expiry='2027-12-31', agreement_version='ca-v1-2026-10'`,
+).run();
+
+// 教練已簽合作夥伴承諾書（否則教練後台會彈 zp-pa-mask 阻住點擊）
+db.prepare(
+  `INSERT INTO partner_agreements (id, user_id, role_type, signed_name, agreed, version, ip)
+   VALUES ('e2e-agreement-coach-1', 'e2e-coach-1', 'coach', 'E2E 教練', 1, 'v2026.1_partner', '127.0.0.1')
+   ON CONFLICT(user_id, version) DO UPDATE SET agreed=1`,
+).run();
+
+// ===== 企業福利 fixture（corp journey）=====
+// allowed domain: e2ecorp.test → 只有 @e2ecorp.test 電郵可以走 b2b OTP 驗證
+db.prepare(
+  `INSERT INTO corporate_clients (id, company_name, allowed_email_domains, contract_tier,
+                                  discount_percent, monthly_quota_units, credit_pool_cents, status)
+   VALUES ('e2e-corp-1', 'E2E 測試企業', '["e2ecorp.test"]', 'gold_discount_10', 10, 4, 100000, 'active')
+   ON CONFLICT(id) DO UPDATE SET allowed_email_domains='["e2ecorp.test"]',
+     monthly_quota_units=4, credit_pool_cents=100000, status='active'`,
+).run();
+
+// HR 管理員（企業看板用）
+upsertUser({
+  id: "e2e-hr-1",
+  email: "e2e-hr@e2ecorp.test",
+  name: "E2E HR",
+  phone: "90000003",
+  credits: 0,
+  isCoach: 0,
+  role: "org_admin",
+});
+
+db.prepare(
+  `INSERT INTO corporate_employees (id, corporate_id, user_id, work_email, monthly_quota_units,
+                                     consumed_units_this_month, quota_month, status, role)
+   VALUES ('e2e-emp-hr', 'e2e-corp-1', 'e2e-hr-1', 'e2e-hr@e2ecorp.test', 4, 0, '2026-12', 'verified', 'hr')
+   ON CONFLICT(id) DO UPDATE SET status='verified', role='hr',
+     quota_month=strftime('%Y-%m','now')`,
+).run();
+
+// 教練 journey 用第二個時段（避免同學生 journey 爭同一班）
+const start2 = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+const end2 = new Date(start2.getTime() + 60 * 60 * 1000);
+db.prepare(
+  `INSERT INTO class_schedules (id, class_id, start_time, end_time, recurring, max_participants,
+                                enrolled_count, status, session_state, min_quorum, quorum_status,
+                                title, timezone, created_at)
+   VALUES ('e2e-schedule-2', 'e2e-class-1', ?, ?, 'none', 8, 0, 'available', 'scheduled', 1, 'pending',
+           'E2E 教練點名時段', 'Asia/Hong_Kong', datetime('now'))
+   ON CONFLICT(id) DO UPDATE SET start_time=excluded.start_time, end_time=excluded.end_time,
+     enrolled_count=0, status='available', session_state='scheduled'`,
+).run(start2.toISOString(), end2.toISOString());
+
 // WELCOME50：測試 DB 專用 fixture（生產冇此碼；純粹驗證 promo 機制）
 db.prepare(
   `INSERT INTO promo_codes (id, code, type, value, max_uses, used_count, per_user_limit,
@@ -137,7 +196,8 @@ console.log(
       password: PASSWORD,
       coach: { id: "e2e-coach-1", email: "e2e-coach@zenpass.test" },
       student: { id: "e2e-student-1", email: "e2e-student@zenpass.test", credits: 50 },
-      class: { id: "e2e-class-1", schedule_id: "e2e-schedule-1", start_time: start.toISOString() },
+      class: { id: "e2e-class-1", schedule_id: "e2e-schedule-1", schedule2_id: "e2e-schedule-2", start_time: start.toISOString() },
+      corp: { client_id: "e2e-corp-1", domain: "e2ecorp.test", hr: "e2e-hr@e2ecorp.test" },
       promo: "WELCOME50",
     },
     null,

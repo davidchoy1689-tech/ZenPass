@@ -53,23 +53,23 @@
 
   <div class="card" id="verifyCard">
     <label for="workEmail">公司工作電郵</label>
-    <input id="workEmail" type="email" placeholder="alex.chan@morganstanley.com" autocomplete="email">
-    <button id="sendBtn">✉️ 寄送驗證碼到公司郵箱</button>
+    <input id="workEmail" data-testid="corp-email-input" type="email" placeholder="alex.chan@morganstanley.com" autocomplete="email">
+    <button id="sendBtn" data-testid="corp-send-otp">✉️ 寄送驗證碼到公司郵箱</button>
     <div id="msg" class="muted" style="margin-top:12px"></div>
 
     <div id="otpBox" style="display:none;margin-top:16px">
       <label for="otp">6 位驗證碼</label>
-      <input id="otp" inputmode="numeric" maxlength="6" placeholder="123456">
-      <button id="confirmBtn">✅ 驗證並開通企業福利</button>
+      <input id="otp" data-testid="corp-otp-input" inputmode="numeric" maxlength="6" placeholder="123456">
+      <button id="confirmBtn" data-testid="corp-confirm-otp">✅ 驗證並開通企業福利</button>
     </div>
   </div>
 
-  <div class="card" id="memberCard" style="display:none">
+  <div class="card" id="memberCard" data-testid="corp-member-card" style="display:none">
     <span class="badge" id="memberBadge"></span>
     <div class="quota">
       <div><b id="qQuota">0</b><span class="muted">每月配額</span></div>
       <div><b id="qUsed">0</b><span class="muted">已用</span></div>
-      <div><b id="qLeft">0</b><span class="muted">剩餘</span></div>
+      <div><b id="qLeft" data-testid="corp-quota-left">0</b><span class="muted">剩餘</span></div>
     </div>
     <button onclick="location.href='/corporate-home.html'">🏢 我的企業福利</button>
     <button onclick="location.href='/explore.html'">🔍 瀏覽公司可用課堂</button>

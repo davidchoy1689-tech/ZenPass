@@ -940,7 +940,7 @@ ${stamp}
           <div class="bar"><i style="width:${pct}%"></i></div>
           <div class="m">${booked}/${cap || "?"} 位 · 最低成團 ${min} · ${hkd(x.price_hkd)}</div>
           <div class="acts">
-            <button class="btn btn-secondary" data-roster="${esc(x.id)}">👥 學員名單</button>
+            <button class="btn btn-secondary" data-roster="${esc(x.id)}" data-testid="coach-roster-btn-${esc(x.id)}">👥 學員名單</button>
             ${x.status !== "cancelled" && FILTER === "upcoming" ? `<button class="btn btn-secondary" data-edit="${esc(x.id)}">✏️ 編輯</button>` : ""}
             ${x.status !== "cancelled" && FILTER === "upcoming" ? `<button class="btn btn-secondary" data-cancel="${esc(x.id)}">❌ 取消課堂</button>` : ""}
             <a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(x.class_id)}">預覽</a>
@@ -1277,13 +1277,13 @@ ${stamp}
                 ${isChild && s.emergency_phone ? ` · ☎️ <a href="tel:${esc(s.emergency_phone)}" style="color:var(--brand-600);font-weight:700">${esc(s.emergency_phone)}</a>` : ""}
                 ${isChild && s.medical_notes ? ` · ⚠️ ${esc(s.medical_notes)}` : ""}</div></div>
             <span style="display:flex;gap:6px;align-items:center">
-              ${done ? `<button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:13px" data-cert="${esc(s.id)}" data-phone="${esc(s.phone || "")}" data-name="${esc(s.name || "")}">🏆</button>` : ""}
+              ${done ? `<button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:13px" data-cert="${esc(s.id)}" data-testid="issue-cert-btn" data-phone="${esc(s.phone || "")}" data-name="${esc(s.name || "")}">🏆</button>` : ""}
               ${s.phone ? `<a class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:13px;text-decoration:none;background:#25d366;color:#04331c;border-color:#25d366" target="_blank" rel="noopener" href="https://wa.me/852${esc(String(s.phone).replace(/\D/g, "").slice(-8))}?text=${encodeURIComponent("你好 " + (s.name || "") + "，提醒你 " + fmt(sch.start_time) + " 嘅「" + (sch.title || "") + "」，核銷碼 " + (s.checkin_code || "") + "。詳情：" + guide)}">💬</a>` : ""}
               <button class="btn btn-secondary" style="min-height:36px;padding:0 9px;font-size:13px" data-incident="${esc(s.id)}" data-sname="${esc(isChild ? s.child_name || s.name : s.name || "")}" title="現場意外備案">🚨</button>
-              ${done ? '<span class="badge2 b-on">已簽到</span>'
+              ${done ? '<span class="badge2 b-on" data-testid="attendance-status">已簽到</span>'
                 : (OQ && OQ.has(s.id))
                   ? '<span class="badge2" style="background:#fef3c7;color:#92400e">🟡 離線已記錄</span>'
-                  : `<button class="btn btn-primary" style="min-height:36px;padding:0 12px;font-size:13px" data-attend="${esc(s.id)}" data-name="${esc(isChild ? s.child_name || s.name : s.name)}">簽到</button>`}
+                  : `<button class="btn btn-primary" style="min-height:36px;padding:0 12px;font-size:13px" data-attend="${esc(s.id)}" data-testid="attend-btn" data-name="${esc(isChild ? s.child_name || s.name : s.name)}">簽到</button>`}
             </span>
           </div>`;
         }).join("")}`;

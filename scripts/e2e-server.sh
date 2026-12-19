@@ -15,6 +15,7 @@ export PORT="${E2E_PORT:-3199}"
 export HOST="127.0.0.1"
 export NODE_ENV="test"   # 放寬限流（auth 1000/min），畀 E2E 重複登入
 export SMTP_HOST="" SMTP_USER="" SMTP_PASS="" REDIS_URL=""
+export B2B_OTP_DEBUG=1   # 企業 OTP dev_code 回傳（只限隔離測試 server）
 
 if [ ! -f "$DB_PATH" ] || [ "${1:-}" = "--reset" ]; then
   echo "[e2e] 建立隔離 DB：$DB_PATH"

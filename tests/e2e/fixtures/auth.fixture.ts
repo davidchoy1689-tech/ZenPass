@@ -22,6 +22,8 @@ async function loginAs(context: BrowserContext, creds: RoleCredentials): Promise
     undefined,
     { timeout: 15_000 },
   );
+  // 登入成功後 api.js 會自動跳去角色首頁；等跳轉完成，避免之後 goto 被中斷
+  await page.waitForURL((u) => !u.pathname.includes("login"), { timeout: 10_000 }).catch(() => {});
   await page.waitForLoadState("domcontentloaded");
   return page;
 }

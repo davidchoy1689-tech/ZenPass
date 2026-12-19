@@ -36,6 +36,8 @@ const ROLE_HIERARCHY = {
   partner_staff: 6,
   coach: 7,
   auditor: 8,
+  org_admin: 9,
+  org_member: 9,
   user: 9,
   guest: 10,
 };
@@ -160,12 +162,12 @@ function migrate() {
   // Remaining users with no role → 'user'
   const noRoleUsers = db
     .prepare(
-      "SELECT COUNT(*) as cnt FROM users WHERE role IS NULL OR role NOT IN ('super_admin','platform_manager','platform_staff','admin','auditor','partner_owner','partner_admin','partner_staff','coach','user','guest')",
+      "SELECT COUNT(*) as cnt FROM users WHERE role IS NULL OR role NOT IN ('super_admin','platform_manager','platform_staff','admin','auditor','partner_owner','partner_admin','partner_staff','coach','org_admin','org_member','user','guest')",
     )
     .get();
   if (noRoleUsers.cnt > 0) {
     db.prepare(
-      "UPDATE users SET role = 'user' WHERE role IS NULL OR role NOT IN ('super_admin','platform_manager','platform_staff','admin','auditor','partner_owner','partner_admin','partner_staff','coach','user','guest')",
+      "UPDATE users SET role = 'user' WHERE role IS NULL OR role NOT IN ('super_admin','platform_manager','platform_staff','admin','auditor','partner_owner','partner_admin','partner_staff','coach','org_admin','org_member','user','guest')",
     ).run();
     console.log(
       `[MIGRATE-RBAC] ✓ Mapped ${noRoleUsers.cnt} users with no/unknown role → 'user'`,

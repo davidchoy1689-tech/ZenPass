@@ -41,6 +41,16 @@ export default defineConfig({
       testMatch: /student\.journey\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'corp',
+      testMatch: /corp\.journey\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'coach',
+      testMatch: /coach\.journey\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
   ],
   webServer: {
     command: 'bash scripts/e2e-server.sh --reset',

@@ -26,6 +26,8 @@ test.describe("Student journey", () => {
     await page.waitForFunction(() => !!localStorage.getItem("zenpass_token"), undefined, {
       timeout: 15_000,
     });
+    // 註冊成功會自動跳去 my.html；等佢穩定再導航，避免 race
+    await page.waitForURL(/my\.html/, { timeout: 15_000 }).catch(() => {});
 
     // 2. 去 booking 頁（帶 sid 預選時段）
     await page.goto(
