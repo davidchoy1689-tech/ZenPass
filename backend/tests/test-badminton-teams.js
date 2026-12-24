@@ -317,6 +317,222 @@ const server = app.listen(0, async () => {
       old.close();
     }
 
+    console.log("🧪 leftover 遷移恢復");
+    {
+      const Database = require("better-sqlite3");
+      const path = require("path");
+      const os = require("os");
+      const { spawnSync } = require("child_process");
+
+      function oldSessions(db) {
+        db.exec(`CREATE TABLE badminton_team_sessions (
+          id TEXT PRIMARY KEY,
+          venue_id TEXT NOT NULL,
+          court TEXT NOT NULL,
+          skill_level TEXT NOT NULL,
+          capacity INTEGER NOT NULL,
+          price_credits REAL NOT NULL,
+          start_time TEXT NOT NULL,
+          end_time TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          created_by TEXT NOT NULL
+        )`);
+        db.prepare(
+          `INSERT INTO badminton_team_sessions (id, venue_id, court, skill_level, capacity, price_credits, start_time, end_time, created_by)
+           VALUES ('old1','venue1','1號場','初級',4,10,'2026-12-28 10:00:00','2026-12-28 11:00:00','owner1')`,
+        ).run();
+      }
+      function bakTables(db, prefix) {
+        return db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE ?").all(prefix + "%").map((r) => r.name);
+      }
+      function bakIndexes(db, prefix) {
+        return db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE ?").all(prefix + "%").map((r) => r.name);
+      }
+      function venueNullable(db) {
+        const info = db.prepare("PRAGMA table_info(badminton_team_sessions)").all().find((c) => c.name === "venue_id");
+        return info && Number(info.notnull) === 0;
+      }
+      function supportTables(db) {
+        db.exec(`
+          CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT, badminton_level TEXT);
+          CREATE TABLE partner_venues (id TEXT PRIMARY KEY, name TEXT, district TEXT, status TEXT);
+        `);
+        db.prepare("INSERT INTO users (id, name) VALUES ('owner1','場主')").run();
+        db.prepare("INSERT INTO partner_venues (id, name, district, status) VALUES ('venue1','青衣羽毛球中心','葵青','active')").run();
+      }
+      function recoveredHttp(dbPath) {
+        const script = `
+          process.env.JWT_SECRET = ${JSON.stringify(process.env.JWT_SECRET)};
+          process.env.DB_PATH = ${JSON.stringify(dbPath)};
+          const express = require("express");
+          const app = express();
+          app.use(express.json());
+          app.use("/api/badminton-teams", require("./src/routes/badminton-teams"));
+          const server = app.listen(0, async () => {
+            const base = "http://127.0.0.1:" + server.address().port;
+            const get = async (url) => {
+              const r = await fetch(base + url);
+              return { status: r.status, body: await r.json() };
+            };
+            try {
+              const open = await get("/api/badminton-teams/open");
+              const lb = await get("/api/badminton-teams/leaderboard");
+              const missing = await get("/api/badminton-teams/profile/no-such-user");
+              const matches = await get("/api/badminton-teams/old1/matches");
+              process.stdout.write(JSON.stringify({ open, lb, missing, matches }));
+              server.close();
+              process.exit(0);
+            } catch (e) {
+              console.error(e && e.stack ? e.stack : e);
+              process.exit(1);
+            }
+          });
+        `;
+        const ran = spawnSync(process.execPath, ["-e", script], {
+          cwd: path.join(__dirname, ".."),
+          encoding: "utf8",
+          env: { ...process.env, DB_PATH: dbPath, JWT_SECRET: process.env.JWT_SECRET },
+        });
+        if (ran.status !== 0) return { error: ran.stderr || ran.stdout || "child failed" };
+        try { return JSON.parse(ran.stdout); } catch (e) { return { error: ran.stdout || String(e) }; }
+      }
+
+      {
+        const mem = new Database(":memory:");
+        supportTables(mem);
+        oldSessions(mem);
+        mem.exec("CREATE TABLE badminton_team_sessions_pre_outside (id TEXT PRIMARY KEY, note TEXT)");
+        mem.prepare("INSERT INTO badminton_team_sessions_pre_outside (id, note) VALUES ('leftover-row','keep-me')").run();
+        const before = mem.prepare("SELECT COUNT(*) c FROM badminton_team_sessions").get().c;
+        teams.ensureSchema(mem);
+        ok(venueNullable(mem), "leftover pre_outside 表存在時仍可完成 venue_id 可空遷移");
+        ok(mem.prepare("SELECT venue_id FROM badminton_team_sessions WHERE id='old1'").get().venue_id === "venue1", "leftover 表恢復後舊場次仍在");
+        ok(mem.prepare("SELECT COUNT(*) c FROM badminton_team_sessions").get().c === before, "leftover 表恢復後場次行數不變");
+        const baks = bakTables(mem, "badminton_team_sessions_pre_outside_bak_");
+        ok(baks.length === 1 && mem.prepare("SELECT note FROM " + baks[0] + " WHERE id='leftover-row'").get().note === "keep-me", "leftover pre_outside 表改名保留，冇刪除", baks);
+        ok(!mem.prepare("SELECT 1 FROM sqlite_master WHERE name='badminton_team_sessions_pre_outside'").get(), "遷移暫用名已釋放");
+        const listed = teams.listOpen(mem, null, {});
+        ok(Array.isArray(listed), "leftover 表恢復後 listOpen 可用", listed);
+        let missingErr = null;
+        try { teams.profile(mem, "no-such-user"); } catch (e) { missingErr = e; }
+        ok(missingErr && missingErr.status === 404 && missingErr.message === "用戶不存在", "leftover 表恢復後缺失用戶係 404", missingErr && missingErr.message);
+        mem.close();
+      }
+
+      {
+        const mem = new Database(":memory:");
+        oldSessions(mem);
+        mem.exec("CREATE INDEX badminton_team_sessions_pre_outside ON badminton_team_sessions(court)");
+        teams.ensureSchema(mem);
+        ok(venueNullable(mem), "leftover pre_outside 索引存在時仍可完成遷移");
+        ok(mem.prepare("SELECT id FROM badminton_team_sessions WHERE id='old1'").get().id === "old1", "leftover 索引恢復後舊場次仍在");
+        const bakIdx = bakIndexes(mem, "badminton_team_sessions_pre_outside_bak_");
+        ok(bakIdx.length === 1, "leftover pre_outside 索引改名保留，冇刪除", bakIdx);
+        mem.close();
+      }
+
+      {
+        const mem = new Database(":memory:");
+        oldSessions(mem);
+        mem.exec(`CREATE TABLE badminton_team_joins (
+          id TEXT PRIMARY KEY,
+          session_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          credits_charged REAL NOT NULL,
+          status TEXT NOT NULL DEFAULT 'joined' CHECK(status IN ('joined','refunded')),
+          joined_at TEXT DEFAULT (datetime('now')),
+          refunded_at TEXT
+        )`);
+        mem.prepare("INSERT INTO badminton_team_joins (id, session_id, user_id, credits_charged, status) VALUES ('j1','old1','stu1',10,'joined')").run();
+        mem.exec("CREATE TABLE badminton_team_joins_v1 (id TEXT PRIMARY KEY, note TEXT)");
+        mem.prepare("INSERT INTO badminton_team_joins_v1 (id, note) VALUES ('oldjoin','keep')").run();
+        const beforeJoins = mem.prepare("SELECT COUNT(*) c FROM badminton_team_joins").get().c;
+        teams.ensureSchema(mem);
+        const joinSql = mem.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='badminton_team_joins'").get().sql;
+        ok(joinSql.includes("'waitlist'"), "leftover joins_v1 存在時仍可完成 joins 遷移");
+        ok(mem.prepare("SELECT status FROM badminton_team_joins WHERE id='j1'").get().status === "joined", "joins 遷移後原參加紀錄仍在");
+        ok(mem.prepare("SELECT COUNT(*) c FROM badminton_team_joins").get().c === beforeJoins, "joins 遷移後行數不變");
+        const baks = bakTables(mem, "badminton_team_joins_v1_bak_");
+        ok(baks.length === 1 && mem.prepare("SELECT note FROM " + baks[0] + " WHERE id='oldjoin'").get().note === "keep", "leftover joins_v1 改名保留，冇刪除", baks);
+        mem.close();
+      }
+
+      {
+        const mem = new Database(":memory:");
+        oldSessions(mem);
+        teams.ensureSchema(mem);
+        mem.exec("CREATE TABLE badminton_team_sessions_pre_outside (id TEXT PRIMARY KEY, note TEXT)");
+        mem.prepare("INSERT INTO badminton_team_sessions_pre_outside (id, note) VALUES ('after-mig','keep-me')").run();
+        mem.exec(`CREATE TABLE badminton_team_joins_v1 (
+          id TEXT PRIMARY KEY, session_id TEXT NOT NULL, user_id TEXT NOT NULL,
+          credits_charged REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'joined',
+          joined_at TEXT, refunded_at TEXT, note TEXT
+        )`);
+        mem.prepare("INSERT INTO badminton_team_joins_v1 (id, session_id, user_id, credits_charged, status) VALUES ('missing-join','old1','stu9',10,'joined')").run();
+        const before = mem.prepare("SELECT COUNT(*) c FROM badminton_team_sessions").get().c;
+        teams.ensureSchema(mem);
+        ok(mem.prepare("SELECT note FROM badminton_team_sessions_pre_outside WHERE id='after-mig'").get().note === "keep-me", "已遷移後 leftover pre_outside 保持原名同資料");
+        ok(bakTables(mem, "badminton_team_sessions_pre_outside_bak_").length === 0, "已遷移後唔會再改 leftover pre_outside 名");
+        ok(mem.prepare("SELECT COUNT(*) c FROM badminton_team_sessions").get().c === before, "已遷移後再跑 schema 場次行數不變");
+        ok(mem.prepare("SELECT user_id FROM badminton_team_joins WHERE id='missing-join'").get().user_id === "stu9", "已遷移後會補回 leftover joins_v1 缺少的行");
+        ok(mem.prepare("SELECT id FROM badminton_team_joins_v1 WHERE id='missing-join'").get().id === "missing-join", "補行後 leftover joins_v1 仍然保留");
+        mem.close();
+      }
+
+      {
+        const mem = new Database(":memory:");
+        oldSessions(mem);
+        mem.exec("ALTER TABLE badminton_team_sessions RENAME TO badminton_team_sessions_pre_outside");
+        teams.ensureSchema(mem);
+        ok(mem.prepare("SELECT venue_id FROM badminton_team_sessions WHERE id='old1'").get().venue_id === "venue1", "sessions 表缺失時會由 pre_outside 還原舊行");
+        ok(!mem.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='badminton_team_sessions_pre_outside'").get(), "還原後唔會留下空白新表蓋住舊資料");
+        ok(venueNullable(mem), "由 pre_outside 還原後仍會完成 venue_id 可空遷移");
+        mem.close();
+      }
+
+      {
+        const mem = new Database(":memory:");
+        oldSessions(mem);
+        const origExec = mem.exec.bind(mem);
+        mem.exec = (sql) => {
+          const result = origExec(sql);
+          if (String(sql).includes("ALTER TABLE badminton_team_sessions RENAME TO badminton_team_sessions_pre_outside")) {
+            throw new Error("simulated crash mid-migration");
+          }
+          return result;
+        };
+        let crashed = null;
+        try { teams.ensureSchema(mem); } catch (e) { crashed = e; }
+        mem.exec = origExec;
+        ok(crashed && /simulated crash/.test(crashed.message), "可以模擬遷移中途失敗", crashed && crashed.message);
+        const venue = mem.prepare("PRAGMA table_info(badminton_team_sessions)").all().find((c) => c.name === "venue_id");
+        ok(venue && Number(venue.notnull) === 1, "中途失敗會回滾，venue_id 仍然 NOT NULL");
+        ok(mem.prepare("SELECT id FROM badminton_team_sessions WHERE id='old1'").get().id === "old1", "中途失敗回滾後舊場次仍在");
+        ok(!mem.prepare("SELECT 1 FROM sqlite_master WHERE name='badminton_team_sessions_pre_outside'").get(), "中途失敗回滾後唔會留下 pre_outside");
+        teams.ensureSchema(mem);
+        ok(venueNullable(mem) && mem.prepare("SELECT id FROM badminton_team_sessions WHERE id='old1'").get().id === "old1", "中途失敗後再次 ensureSchema 可以完成遷移");
+        mem.close();
+      }
+
+      {
+        const dbPath = path.join(os.tmpdir(), "zenpass-bmt-recover-" + Date.now() + "-" + process.pid + ".db");
+        const fileDb = new Database(dbPath);
+        supportTables(fileDb);
+        oldSessions(fileDb);
+        fileDb.exec("CREATE TABLE badminton_team_sessions_pre_outside (id TEXT PRIMARY KEY, note TEXT)");
+        fileDb.prepare("INSERT INTO badminton_team_sessions_pre_outside (id, note) VALUES ('leftover-row','keep-me')").run();
+        fileDb.close();
+        const http = recoveredHttp(dbPath);
+        ok(http.open && http.open.status === 200 && Array.isArray(http.open.body.sessions), "恢復後 GET /open 返回 200", http);
+        ok(http.lb && http.lb.status === 200 && Array.isArray(http.lb.body.leaderboard), "恢復後 GET /leaderboard 返回 200", http.lb);
+        ok(http.missing && http.missing.status === 404 && http.missing.body.error === "用戶不存在", "恢復後缺失用戶 profile 係 404 而唔係 500", http.missing);
+        ok(http.matches && http.matches.status === 200 && Array.isArray(http.matches.body.matches), "恢復後 GET /:id/matches 返回 200", http.matches);
+        for (const suffix of ["", "-wal", "-shm"]) {
+          try { fs.unlinkSync(dbPath + suffix); } catch (e) {}
+        }
+      }
+    }
+
     console.log("🧪 加入、候補、截止前退出、自動補上");
     const low = await post("/api/badminton-teams/" + sid + "/join", {}, T.low);
     ok(low.status === 400 && low.body.code === "INSUFFICIENT_CREDITS", "Credits 不足被拒", low.body);
@@ -527,6 +743,11 @@ const server = app.listen(0, async () => {
       const joinCount = db.prepare("SELECT COUNT(*) c FROM badminton_team_joins WHERE session_id='demo-sess-1'").get().c;
       ok(Number(joinCount) === 0, "示範場次唔會寫入參加紀錄", joinCount);
     }
+
+    const openNow = await get("/api/badminton-teams/open");
+    ok(openNow.status === 200 && Array.isArray(openNow.body.sessions), "GET /open 正常返回", openNow.body);
+    const missingProfile = await get("/api/badminton-teams/profile/no-such-user");
+    ok(missingProfile.status === 404 && missingProfile.body.error === "用戶不存在", "缺失用戶 profile 係 404", missingProfile.body);
 
     ok(JSON.stringify(snap("opening-stu1")) === JSON.stringify(opening), "全部操作後，期初 ledger 行仍然不變");
     ok(JSON.stringify(snap(spendRow.id)) === JSON.stringify(spendSnap), "扣款行唔會被退款改寫");
