@@ -108,6 +108,133 @@ function addColumn(db, table, column, ddl) {
   }
 }
 
+function quoteIdent(name) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(name || ""))) {
+    throw new Error("invalid sqlite identifier");
+  }
+  return name;
+}
+
+function sqliteObject(db, name) {
+  try {
+    return db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name = ?").get(name) || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function uniqueBakName(db, base) {
+  const stamp = Date.now();
+  let name = `${base}_bak_${stamp}`;
+  let n = 0;
+  while (sqliteObject(db, name)) {
+    n += 1;
+    name = `${base}_bak_${stamp}_${n}`;
+  }
+  return quoteIdent(name);
+}
+
+function rewriteCreatedIndexName(sql, from, to) {
+  const re = new RegExp(
+    "^(CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?)([\"`\\[]?)" + from + "([\"`\\]]?)",
+    "i",
+  );
+  if (!sql || !re.test(sql)) throw new Error("cannot rewrite leftover index " + from);
+  return sql.replace(re, `$1$2${to}$3`);
+}
+
+/**
+ * 遷移暫用名如果已被舊表／索引佔用，先改去唯一 bak 名。
+ * 永不刪除呢啲 leftover；SQLite 冇 ALTER INDEX RENAME，索引會先用 bak 名重建再釋放舊名。
+ */
+function moveLeftoverAside(db, name) {
+  const obj = sqliteObject(db, name);
+  if (!obj) return null;
+  const bak = uniqueBakName(db, name);
+  const from = quoteIdent(name);
+  if (obj.type === "table" || obj.type === "view") {
+    db.exec(`ALTER TABLE ${from} RENAME TO ${bak}`);
+    return { bak, type: obj.type };
+  }
+  if (obj.type === "index") {
+    const bakSql = rewriteCreatedIndexName(obj.sql, name, bak);
+    db.exec(bakSql);
+    db.exec(`DROP INDEX IF EXISTS ${from}`);
+    return { bak, type: "index", sql: bakSql, table: obj.tbl_name };
+  }
+  throw new Error("unsupported leftover sqlite object " + obj.type + " " + name);
+}
+
+function preserveMovedIndex(db, moved, liveTable) {
+  if (!moved || moved.type !== "index" || !moved.sql) return;
+  if (sqliteObject(db, moved.bak)) return;
+  let sql = moved.sql;
+  if (moved.table && liveTable && !tableExists(db, moved.table) && tableExists(db, liveTable)) {
+    sql = sql.replace(new RegExp("\\bON\\s+" + moved.table + "\\b", "i"), "ON " + liveTable);
+  }
+  try { db.exec(sql); } catch (e) {}
+}
+
+function restoreTableFromLeftover(db, liveName, leftoverName) {
+  if (tableExists(db, liveName)) return false;
+  if (!tableExists(db, leftoverName)) return false;
+  db.exec(`ALTER TABLE ${quoteIdent(leftoverName)} RENAME TO ${quoteIdent(liveName)}`);
+  return true;
+}
+
+function ensureSessionColumns(db) {
+  if (!tableExists(db, "badminton_team_sessions")) return;
+  try { db.exec("ALTER TABLE badminton_team_sessions ADD COLUMN is_demo INTEGER DEFAULT 0"); } catch (e) {}
+  addColumn(db, "badminton_team_sessions", "rental_id", "TEXT");
+  addColumn(db, "badminton_team_sessions", "payee_user_id", "TEXT");
+  addColumn(db, "badminton_team_sessions", "skill_min", "TEXT");
+  addColumn(db, "badminton_team_sessions", "skill_max", "TEXT");
+  addColumn(db, "badminton_team_sessions", "min_players", "INTEGER NOT NULL DEFAULT 2");
+  addColumn(db, "badminton_team_sessions", "join_deadline", "TEXT");
+  addColumn(db, "badminton_team_sessions", "cancel_reason", "TEXT");
+  addColumn(db, "badminton_team_sessions", "weather_cancelled", "INTEGER DEFAULT 0");
+  addColumn(db, "badminton_team_sessions", "cancelled_by", "TEXT");
+  addColumn(db, "badminton_team_sessions", "deadline_processed_at", "TEXT");
+  addColumn(db, "badminton_team_sessions", "outside_venue_name", "TEXT");
+  addColumn(db, "badminton_team_sessions", "venue_source", "TEXT DEFAULT 'partner'");
+  addColumn(db, "badminton_team_sessions", "created_at", "TEXT");
+  addColumn(db, "badminton_team_sessions", "updated_at", "TEXT");
+  addColumn(db, "badminton_team_sessions", "cancelled_at", "TEXT");
+  addColumn(db, "badminton_team_sessions", "settled_at", "TEXT");
+  try {
+    db.prepare(
+      "UPDATE badminton_team_sessions SET venue_source = 'partner' WHERE venue_source IS NULL OR venue_source = ''",
+    ).run();
+  } catch (e) {}
+}
+
+function copyMissingJoinRows(db, fromTable) {
+  if (!tableExists(db, fromTable) || !tableExists(db, "badminton_team_joins")) return;
+  const srcCols = db.prepare(`PRAGMA table_info(${quoteIdent(fromTable)})`).all().map((c) => c.name);
+  const dstCols = new Set(db.prepare("PRAGMA table_info(badminton_team_joins)").all().map((c) => c.name));
+  const cols = srcCols.filter((n) => dstCols.has(n) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(n));
+  if (!cols.includes("id") || !cols.length) return;
+  const list = cols.map(quoteIdent).join(", ");
+  const rows = db.prepare(`SELECT ${list} FROM ${quoteIdent(fromTable)}`).all();
+  const exists = db.prepare("SELECT 1 AS ok FROM badminton_team_joins WHERE id = ?");
+  const ins = db.prepare(
+    `INSERT INTO badminton_team_joins (${list}) VALUES (${cols.map(() => "?").join(", ")})`,
+  );
+  for (const row of rows) {
+    if (exists.get(row.id)) continue;
+    try {
+      ins.run(...cols.map((c) => (c === "credits_charged" ? roundCredits(row[c]) : row[c])));
+    } catch (e) {}
+  }
+}
+
+function joinsTableIsLegacy(db) {
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='badminton_team_joins'")
+    .get();
+  return !!(row && row.sql && !row.sql.includes("'waitlist'"));
+}
+
 const SESSIONS_DDL = `
     CREATE TABLE badminton_team_sessions (
       id TEXT PRIMARY KEY,
@@ -151,8 +278,10 @@ function recreateSessionIndexes(db) {
 /**
  * 舊表 venue_id 係 NOT NULL。重建時保留全部舊行，新行先可以唔綁合作場地。
  * 已係可空的表唔會重建。
+ * 如果遷移暫用名已被 leftover 佔用，先改去 bak 名，再做正常重建。
  */
 function migrateNullableVenueId(db) {
+  restoreTableFromLeftover(db, "badminton_team_sessions", "badminton_team_sessions_pre_outside");
   if (!tableExists(db, "badminton_team_sessions")) return;
   const info = db.prepare("PRAGMA table_info(badminton_team_sessions)").all();
   const venue = info.find((c) => c.name === "venue_id");
@@ -162,6 +291,7 @@ function migrateNullableVenueId(db) {
   }
   const oldNames = info.map((c) => c.name);
   const tx = db.transaction(() => {
+    const moved = moveLeftoverAside(db, "badminton_team_sessions_pre_outside");
     db.exec("DROP INDEX IF EXISTS idx_bmt_venue_time");
     db.exec("DROP INDEX IF EXISTS idx_bmt_status_start");
     db.exec("DROP INDEX IF EXISTS idx_bmt_deadline");
@@ -182,12 +312,15 @@ function migrateNullableVenueId(db) {
     );
     db.exec("DROP TABLE badminton_team_sessions_pre_outside");
     recreateSessionIndexes(db);
+    preserveMovedIndex(db, moved, "badminton_team_sessions");
   });
   tx();
 }
 
 function ensureSchema(db) {
+  restoreTableFromLeftover(db, "badminton_team_sessions", "badminton_team_sessions_pre_outside");
   if (!tableExists(db, "badminton_team_sessions")) db.exec(SESSIONS_DDL);
+  restoreTableFromLeftover(db, "badminton_team_joins", "badminton_team_joins_v1");
   db.exec(`
     CREATE TABLE IF NOT EXISTS badminton_team_joins (
       id TEXT PRIMARY KEY,
@@ -280,30 +413,13 @@ function ensureSchema(db) {
       paid_at TEXT
     );
   `);
-  // 2026-12-12：示範場次（is_demo=1）唔可以加入、唔會收費
-  try { db.exec("ALTER TABLE badminton_team_sessions ADD COLUMN is_demo INTEGER DEFAULT 0"); } catch (e) {}
-
-  // 舊表補欄（同名表可能由 v1 建立）
-  addColumn(db, "badminton_team_sessions", "rental_id", "TEXT");
-  addColumn(db, "badminton_team_sessions", "payee_user_id", "TEXT");
-  addColumn(db, "badminton_team_sessions", "skill_min", "TEXT");
-  addColumn(db, "badminton_team_sessions", "skill_max", "TEXT");
-  addColumn(db, "badminton_team_sessions", "min_players", "INTEGER NOT NULL DEFAULT 2");
-  addColumn(db, "badminton_team_sessions", "join_deadline", "TEXT");
-  addColumn(db, "badminton_team_sessions", "cancel_reason", "TEXT");
-  addColumn(db, "badminton_team_sessions", "weather_cancelled", "INTEGER DEFAULT 0");
-  addColumn(db, "badminton_team_sessions", "cancelled_by", "TEXT");
-  addColumn(db, "badminton_team_sessions", "deadline_processed_at", "TEXT");
-  addColumn(db, "badminton_team_sessions", "outside_venue_name", "TEXT");
-  addColumn(db, "badminton_team_sessions", "venue_source", "TEXT DEFAULT 'partner'");
-  try {
-    db.prepare(
-      "UPDATE badminton_team_sessions SET venue_source = 'partner' WHERE venue_source IS NULL OR venue_source = ''",
-    ).run();
-  } catch (e) {}
+  // 舊表補欄（同名表可能由 v1 建立）；遷移後再補一次，避免重建漏欄
+  ensureSessionColumns(db);
   migrateNullableVenueId(db);
+  ensureSessionColumns(db);
 
   migrateJoinsTable(db);
+  ensureSessionColumns(db);
 
   if (tableExists(db, "users") && !columnExists(db, "users", "badminton_level")) {
     try {
@@ -343,51 +459,65 @@ function ensureSchema(db) {
 
 /** v1 的 joins 表 CHECK 唔准 waitlist／attended／no_show；有需要就重建並保留原有資料。 */
 function migrateJoinsTable(db) {
-  const row = db
-    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='badminton_team_joins'")
-    .get();
-  if (!row || !row.sql || row.sql.includes("'waitlist'")) return;
-
-  const oldRows = db.prepare("SELECT * FROM badminton_team_joins").all();
-  db.exec("DROP INDEX IF EXISTS idx_bmt_join_session");
-  db.exec("DROP INDEX IF EXISTS idx_bmt_join_user");
-  db.exec("DROP INDEX IF EXISTS ux_bmt_join_once");
-  db.exec("ALTER TABLE badminton_team_joins RENAME TO badminton_team_joins_v1");
-  db.exec(`
-    CREATE TABLE badminton_team_joins (
-      id TEXT PRIMARY KEY,
-      session_id TEXT NOT NULL,
-      user_id TEXT NOT NULL,
-      credits_charged REAL NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'joined'
-        CHECK(status IN ('joined','waitlist','promoted','refunded','transferred','attended','no_show')),
-      joined_at TEXT DEFAULT (datetime('now')),
-      refunded_at TEXT,
-      note TEXT
-    );
-  `);
-  const ins = db.prepare(
-    `INSERT INTO badminton_team_joins (id, session_id, user_id, credits_charged, status, joined_at, refunded_at, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  for (const r of oldRows) {
-    ins.run(
-      r.id,
-      r.session_id,
-      r.user_id,
-      roundCredits(r.credits_charged),
-      r.status,
-      r.joined_at,
-      r.refunded_at,
-      r.note || null,
-    );
+  restoreTableFromLeftover(db, "badminton_team_joins", "badminton_team_joins_v1");
+  if (!tableExists(db, "badminton_team_joins")) return;
+  if (!joinsTableIsLegacy(db)) {
+    if (tableExists(db, "badminton_team_joins_v1")) {
+      copyMissingJoinRows(db, "badminton_team_joins_v1");
+    }
+    db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_session ON badminton_team_joins(session_id, status)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_user ON badminton_team_joins(user_id, status)");
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_bmt_join_once
+               ON badminton_team_joins(session_id, user_id)
+               WHERE status IN ('joined','waitlist','attended','no_show')`);
+    return;
   }
-  db.exec("DROP TABLE badminton_team_joins_v1");
-  db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_session ON badminton_team_joins(session_id, status)");
-  db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_user ON badminton_team_joins(user_id, status)");
-  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_bmt_join_once
-             ON badminton_team_joins(session_id, user_id)
-             WHERE status IN ('joined','waitlist','attended','no_show')`);
+
+  const tx = db.transaction(() => {
+    const moved = moveLeftoverAside(db, "badminton_team_joins_v1");
+    const oldRows = db.prepare("SELECT * FROM badminton_team_joins").all();
+    db.exec("DROP INDEX IF EXISTS idx_bmt_join_session");
+    db.exec("DROP INDEX IF EXISTS idx_bmt_join_user");
+    db.exec("DROP INDEX IF EXISTS ux_bmt_join_once");
+    db.exec("ALTER TABLE badminton_team_joins RENAME TO badminton_team_joins_v1");
+    db.exec(`
+      CREATE TABLE badminton_team_joins (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        credits_charged REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'joined'
+          CHECK(status IN ('joined','waitlist','promoted','refunded','transferred','attended','no_show')),
+        joined_at TEXT DEFAULT (datetime('now')),
+        refunded_at TEXT,
+        note TEXT
+      );
+    `);
+    const ins = db.prepare(
+      `INSERT INTO badminton_team_joins (id, session_id, user_id, credits_charged, status, joined_at, refunded_at, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const r of oldRows) {
+      ins.run(
+        r.id,
+        r.session_id,
+        r.user_id,
+        roundCredits(r.credits_charged),
+        r.status,
+        r.joined_at,
+        r.refunded_at,
+        r.note || null,
+      );
+    }
+    db.exec("DROP TABLE badminton_team_joins_v1");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_session ON badminton_team_joins(session_id, status)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_bmt_join_user ON badminton_team_joins(user_id, status)");
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_bmt_join_once
+               ON badminton_team_joins(session_id, user_id)
+               WHERE status IN ('joined','waitlist','attended','no_show')`);
+    preserveMovedIndex(db, moved, "badminton_team_joins");
+  });
+  tx();
 }
 
 function venueForUser(db, userId) {
