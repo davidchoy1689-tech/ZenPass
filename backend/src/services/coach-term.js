@@ -53,6 +53,16 @@ function ensureSchema(db) {
     );
     CREATE INDEX IF NOT EXISTS idx_term_att_enroll ON coach_term_attendance(enrollment_id, status);
     CREATE INDEX IF NOT EXISTS idx_term_att_sched ON coach_term_attendance(schedule_id, status);
+
+    CREATE TABLE IF NOT EXISTS coach_term_bulk_undo (
+      id TEXT PRIMARY KEY,
+      coach_id TEXT NOT NULL,
+      class_id TEXT NOT NULL,
+      schedule_id TEXT NOT NULL,
+      enrollment_ids TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `);
   READY.add(db);
 }
@@ -561,6 +571,93 @@ function markAttendance(db, coachId, enrollmentId, { schedule_id, status }, opts
   return { status: 200, body: { success: true, board: getBoard(db, coachId, enroll.class_id).body } };
 }
 
+const BULK_UNDO_MS = 60 * 1000;
+
+function markSessionAllPresent(db, coachId, classId, scheduleId) {
+  ensureSchema(db);
+  const owned = ownClass(db, classId, coachId);
+  if (owned.error) return owned;
+  const sched = db.prepare("SELECT * FROM class_schedules WHERE id=? AND class_id=?").get(scheduleId, classId);
+  if (!sched) return { status: 404, error: "時段不存在" };
+  if (String(sched.status || "") === "cancelled") return { status: 400, error: "此時段已取消" };
+
+  const enrolls = db.prepare(
+    "SELECT id FROM coach_term_enrollments WHERE class_id=? AND coach_id=? ORDER BY created_at ASC",
+  ).all(classId, coachId);
+  const marked = [];
+  try {
+    const tx = db.transaction(() => {
+      for (const enroll of enrolls) {
+        const existing = db.prepare(
+          "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
+        ).get(scheduleId, enroll.id);
+        const status = existing ? existing.status : "unmarked";
+        if (status !== "unmarked") continue;
+        const out = markAttendance(db, coachId, enroll.id, { schedule_id: scheduleId, status: "present" });
+        if (out.error || out.status !== 200) {
+          const err = new Error(out.error || "全部已點名失敗，未有改動");
+          err.out = out;
+          throw err;
+        }
+        marked.push(enroll.id);
+      }
+      const token = "tbu_" + crypto.randomBytes(8).toString("hex");
+      const expires = new Date(Date.now() + BULK_UNDO_MS).toISOString();
+      db.prepare(
+        "INSERT INTO coach_term_bulk_undo (id, coach_id, class_id, schedule_id, enrollment_ids, expires_at) VALUES (?,?,?,?,?,?)",
+      ).run(token, coachId, classId, scheduleId, JSON.stringify(marked), expires);
+      return token;
+    });
+    const token = tx();
+    return {
+      status: 200,
+      body: {
+        success: true,
+        marked_count: marked.length,
+        undo_token: marked.length ? token : "",
+        undo_seconds: 30,
+        board: getBoard(db, coachId, classId).body,
+      },
+    };
+  } catch (e) {
+    return { status: (e.out && e.out.status) || 500, error: e.message || "全部已點名失敗，未有改動" };
+  }
+}
+
+function undoSessionBulkPresent(db, coachId, classId, token) {
+  ensureSchema(db);
+  const owned = ownClass(db, classId, coachId);
+  if (owned.error) return owned;
+  const row = db.prepare(
+    "SELECT * FROM coach_term_bulk_undo WHERE id=? AND coach_id=? AND class_id=?",
+  ).get(String(token || ""), coachId, classId);
+  if (!row) return { status: 404, error: "冇得復原" };
+  if (Date.parse(row.expires_at) < Date.now()) return { status: 400, error: "復原時間已過" };
+  let ids = [];
+  try { ids = JSON.parse(row.enrollment_ids || "[]"); } catch (e) { ids = []; }
+  try {
+    const tx = db.transaction(() => {
+      for (const eid of ids) {
+        const att = db.prepare(
+          "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
+        ).get(row.schedule_id, eid);
+        if (!att || att.status !== "present") continue;
+        const out = markAttendance(db, coachId, eid, { schedule_id: row.schedule_id, status: "unmarked" });
+        if (out.error || out.status !== 200) {
+          const err = new Error(out.error || "復原失敗，未有改動");
+          err.out = out;
+          throw err;
+        }
+      }
+      db.prepare("DELETE FROM coach_term_bulk_undo WHERE id=?").run(row.id);
+    });
+    tx();
+    return { status: 200, body: { success: true, board: getBoard(db, coachId, classId).body } };
+  } catch (e) {
+    return { status: (e.out && e.out.status) || 500, error: e.message || "復原失敗，未有改動" };
+  }
+}
+
 function syncFromPackage(db, coachId, studentId, date, present) {
   try {
     ensureSchema(db);
@@ -731,6 +828,8 @@ module.exports = {
   importRoster,
   updateEnrollment,
   markAttendance,
+  markSessionAllPresent,
+  undoSessionBulkPresent,
   historyOf,
   suggestSessions,
   termCountForClass,

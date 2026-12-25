@@ -288,6 +288,71 @@ const server = app.listen(0, async () => {
   const fullRes = await send("POST", "/api/coach/classes/" + fullImportId + "/term/import", { text: "甲\n乙\n丙" });
   ok((fullRes.body.added || []).length === 2 && (fullRes.body.rejected || []).includes("丙"), "滿額時話明未加入邊個", fullRes.body);
 
+  console.log("🧪 10. 全部已點名只填空白格子，復原只還原今次批量");
+  const bulkClass = await send("POST", "/api/coach/classes", {
+    title: "全部已點名測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 8,
+    price_hkd: 95,
+    total_sessions: 2,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [
+      { start_time: fmt(240), end_time: fmt(241) },
+      { start_time: fmt(264), end_time: fmt(265) },
+    ],
+  });
+  const bulkId = bulkClass.body.data.id;
+  const bulkSid = db.prepare("SELECT id FROM class_schedules WHERE class_id=? ORDER BY start_time").all(bulkId)[0].id;
+  const bulkA = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "已先點名" });
+  const bulkB = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "請假生" });
+  const bulkC = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "缺席生" });
+  const bulkD = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "空白生" });
+  const bulkE = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "未購堂數" });
+  await send("PATCH", "/api/coach/term/enrollments/" + bulkA.body.enrollment_id, { purchased_sessions: 2 });
+  await send("PATCH", "/api/coach/term/enrollments/" + bulkB.body.enrollment_id, { purchased_sessions: 2 });
+  await send("PATCH", "/api/coach/term/enrollments/" + bulkC.body.enrollment_id, { purchased_sessions: 2 });
+  await send("PATCH", "/api/coach/term/enrollments/" + bulkD.body.enrollment_id, { purchased_sessions: 1 });
+  const bulkF = await send("POST", "/api/coach/classes/" + bulkId + "/term/students", { name: "零堂數" });
+  await send("PATCH", "/api/coach/term/enrollments/" + bulkF.body.enrollment_id, { purchased_sessions: 0 });
+  await send("POST", "/api/coach/term/enrollments/" + bulkA.body.enrollment_id + "/attendance", { schedule_id: bulkSid, status: "present" });
+  await send("POST", "/api/coach/term/enrollments/" + bulkB.body.enrollment_id + "/attendance", { schedule_id: bulkSid, status: "leave" });
+  await send("POST", "/api/coach/term/enrollments/" + bulkC.body.enrollment_id + "/attendance", { schedule_id: bulkSid, status: "absent" });
+  const otherBulk = await send("POST", "/api/coach/classes/" + bulkId + "/term/sessions/" + bulkSid + "/all-present", {}, tokenB);
+  ok(otherBulk.status === 403, "其他教練唔可以全部已點名", otherBulk.body);
+  const bulk = await send("POST", "/api/coach/classes/" + bulkId + "/term/sessions/" + bulkSid + "/all-present", {});
+  const bulkStudents = (bulk.body.board && bulk.body.board.students) || [];
+  const byName = (name) => bulkStudents.find((s) => s.name === name);
+  const statusOf = (name) => ((byName(name) && byName(name).attendance && byName(name).attendance[bulkSid]) || {}).status || "unmarked";
+  ok(bulk.status === 200 && bulk.body.marked_count === 3 && bulk.body.undo_token, "全部已點名只填空白格子", bulk.body);
+  ok(statusOf("空白生") === "present" && statusOf("未購堂數") === "present" && statusOf("零堂數") === "present", "空白格子記為已點名", bulkStudents);
+  ok(byName("零堂數").remaining_sessions === 0 && byName("零堂數").overage_sessions === 1, "餘額 0 全部已點名仍記錄並標超額", byName("零堂數"));
+  ok(statusOf("請假生") === "leave" && statusOf("缺席生") === "absent" && statusOf("已先點名") === "present", "請假、缺席同已點名唔被覆蓋", bulkStudents);
+  ok(byName("空白生").remaining_sessions === 0 && byName("空白生").used_sessions === 1, "全部已點名會扣已購堂數", byName("空白生"));
+  ok(byName("未購堂數").remaining_sessions == null && byName("未購堂數").used_sessions === 0, "未記錄已購堂數仍然唔扣堂", byName("未購堂數"));
+  ok(byName("已先點名").used_sessions === 1 && byName("請假生").used_sessions === 0 && byName("缺席生").used_sessions === 0, "已先點名只扣一次，請假缺席不扣", bulkStudents);
+  const undone = await send("POST", "/api/coach/classes/" + bulkId + "/term/bulk-undo", { undo_token: bulk.body.undo_token });
+  const undoStudents = (undone.body.board && undone.body.board.students) || [];
+  const undoStatus = (name) => {
+    const s = undoStudents.find((row) => row.name === name);
+    return ((s && s.attendance && s.attendance[bulkSid]) || {}).status || "unmarked";
+  };
+  ok(undone.status === 200 && undoStatus("空白生") === "unmarked" && undoStatus("未購堂數") === "unmarked" && undoStatus("零堂數") === "unmarked", "復原只還原今次批量已點名", undoStudents);
+  ok(undoStatus("已先點名") === "present" && undoStatus("請假生") === "leave" && undoStatus("缺席生") === "absent", "復原唔改先前個別點名同請假缺席", undoStudents);
+  const blankAfter = undoStudents.find((s) => s.name === "空白生");
+  ok(blankAfter && blankAfter.used_sessions === 0, "復原會還原今次批量扣堂", blankAfter);
+  const againUndo = await send("POST", "/api/coach/classes/" + bulkId + "/term/bulk-undo", { undo_token: bulk.body.undo_token });
+  ok(againUndo.status === 404, "同一張復原只可以用一次", againUndo.body);
+  const bulkAgain = await send("POST", "/api/coach/classes/" + bulkId + "/term/sessions/" + bulkSid + "/all-present", {});
+  await send("POST", "/api/coach/term/enrollments/" + bulkD.body.enrollment_id + "/attendance", { schedule_id: bulkSid, status: "leave" });
+  const undoAfterEdit = await send("POST", "/api/coach/classes/" + bulkId + "/term/bulk-undo", { undo_token: bulkAgain.body.undo_token });
+  const editedStudents = (undoAfterEdit.body.board && undoAfterEdit.body.board.students) || [];
+  const editedStatus = (name) => {
+    const s = editedStudents.find((row) => row.name === name);
+    return ((s && s.attendance && s.attendance[bulkSid]) || {}).status || "unmarked";
+  };
+  ok(editedStatus("空白生") === "leave" && editedStatus("未購堂數") === "unmarked", "批量後改做請假，復原唔會改返空白", editedStudents);
+
   const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(page.includes("放上平台收生") && page.includes("已購堂數") && page.includes("查看出席日期"), "期班頁有點名、堂數同剩餘席位操作");
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
@@ -296,6 +361,7 @@ const server = app.listen(0, async () => {
   ok(page.includes('if (st === "unmarked")') && page.includes('mark(eid, sid, "present")') && page.includes("已點名"), "空白格子一撳即記已點名，唔使先撳點名");
   ok(page.includes("openPicker(eid, sid)") && page.includes('data-pick="leave"') && page.includes('data-pick="absent"') && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子可改請假缺席，日期下顯示出席請假缺席未點");
   ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
+  ok(page.includes("全部已點名") && page.includes("data-all=") && page.includes("復原") && page.includes("all-present") && page.includes("bulk-undo"), "每個日期有全部已點名，並可短時間復原");
   ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");

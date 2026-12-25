@@ -28,15 +28,17 @@
     .roll th, .roll td { overflow:hidden; }
     .namebtn { display:block; width:100%; min-height:44px; border:0; background:transparent; text-align:left; padding:8px 8px; font:inherit; font-weight:800; color:#0F172A; cursor:pointer; white-space:normal; line-height:1.25; overflow:hidden; }
     .bal { min-height:44px; display:flex; align-items:center; justify-content:center; font-weight:800; padding:0 6px; }
-    .datehead { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:84px; min-height:48px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; color:#0F172A; padding:6px 4px 2px; }
+    .datehead { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:96px; min-height:48px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; color:#0F172A; padding:6px 4px 2px; }
     .datehead small { font-weight:700; color:#64748B; }
     .rollbtn { display:block; width:calc(100% - 8px); margin:2px 4px 4px; min-height:44px; border:1px solid #059669; border-radius:8px; background:#ECFDF5; color:#065F46; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
     .rollbtn.on { background:#059669; color:#fff; }
+    .allbtn { display:block; width:calc(100% - 8px); margin:0 4px 4px; min-height:44px; border:1px solid #0F766E; border-radius:8px; background:#F0FDFA; color:#115E59; font:inherit; font-size:12px; font-weight:800; cursor:pointer; white-space:normal; line-height:1.2; padding:4px; }
+    .undobtn { margin-left:8px; min-height:36px; border:1px solid #065F46; border-radius:8px; background:#fff; color:#065F46; font:inherit; font-weight:800; padding:0 10px; cursor:pointer; }
     .counts { font-size:11px; font-weight:700; color:#475569; line-height:1.35; padding:0 4px 6px; white-space:normal; }
     .roll th.on { background:#ECFDF5; }
     .roll td.on { background:#F0FDF4; }
     .rollnote { margin:0 0 8px; background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; border-radius:10px; padding:8px 10px; font-size:13px; font-weight:700; }
-    .cell { width:100%; min-width:84px; min-height:44px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; }
+    .cell { width:100%; min-width:96px; min-height:44px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; }
     .cell.present { color:#047857; background:#ECFDF5; }
     .cell.leave { color:#B45309; background:#FFFBEB; }
     .cell.absent { color:#B91C1C; background:#FEF2F2; }
@@ -75,7 +77,7 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <b id="title" style="font-size:18px">期班</b>
           <div class="muted" id="sub">載入中…</div>
-          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。已記低嘅格子可以改做請假、缺席或清除。空白唔當缺席。撳學生名先開班別資料。</div>
+          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。全部已點名只填空白格子，請假同缺席唔改。已記低嘅格子可以改做請假、缺席或清除。空白唔當缺席。撳學生名先開班別資料。</div>
         </div></div>
         <div class="rollnote" id="rollNote" hidden></div>
         <div class="kpis" id="kpis"></div>
@@ -111,6 +113,8 @@
     let SESS_ID = "";
     let HIST = null;
     let ROLL_SID = "";
+    let UNDO = null;
+    let undoTimer = null;
 
     function hk(s) {
       const d = HkTime.parse(s || "");
@@ -168,9 +172,18 @@
       const sessions = BOARD.sessions || [];
       const students = BOARD.students || [];
       const note = $("rollNote");
-      if (ROLL_SID && sessionById(ROLL_SID)) {
+      const undoLive = UNDO && Date.now() < UNDO.until;
+      if (!undoLive) UNDO = null;
+      if (undoLive || (ROLL_SID && sessionById(ROLL_SID))) {
         note.hidden = false;
-        note.textContent = "正在點名 " + hk(sessionById(ROLL_SID).start_time).md + "。撳空白格子即記已點名。已記低嘅格子可以改做請假、缺席或清除。";
+        const bits = [];
+        if (ROLL_SID && sessionById(ROLL_SID)) {
+          bits.push("正在點名 " + hk(sessionById(ROLL_SID).start_time).md + "。撳空白格子即記已點名。已記低嘅格子可以改做請假、缺席或清除。");
+        }
+        if (undoLive) bits.push("全部已點名只填咗空白格子。請假同缺席冇改。");
+        note.innerHTML = esc(bits.join(" ")) + (undoLive ? ` <button class="undobtn" type="button" id="undoBulk">復原</button>` : "");
+        const undoBtn = $("undoBulk");
+        if (undoBtn) undoBtn.onclick = undoBulk;
       } else {
         ROLL_SID = "";
         note.hidden = true;
@@ -184,7 +197,7 @@
           const when = hk(sess.start_time);
           const tally = sessionTally(sess, students);
           const on = ROLL_SID === sess.id ? " on" : "";
-          return `<th class="${on.trim()}"><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button><button class="rollbtn${on}" type="button" data-roll="${esc(sess.id)}">${ROLL_SID === sess.id ? "點名中" : "點名"}</button><div class="counts">出席 ${tally.present}<br>請假 ${tally.leave}<br>缺席 ${tally.absent}<br>未點 ${tally.unmarked}</div></th>`;
+          return `<th class="${on.trim()}"><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button><button class="rollbtn${on}" type="button" data-roll="${esc(sess.id)}">${ROLL_SID === sess.id ? "點名中" : "點名"}</button><button class="allbtn" type="button" data-all="${esc(sess.id)}">全部已點名</button><div class="counts">出席 ${tally.present}<br>請假 ${tally.leave}<br>缺席 ${tally.absent}<br>未點 ${tally.unmarked}</div></th>`;
         }).join("")}
       </tr>`;
       const rows = students.map((s) => {
@@ -208,6 +221,7 @@
       $("sheet").querySelectorAll("[data-stu]").forEach((b) => (b.onclick = () => openDetail(b.dataset.stu)));
       $("sheet").querySelectorAll("[data-open-sess]").forEach((b) => (b.onclick = () => openSession(b.dataset.openSess)));
       $("sheet").querySelectorAll("[data-roll]").forEach((b) => (b.onclick = () => selectRoll(b.dataset.roll)));
+      $("sheet").querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => markAllPresent(b.dataset.all)));
       $("sheet").querySelectorAll("[data-cell]").forEach((b) => (b.onclick = () => tapCell(b.dataset.cell, b.dataset.sid)));
     }
 
@@ -381,6 +395,40 @@
     async function mark(eid, sid, status) {
       const r = await api.post("/coach/term/enrollments/" + encodeURIComponent(eid) + "/attendance", { schedule_id: sid, status });
       if (!r.ok) { alert((r.data && r.data.error) || "點名失敗"); return; }
+      BOARD = r.data.board || BOARD;
+      render();
+    }
+
+    function armUndo(token, sid, seconds) {
+      UNDO = token ? { token, sid, until: Date.now() + Math.max(5, Number(seconds) || 30) * 1000 } : null;
+      if (undoTimer) clearTimeout(undoTimer);
+      if (UNDO) undoTimer = setTimeout(() => { UNDO = null; if (VIEW === "sheet") renderSheet(); }, Math.max(5, Number(seconds) || 30) * 1000);
+    }
+
+    async function markAllPresent(sid) {
+      ROLL_SID = sid;
+      const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/sessions/" + encodeURIComponent(sid) + "/all-present", {});
+      if (!r.ok) {
+        alert((r.data && r.data.error) || "全部已點名失敗，未有改動");
+        await load();
+        return;
+      }
+      BOARD = r.data.board || BOARD;
+      armUndo(r.data.undo_token, sid, r.data.undo_seconds);
+      render();
+    }
+
+    async function undoBulk() {
+      if (!UNDO || !UNDO.token) return;
+      const token = UNDO.token;
+      const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/bulk-undo", { undo_token: token });
+      if (!r.ok) {
+        alert((r.data && r.data.error) || "復原失敗，未有改動");
+        await load();
+        return;
+      }
+      UNDO = null;
+      if (undoTimer) clearTimeout(undoTimer);
       BOARD = r.data.board || BOARD;
       render();
     }

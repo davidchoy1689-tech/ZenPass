@@ -6,6 +6,8 @@
  *  POST  /api/coach/classes/:id/term/import
  *  PATCH /api/coach/term/enrollments/:eid
  *  POST  /api/coach/term/enrollments/:eid/attendance
+ *  POST  /api/coach/classes/:id/term/sessions/:sid/all-present
+ *  POST  /api/coach/classes/:id/term/bulk-undo
  *  GET   /api/coach/term/enrollments/:eid/history
  */
 const express = require("express");
@@ -69,6 +71,26 @@ router.patch("/term/enrollments/:eid", authenticateToken, (req, res) => {
   } catch (e) {
     console.error("[term update]", e.message);
     res.status(500).json({ success: false, error: "更新名冊失敗" });
+  }
+});
+
+router.post("/classes/:id/term/sessions/:sid/all-present", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.markSessionAllPresent(db, req.user.id, req.params.id, req.params.sid));
+  } catch (e) {
+    console.error("[term all present]", e.message);
+    res.status(500).json({ success: false, error: "全部已點名失敗，未有改動" });
+  }
+});
+
+router.post("/classes/:id/term/bulk-undo", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.undoSessionBulkPresent(db, req.user.id, req.params.id, (req.body || {}).undo_token));
+  } catch (e) {
+    console.error("[term bulk undo]", e.message);
+    res.status(500).json({ success: false, error: "復原失敗，未有改動" });
   }
 });
 
