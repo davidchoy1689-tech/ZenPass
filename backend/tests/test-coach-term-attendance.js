@@ -209,6 +209,79 @@ const server = app.listen(0, async () => {
   const phoneLater = await send("PATCH", "/api/coach/term/enrollments/" + eid, { phone: "91234567" });
   ok(phoneLater.status === 200, "電話可以之後補回", phoneLater.body && phoneLater.status);
 
+  console.log("🧪 9. 匯入名單：只留姓名，略過重複，唔推算堂數");
+  const paste = [
+    "1. 美娜🙋🏼‍♀️  ✅$380 PayMe",
+    "2. 美美",
+    "3. 惠貞",
+    "4. Tanny",
+    "5. 林美玲",
+    "6. 秀珍",
+    "7. Janet Ho",
+    "8. Jenny 美華🙋🏼‍♀️ ✅$380",
+    "9. 李紅蘭🛫",
+    "10. 李群英",
+    "11. 黃紫霞",
+    "12. Ki 其其",
+    "13. 馬灼芳",
+    "14.Stanley 💪",
+    "15. 陳美玲",
+    "16. 梁妙卿",
+    "17. 駱玉英",
+    "18. 李燦榮",
+    "19. 陳宇棠",
+    "20.Sue Pang 🙋🏼‍♀️ ✅$380",
+  ].join("\n");
+  const termSvc = require("../src/services/coach-term");
+  ok(termSvc.parseRosterLine("1. 美娜🙋🏼‍♀️  ✅$380 PayMe") === "美娜", "去掉編號、表情同付款記號");
+  ok(termSvc.parseRosterLine("8. Jenny 美華🙋🏼‍♀️ ✅$380") === "Jenny 美華", "保留 Jenny 美華");
+  ok(termSvc.parseRosterLine("9. 李紅蘭🛫") === "李紅蘭", "保留李紅蘭");
+  ok(termSvc.parseRosterLine("14.Stanley 💪") === "Stanley", "保留 Stanley");
+  ok(termSvc.parseRosterLine("20.Sue Pang 🙋🏼‍♀️ ✅$380") === "Sue Pang", "保留 Sue Pang");
+  ok(termSvc.parseRosterLine("7. Janet Ho") === "Janet Ho", "保留 Janet Ho");
+  ok(termSvc.parseRosterLine("12. Ki 其其") === "Ki 其其", "保留 Ki 其其");
+  ok(termSvc.parseRosterLine("4. Tanny") === "Tanny", "保留 Tanny");
+
+  const importClass = await send("POST", "/api/coach/classes", {
+    title: "匯入名單測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 24,
+    price_hkd: 95,
+    total_sessions: 4,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(200), end_time: fmt(201) }],
+  });
+  ok(importClass.status === 201, "建立匯入測試班", importClass.body);
+  const importId = importClass.body.data.id;
+  const preview = await send("POST", "/api/coach/classes/" + importId + "/term/import-preview", { text: paste });
+  const previewNames = ((preview.body && preview.body.names) || []).map((r) => r.name);
+  ok(preview.status === 200 && previewNames.length === 20, "預覽抽出 20 個姓名", previewNames);
+  ok(previewNames.includes("Jenny 美華") && previewNames.includes("Sue Pang") && previewNames.includes("Stanley"), "預覽保留完整姓名", previewNames);
+  const imported = await send("POST", "/api/coach/classes/" + importId + "/term/import", { text: paste });
+  ok(imported.status === 200 && (imported.body.added || []).length === 20, "匯入 20 個姓名", imported.body && imported.body.added);
+  const importedStudents = ((imported.body.board && imported.body.board.students) || []);
+  ok(importedStudents.length === 20, "名冊有 20 位", importedStudents.length);
+  ok(importedStudents.every((s) => s.purchased_sessions == null && s.amount_received == null && !s.payment_method), "匯入後堂數、金額、付款方式留空", importedStudents[0]);
+  ok(imported.body.board.money.receivable === 0 && imported.body.board.money.received === 0, "冇從 $380 推算堂數或金額", imported.body.board.money);
+  const again = await send("POST", "/api/coach/classes/" + importId + "/term/import", { text: "  美娜  \nJenny 美華\n新同學" });
+  ok((again.body.skipped || []).includes("美娜") && (again.body.skipped || []).includes("Jenny 美華"), "前後空格都當已在名冊", again.body);
+  ok((again.body.added || []).includes("新同學"), "新姓名可以再加入", again.body);
+
+  const fullImport = await send("POST", "/api/coach/classes", {
+    title: "匯入滿額測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 2,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(220), end_time: fmt(221) }],
+  });
+  const fullImportId = fullImport.body.data.id;
+  const fullRes = await send("POST", "/api/coach/classes/" + fullImportId + "/term/import", { text: "甲\n乙\n丙" });
+  ok((fullRes.body.added || []).length === 2 && (fullRes.body.rejected || []).includes("丙"), "滿額時話明未加入邊個", fullRes.body);
+
   const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(page.includes("放上平台收生") && page.includes("已購堂數") && page.includes("查看出席日期"), "期班頁有點名、堂數同剩餘席位操作");
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
@@ -216,6 +289,7 @@ const server = app.listen(0, async () => {
   ok(page.includes("data-roll=") && page.includes('"點名"') && page.includes("點名中"), "每個日期欄有獨立點名掣");
   ok(page.includes("ROLL_SID === sid && st === \"unmarked\"") && page.includes("mark(eid, sid, \"present\")"), "點名中撳未點格子即記出席");
   ok(page.includes("openPicker(eid, sid)") && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子仍開選擇，日期下顯示出席請假缺席未點");
+  ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");

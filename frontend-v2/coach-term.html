@@ -22,11 +22,11 @@
     table.roll { border-collapse:separate; border-spacing:0; min-width:100%; }
     .roll th, .roll td { border-bottom:1px solid #E2E8F0; border-right:1px solid #F1F5F9; padding:0; text-align:center; white-space:nowrap; background:#fff; }
     .roll th { background:#F8FAFC; font-size:12px; font-weight:800; color:#334155; }
-    .roll .c-name { position:sticky; left:0; z-index:5; background:#fff; width:92px; min-width:92px; max-width:92px; text-align:left; box-shadow:8px 0 0 #fff, 9px 0 0 #E2E8F0; }
+    .roll .c-name { position:sticky; left:0; z-index:5; background:#fff; width:124px; min-width:124px; max-width:124px; text-align:left; box-shadow:8px 0 0 #fff, 9px 0 0 #E2E8F0; }
     .roll thead .c-name { z-index:6; background:#F8FAFC; box-shadow:8px 0 0 #F8FAFC, 9px 0 0 #E2E8F0; }
     .roll .c-paid, .roll .c-left { width:52px; min-width:52px; }
     .roll th, .roll td { overflow:hidden; }
-    .namebtn { display:block; width:100%; min-height:44px; border:0; background:transparent; text-align:left; padding:8px 8px; font:inherit; font-weight:800; color:#0F172A; cursor:pointer; overflow:hidden; text-overflow:ellipsis; }
+    .namebtn { display:block; width:100%; min-height:44px; border:0; background:transparent; text-align:left; padding:8px 8px; font:inherit; font-weight:800; color:#0F172A; cursor:pointer; white-space:normal; line-height:1.25; overflow:hidden; }
     .bal { min-height:44px; display:flex; align-items:center; justify-content:center; font-weight:800; padding:0 6px; }
     .datehead { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:84px; min-height:48px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; color:#0F172A; padding:6px 4px 2px; }
     .datehead small { font-weight:700; color:#64748B; }
@@ -85,10 +85,12 @@
           <button class="btn btn-primary" id="addBtn" type="button">加入學生</button>
         </div>
         <div class="muted" id="addMsg" style="margin:-4px 0 8px"></div>
+        <button class="btn btn-secondary btn-block" id="importOpen" type="button" style="margin-bottom:12px;min-height:44px">匯入名單</button>
         <div class="sheet-wrap" id="sheet"></div>
       </div>
       <div id="detailView" hidden></div>
       <div id="sessionView" hidden></div>
+      <div id="importView" hidden></div>
     </div>
   </div>
   <div id="picker" hidden></div>
@@ -146,8 +148,10 @@
       $("sheetView").hidden = VIEW !== "sheet";
       $("detailView").hidden = VIEW !== "detail";
       $("sessionView").hidden = VIEW !== "session";
+      $("importView").hidden = VIEW !== "import";
       if (VIEW === "sheet") renderSheet();
       else if (VIEW === "detail") renderDetail();
+      else if (VIEW === "import") renderImport();
       else renderSession();
     }
 
@@ -407,6 +411,58 @@
       SESS_ID = sid;
       render();
     }
+
+    let IMPORT_TEXT = "";
+    let IMPORT_PREVIEW = null;
+
+    function renderImport() {
+      const rows = (IMPORT_PREVIEW && IMPORT_PREVIEW.names) || [];
+      $("importView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backSheet3">← 返回點名紙</button>
+        <h2 style="margin-top:12px">匯入名單</h2>
+        <div class="muted">一行一個姓名。可以貼上有編號、表情或付款記號的名單，系統只保留姓名。已購堂數同金額會留空，稍後再填。</div>
+        <label class="lbl">貼上名單</label>
+        <textarea class="fld" id="importText" rows="10" placeholder="一行一個姓名">${esc(IMPORT_TEXT)}</textarea>
+        <div class="acts">
+          <button class="btn btn-secondary" type="button" id="importPreview">預覽名單</button>
+          <button class="btn btn-primary" type="button" id="importGo" ${rows.some((r) => r.status === "new") ? "" : "disabled"}>確認匯入</button>
+        </div>
+        <div class="hist" id="importPreviewBox">
+          ${IMPORT_PREVIEW ? (
+            `<b>預覽</b><br>將加入 ${IMPORT_PREVIEW.new_count || 0} 位，略過已在名冊 ${IMPORT_PREVIEW.duplicate_count || 0} 位<br>` +
+            rows.map((r) => esc(r.name) + (r.status === "duplicate" ? "（已在名冊，略過）" : "")).join("<br>")
+          ) : "先預覽，再確認匯入。"}
+        </div>
+        <div class="muted" id="importMsg" style="margin-top:8px"></div>
+      </div>`;
+      $("backSheet3").onclick = () => { VIEW = "sheet"; render(); };
+      $("importPreview").onclick = previewImport;
+      $("importGo").onclick = confirmImport;
+    }
+
+    async function previewImport() {
+      IMPORT_TEXT = ($("importText") || {}).value || "";
+      const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/import-preview", { text: IMPORT_TEXT });
+      if (!r.ok) { $("importMsg").textContent = (r.data && r.data.error) || "預覽失敗"; return; }
+      IMPORT_PREVIEW = r.data;
+      renderImport();
+    }
+
+    async function confirmImport() {
+      IMPORT_TEXT = ($("importText") || {}).value || IMPORT_TEXT;
+      const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/import", { text: IMPORT_TEXT });
+      if (!r.ok) { $("importMsg").textContent = (r.data && r.data.error) || "匯入失敗"; return; }
+      BOARD = (r.data && r.data.board) || BOARD;
+      const rejected = (r.data && r.data.rejected) || [];
+      IMPORT_TEXT = "";
+      IMPORT_PREVIEW = null;
+      VIEW = "sheet";
+      await load();
+      if (rejected.length) alert((r.data && r.data.message) || ("未加入：" + rejected.join("、")));
+      else if (r.data && r.data.message) alert(r.data.message);
+    }
+
+    $("importOpen").onclick = () => { VIEW = "import"; render(); };
 
     $("addBtn").onclick = async () => {
       $("addMsg").textContent = "";

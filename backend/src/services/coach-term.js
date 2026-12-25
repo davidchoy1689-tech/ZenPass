@@ -245,6 +245,99 @@ function addNameOnlyStudent(db, coachId, { name, phone, notes }) {
   return { student_id: id, reused: false };
 }
 
+function rosterNameKey(name) {
+  return String(name || "").replace(/\s+/g, " ").trim();
+}
+
+function parseRosterLine(line) {
+  let s = String(line || "").replace(/\u00a0/g, " ").trim();
+  if (!s) return "";
+  s = s.replace(/^\d+\s*[.．、)）:：]?\s*/, "");
+  s = s.replace(/[✅✔☑]/g, " ");
+  s = s.replace(/\$\s*\d+(?:\.\d+)?/g, " ");
+  s = s.replace(/\b(?:payme|fps|cash)\b/gi, " ");
+  s = s.replace(/現金|轉數快/g, " ");
+  s = s.replace(/\p{Extended_Pictographic}/gu, " ");
+  s = s.replace(/[\uFE0F\u200D\u20E3]/g, "");
+  s = s.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+  return rosterNameKey(s).slice(0, 60);
+}
+
+function parseRosterText(text) {
+  const names = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const name = parseRosterLine(line);
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+function classRosterKeys(db, classId, coachId) {
+  const rows = db.prepare(
+    `SELECT i.student_name AS name
+       FROM coach_term_enrollments e
+       JOIN student_onboarding_invites i ON i.id = e.student_id
+      WHERE e.class_id=? AND e.coach_id=?`,
+  ).all(classId, coachId);
+  return new Set(rows.map((r) => rosterNameKey(r.name)).filter(Boolean));
+}
+
+function previewImport(db, coachId, classId, text) {
+  ensureSchema(db);
+  const owned = ownClass(db, classId, coachId);
+  if (owned.error) return owned;
+  const existing = classRosterKeys(db, classId, coachId);
+  const seen = new Set();
+  const rows = [];
+  for (const name of parseRosterText(text)) {
+    const key = rosterNameKey(name);
+    const duplicate = existing.has(key) || seen.has(key);
+    if (!duplicate) seen.add(key);
+    rows.push({ name, status: duplicate ? "duplicate" : "new" });
+  }
+  return {
+    status: 200,
+    body: {
+      success: true,
+      names: rows,
+      new_count: rows.filter((r) => r.status === "new").length,
+      duplicate_count: rows.filter((r) => r.status === "duplicate").length,
+    },
+  };
+}
+
+function importRoster(db, coachId, classId, text) {
+  const preview = previewImport(db, coachId, classId, text);
+  if (preview.error) return preview;
+  const added = [];
+  const skipped = [];
+  const rejected = [];
+  for (const row of preview.body.names) {
+    if (row.status === "duplicate") {
+      skipped.push(row.name);
+      continue;
+    }
+    const out = enrollStudent(db, coachId, classId, { name: row.name });
+    if (out.status === 201) added.push(row.name);
+    else if (out.code === "CLASS_FULL" || /名額/.test(String(out.error || ""))) rejected.push(row.name);
+    else rejected.push(row.name);
+  }
+  const board = getBoard(db, coachId, classId);
+  return {
+    status: 200,
+    body: {
+      success: true,
+      added,
+      skipped,
+      rejected,
+      message: rejected.length
+        ? `已加入 ${added.length} 位。名額已滿，未加入：${rejected.join("、")}`
+        : `已加入 ${added.length} 位` + (skipped.length ? `，略過已在名冊 ${skipped.length} 位` : ""),
+      board: board.body,
+    },
+  };
+}
+
 function enrollStudent(db, coachId, classId, body) {
   ensureSchema(db);
   const owned = ownClass(db, classId, coachId);
@@ -606,6 +699,10 @@ module.exports = {
   ensureSchema,
   getBoard,
   enrollStudent,
+  parseRosterLine,
+  parseRosterText,
+  previewImport,
+  importRoster,
   updateEnrollment,
   markAttendance,
   historyOf,

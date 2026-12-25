@@ -2,6 +2,8 @@
  * 教練期班點名同課程管理
  *  GET   /api/coach/classes/:id/term
  *  POST  /api/coach/classes/:id/term/students
+ *  POST  /api/coach/classes/:id/term/import-preview
+ *  POST  /api/coach/classes/:id/term/import
  *  PATCH /api/coach/term/enrollments/:eid
  *  POST  /api/coach/term/enrollments/:eid/attendance
  *  GET   /api/coach/term/enrollments/:eid/history
@@ -37,6 +39,26 @@ router.post("/classes/:id/term/students", authenticateToken, (req, res) => {
   } catch (e) {
     console.error("[term enroll]", e.message);
     res.status(500).json({ success: false, error: "加入名冊失敗" });
+  }
+});
+
+router.post("/classes/:id/term/import-preview", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.previewImport(db, req.user.id, req.params.id, (req.body || {}).text || ""));
+  } catch (e) {
+    console.error("[term import preview]", e.message);
+    res.status(500).json({ success: false, error: "預覽名單失敗" });
+  }
+});
+
+router.post("/classes/:id/term/import", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.importRoster(db, req.user.id, req.params.id, (req.body || {}).text || ""));
+  } catch (e) {
+    console.error("[term import]", e.message);
+    res.status(500).json({ success: false, error: "匯入名單失敗" });
   }
 });
 
