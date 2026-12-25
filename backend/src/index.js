@@ -52,6 +52,7 @@ try {
   require("./services/pass-deduction").ensureSchema(getDb());
   require("./services/checkin-access-token").ensureSchema(getDb());
   require("./services/badminton-teams").ensureSchema(getDb());
+  require("./services/coach-term").ensureSchema(getDb());
 } catch (e) {
   logger.warn("[CHECKIN] schema 初始化失敗: " + e.message);
 }
@@ -414,6 +415,7 @@ app.use("/api/coach", require("./routes/coach-sandbox"));
 app.use("/api/coach", require("./routes/coach-walkin"));
 app.use("/api/coach", require("./routes/coach-scheduling"));
 app.use("/api/coach", require("./routes/coach-internal"));
+app.use("/api/coach", require("./routes/coach-term"));
 app.use("/api/coach", require("./routes/coach-roster-admin"));
 app.use("/api/coach/session-decisions", require("./routes/coach-session-decision")); // 教練開班決定（照開／取消 100% 退款）
 app.use("/api/coaches", coachPublicRoutes.apiRouter);

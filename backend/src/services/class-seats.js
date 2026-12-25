@@ -26,6 +26,7 @@ function ensureSeatSchema(db) {
   if (classes.length && !classes.includes("total_sessions")) {
     db.exec("ALTER TABLE classes ADD COLUMN total_sessions INTEGER DEFAULT 1");
   }
+  try { require("./coach-term").ensureSchema(db); } catch (e) {}
   READY.add(db);
 }
 
@@ -77,15 +78,24 @@ function loadSplits(db, ids) {
   return map;
 }
 
+function termHoldSql() {
+  return "COALESCE((SELECT COUNT(*) FROM coach_term_enrollments e WHERE e.class_id = class_schedules.class_id),0)";
+}
+
+function termCountOf(db, classId) {
+  try { return require("./coach-term").termCountForClass(db, classId); } catch (e) { return 0; }
+}
+
 function seatView(row, split, classBookingOpen) {
   const cap = Number(row.max_participants) || 0;
   const reserved = Math.max(0, Number(row.own_reserved) || 0);
   const ownBooked = Math.max(0, Number(split && split.own_booked) || 0);
   const platformBooked = Math.max(0, Number(split && split.platform_booked) || 0);
+  const termEnrolled = Math.max(0, Number(split && split.term_enrolled) || 0);
   const enrolled = Math.max(0, Number(row.enrolled_count) || 0);
-  const occupied = Math.max(enrolled, ownBooked + platformBooked);
-  const platformSeats = Math.max(0, occupied - ownBooked);
-  const ownSeats = reserved + ownBooked;
+  const occupied = Math.max(enrolled, ownBooked + platformBooked) + termEnrolled;
+  const platformSeats = Math.max(0, occupied - ownBooked - termEnrolled);
+  const ownSeats = reserved + ownBooked + termEnrolled;
   const remaining = cap - reserved - occupied;
   const listing = Number(row.platform_listing) === 1;
   const classOpen = Number(classBookingOpen) === 1;
@@ -117,7 +127,7 @@ function decorateRows(db, rows) {
   let info = [];
   try {
     info = db.prepare(
-      `SELECT s.id, s.own_reserved, s.platform_listing, s.booking_open AS schedule_booking_open,
+      `SELECT s.id, s.class_id, s.own_reserved, s.platform_listing, s.booking_open AS schedule_booking_open,
               s.session_content, s.enrolled_count, s.max_participants, s.status,
               c.booking_open AS class_booking_open, c.total_sessions, c.description
          FROM class_schedules s JOIN classes c ON c.id = s.class_id
@@ -131,6 +141,8 @@ function decorateRows(db, rows) {
   return list.map((r) => {
     const meta = byId.get(String(r.id));
     if (!meta) return r;
+    const split = Object.assign({ own_booked: 0, platform_booked: 0 }, splits.get(String(r.id)) || {});
+    split.term_enrolled = termCountOf(db, meta.class_id);
     const view = seatView(
       {
         max_participants: meta.max_participants != null ? meta.max_participants : r.max_participants,
@@ -140,7 +152,7 @@ function decorateRows(db, rows) {
         status: meta.status || r.status,
         schedule_booking_open: meta.schedule_booking_open,
       },
-      splits.get(String(r.id)),
+      split,
       meta.class_booking_open,
     );
     return Object.assign({}, r, view, {
@@ -168,12 +180,14 @@ function occupiedOf(db, row) {
   const split = loadSplits(db, [row.id]).get(String(row.id)) || { own_booked: 0, platform_booked: 0 };
   const enrolled = Number(row.enrolled_count) || 0;
   const cap = Number(row.max_participants) || Number(row.class_max) || 0;
+  const termEnrolled = termCountOf(db, row.class_id);
   return {
     split,
     cap,
-    occupied: Math.max(enrolled, split.own_booked + split.platform_booked),
+    occupied: Math.max(enrolled, split.own_booked + split.platform_booked) + termEnrolled,
     ownBooked: split.own_booked,
     platformBooked: split.platform_booked,
+    termEnrolled,
   };
 }
 
@@ -193,7 +207,7 @@ function viewPayload(db, row) {
       status: fresh.status,
       schedule_booking_open: fresh.schedule_booking_open,
     },
-    { own_booked: occ.ownBooked, platform_booked: occ.platformBooked },
+    { own_booked: occ.ownBooked, platform_booked: occ.platformBooked, term_enrolled: occ.termEnrolled },
     fresh.class_booking_open,
   );
   return Object.assign({ success: true }, view, { schedule_id: row.id, class_id: row.class_id });
@@ -301,13 +315,14 @@ function presentPublic(db, schedule, cls) {
   const split = loadSplits(db, [schedule.id]).get(String(schedule.id)) || { own_booked: 0, platform_booked: 0 };
   const cap = Number(schedule.max_participants) || Number(cls && cls.max_participants) || 0;
   const enrolled = Number(schedule.enrolled_count) || 0;
+  const termEnrolled = termCountOf(db, schedule.class_id || (cls && cls.id));
   if (!listing) {
-    return Object.assign({}, schedule, { max_participants: Math.max(0, cap - reserved) });
+    return Object.assign({}, schedule, { max_participants: Math.max(0, cap - reserved - termEnrolled) });
   }
-  const occupied = Math.max(enrolled, split.own_booked + split.platform_booked);
+  const occupied = Math.max(enrolled, split.own_booked + split.platform_booked) + termEnrolled;
   return Object.assign({}, schedule, {
-    max_participants: Math.max(0, cap - reserved - split.own_booked),
-    enrolled_count: Math.max(0, occupied - split.own_booked),
+    max_participants: Math.max(0, cap - reserved - split.own_booked - termEnrolled),
+    enrolled_count: Math.max(0, occupied - split.own_booked - termEnrolled),
   });
 }
 
@@ -328,8 +343,13 @@ function exploreSeatSql(db) {
         AND COALESCE(f.origin_coach_id,'') <> ${coachExpr})`;
   const rawCap = "COALESCE(s.max_participants, c.max_participants, 20)";
   const hold = "COALESCE(s.own_reserved,0)";
+  let termSql = "0";
+  try {
+    require("./coach-term").ensureSchema(db);
+    termSql = "(SELECT COUNT(*) FROM coach_term_enrollments e WHERE e.class_id = c.id)";
+  } catch (e) {}
   const capacitySql =
-    `CASE WHEN COALESCE(s.platform_listing,0) = 1 THEN MAX(0, ${rawCap} - ${hold} - ${ownSql}) ELSE (${rawCap} - ${hold}) END`;
+    `CASE WHEN COALESCE(s.platform_listing,0) = 1 THEN MAX(0, ${rawCap} - ${hold} - ${ownSql} - ${termSql}) ELSE (${rawCap} - ${hold} - ${termSql}) END`;
   const enrolledSql =
     `CASE WHEN COALESCE(s.platform_listing,0) = 1 THEN ${platSql} ELSE COALESCE(s.enrolled_count,0) END`;
   return { capacitySql, enrolledSql, ownSql, hold };
@@ -337,7 +357,7 @@ function exploreSeatSql(db) {
 
 /** 預約原子加位：已佔位的自有席位唔可以再賣一次。own_reserved 預設 0，舊班行為不變。 */
 function enrollCapSql() {
-  return "enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)";
+  return `enrolled_count + ? <= max_participants - COALESCE(own_reserved,0) - ${termHoldSql()}`;
 }
 
 /** 已佔席位：未入名冊的自有佔位 + 有效預約（含待付款、缺席）。 */
@@ -368,7 +388,9 @@ function occupiedSeats(db, scheduleId) {
       booked = 0;
     }
   }
-  return reserved + booked;
+  let termEnrolled = 0;
+  try { termEnrolled = require("./coach-term").termCountForSchedule(db, scheduleId); } catch (e) {}
+  return reserved + booked + termEnrolled;
 }
 
 module.exports = {

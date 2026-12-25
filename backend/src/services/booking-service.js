@@ -320,9 +320,10 @@ function releaseExpiredHolds(db, scheduleId) {
 function incrementEnrolledCount(db, scheduleId, seats = 1) {
   const n = Math.max(1, Number(seats) || 1);
   try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
+  try { require("./coach-term").ensureSchema(db); } catch (e) {}
   return db
     .prepare(
-      "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
+      `UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0) - COALESCE((SELECT COUNT(*) FROM coach_term_enrollments e WHERE e.class_id = class_schedules.class_id),0)`,
     )
     .run(n, scheduleId, n);
 }
@@ -852,7 +853,9 @@ function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = fals
     return fail(409, "目標班次已取消或已開始", "TARGET_UNAVAILABLE");
   }
   const seats = Math.max(1, Number(booking.group_size) || 1);
-  if (Number(target.enrolled_count) + seats > Number(target.max_participants) - (Number(target.own_reserved) || 0)) {
+  let termHold = 0;
+  try { termHold = require("./coach-term").termCountForSchedule(db, target.id); } catch (e) {}
+  if (Number(target.enrolled_count) + seats > Number(target.max_participants) - (Number(target.own_reserved) || 0) - termHold) {
     return fail(409, "目標班次已滿額", "TARGET_FULL");
   }
   const dup = db
@@ -870,7 +873,7 @@ function rescheduleBooking({ bookingId, userId, targetScheduleId, isAdmin = fals
 
     const inc = db
       .prepare(
-        "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0)",
+        `UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0) - COALESCE((SELECT COUNT(*) FROM coach_term_enrollments e WHERE e.class_id = class_schedules.class_id),0)`,
       )
       .run(seats, target.id, seats);
     if (inc.changes !== 1) throw Object.assign(new Error("目標班次已滿額"), { http: 409, code: "TARGET_FULL" });

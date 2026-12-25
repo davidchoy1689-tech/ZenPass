@@ -606,8 +606,10 @@ function markPackageAttendance(db, coachId, packageId, { attended_on, note } = {
     .get(packageId, coachId);
   if (!p) return { error: "PACKAGE_NOT_FOUND" };
   if (p.status === "void") return { error: "PACKAGE_VOID" };
-  if (Number(p.used_sessions) >= Number(p.total_sessions)) return { error: "PACKAGE_FULL" };
   const date = isDate(attended_on) ? String(attended_on) : todayHKT();
+  let alreadyTerm = false;
+  try { alreadyTerm = !!require("./coach-term").termDeductedOnDate(db, p.student_id, date); } catch (e) {}
+  if (!alreadyTerm && Number(p.used_sessions) >= Number(p.total_sessions)) return { error: "PACKAGE_FULL" };
 
   const dup = db
     .prepare("SELECT id FROM coach_package_attendance WHERE package_id=? AND attended_on=? AND status='present'")
@@ -615,18 +617,24 @@ function markPackageAttendance(db, coachId, packageId, { attended_on, note } = {
   if (dup) return { error: "ALREADY_MARKED", code: "ALREADY_MARKED" };
 
   const id = "att_" + crypto.randomBytes(8).toString("hex");
+  const noteText = alreadyTerm
+    ? `${String(note || "").slice(0, 100)}〔期班已扣〕`
+    : String(note || "").slice(0, 120);
   const tx = db.transaction(() => {
     db.prepare(
       "INSERT INTO coach_package_attendance (id, package_id, coach_id, attended_on, note) VALUES (?,?,?,?,?)",
-    ).run(id, packageId, coachId, date, String(note || "").slice(0, 120));
-    const used = Number(p.used_sessions) + 1;
-    db.prepare("UPDATE coach_student_packages SET used_sessions=?, status=? WHERE id=?").run(
-      used,
-      used >= Number(p.total_sessions) ? "completed" : "active",
-      packageId,
-    );
+    ).run(id, packageId, coachId, date, noteText);
+    if (!alreadyTerm) {
+      const used = Number(p.used_sessions) + 1;
+      db.prepare("UPDATE coach_student_packages SET used_sessions=?, status=? WHERE id=?").run(
+        used,
+        used >= Number(p.total_sessions) ? "completed" : "active",
+        packageId,
+      );
+    }
   });
   tx();
+  try { require("./coach-term").syncFromPackage(db, coachId, p.student_id, date, true); } catch (e) {}
 
   auditSafe({
     actionType: "coach.package_attended",
@@ -649,18 +657,22 @@ function voidPackageAttendance(db, coachId, packageId, attendanceId, reason) {
   const a = db.prepare("SELECT * FROM coach_package_attendance WHERE id=? AND package_id=?").get(attendanceId, packageId);
   if (!a) return { error: "ATTENDANCE_NOT_FOUND" };
   if (a.status === "void") return { error: "ALREADY_VOID" };
+  const skippedDeduct = /〔期班已扣〕/.test(String(a.note || ""));
   const tx = db.transaction(() => {
     db.prepare(
       "UPDATE coach_package_attendance SET status='void', voided_at=datetime('now'), voided_reason=? WHERE id=? AND status='present'",
     ).run(String(reason || "").slice(0, 200), attendanceId);
-    const used = Math.max(0, Number(p.used_sessions) - 1);
-    db.prepare("UPDATE coach_student_packages SET used_sessions=?, status=? WHERE id=?").run(
-      used,
-      used >= Number(p.total_sessions) ? "completed" : "active",
-      packageId,
-    );
+    if (!skippedDeduct) {
+      const used = Math.max(0, Number(p.used_sessions) - 1);
+      db.prepare("UPDATE coach_student_packages SET used_sessions=?, status=? WHERE id=?").run(
+        used,
+        used >= Number(p.total_sessions) ? "completed" : "active",
+        packageId,
+      );
+    }
   });
   tx();
+  try { require("./coach-term").syncFromPackage(db, coachId, p.student_id, a.attended_on, false); } catch (e) {}
   auditSafe({
     actionType: "coach.package_attendance_voided",
     entityType: "coach_package_attendance",
