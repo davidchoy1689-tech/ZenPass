@@ -363,7 +363,8 @@ const server = app.listen(0, async () => {
   ok(page.includes('if (st === "unmarked")') && page.includes('mark(eid, sid, "present")') && page.includes("已點名"), "空白格子一撳即記已點名，唔使先撳點名");
   ok(page.includes("openPicker(eid, sid)") && page.includes('data-pick="leave"') && page.includes('data-pick="absent"') && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子可改請假缺席，日期下顯示出席請假缺席未點");
   ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
-  ok(page.includes("全部已點名") && page.includes("data-all=") && page.includes("復原") && page.includes("all-present") && page.includes("bulk-undo"), "每個日期有全部已點名，並可短時間復原");
+  ok(page.includes("全部已點名") && page.includes('id="rollAll"') && !page.includes("data-all=") && page.includes("復原") && page.includes("all-present") && page.includes("bulk-undo"), "全部已點名留喺直向名單，並可短時間復原");
+  ok(page.includes("roster-who") && page.includes("grid-template-columns:78px 52px 52px") && page.includes("border:2px solid #059669"), "直向名單一行排已點名請假缺席，已點名較闊並有綠框");
   ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");

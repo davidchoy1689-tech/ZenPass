@@ -32,7 +32,6 @@
     .datehead small { font-weight:700; color:#64748B; }
     .rollbtn { display:block; width:calc(100% - 8px); margin:2px 4px 4px; min-height:44px; border:1px solid #059669; border-radius:8px; background:#ECFDF5; color:#065F46; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
     .rollbtn.on { background:#059669; color:#fff; }
-    .allbtn { display:block; width:calc(100% - 8px); margin:0 4px 4px; min-height:44px; border:1px solid #0F766E; border-radius:8px; background:#F0FDFA; color:#115E59; font:inherit; font-size:12px; font-weight:800; cursor:pointer; white-space:normal; line-height:1.2; padding:4px; }
     .undobtn { margin-left:8px; min-height:36px; border:1px solid #065F46; border-radius:8px; background:#fff; color:#065F46; font:inherit; font-weight:800; padding:0 10px; cursor:pointer; }
     .counts { font-size:11px; font-weight:700; color:#475569; line-height:1.35; padding:0 4px 6px; white-space:normal; }
     .roll th.on { background:#ECFDF5; }
@@ -55,13 +54,15 @@
     .pick .box { width:100%; max-width:420px; background:#fff; border-radius:16px 16px 0 0; padding:14px; }
     .pick button { width:100%; min-height:48px; margin-top:8px; border-radius:12px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; }
     .roster { display:flex; flex-direction:column; gap:8px; }
-    .roster-row { background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; }
-    .roster-top { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
-    .roster-name { font-size:18px; font-weight:900; color:#020617; line-height:1.3; }
-    .roster-bal { font-size:12px; color:#64748B; font-weight:700; white-space:nowrap; }
-    .roster-acts { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:6px; margin-top:8px; }
-    .roster-acts button { min-height:44px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; cursor:pointer; }
+    .roster-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; }
+    .roster-who { min-width:0; }
+    .roster-name { font-size:18px; font-weight:900; color:#020617; line-height:1.3; overflow-wrap:anywhere; }
+    .roster-bal { display:block; margin-top:2px; font-size:12px; color:#64748B; font-weight:700; }
+    .roster-acts { display:grid; grid-template-columns:78px 52px 52px; gap:4px; }
+    .roster-acts button { min-height:44px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; cursor:pointer; padding:0 4px; }
+    .roster-acts .present { border:2px solid #059669; color:#047857; font-weight:900; }
     .roster-acts .present.on { background:#059669; color:#fff; border-color:#059669; }
+    .roster-acts .leave, .roster-acts .absent { font-size:13px; }
     .roster-acts .leave.on { background:#D97706; color:#fff; border-color:#D97706; }
     .roster-acts .absent.on { background:#DC2626; color:#fff; border-color:#DC2626; }
     .roster-over { margin-top:6px; font-size:12px; font-weight:800; color:#991B1B; }
@@ -88,7 +89,7 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <b id="title" style="font-size:18px">期班</b>
           <div class="muted" id="sub">載入中…</div>
-          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。撳日期下嘅「點名」會打開該堂直向名單，電話唔使左右捲。全部已點名只填空白格子，請假同缺席唔改。空白唔當缺席。撳學生名先開班別資料。</div>
+          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。撳日期下嘅「點名」會打開該堂直向名單，電話唔使左右捲。全部已點名喺直向名單，只填空白格子，請假同缺席唔改。空白唔當缺席。撳學生名先開班別資料。</div>
         </div></div>
         <div class="rollnote" id="rollNote" hidden></div>
         <div class="kpis" id="kpis"></div>
@@ -212,7 +213,7 @@
           const when = hk(sess.start_time);
           const tally = sessionTally(sess, students);
           const on = ROLL_SID === sess.id ? " on" : "";
-          return `<th class="${on.trim()}"><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button><button class="rollbtn${on}" type="button" data-roll="${esc(sess.id)}">${ROLL_SID === sess.id ? "點名中" : "點名"}</button><button class="allbtn" type="button" data-all="${esc(sess.id)}">全部已點名</button><div class="counts">出席 ${tally.present}<br>請假 ${tally.leave}<br>缺席 ${tally.absent}<br>未點 ${tally.unmarked}</div></th>`;
+          return `<th class="${on.trim()}"><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button><button class="rollbtn${on}" type="button" data-roll="${esc(sess.id)}">${ROLL_SID === sess.id ? "點名中" : "點名"}</button><div class="counts">出席 ${tally.present}<br>請假 ${tally.leave}<br>缺席 ${tally.absent}<br>未點 ${tally.unmarked}</div></th>`;
         }).join("")}
       </tr>`;
       const rows = students.map((s) => {
@@ -236,7 +237,6 @@
       $("sheet").querySelectorAll("[data-stu]").forEach((b) => (b.onclick = () => openDetail(b.dataset.stu)));
       $("sheet").querySelectorAll("[data-open-sess]").forEach((b) => (b.onclick = () => openSession(b.dataset.openSess)));
       $("sheet").querySelectorAll("[data-roll]").forEach((b) => (b.onclick = () => selectRoll(b.dataset.roll)));
-      $("sheet").querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => markAllPresent(b.dataset.all)));
       $("sheet").querySelectorAll("[data-cell]").forEach((b) => (b.onclick = () => tapCell(b.dataset.cell, b.dataset.sid)));
     }
 
@@ -271,16 +271,16 @@
         const left = s.remaining_sessions == null ? "—" : String(s.remaining_sessions);
         const over = mark.overage ? `<div class="roster-over">超出已購堂數</div>` : "";
         return `<div class="roster-row">
-          <div class="roster-top">
+          <div class="roster-who">
             <div class="roster-name">${esc(s.name)}</div>
             <div class="roster-bal">已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
+            ${over}
           </div>
           <div class="roster-acts">
-            <button class="present${st === "present" ? " on" : ""}" type="button" data-roll-present="${esc(s.id)}" aria-label="${esc(s.name)} 已點名">${st === "present" ? "已點名" : "已點名"}</button>
+            <button class="present${st === "present" ? " on" : ""}" type="button" data-roll-present="${esc(s.id)}" aria-label="${esc(s.name)} 已點名">已點名</button>
             <button class="leave${st === "leave" ? " on" : ""}" type="button" data-roll-leave="${esc(s.id)}">請假</button>
             <button class="absent${st === "absent" ? " on" : ""}" type="button" data-roll-absent="${esc(s.id)}">缺席</button>
           </div>
-          ${over}
         </div>`;
       }).join("") || `<div class="muted">未有名冊學生。</div>`;
       $("rollView").innerHTML = `<div class="panel">
