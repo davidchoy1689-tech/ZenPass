@@ -211,6 +211,8 @@ const server = app.listen(0, async () => {
 
   const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(page.includes("放上平台收生") && page.includes("已購堂數") && page.includes("查看出席日期"), "期班頁有點名、堂數同剩餘席位操作");
+  ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
+  ok(page.includes("position:sticky") && page.includes("overflow-x:auto"), "電話闊度固定姓名欄，日期欄可以橫向捲動");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");
