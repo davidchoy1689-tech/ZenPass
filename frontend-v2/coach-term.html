@@ -54,6 +54,17 @@
     .pick { position:fixed; inset:0; background:rgba(15,23,42,.4); z-index:80; display:flex; align-items:flex-end; justify-content:center; }
     .pick .box { width:100%; max-width:420px; background:#fff; border-radius:16px 16px 0 0; padding:14px; }
     .pick button { width:100%; min-height:48px; margin-top:8px; border-radius:12px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; }
+    .roster { display:flex; flex-direction:column; gap:8px; }
+    .roster-row { background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; }
+    .roster-top { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+    .roster-name { font-weight:800; line-height:1.3; }
+    .roster-bal { font-size:12px; color:#64748B; font-weight:700; white-space:nowrap; }
+    .roster-acts { display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:6px; margin-top:8px; }
+    .roster-acts button { min-height:44px; border-radius:10px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; cursor:pointer; }
+    .roster-acts .present.on { background:#059669; color:#fff; border-color:#059669; }
+    .roster-acts .leave.on { background:#D97706; color:#fff; border-color:#D97706; }
+    .roster-acts .absent.on { background:#DC2626; color:#fff; border-color:#DC2626; }
+    .roster-over { margin-top:6px; font-size:12px; font-weight:800; color:#991B1B; }
     @media (max-width:560px) {
       .wrap { max-width:100%; }
       .addrow { grid-template-columns:1fr 1fr; }
@@ -77,7 +88,7 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <b id="title" style="font-size:18px">期班</b>
           <div class="muted" id="sub">載入中…</div>
-          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。全部已點名只填空白格子，請假同缺席唔改。已記低嘅格子可以改做請假、缺席或清除。空白唔當缺席。撳學生名先開班別資料。</div>
+          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。撳日期下嘅「點名」會打開該堂直向名單，電話唔使左右捲。全部已點名只填空白格子，請假同缺席唔改。空白唔當缺席。撳學生名先開班別資料。</div>
         </div></div>
         <div class="rollnote" id="rollNote" hidden></div>
         <div class="kpis" id="kpis"></div>
@@ -92,6 +103,7 @@
       </div>
       <div id="detailView" hidden></div>
       <div id="sessionView" hidden></div>
+      <div id="rollView" hidden></div>
       <div id="importView" hidden></div>
     </div>
   </div>
@@ -115,6 +127,7 @@
     let ROLL_SID = "";
     let UNDO = null;
     let undoTimer = null;
+    let DETAIL_BACK = "sheet";
 
     function hk(s) {
       const d = HkTime.parse(s || "");
@@ -152,10 +165,12 @@
       $("sheetView").hidden = VIEW !== "sheet";
       $("detailView").hidden = VIEW !== "detail";
       $("sessionView").hidden = VIEW !== "session";
+      $("rollView").hidden = VIEW !== "roll";
       $("importView").hidden = VIEW !== "import";
       if (VIEW === "sheet") renderSheet();
       else if (VIEW === "detail") renderDetail();
       else if (VIEW === "import") renderImport();
+      else if (VIEW === "roll") renderRoll();
       else renderSession();
     }
 
@@ -236,8 +251,63 @@
     }
 
     function selectRoll(sid) {
-      ROLL_SID = ROLL_SID === sid ? "" : sid;
-      renderSheet();
+      ROLL_SID = sid;
+      SESS_ID = sid;
+      VIEW = "roll";
+      render();
+    }
+
+    function renderRoll() {
+      const sess = sessionById(SESS_ID || ROLL_SID);
+      if (!sess) { VIEW = "sheet"; render(); return; }
+      const students = BOARD.students || [];
+      const tally = sessionTally(sess, students);
+      const undoLive = UNDO && UNDO.sid === sess.id && Date.now() < UNDO.until;
+      if (!undoLive && UNDO && Date.now() >= UNDO.until) UNDO = null;
+      const rows = students.map((s) => {
+        const mark = (s.attendance && s.attendance[sess.id]) || { status: "unmarked" };
+        const st = mark.status || "unmarked";
+        const paid = s.purchased_sessions == null ? "—" : String(s.purchased_sessions);
+        const left = s.remaining_sessions == null ? "—" : String(s.remaining_sessions);
+        const over = mark.overage ? `<div class="roster-over">超出已購堂數</div>` : "";
+        return `<div class="roster-row">
+          <div class="roster-top">
+            <div class="roster-name">${esc(s.name)}</div>
+            <div class="roster-bal">已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
+          </div>
+          <div class="roster-acts">
+            <button class="present${st === "present" ? " on" : ""}" type="button" data-roll-present="${esc(s.id)}" aria-label="${esc(s.name)} 已點名">${st === "present" ? "已點名" : "已點名"}</button>
+            <button class="leave${st === "leave" ? " on" : ""}" type="button" data-roll-leave="${esc(s.id)}">請假</button>
+            <button class="absent${st === "absent" ? " on" : ""}" type="button" data-roll-absent="${esc(s.id)}">缺席</button>
+          </div>
+          ${over}
+        </div>`;
+      }).join("") || `<div class="muted">未有名冊學生。</div>`;
+      $("rollView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backSheetRoll">← 返回點名紙</button>
+        <h2 style="margin-top:12px">${esc(whenLabel(sess))} 點名</h2>
+        <div class="muted">出席 ${tally.present} · 請假 ${tally.leave} · 缺席 ${tally.absent} · 未點 ${tally.unmarked}</div>
+        <div class="muted" style="margin-top:6px">撳「已點名」記出席，再撳一次會清返空白。請假同缺席可以直接記，唔使先已點名。空白唔當缺席。</div>
+        <div class="acts">
+          <button class="btn btn-primary" type="button" id="rollAll">全部已點名</button>
+          ${undoLive ? `<button class="btn btn-secondary" type="button" id="rollUndo">復原</button>` : ""}
+        </div>
+        ${undoLive ? `<div class="rollnote" style="margin-top:10px">全部已點名只填咗空白格子。請假同缺席冇改。</div>` : ""}
+        <div class="roster" id="sessionRoster" style="margin-top:12px">${rows}</div>
+      </div>`;
+      $("backSheetRoll").onclick = () => { VIEW = "sheet"; render(); };
+      $("rollAll").onclick = () => markAllPresent(sess.id);
+      const undoBtn = $("rollUndo");
+      if (undoBtn) undoBtn.onclick = undoBulk;
+      $("rollView").querySelectorAll("[data-roll-present]").forEach((b) => (b.onclick = () => tapRollPresent(b.dataset.rollPresent, sess.id)));
+      $("rollView").querySelectorAll("[data-roll-leave]").forEach((b) => (b.onclick = () => mark(b.dataset.rollLeave, sess.id, "leave")));
+      $("rollView").querySelectorAll("[data-roll-absent]").forEach((b) => (b.onclick = () => mark(b.dataset.rollAbsent, sess.id, "absent")));
+    }
+
+    async function tapRollPresent(eid, sid) {
+      const stu = studentById(eid);
+      const st = ((stu && stu.attendance && stu.attendance[sid]) || {}).status || "unmarked";
+      await mark(eid, sid, st === "present" ? "unmarked" : "present");
     }
 
     function tapCell(eid, sid) {
@@ -286,6 +356,7 @@
 
     async function openDetail(id) {
       DETAIL_ID = id;
+      DETAIL_BACK = "sheet";
       VIEW = "detail";
       HIST = null;
       render();
@@ -329,7 +400,7 @@
           ${HIST == null ? "載入中…" : (dates.length ? dates.map((d) => esc(d.date) + (d.overage ? "（超出已購堂數）" : "")).join("<br>") : "未有出席紀錄")}
         </div>
       </div>`;
-      $("backSheet").onclick = () => { VIEW = "sheet"; render(); };
+      $("backSheet").onclick = () => { VIEW = DETAIL_BACK || "sheet"; render(); };
       $("dSave").onclick = () => saveStudent(s.id);
       const jump = $("histJump");
       if (jump) jump.onclick = () => $("histBox").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -402,7 +473,7 @@
     function armUndo(token, sid, seconds) {
       UNDO = token ? { token, sid, until: Date.now() + Math.max(5, Number(seconds) || 30) * 1000 } : null;
       if (undoTimer) clearTimeout(undoTimer);
-      if (UNDO) undoTimer = setTimeout(() => { UNDO = null; if (VIEW === "sheet") renderSheet(); }, Math.max(5, Number(seconds) || 30) * 1000);
+      if (UNDO) undoTimer = setTimeout(() => { UNDO = null; if (VIEW === "sheet" || VIEW === "roll") render(); }, Math.max(5, Number(seconds) || 30) * 1000);
     }
 
     async function markAllPresent(sid) {

@@ -358,6 +358,8 @@ const server = app.listen(0, async () => {
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
   ok(page.includes("position:sticky") && page.includes("overflow-x:auto"), "電話闊度固定姓名欄，日期欄可以橫向捲動");
   ok(page.includes("data-roll=") && page.includes('"點名"') && page.includes("點名中"), "每個日期欄有獨立點名掣");
+  ok(page.includes('id="rollView"') && page.includes("返回點名紙") && page.includes("data-roll-present") && page.includes("data-roll-leave") && page.includes("data-roll-absent") && page.includes("sessionRoster"), "撳點名會打開該堂直向名單，可直接記已點名請假缺席");
+  ok(page.includes('st === "present" ? "unmarked" : "present"'), "直向名單再撳已點名會清返空白");
   ok(page.includes('if (st === "unmarked")') && page.includes('mark(eid, sid, "present")') && page.includes("已點名"), "空白格子一撳即記已點名，唔使先撳點名");
   ok(page.includes("openPicker(eid, sid)") && page.includes('data-pick="leave"') && page.includes('data-pick="absent"') && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子可改請假缺席，日期下顯示出席請假缺席未點");
   ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
