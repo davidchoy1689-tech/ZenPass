@@ -54,7 +54,7 @@
     .pick .box { width:100%; max-width:420px; background:#fff; border-radius:16px 16px 0 0; padding:14px; }
     .pick button { width:100%; min-height:48px; margin-top:8px; border-radius:12px; border:1px solid #CBD5E1; background:#fff; font:inherit; font-weight:800; }
     .roster { display:flex; flex-direction:column; gap:8px; }
-    .roster-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; }
+    .roster-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:start; background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; }
     .roster-who { min-width:0; }
     .roster-name { font-size:18px; font-weight:900; color:#020617; line-height:1.3; overflow-wrap:anywhere; }
     .roster-bal { display:block; margin-top:2px; font-size:12px; color:#64748B; font-weight:700; }
@@ -66,12 +66,19 @@
     .roster-acts .leave.on { background:#D97706; color:#fff; border-color:#D97706; }
     .roster-acts .absent.on { background:#DC2626; color:#fff; border-color:#DC2626; }
     .roster-over { margin-top:6px; font-size:12px; font-weight:800; color:#991B1B; }
+    .roster-no { font-size:12px; font-weight:800; color:#334155; margin-right:6px; }
+    .roster-pay { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0,1fr) 72px 96px auto; gap:4px; }
+    .roster-pay input, .roster-pay select { width:100%; min-width:0; box-sizing:border-box; min-height:36px; border:1px solid #CBD5E1; border-radius:8px; padding:4px 6px; font:inherit; font-size:12px; }
+    .roster-pay button { min-height:36px; border:1px solid #CBD5E1; border-radius:8px; background:#fff; font:inherit; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; padding:0 8px; }
+    .namebtn small { display:block; font-size:11px; font-weight:800; color:#334155; }
     @media (max-width:560px) {
       .wrap { max-width:100%; }
       .addrow { grid-template-columns:1fr 1fr; }
       .addrow .btn { grid-column:1 / -1; }
       .kpis { grid-template-columns:repeat(3,1fr); }
       .grid2 { grid-template-columns:1fr; }
+      .roster-pay { grid-template-columns:minmax(0,1fr) 72px; }
+      .roster-pay select, .roster-pay button { grid-column:1 / -1; }
     }
     @media (min-width:768px) {
       body.zp-wide .wrap, body.zp-wide .topbar { max-width:1100px; }
@@ -177,7 +184,7 @@
 
     function renderSheet() {
       const c = BOARD.class || {};
-      $("title").textContent = c.title || "期班";
+      $("title").textContent = (c.class_no ? c.class_no + " · " : "") + (c.title || "期班");
       $("sub").textContent = `每堂 ${money(c.price_per_session)} · 課程堂數 ${c.total_sessions || 1} · 內部班`;
       const m = BOARD.money || {};
       $("kpis").innerHTML =
@@ -227,7 +234,7 @@
           return `<td class="${on.trim()}"><button class="cell ${esc(st)}${mark.overage ? " over" : ""}" type="button" data-cell="${esc(s.id)}" data-sid="${esc(sess.id)}" aria-label="${esc(s.name)} ${esc(whenLabel(sess))} ${label || "未點"}">${esc(label)}</button></td>`;
         }).join("");
         return `<tr>
-          <td class="c-name"><button class="namebtn" type="button" data-stu="${esc(s.id)}">${esc(s.name)}</button></td>
+          <td class="c-name"><button class="namebtn" type="button" data-stu="${esc(s.id)}"><small>${esc(s.student_no || "")}</small>${esc(s.name)}<small>${esc(rateLabel(s))}</small></button></td>
           <td class="c-paid"><div class="bal">${esc(paid)}</div></td>
           <td class="c-left"><div class="bal">${esc(left)}</div></td>
           ${cells}
@@ -269,11 +276,15 @@
         const st = mark.status || "unmarked";
         const paid = s.purchased_sessions == null ? "—" : String(s.purchased_sessions);
         const left = s.remaining_sessions == null ? "—" : String(s.remaining_sessions);
+        const got = s.amount_received == null ? "—" : money(s.amount_received);
+        const owe = s.purchased_sessions == null && s.amount_received == null ? "—" : money(s.outstanding);
         const over = mark.overage ? `<div class="roster-over">超出已購堂數</div>` : "";
         return `<div class="roster-row">
           <div class="roster-who">
-            <div class="roster-name">${esc(s.name)}</div>
+            <div class="roster-name"><span class="roster-no">${esc(s.student_no || "")}</span>${esc(s.name)}</div>
             <div class="roster-bal">已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
+            <div class="roster-bal">已收 ${esc(got)} · 未收 ${esc(owe)}</div>
+            <div class="roster-bal">${esc(rateLabel(s))}</div>
             ${over}
           </div>
           <div class="roster-acts">
@@ -281,11 +292,22 @@
             <button class="leave${st === "leave" ? " on" : ""}" type="button" data-roll-leave="${esc(s.id)}">請假</button>
             <button class="absent${st === "absent" ? " on" : ""}" type="button" data-roll-absent="${esc(s.id)}">缺席</button>
           </div>
+          <div class="roster-pay">
+            <input data-pay-amount="${esc(s.id)}" type="number" min="0" step="1" placeholder="已收金額" value="${s.amount_received == null ? "" : esc(s.amount_received)}" />
+            <input data-pay-sessions="${esc(s.id)}" type="number" min="0" max="60" placeholder="已購" value="${s.purchased_sessions == null ? "" : esc(s.purchased_sessions)}" />
+            <select data-pay-method="${esc(s.id)}">
+              <option value="">未記錄</option>
+              <option value="payme"${s.payment_method === "payme" ? " selected" : ""}>PayMe</option>
+              <option value="cash"${s.payment_method === "cash" ? " selected" : ""}>現金</option>
+              <option value="other"${s.payment_method === "other" ? " selected" : ""}>其他</option>
+            </select>
+            <button type="button" data-pay-save="${esc(s.id)}">儲存收款</button>
+          </div>
         </div>`;
       }).join("") || `<div class="muted">未有名冊學生。</div>`;
       $("rollView").innerHTML = `<div class="panel">
         <button class="btn btn-secondary" type="button" id="backSheetRoll">← 返回點名紙</button>
-        <h2 style="margin-top:12px">${esc(whenLabel(sess))} 點名</h2>
+        <h2 style="margin-top:12px">${esc((BOARD.class && BOARD.class.class_no) || "")} · ${esc(whenLabel(sess))} 點名</h2>
         <div class="muted">出席 ${tally.present} · 請假 ${tally.leave} · 缺席 ${tally.absent} · 未點 ${tally.unmarked}</div>
         <div class="muted" style="margin-top:6px">撳「已點名」記出席，再撳一次會清返空白。請假同缺席可以直接記，唔使先已點名。空白唔當缺席。</div>
         <div class="acts">
@@ -302,6 +324,27 @@
       $("rollView").querySelectorAll("[data-roll-present]").forEach((b) => (b.onclick = () => tapRollPresent(b.dataset.rollPresent, sess.id)));
       $("rollView").querySelectorAll("[data-roll-leave]").forEach((b) => (b.onclick = () => mark(b.dataset.rollLeave, sess.id, "leave")));
       $("rollView").querySelectorAll("[data-roll-absent]").forEach((b) => (b.onclick = () => mark(b.dataset.rollAbsent, sess.id, "absent")));
+      $("rollView").querySelectorAll("[data-pay-save]").forEach((b) => (b.onclick = () => saveRosterPay(b.dataset.paySave)));
+    }
+
+    function rateLabel(s) {
+      if (!s || s.attendance_rate == null) return "出席率未有";
+      return "出席率 " + s.attendance_rate + "%";
+    }
+
+    async function saveRosterPay(id) {
+      const amountEl = $("rollView").querySelector('[data-pay-amount="' + id + '"]');
+      const sessionsEl = $("rollView").querySelector('[data-pay-sessions="' + id + '"]');
+      const methodEl = $("rollView").querySelector('[data-pay-method="' + id + '"]');
+      const body = {
+        amount_received: !amountEl || amountEl.value === "" ? null : Number(amountEl.value),
+        payment_method: methodEl && methodEl.value ? methodEl.value : null,
+      };
+      if (sessionsEl && sessionsEl.value !== "") body.purchased_sessions = Number(sessionsEl.value);
+      const r = await api.patch("/coach/term/enrollments/" + encodeURIComponent(id), body);
+      if (!r.ok) { alert((r.data && r.data.error) || "儲存失敗"); return; }
+      BOARD = r.data.board || BOARD;
+      render();
     }
 
     async function tapRollPresent(eid, sid) {
@@ -375,8 +418,10 @@
         : "";
       $("detailView").innerHTML = `<div class="panel">
         <button class="btn btn-secondary" type="button" id="backSheet">← 返回點名紙</button>
-        <h2 style="margin-top:12px">${esc(s.name)}</h2>
+        <h2 style="margin-top:12px">${esc(s.student_no || "")} ${esc(s.name)}</h2>
         <div class="muted">${s.purchased_sessions == null ? "未記錄付款" : "已購 " + s.purchased_sessions + " 堂"} · ${s.remaining_sessions == null ? "餘額未定" : "剩餘 " + s.remaining_sessions + " 堂"}</div>
+        <div class="muted">已收 ${s.amount_received == null ? "—" : money(s.amount_received)} · 未收 ${s.purchased_sessions == null && s.amount_received == null ? "—" : money(s.outstanding)} · ${esc(rateLabel(s))}</div>
+        <div class="muted">平台預約：${s.future_booking_id ? esc(s.future_booking_id) : "未有"}</div>
         ${over}
         <div class="grid2">
           <div><label class="lbl">已購堂數</label><input class="fld" id="dPurchased" type="number" min="0" max="60" value="${s.purchased_sessions == null ? "" : s.purchased_sessions}" placeholder="未記錄" /></div>

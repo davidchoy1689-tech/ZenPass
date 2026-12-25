@@ -64,7 +64,110 @@ function ensureSchema(db) {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
+  addColumn(db, "student_onboarding_invites", "student_no", "TEXT");
+  addColumn(db, "student_onboarding_invites", "future_booking_id", "TEXT");
+  addColumn(db, "classes", "class_no", "TEXT");
+  try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_invite_coach_student_no ON student_onboarding_invites(coach_id, student_no) WHERE student_no IS NOT NULL AND student_no <> ''"); } catch (e) {}
+  try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_coach_class_no ON classes(coach_id, class_no) WHERE class_no IS NOT NULL AND class_no <> ''"); } catch (e) {}
   READY.add(db);
+}
+
+function addColumn(db, table, column, type) {
+  try {
+    const cols = db.prepare("PRAGMA table_info(" + table + ")").all().map((c) => c.name);
+    if (!cols.includes(column)) db.prepare("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type).run();
+  } catch (e) {}
+}
+
+function formatVisibleNo(prefix, n) {
+  return prefix + String(n).padStart(3, "0");
+}
+
+function nextVisibleNo(db, sql, coachId, prefix) {
+  const rows = db.prepare(sql).all(coachId);
+  let max = 0;
+  const re = new RegExp("^" + prefix + "(\\d+)$");
+  for (const row of rows) {
+    const m = re.exec(String(row.no || ""));
+    if (m) max = Math.max(max, Number(m[1]) || 0);
+  }
+  return formatVisibleNo(prefix, max + 1);
+}
+
+function ensureStudentNo(db, coachId, studentId) {
+  const row = db.prepare("SELECT student_no FROM student_onboarding_invites WHERE id=? AND coach_id=?").get(studentId, coachId);
+  if (row && row.student_no) return row.student_no;
+  const no = nextVisibleNo(db, "SELECT student_no AS no FROM student_onboarding_invites WHERE coach_id=? AND student_no IS NOT NULL AND student_no <> ''", coachId, "S");
+  db.prepare("UPDATE student_onboarding_invites SET student_no=? WHERE id=? AND coach_id=?").run(no, studentId, coachId);
+  return no;
+}
+
+function ensureClassNo(db, coachId, classId) {
+  const row = db.prepare("SELECT class_no FROM classes WHERE id=? AND coach_id=?").get(classId, coachId);
+  if (row && row.class_no) return row.class_no;
+  const no = nextVisibleNo(db, "SELECT class_no AS no FROM classes WHERE coach_id=? AND class_no IS NOT NULL AND class_no <> ''", coachId, "C");
+  db.prepare("UPDATE classes SET class_no=? WHERE id=? AND coach_id=?").run(no, classId, coachId);
+  return no;
+}
+
+function ensureCoachNumbers(db, coachId) {
+  ensureSchema(db);
+  const students = db.prepare(
+    "SELECT id FROM student_onboarding_invites WHERE coach_id=? AND (student_no IS NULL OR student_no='') ORDER BY created_at ASC, id ASC",
+  ).all(coachId);
+  for (const row of students) ensureStudentNo(db, coachId, row.id);
+  const classes = db.prepare(
+    "SELECT id FROM classes WHERE coach_id=? AND (class_no IS NULL OR class_no='') ORDER BY created_at ASC, id ASC",
+  ).all(coachId);
+  for (const row of classes) ensureClassNo(db, coachId, row.id);
+}
+
+function sessionHeld(sess, nowMs) {
+  if (!sess || String(sess.status || "") === "cancelled") return false;
+  const t = Date.parse(sess.start_time || "");
+  return Number.isFinite(t) && t <= nowMs;
+}
+
+function attendanceRateOf(marks, sessions, nowMs) {
+  const held = (sessions || []).filter((s) => sessionHeld(s, nowMs));
+  if (!held.length) return { held_sessions: 0, present_sessions: 0, attendance_rate: null };
+  let present = 0;
+  for (const sess of held) {
+    const st = marks && marks[sess.id] && marks[sess.id].status;
+    if (st === "present") present += 1;
+  }
+  return {
+    held_sessions: held.length,
+    present_sessions: present,
+    attendance_rate: Math.round((present / held.length) * 1000) / 10,
+  };
+}
+
+function studentMoney(view, unit) {
+  const receivable = view.purchased_sessions == null ? 0 : Math.round(view.purchased_sessions * unit * 100) / 100;
+  const received = view.amount_received == null ? 0 : Number(view.amount_received) || 0;
+  return {
+    receivable,
+    received: view.amount_received == null ? null : received,
+    outstanding: Math.round((receivable - received) * 100) / 100,
+  };
+}
+
+function classMoney(db, coachId, classId) {
+  const board = getBoard(db, coachId, classId);
+  if (board.error || !board.body) return { receivable: 0, received: 0, outstanding: 0 };
+  return board.body.money;
+}
+
+function decorateCoachClasses(db, coachId, classes) {
+  ensureCoachNumbers(db, coachId);
+  return (classes || []).map((cls) => {
+    const moneyNow = classMoney(db, coachId, cls.id);
+    return Object.assign({}, cls, {
+      class_no: ensureClassNo(db, coachId, cls.id),
+      term_money: moneyNow,
+    });
+  });
 }
 
 function hktDate(iso) {
@@ -270,7 +373,10 @@ function addNameOnlyStudent(db, coachId, { name, phone, notes }) {
     const dup = db.prepare(
       "SELECT id FROM student_onboarding_invites WHERE coach_id=? AND phone=? AND archived_at IS NULL",
     ).get(coachId, norm);
-    if (dup) return { student_id: dup.id, reused: true };
+    if (dup) {
+      ensureStudentNo(db, coachId, dup.id);
+      return { student_id: dup.id, reused: true };
+    }
   }
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(32).toString("hex");
@@ -278,6 +384,7 @@ function addNameOnlyStudent(db, coachId, { name, phone, notes }) {
     `INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, notes, initial_pass_quota, token, status)
      VALUES (?,?,?,?,?,?,?, 'pending')`,
   ).run(id, coachId, studentName.slice(0, 60), norm, String(notes || "").slice(0, 200), 1, token);
+  ensureStudentNo(db, coachId, id);
   return { student_id: id, reused: false };
 }
 
@@ -696,12 +803,17 @@ function historyOf(db, coachId, enrollmentId) {
       WHERE a.enrollment_id=? AND a.status='present'
       ORDER BY s.start_time ASC`,
   ).all(enrollmentId);
-  const student = db.prepare("SELECT student_name, phone FROM student_onboarding_invites WHERE id=?").get(found.row.student_id);
+  const student = db.prepare("SELECT student_name, phone, student_no, future_booking_id FROM student_onboarding_invites WHERE id=?").get(found.row.student_id);
   return {
     status: 200,
     body: {
       success: true,
-      student: { name: student ? student.student_name : "", phone: student ? student.phone || "" : "" },
+      student: {
+        name: student ? student.student_name : "",
+        phone: student ? student.phone || "" : "",
+        student_no: student ? student.student_no || "" : "",
+        future_booking_id: student && student.future_booking_id ? student.future_booking_id : null,
+      },
       enrollment: enrollmentView(db, db.prepare("SELECT * FROM coach_term_enrollments WHERE id=?").get(enrollmentId), student),
       dates: rows.map((r) => ({
         date: r.attended_on || hktDate(r.start_time),
@@ -730,6 +842,9 @@ function getBoard(db, coachId, classId) {
   ensureSchema(db);
   const owned = ownClass(db, classId, coachId);
   if (owned.error) return owned;
+  ensureCoachNumbers(db, coachId);
+  const classNo = ensureClassNo(db, coachId, classId);
+  const nowMs = Date.now();
   try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   const cls = owned.row;
   const unit = pricePerSession(cls);
@@ -746,8 +861,13 @@ function getBoard(db, coachId, classId) {
   let receivable = 0;
   let received = 0;
   for (const e of enrolls) {
-    const stu = db.prepare("SELECT student_name, phone FROM student_onboarding_invites WHERE id=?").get(e.student_id);
+    const stu = db.prepare("SELECT student_name, phone, student_no, future_booking_id FROM student_onboarding_invites WHERE id=?").get(e.student_id);
     const view = enrollmentView(db, e, stu);
+    view.student_no = (stu && stu.student_no) || ensureStudentNo(db, coachId, e.student_id);
+    view.future_booking_id = stu && stu.future_booking_id ? stu.future_booking_id : null;
+    const moneyNow = studentMoney(view, unit);
+    view.receivable = moneyNow.receivable;
+    view.outstanding = moneyNow.outstanding;
     if (view.purchased_sessions != null) receivable += view.purchased_sessions * unit;
     if (view.amount_received != null) received += view.amount_received;
     const marks = {};
@@ -755,6 +875,7 @@ function getBoard(db, coachId, classId) {
       marks[a.schedule_id] = { status: a.status, deducted: Number(a.deducted) === 1, overage: Number(a.overage) === 1 };
     }
     view.attendance = marks;
+    Object.assign(view, attendanceRateOf(marks, sessions, nowMs));
     students.push(view);
   }
   receivable = Math.round(receivable * 100) / 100;
@@ -768,6 +889,7 @@ function getBoard(db, coachId, classId) {
       class: {
         id: cls.id,
         title: cls.title,
+        class_no: classNo,
         price_per_session: unit,
         total_sessions: Math.max(1, Number(cls.total_sessions) || sessions.length || 1),
         booking_open: Number(cls.booking_open) || 0,
@@ -779,6 +901,8 @@ function getBoard(db, coachId, classId) {
         const counts = sessionCounts(db, s.id);
         return {
           id: s.id,
+          label: classNo + " · " + hktDate(s.start_time),
+          held: sessionHeld(s, nowMs),
           start_time: s.start_time,
           end_time: s.end_time,
           status: s.status,
@@ -837,4 +961,6 @@ module.exports = {
   termDeductedOnDate,
   syncFromPackage,
   hktDate,
+  decorateCoachClasses,
+  ensureCoachNumbers,
 };

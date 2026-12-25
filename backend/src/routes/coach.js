@@ -412,7 +412,9 @@ router.get("/my-classes", authenticateToken, (req, res) => {
       )
       .all(req.user.id);
 
-    res.json({ classes });
+    let decorated = classes;
+    try { decorated = require("../services/coach-term").decorateCoachClasses(db, req.user.id, classes); } catch (e) {}
+    res.json({ classes: decorated });
   } catch (err) {
     console.error("獲取課程錯誤:", err);
     res.status(500).json({ success: false, error: "無法獲取課程列表" });

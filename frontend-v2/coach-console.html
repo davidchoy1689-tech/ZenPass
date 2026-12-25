@@ -461,7 +461,7 @@
           : '<span class="badge-st st-off">已下架</span>';
         return `<div class="card cls-card ${tone}" style="margin-bottom:10px"><span class="cls-stripe"></span><div class="body">
           <div class="cls-head">
-            <div style="min-width:0"><div class="cls-title">${esc(c.title)}</div></div>
+            <div style="min-width:0"><div class="cls-title">${c.class_no ? esc(c.class_no) + " · " : ""}${esc(c.title)}</div></div>
             ${st}
           </div>
           <div class="cls-chips">
@@ -471,6 +471,7 @@
             ${c.category ? `<span class="mchip">${esc(c.category)}</span>` : ""}
             <span class="mchip venue">📍 ${esc(c.venue_name || "場地待定")}${c.district ? " · " + esc(c.district) : ""}</span>
           </div>
+          ${c.term_money ? `<div class="cls-chips" data-term-money="${esc(c.id)}"><span class="mchip">應收 HK$${Math.round(Number(c.term_money.receivable) || 0)}</span><span class="mchip">已收 HK$${Math.round(Number(c.term_money.received) || 0)}</span><span class="mchip">未收 HK$${Math.round(Number(c.term_money.outstanding) || 0)}</span></div>` : ""}
           <div class="cls-actions">
             <button class="btn btn-secondary" style="min-height:44px;padding:0 14px;font-size:13px" data-sess="${esc(c.id)}">📅 管理時段</button>
             <a class="btn btn-primary" href="coach-term.html?class_id=${encodeURIComponent(c.id)}" style="min-height:44px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;text-decoration:none">📋 期班點名</a>

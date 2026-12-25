@@ -353,6 +353,87 @@ const server = app.listen(0, async () => {
   };
   ok(editedStatus("空白生") === "leave" && editedStatus("未購堂數") === "unmarked", "批量後改做請假，復原唔會改返空白", editedStudents);
 
+  console.log("🧪 11. 收款、出席率、可見編號同未有預約連結");
+  ok(termSvc.suggestSessions(380, 95) === 4 && termSvc.suggestSessions(285, 95) === 3 && termSvc.suggestSessions(190, 95) === 2, "380、285、190 分別建議 4、3、2 堂");
+  const payClass = await send("POST", "/api/coach/classes", {
+    title: "收款結算測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 8,
+    price_hkd: 95,
+    total_sessions: 2,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [
+      { start_time: fmt(24), end_time: fmt(25) },
+      { start_time: fmt(48), end_time: fmt(49) },
+    ],
+  });
+  ok(payClass.status === 201 && payClass.body.data && payClass.body.data.id, "建立收款結算測試班", payClass.body);
+  const payId = payClass.body.data.id;
+  const firstPaySession = db.prepare("SELECT id FROM class_schedules WHERE class_id=? ORDER BY start_time").get(payId);
+  db.prepare("UPDATE class_schedules SET start_time=?, end_time=? WHERE id=?").run(fmt(-30), fmt(-29), firstPaySession.id);
+  const paySessions = db.prepare("SELECT id, start_time FROM class_schedules WHERE class_id=? ORDER BY start_time").all(payId);
+  const heldSid = paySessions[0].id;
+  const futureSid = paySessions[1].id;
+  const payStu = await send("POST", "/api/coach/classes/" + payId + "/term/students", { name: "收款生" });
+  const blankStu = await send("POST", "/api/coach/classes/" + payId + "/term/students", { name: "未填收款" });
+  const paid380 = await send("PATCH", "/api/coach/term/enrollments/" + payStu.body.enrollment_id, { amount_received: 380, payment_method: "cash" });
+  const paidStu = ((paid380.body.board && paid380.body.board.students) || []).find((s) => s.id === payStu.body.enrollment_id);
+  ok(paidStu && paidStu.purchased_sessions === 4 && paidStu.amount_received === 380 && paidStu.payment_method === "cash", "手動記錄 380 會建議 4 堂，付款方式只作紀錄", paidStu);
+  const corrected = await send("PATCH", "/api/coach/term/enrollments/" + payStu.body.enrollment_id, { purchased_sessions: 3, amount_received: 190 });
+  const correctedStu = ((corrected.body.board && corrected.body.board.students) || []).find((s) => s.id === payStu.body.enrollment_id);
+  ok(correctedStu && correctedStu.purchased_sessions === 3 && correctedStu.amount_received === 190, "教練可以改正已購堂數同已收金額", correctedStu);
+  const paid190 = await send("PATCH", "/api/coach/term/enrollments/" + blankStu.body.enrollment_id, { amount_received: 190 });
+  const blankPaid = ((paid190.body.board && paid190.body.board.students) || []).find((s) => s.id === blankStu.body.enrollment_id);
+  ok(blankPaid && blankPaid.purchased_sessions === 2, "190 建議 2 堂", blankPaid);
+  await send("PATCH", "/api/coach/term/enrollments/" + blankStu.body.enrollment_id, { purchased_sessions: null, amount_received: null });
+  await send("POST", "/api/coach/term/enrollments/" + payStu.body.enrollment_id + "/attendance", { schedule_id: heldSid, status: "present" });
+  await send("POST", "/api/coach/term/enrollments/" + payStu.body.enrollment_id + "/attendance", { schedule_id: futureSid, status: "present" });
+  const settled = await send("GET", "/api/coach/classes/" + payId + "/term");
+  const settledStu = (settled.body.students || []).find((s) => s.id === payStu.body.enrollment_id);
+  const blankNow = (settled.body.students || []).find((s) => s.id === blankStu.body.enrollment_id);
+  ok(settled.body.money.receivable === 285 && settled.body.money.received === 190 && settled.body.money.outstanding === 95, "應收已收未收跟手動資料，未填已購唔計入應收", settled.body.money);
+  ok(settledStu && settledStu.receivable === 285 && settledStu.outstanding === 95, "每位學生顯示已收同未收", settledStu);
+  ok(blankNow && blankNow.purchased_sessions == null && blankNow.amount_received == null, "未填收款保持空白", blankNow);
+  ok(settledStu && settledStu.held_sessions === 1 && settledStu.present_sessions === 1 && settledStu.attendance_rate === 100, "出席率只計已舉行時段，未來時段唔計", settledStu);
+  const futureOnly = await send("POST", "/api/coach/classes", {
+    title: "未開課測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 4,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(72), end_time: fmt(73) }],
+  });
+  const futureStu = await send("POST", "/api/coach/classes/" + futureOnly.body.data.id + "/term/students", { name: "未開課" });
+  const futureBoard = await send("GET", "/api/coach/classes/" + futureOnly.body.data.id + "/term");
+  const futureView = (futureBoard.body.students || []).find((s) => s.id === futureStu.body.enrollment_id);
+  ok(futureView && futureView.attendance_rate == null && futureView.held_sessions === 0, "未有已舉行時段時出席率未有，唔顯示 0%", futureView);
+  const classNo = settled.body.class && settled.body.class.class_no;
+  ok(/^C\d{3,}$/.test(classNo || ""), "班別有可見班號", settled.body.class);
+  ok(settledStu && /^S\d{3,}$/.test(settledStu.student_no || "") && settledStu.future_booking_id == null, "學生有穩定編號，未有預約連結保持空白", settledStu);
+  const secondClass = await send("POST", "/api/coach/classes", {
+    title: "同一學生第二班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 4,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(96), end_time: fmt(97) }],
+  });
+  const enrolledAgain = await send("POST", "/api/coach/classes/" + secondClass.body.data.id + "/term/students", { student_id: payStu.body.student_id });
+  const secondBoard = await send("GET", "/api/coach/classes/" + secondClass.body.data.id + "/term");
+  const secondStu = (secondBoard.body.students || []).find((s) => s.student_id === payStu.body.student_id);
+  ok(enrolledAgain.status === 201 && secondStu && secondStu.student_no === settledStu.student_no, "同一學生跨班保持同一學生編號", secondStu);
+  ok(secondBoard.body.class.class_no && secondBoard.body.class.class_no !== classNo, "另一班有另一個班號", secondBoard.body.class);
+  const coachClasses = await send("GET", "/api/coach/my-classes");
+  const listedClass = ((coachClasses.body.classes || coachClasses.body.data || [])).find((c) => c.id === payId);
+  ok(listedClass && listedClass.class_no === classNo && listedClass.term_money && listedClass.term_money.receivable === settled.body.money.receivable && listedClass.term_money.received === settled.body.money.received && listedClass.term_money.outstanding === settled.body.money.outstanding, "教練後台應收已收未收同期班頁一致", listedClass && listedClass.term_money);
+  const keptId = payStu.body.student_id;
+  ok(db.prepare("SELECT id FROM student_onboarding_invites WHERE id=?").get(keptId).id === keptId, "可見編號冇改內部學生 id");
+
   const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(page.includes("放上平台收生") && page.includes("已購堂數") && page.includes("查看出席日期"), "期班頁有點名、堂數同剩餘席位操作");
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
@@ -367,7 +448,8 @@ const server = app.listen(0, async () => {
   ok(page.includes("roster-who") && page.includes("grid-template-columns:78px 52px 52px") && page.includes("border:2px solid #059669"), "直向名單一行排已點名請假缺席，已點名較闊並有綠框");
   ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
-  ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");
+  ok(consolePage.includes("coach-term.html?class_id=") && consolePage.includes("term_money") && consolePage.includes("class_no"), "教練後台顯示班號同期班應收已收未收");
+  ok(page.includes("student_no") && page.includes("出席率") && page.includes("儲存收款") && page.includes("平台預約"), "期班頁顯示學生編號、出席率、收款同未有預約");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");
 
   console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
