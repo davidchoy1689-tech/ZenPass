@@ -172,7 +172,16 @@ function loadOwned(db, scheduleId, userId) {
       WHERE s.id = ?`,
   ).get(scheduleId);
   if (!row) return { status: 404, error: "時段不存在" };
-  if (row.class_coach_id !== userId) return { status: 403, error: "你無權限操作此班" };
+  if (row.class_coach_id !== userId) {
+    let role = "";
+    try {
+      const me = db.prepare("SELECT role FROM users WHERE id=?").get(userId);
+      role = me && me.role;
+    } catch (e) {}
+    if (!require("./class-access").isClassAdmin(role)) {
+      return { status: 403, error: "你無權限操作此班" };
+    }
+  }
   return { row };
 }
 

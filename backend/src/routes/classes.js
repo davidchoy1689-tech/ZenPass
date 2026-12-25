@@ -423,6 +423,26 @@ router.get("/:id", optionalAuth, (req, res) => {
       return res.status(404).json({ success: false, error: "課程不存在" });
     }
 
+    const earlyOwner = !!(req.user && classData.coach_id === req.user.id);
+    let earlyRole = req.user && req.user.role;
+    if (req.user && req.user.id && !earlyRole) {
+      try {
+        const me = db.prepare("SELECT role FROM users WHERE id=?").get(req.user.id);
+        earlyRole = me && me.role;
+      } catch (e) {}
+    }
+    if (!earlyOwner && !require("../services/class-access").isClassAdmin(earlyRole) && Number(classData.booking_open) !== 1) {
+      let leftoverOpen = false;
+      try {
+        leftoverOpen = !!db.prepare(
+          "SELECT 1 AS ok FROM class_schedules WHERE class_id=? AND COALESCE(status,'') <> 'cancelled' AND COALESCE(booking_open,0)=1 LIMIT 1",
+        ).get(req.params.id);
+      } catch (e) {}
+      if (!leftoverOpen) {
+        return res.status(404).json({ success: false, error: "課程不存在" });
+      }
+    }
+
     // 場地設施：只有合作場地真實登記嘅設施才回傳（冇 = 唔顯示，避免失實宣傳）
     try {
       const pvId = classData.partner_venue_id || null;
@@ -510,12 +530,22 @@ router.get("/:id", optionalAuth, (req, res) => {
       )
       .all(req.params.id);
     const isOwner = !!(req.user && classData.coach_id === req.user.id);
+    let viewerRole = req.user && req.user.role;
+    if (req.user && req.user.id && !viewerRole) {
+      try {
+        const me = db.prepare("SELECT role FROM users WHERE id=?").get(req.user.id);
+        viewerRole = me && me.role;
+      } catch (e) {}
+    }
+    const isAdminViewer = require("../services/class-access").isClassAdmin(viewerRole);
     const classWasInternal = Number(classData.booking_open) !== 1;
-    if (!isOwner && classWasInternal) {
+    if (!isOwner && !isAdminViewer && classWasInternal) {
       const opened = schedules.filter((s) => Number(s.booking_open) === 1);
       if (opened.length) {
         schedules = opened;
         classData.booking_open = 1;
+      } else {
+        return res.status(404).json({ success: false, error: "課程不存在" });
       }
     }
     const forming = schedules.reduce((sum, s) => {

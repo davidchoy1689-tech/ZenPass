@@ -27,7 +27,7 @@ function send(res, out) {
 router.get("/classes/:id/term", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.getBoard(db, req.user.id, req.params.id));
+    send(res, term.getBoard(db, req.user, req.params.id));
   } catch (e) {
     console.error("[term board]", e.message);
     res.status(500).json({ success: false, error: "讀取期班失敗" });
@@ -37,7 +37,7 @@ router.get("/classes/:id/term", authenticateToken, (req, res) => {
 router.post("/classes/:id/term/students", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.enrollStudent(db, req.user.id, req.params.id, req.body || {}));
+    send(res, term.enrollStudent(db, req.user, req.params.id, req.body || {}));
   } catch (e) {
     console.error("[term enroll]", e.message);
     res.status(500).json({ success: false, error: "加入名冊失敗" });
@@ -47,7 +47,7 @@ router.post("/classes/:id/term/students", authenticateToken, (req, res) => {
 router.post("/classes/:id/term/import-preview", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.previewImport(db, req.user.id, req.params.id, (req.body || {}).text || ""));
+    send(res, term.previewImport(db, req.user, req.params.id, (req.body || {}).text || ""));
   } catch (e) {
     console.error("[term import preview]", e.message);
     res.status(500).json({ success: false, error: "預覽名單失敗" });
@@ -57,7 +57,7 @@ router.post("/classes/:id/term/import-preview", authenticateToken, (req, res) =>
 router.post("/classes/:id/term/import", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.importRoster(db, req.user.id, req.params.id, (req.body || {}).text || ""));
+    send(res, term.importRoster(db, req.user, req.params.id, (req.body || {}).text || ""));
   } catch (e) {
     console.error("[term import]", e.message);
     res.status(500).json({ success: false, error: "匯入名單失敗" });
@@ -67,7 +67,7 @@ router.post("/classes/:id/term/import", authenticateToken, (req, res) => {
 router.patch("/term/enrollments/:eid", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.updateEnrollment(db, req.user.id, req.params.eid, req.body || {}));
+    send(res, term.updateEnrollment(db, req.user, req.params.eid, req.body || {}));
   } catch (e) {
     console.error("[term update]", e.message);
     res.status(500).json({ success: false, error: "更新名冊失敗" });
@@ -77,7 +77,7 @@ router.patch("/term/enrollments/:eid", authenticateToken, (req, res) => {
 router.post("/classes/:id/term/sessions/:sid/all-present", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.markSessionAllPresent(db, req.user.id, req.params.id, req.params.sid));
+    send(res, term.markSessionAllPresent(db, req.user, req.params.id, req.params.sid));
   } catch (e) {
     console.error("[term all present]", e.message);
     res.status(500).json({ success: false, error: "全部已點名失敗，未有改動" });
@@ -87,7 +87,7 @@ router.post("/classes/:id/term/sessions/:sid/all-present", authenticateToken, (r
 router.post("/classes/:id/term/bulk-undo", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.undoSessionBulkPresent(db, req.user.id, req.params.id, (req.body || {}).undo_token));
+    send(res, term.undoSessionBulkPresent(db, req.user, req.params.id, (req.body || {}).undo_token));
   } catch (e) {
     console.error("[term bulk undo]", e.message);
     res.status(500).json({ success: false, error: "復原失敗，未有改動" });
@@ -97,7 +97,7 @@ router.post("/classes/:id/term/bulk-undo", authenticateToken, (req, res) => {
 router.post("/term/enrollments/:eid/attendance", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.markAttendance(db, req.user.id, req.params.eid, req.body || {}));
+    send(res, term.markAttendance(db, req.user, req.params.eid, req.body || {}));
   } catch (e) {
     console.error("[term attendance]", e.message);
     res.status(500).json({ success: false, error: "點名失敗" });
@@ -107,7 +107,7 @@ router.post("/term/enrollments/:eid/attendance", authenticateToken, (req, res) =
 router.get("/term/enrollments/:eid/history", authenticateToken, (req, res) => {
   try {
     const db = getDb();
-    send(res, term.historyOf(db, req.user.id, req.params.eid));
+    send(res, term.historyOf(db, req.user, req.params.eid));
   } catch (e) {
     console.error("[term history]", e.message);
     res.status(500).json({ success: false, error: "讀取出席紀錄失敗" });

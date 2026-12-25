@@ -4,6 +4,7 @@
  * 付款方式只係教練自己記帳，唔會開平台 PayMe 收款。
  */
 const crypto = require("crypto");
+const access = require("./class-access");
 
 const METHODS = new Set(["payme", "cash", "other"]);
 const STATUSES = new Set(["present", "leave", "absent", "unmarked"]);
@@ -185,20 +186,28 @@ function hktDate(iso) {
   return "";
 }
 
-function ownClass(db, classId, coachId) {
+function ownClass(db, classId, actor, opts = {}) {
+  const who = access.resolveActor(db, actor);
   const row = db.prepare(
     "SELECT id, coach_id, title, price_hkd, total_sessions, booking_open, max_participants, duration FROM classes WHERE id=?",
   ).get(classId);
   if (!row) return { status: 404, error: "課程不存在" };
-  if (row.coach_id !== coachId) return { status: 403, error: "你無權限操作此班" };
-  return { row };
+  const owner = String(row.coach_id) === String(who.id);
+  const admin = access.isClassAdmin(who.role);
+  const published = access.classIsPublished(db, row.id, row.booking_open);
+  const canEdit = owner || admin;
+  const canView = canEdit || (!opts.edit && published);
+  if (opts.edit ? !canEdit : !canView) return { status: 403, error: "你無權限操作此班" };
+  return { row, ownerCoachId: row.coach_id, can_edit: canEdit, published, actor: who };
 }
 
-function ownEnrollment(db, enrollmentId, coachId) {
+function ownEnrollment(db, enrollmentId, actor, opts = {}) {
   ensureSchema(db);
-  const row = db.prepare("SELECT * FROM coach_term_enrollments WHERE id=? AND coach_id=?").get(enrollmentId, coachId);
+  const row = db.prepare("SELECT * FROM coach_term_enrollments WHERE id=?").get(enrollmentId);
   if (!row) return { status: 404, error: "名冊學生不存在" };
-  return { row };
+  const owned = ownClass(db, row.class_id, actor, opts);
+  if (owned.error) return owned;
+  return { row, owned };
 }
 
 function pricePerSession(cls) {
@@ -425,10 +434,11 @@ function classRosterKeys(db, classId, coachId) {
   return new Set(rows.map((r) => rosterNameKey(r.name)).filter(Boolean));
 }
 
-function previewImport(db, coachId, classId, text) {
+function previewImport(db, actor, classId, text) {
   ensureSchema(db);
-  const owned = ownClass(db, classId, coachId);
+  const owned = ownClass(db, classId, actor, { edit: true });
   if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
   const existing = classRosterKeys(db, classId, coachId);
   const seen = new Set();
   const rows = [];
@@ -449,8 +459,8 @@ function previewImport(db, coachId, classId, text) {
   };
 }
 
-function importRoster(db, coachId, classId, text) {
-  const preview = previewImport(db, coachId, classId, text);
+function importRoster(db, actor, classId, text) {
+  const preview = previewImport(db, actor, classId, text);
   if (preview.error) return preview;
   const added = [];
   const skipped = [];
@@ -460,12 +470,12 @@ function importRoster(db, coachId, classId, text) {
       skipped.push(row.name);
       continue;
     }
-    const out = enrollStudent(db, coachId, classId, { name: row.name });
+    const out = enrollStudent(db, actor, classId, { name: row.name });
     if (out.status === 201) added.push(row.name);
     else if (out.code === "CLASS_FULL" || /名額/.test(String(out.error || ""))) rejected.push(row.name);
     else rejected.push(row.name);
   }
-  const board = getBoard(db, coachId, classId);
+  const board = getBoard(db, actor, classId);
   return {
     status: 200,
     body: {
@@ -481,10 +491,11 @@ function importRoster(db, coachId, classId, text) {
   };
 }
 
-function enrollStudent(db, coachId, classId, body) {
+function enrollStudent(db, actor, classId, body) {
   ensureSchema(db);
-  const owned = ownClass(db, classId, coachId);
+  const owned = ownClass(db, classId, actor, { edit: true });
   if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
   let studentId = body && body.student_id ? String(body.student_id) : "";
   if (studentId) {
     const inv = db.prepare(
@@ -523,12 +534,12 @@ function enrollStudent(db, coachId, classId, body) {
   return { status: 201, body: { success: true, enrollment_id: id, student_id: studentId } };
 }
 
-function updateEnrollment(db, coachId, enrollmentId, body) {
-  const found = ownEnrollment(db, enrollmentId, coachId);
+function updateEnrollment(db, actor, enrollmentId, body) {
+  const found = ownEnrollment(db, enrollmentId, actor, { edit: true });
   if (found.error) return found;
   const enroll = found.row;
-  const owned = ownClass(db, enroll.class_id, coachId);
-  if (owned.error) return owned;
+  const owned = found.owned;
+  const coachId = owned.ownerCoachId;
   const b = body || {};
 
   if (b.phone != null || b.name != null) {
@@ -593,7 +604,7 @@ function updateEnrollment(db, coachId, enrollmentId, body) {
     "UPDATE coach_term_enrollments SET purchased_sessions=?, amount_cents=?, payment_method=? WHERE id=?",
   ).run(purchased, amountCents, method, enroll.id);
   reapplyPresentDeductions(db, enroll.id);
-  return { status: 200, body: { success: true, board: getBoard(db, coachId, enroll.class_id).body } };
+  return { status: 200, body: { success: true, board: getBoard(db, actor, enroll.class_id).body } };
 }
 
 function applyPresent(db, enroll, alreadyPackage) {
@@ -608,13 +619,13 @@ function applyPresent(db, enroll, alreadyPackage) {
   return { deducted: 0, overage: 1 };
 }
 
-function markAttendance(db, coachId, enrollmentId, { schedule_id, status }, opts = {}) {
+function markAttendance(db, actor, enrollmentId, { schedule_id, status }, opts = {}) {
   ensureSchema(db);
-  const found = ownEnrollment(db, enrollmentId, coachId);
+  const found = ownEnrollment(db, enrollmentId, actor, { edit: true });
   if (found.error) return found;
   const enroll = found.row;
-  const owned = ownClass(db, enroll.class_id, coachId);
-  if (owned.error) return owned;
+  const owned = found.owned;
+  const coachId = owned.ownerCoachId;
   const next = String(status || "");
   if (!STATUSES.has(next)) return { status: 400, error: "出席狀態無效" };
   const sched = db.prepare("SELECT * FROM class_schedules WHERE id=? AND class_id=?").get(schedule_id, enroll.class_id);
@@ -675,15 +686,16 @@ function markAttendance(db, coachId, enrollmentId, { schedule_id, status }, opts
     recountEnrollment(db, enroll.id);
   });
   tx();
-  return { status: 200, body: { success: true, board: getBoard(db, coachId, enroll.class_id).body } };
+  return { status: 200, body: { success: true, board: getBoard(db, actor, enroll.class_id).body } };
 }
 
 const BULK_UNDO_MS = 60 * 1000;
 
-function markSessionAllPresent(db, coachId, classId, scheduleId) {
+function markSessionAllPresent(db, actor, classId, scheduleId) {
   ensureSchema(db);
-  const owned = ownClass(db, classId, coachId);
+  const owned = ownClass(db, classId, actor, { edit: true });
   if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
   const sched = db.prepare("SELECT * FROM class_schedules WHERE id=? AND class_id=?").get(scheduleId, classId);
   if (!sched) return { status: 404, error: "時段不存在" };
   if (String(sched.status || "") === "cancelled") return { status: 400, error: "此時段已取消" };
@@ -700,7 +712,7 @@ function markSessionAllPresent(db, coachId, classId, scheduleId) {
         ).get(scheduleId, enroll.id);
         const status = existing ? existing.status : "unmarked";
         if (status !== "unmarked") continue;
-        const out = markAttendance(db, coachId, enroll.id, { schedule_id: scheduleId, status: "present" });
+        const out = markAttendance(db, actor, enroll.id, { schedule_id: scheduleId, status: "present" });
         if (out.error || out.status !== 200) {
           const err = new Error(out.error || "全部已點名失敗，未有改動");
           err.out = out;
@@ -723,7 +735,7 @@ function markSessionAllPresent(db, coachId, classId, scheduleId) {
         marked_count: marked.length,
         undo_token: marked.length ? token : "",
         undo_seconds: 30,
-        board: getBoard(db, coachId, classId).body,
+        board: getBoard(db, actor, classId).body,
       },
     };
   } catch (e) {
@@ -731,10 +743,11 @@ function markSessionAllPresent(db, coachId, classId, scheduleId) {
   }
 }
 
-function undoSessionBulkPresent(db, coachId, classId, token) {
+function undoSessionBulkPresent(db, actor, classId, token) {
   ensureSchema(db);
-  const owned = ownClass(db, classId, coachId);
+  const owned = ownClass(db, classId, actor, { edit: true });
   if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
   const row = db.prepare(
     "SELECT * FROM coach_term_bulk_undo WHERE id=? AND coach_id=? AND class_id=?",
   ).get(String(token || ""), coachId, classId);
@@ -749,7 +762,7 @@ function undoSessionBulkPresent(db, coachId, classId, token) {
           "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
         ).get(row.schedule_id, eid);
         if (!att || att.status !== "present") continue;
-        const out = markAttendance(db, coachId, eid, { schedule_id: row.schedule_id, status: "unmarked" });
+        const out = markAttendance(db, actor, eid, { schedule_id: row.schedule_id, status: "unmarked" });
         if (out.error || out.status !== 200) {
           const err = new Error(out.error || "復原失敗，未有改動");
           err.out = out;
@@ -759,7 +772,7 @@ function undoSessionBulkPresent(db, coachId, classId, token) {
       db.prepare("DELETE FROM coach_term_bulk_undo WHERE id=?").run(row.id);
     });
     tx();
-    return { status: 200, body: { success: true, board: getBoard(db, coachId, classId).body } };
+    return { status: 200, body: { success: true, board: getBoard(db, actor, classId).body } };
   } catch (e) {
     return { status: (e.out && e.out.status) || 500, error: e.message || "復原失敗，未有改動" };
   }
@@ -793,11 +806,11 @@ function syncFromPackage(db, coachId, studentId, date, present) {
   }
 }
 
-function historyOf(db, coachId, enrollmentId) {
-  const found = ownEnrollment(db, enrollmentId, coachId);
+function historyOf(db, actor, enrollmentId) {
+  const found = ownEnrollment(db, enrollmentId, actor, { edit: false });
   if (found.error) return found;
   const rows = db.prepare(
-    `SELECT a.status, a.attended_on, a.overage, a.deducted, a.schedule_id, s.start_time, s.session_content
+    `SELECT a.status, a.attended_on, a.overage, a.deducted, a.schedule_id, s.start_time, s.end_time, s.session_content
        FROM coach_term_attendance a
        JOIN class_schedules s ON s.id = a.schedule_id
       WHERE a.enrollment_id=? AND a.status='present'
@@ -818,6 +831,7 @@ function historyOf(db, coachId, enrollmentId) {
       dates: rows.map((r) => ({
         date: r.attended_on || hktDate(r.start_time),
         start_time: r.start_time,
+        end_time: r.end_time,
         schedule_id: r.schedule_id,
         overage: Number(r.overage) === 1,
         deducted: Number(r.deducted) === 1,
@@ -838,10 +852,11 @@ function sessionCounts(db, scheduleId) {
   return out;
 }
 
-function getBoard(db, coachId, classId) {
+function getBoard(db, actor, classId) {
   ensureSchema(db);
-  const owned = ownClass(db, classId, coachId);
+  const owned = ownClass(db, classId, actor, { edit: false });
   if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
   ensureCoachNumbers(db, coachId);
   const classNo = ensureClassNo(db, coachId, classId);
   const nowMs = Date.now();
@@ -894,6 +909,8 @@ function getBoard(db, coachId, classId) {
         total_sessions: Math.max(1, Number(cls.total_sessions) || sessions.length || 1),
         booking_open: Number(cls.booking_open) || 0,
         max_participants: Number(cls.max_participants) || 0,
+        visibility: owned.published ? "public" : "internal",
+        can_edit: !!owned.can_edit,
       },
       money: { receivable, received, outstanding },
       students,
@@ -903,6 +920,7 @@ function getBoard(db, coachId, classId) {
           id: s.id,
           label: classNo + " · " + hktDate(s.start_time),
           held: sessionHeld(s, nowMs),
+          past: access.sessionIsPast(s, nowMs),
           start_time: s.start_time,
           end_time: s.end_time,
           status: s.status,
@@ -963,4 +981,6 @@ module.exports = {
   hktDate,
   decorateCoachClasses,
   ensureCoachNumbers,
+  sessionIsPast: access.sessionIsPast,
+  ownClass,
 };

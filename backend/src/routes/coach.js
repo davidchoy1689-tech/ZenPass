@@ -1229,7 +1229,12 @@ router.get("/classes/:id/sessions", authenticateToken, (req, res) => {
     try { require("../services/class-seats").ensureSeatSchema(db); } catch (e) {}
     const cls = db.prepare("SELECT id, title, description, coach_id, booking_open, min_participants, max_participants, duration, total_sessions FROM classes WHERE id = ?").get(req.params.id);
     if (!cls) return res.status(404).json({ success: false, error: "課程不存在" });
-    if (cls.coach_id !== req.user.id) return res.status(403).json({ success: false, error: "你無權限睇此課程" });
+    const access = require("../services/class-access");
+    const published = access.classIsPublished(db, cls.id, cls.booking_open);
+    const admin = access.isClassAdmin(req.user.role);
+    if (cls.coach_id !== req.user.id && !admin && !published) {
+      return res.status(403).json({ success: false, error: "你無權限睇此課程" });
+    }
     const rows = db
       .prepare(
         `SELECT s.*, (SELECT COUNT(*) FROM bookings b WHERE b.schedule_id = s.id AND b.status IN ('confirmed','attended')) as booked

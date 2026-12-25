@@ -13,7 +13,16 @@ const router = express.Router();
 function ownClass(db, classId, userId) {
   const row = db.prepare("SELECT id, coach_id, description, total_sessions FROM classes WHERE id = ?").get(classId);
   if (!row) return { status: 404, error: "課程不存在" };
-  if (row.coach_id !== userId) return { status: 403, error: "你無權限修改此課程" };
+  if (row.coach_id !== userId) {
+    let role = "";
+    try {
+      const me = db.prepare("SELECT role FROM users WHERE id=?").get(userId);
+      role = me && me.role;
+    } catch (e) {}
+    if (!require("../services/class-access").isClassAdmin(role)) {
+      return { status: 403, error: "你無權限修改此課程" };
+    }
+  }
   return { row };
 }
 
@@ -79,7 +88,9 @@ router.patch("/schedules/:sid/content", authenticateToken, (req, res) => {
       `SELECT s.id, c.coach_id FROM class_schedules s JOIN classes c ON c.id = s.class_id WHERE s.id = ?`,
     ).get(req.params.sid);
     if (!found) return res.status(404).json({ success: false, error: "時段不存在" });
-    if (found.coach_id !== req.user.id) return res.status(403).json({ success: false, error: "你無權限修改此班" });
+    if (found.coach_id !== req.user.id && !require("../services/class-access").isClassAdmin(req.user.role)) {
+      return res.status(403).json({ success: false, error: "你無權限修改此班" });
+    }
     if ((req.body || {}).session_content === undefined) {
       return res.status(400).json({ success: false, error: "請提供本堂內容" });
     }
