@@ -2,21 +2,31 @@
 /**
  * 身心伸展班 十二月份A班 2026 — 內部班名冊匯入
  *
- * 預設只預覽，唔寫庫。要寫入必須同時提供：
- *   --db /絕對路徑/某個.db --apply
+ * 預設只預覽，唔寫庫。
+ * 本機寫入：
+ *   node scripts/import-dec-2026-mindbody-term.js --db /tmp/local.db --apply
  *
+ * 生產寫入必須同時具備：
+ *   --apply
+ *   --coach-id <蔡振輝帳號>
+ *   --confirm-production-write WRITE-DEC-2026-MINDBODY
+ * 寫入前會先備份資料庫。預設仍然係 dry-run。
  * 唔會喺 app 啟動或部署時自動執行。
  * 唔會建立教練帳號，唔會公開呢班，唔會寫出席，唔會發明電話。
  *
- *   node scripts/import-dec-2026-mindbody-term.js --db /tmp/local.db
- *   node scripts/import-dec-2026-mindbody-term.js --db /tmp/local.db --apply
+ * 生產一次性步驟（要喺有生產資料庫嘅機器上執行）：
+ *   1. 先 dry-run，確認只有一個蔡振輝，同十二月班是否已存在
+ *   2. 確認備份成功
+ *   3. 先至 --apply 加確認字串
+ *   4. 核對 20 位學生、已收 5890、booking_open=0、出席 0
  */
-const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
 const CLASS_TITLE = "身心伸展班 十二月份A班 2026";
 const COACH_NAME = "蔡振輝";
+const PUBLIC_COACH_ID = "803c0fdf-a45d-41a5-a341-9c6248f1da48";
+const CONFIRM_PHRASE = "WRITE-DEC-2026-MINDBODY";
 const VENUE_NAME = "楓樹窩體育館（活動室）";
 const VENUE_ADDRESS = "青衣楓樹窩路 1 號";
 const PRICE = 95;
@@ -65,6 +75,8 @@ function looksLikeProduction(dbPath) {
   if (process.env.NODE_ENV === "production") return true;
   if (/zenpass\.hk/i.test(raw) || /zenpass\.hk/i.test(resolved)) return true;
   if (resolved === "/var/lib/zenpass/zenpass.db") return true;
+  if (resolved === "/var/www/zenpass/backend/data/zenpass.db") return true;
+  if (resolved === "/var/www/zenpass/data/zenpass.db") return true;
   if (/\/var\/www\//.test(resolved) || /\/home\/.*\/zenpass\.db$/.test(resolved)) return true;
   return false;
 }
@@ -73,19 +85,37 @@ function recordedTotal() {
   return STUDENTS.reduce((sum, s) => sum + (s.amount == null ? 0 : s.amount), 0);
 }
 
+function listNamedCoaches(db) {
+  return db.prepare(
+    "SELECT id, name, email, is_coach, role FROM users WHERE name=?",
+  ).all(COACH_NAME);
+}
+
 function findCoach(db, coachId) {
+  const named = listNamedCoaches(db);
+  const coaches = named.filter((r) => Number(r.is_coach) === 1);
   if (coachId) {
     const row = db.prepare("SELECT id, name, email, is_coach, role FROM users WHERE id=?").get(coachId);
-    if (!row) return { error: "指定 coach-id 不存在" };
-    if (String(row.name) !== COACH_NAME) return { error: "指定帳號名稱不是蔡振輝" };
-    return { coach: row };
+    if (!row) return { error: "指定 coach-id 不存在", named_coaches: named };
+    if (String(row.name) !== COACH_NAME) return { error: "指定帳號名稱不是蔡振輝", named_coaches: named };
+    if (Number(row.is_coach) !== 1) return { error: "指定帳號不是已批核教練", named_coaches: named };
+    if (coaches.length > 1) {
+      return {
+        error: "有多過一個蔡振輝教練帳號，停止匯入",
+        coaches: coaches.map((r) => r.id),
+        named_coaches: named,
+      };
+    }
+    if (coaches.length === 1 && coaches[0].id !== row.id) {
+      return { error: "指定 coach-id 不是唯一的蔡振輝教練帳號", named_coaches: named };
+    }
+    return { coach: row, named_coaches: named, coach_count: coaches.length };
   }
-  const rows = db.prepare(
-    "SELECT id, name, email, is_coach, role FROM users WHERE name=? AND COALESCE(is_coach,0)=1",
-  ).all(COACH_NAME);
-  if (!rows.length) return { error: "資料庫入面搵唔到已批核教練蔡振輝" };
-  if (rows.length > 1) return { error: "有多過一個蔡振輝教練帳號，未指定 --coach-id，停止匯入", coaches: rows.map((r) => r.id) };
-  return { coach: rows[0] };
+  if (!coaches.length) return { error: "資料庫入面搵唔到已批核教練蔡振輝", named_coaches: named };
+  if (coaches.length > 1) {
+    return { error: "有多過一個蔡振輝教練帳號，未指定 --coach-id，停止匯入", coaches: coaches.map((r) => r.id), named_coaches: named };
+  }
+  return { coach: coaches[0], named_coaches: named, coach_count: 1 };
 }
 
 function findClass(db, coachId) {
@@ -101,6 +131,7 @@ function planImport(db, opts = {}) {
       ok: false,
       error: found.error,
       coaches: found.coaches || [],
+      named_coaches: found.named_coaches || [],
       would_write: null,
     };
   }
@@ -144,6 +175,8 @@ function planImport(db, opts = {}) {
   return {
     ok: true,
     coach: { id: coach.id, name: coach.name, email: coach.email || "" },
+    coach_count: found.coach_count || 1,
+    named_coaches: (found.named_coaches || []).map((r) => ({ id: r.id, name: r.name, is_coach: r.is_coach })),
     class_exists: !!cls,
     class_id: cls ? cls.id : null,
     class_booking_open: cls ? Number(cls.booking_open) || 0 : 0,
@@ -240,15 +273,80 @@ function applyImport(db, plan) {
   return classId;
 }
 
-function main() {
+async function backupDatabase(db, dbPath, backupDir) {
+  const dir = backupDir || path.join(path.dirname(path.resolve(dbPath)), "backups");
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const dest = path.join(dir, "zenpass-before-dec-import-" + stamp + ".db");
+  await db.backup(dest);
+  if (!fs.existsSync(dest) || fs.statSync(dest).size < 1) {
+    throw new Error("備份失敗，未寫入十二月班");
+  }
+  const Database = require("better-sqlite3");
+  const check = new Database(dest, { readonly: true });
+  try {
+    const row = check.prepare("PRAGMA integrity_check").get();
+    const status = row && (row.integrity_check || row["integrity_check"]);
+    if (String(status || "") !== "ok") throw new Error("備份完整性檢查失敗，未寫入十二月班");
+  } finally {
+    check.close();
+  }
+  return dest;
+}
+
+function verifyWrite(db, classId) {
+  const cls = db.prepare("SELECT id, booking_open, price_hkd, total_sessions FROM classes WHERE id=?").get(classId);
+  const students = db.prepare("SELECT COUNT(*) n FROM coach_term_enrollments WHERE class_id=?").get(classId).n;
+  const received = db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM coach_term_enrollments WHERE class_id=?").get(classId).n / 100;
+  const attendance = db.prepare("SELECT COUNT(*) n FROM coach_term_attendance WHERE class_id=?").get(classId).n;
+  const sessions = db.prepare("SELECT COUNT(*) n FROM class_schedules WHERE class_id=?").get(classId).n;
+  const published = db.prepare(
+    "SELECT COUNT(*) n FROM class_schedules WHERE class_id=? AND (COALESCE(booking_open,0)=1 OR COALESCE(platform_listing,0)=1)",
+  ).get(classId).n;
+  const blanks = db.prepare(
+    `SELECT i.student_name AS name, e.purchased_sessions, e.amount_cents
+       FROM coach_term_enrollments e
+       JOIN student_onboarding_invites i ON i.id = e.student_id
+      WHERE e.class_id=? AND i.student_name IN ('李紅蘭','Stanley','駱玉英')`,
+  ).all(classId);
+  const ok = !!cls
+    && Number(cls.booking_open) === 0
+    && Number(students) === 20
+    && Number(received) === 5890
+    && Number(attendance) === 0
+    && Number(sessions) === 4
+    && Number(published) === 0
+    && blanks.length === 3
+    && blanks.every((r) => r.purchased_sessions == null && r.amount_cents == null);
+  return {
+    ok,
+    class_id: classId,
+    booking_open: cls ? Number(cls.booking_open) : null,
+    students: Number(students) || 0,
+    received: Number(received) || 0,
+    attendance: Number(attendance) || 0,
+    sessions: Number(sessions) || 0,
+    published_sessions: Number(published) || 0,
+    blank_students: blanks,
+  };
+}
+
+function productionWriteAllowed(dbPath) {
+  if (!looksLikeProduction(dbPath)) return { ok: true, production: false };
+  if (arg("confirm-production-write") !== CONFIRM_PHRASE) {
+    return { ok: false, production: true, error: "生產寫入需要 --confirm-production-write " + CONFIRM_PHRASE };
+  }
+  if (!arg("coach-id")) {
+    return { ok: false, production: true, error: "生產寫入需要 --coach-id，並核對只有一個蔡振輝" };
+  }
+  return { ok: true, production: true };
+}
+
+async function main() {
   const dbPath = arg("db") || process.env.DB_PATH || "";
   const apply = hasFlag("apply");
   if (!dbPath) {
     console.error("請用 --db 指定資料庫路徑。預設只預覽，唔會寫入。");
-    process.exit(2);
-  }
-  if (looksLikeProduction(dbPath) && apply) {
-    console.error("拒絕寫入疑似生產資料庫。今次冇改任何資料。");
     process.exit(2);
   }
   if (!fs.existsSync(dbPath) && apply) {
@@ -261,6 +359,7 @@ function main() {
       db: dbPath,
       db_exists: false,
       coach_in_repo: false,
+      public_coach_id_hint: PUBLIC_COACH_ID,
       note: "未有呢個資料庫。公開網站可以見到教練蔡振輝，但倉庫本身冇生產帳號資料。匯入未執行。",
       would_write: {
         class_title: CLASS_TITLE,
@@ -278,7 +377,12 @@ function main() {
     require("../src/services/coach-students").ensureSchema(db);
     require("../src/services/coach-term").ensureSchema(db);
     const plan = planImport(db, { coachId: arg("coach-id") });
-    const out = Object.assign({ dry_run: !apply, db: dbPath, applied: false }, plan);
+    const out = Object.assign({
+      dry_run: !apply,
+      db: dbPath,
+      applied: false,
+      production_target: looksLikeProduction(dbPath),
+    }, plan);
     if (!plan.ok) {
       console.log(JSON.stringify(out, null, 2));
       process.exit(1);
@@ -287,36 +391,50 @@ function main() {
       console.log(JSON.stringify(out, null, 2));
       return;
     }
-    if (looksLikeProduction(dbPath)) {
-      console.error("拒絕寫入疑似生產資料庫。");
+    const gate = productionWriteAllowed(dbPath);
+    if (!gate.ok) {
+      console.error(gate.error + "。今次冇改任何資料。");
       process.exit(2);
     }
+    let backupPath = "";
+    if (gate.production || hasFlag("backup")) {
+      backupPath = await backupDatabase(db, dbPath, arg("backup-dir"));
+    }
     const classId = applyImport(db, plan);
-    const verify = planImport(db, { coachId: plan.coach.id });
+    const verified = verifyWrite(db, classId);
     console.log(JSON.stringify({
       dry_run: false,
       applied: true,
-      class_id: classId,
-      booking_open: db.prepare("SELECT booking_open FROM classes WHERE id=?").get(classId).booking_open,
-      students: db.prepare("SELECT COUNT(*) n FROM coach_term_enrollments WHERE class_id=?").get(classId).n,
-      received: db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM coach_term_enrollments WHERE class_id=?").get(classId).n / 100,
-      attendance: db.prepare("SELECT COUNT(*) n FROM coach_term_attendance WHERE class_id=?").get(classId).n,
-      verify_ok: verify.ok,
+      production_target: gate.production,
+      backup: backupPath || null,
+      verify: verified,
     }, null, 2));
+    if (!verified.ok) process.exit(1);
   } finally {
     db.close();
   }
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err && err.message ? err.message : err);
+    process.exit(1);
+  });
+}
 
 module.exports = {
   CLASS_TITLE,
   COACH_NAME,
+  PUBLIC_COACH_ID,
+  CONFIRM_PHRASE,
   STUDENTS,
   SESSIONS,
   recordedTotal,
   planImport,
   applyImport,
   looksLikeProduction,
+  backupDatabase,
+  verifyWrite,
+  productionWriteAllowed,
+  findCoach,
 };
