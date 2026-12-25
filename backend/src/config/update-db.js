@@ -7,6 +7,12 @@ function updateDatabase() {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 
+  try {
+    require("../services/financial-protection").repairLegacyQuotedTriggers(db);
+  } catch (e) {
+    console.error("legacy trigger repair 失敗:", e.message);
+  }
+
   // Add commission_rate column to users (for coach commission)
   try {
     db.exec("ALTER TABLE users ADD COLUMN commission_rate REAL DEFAULT 0.8");
