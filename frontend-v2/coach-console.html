@@ -473,6 +473,7 @@
           </div>
           <div class="cls-actions">
             <button class="btn btn-secondary" style="min-height:44px;padding:0 14px;font-size:13px" data-sess="${esc(c.id)}">📅 管理時段</button>
+            <a class="btn btn-primary" href="coach-term.html?class_id=${encodeURIComponent(c.id)}" style="min-height:44px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;text-decoration:none">📋 期班點名</a>
             ${isActive && !open ? `<button class="btn btn-primary" type="button" style="min-height:44px;padding:0 14px;font-size:13px" data-edit="${esc(c.id)}">編輯</button>` : ""}
             <div class="cls-more-wrap">
               <button class="btn btn-secondary cls-more" type="button" data-more="${esc(c.id)}" aria-label="更多操作" aria-haspopup="true" aria-expanded="false">⋯</button>

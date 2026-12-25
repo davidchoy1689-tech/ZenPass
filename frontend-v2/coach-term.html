@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>期班點名 · ZenPass</title>
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
+  <link rel="stylesheet" href="assets/coach-dash.css?v=6" />
+  <style>
+    body.coach-dash { background:#F8FAFC; }
+    .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
+    .kpi { background:#fff; border:1px solid #E2E8F0; border-radius:14px; padding:10px; }
+    .kpi .n { font-size:20px; font-weight:900; }
+    .kpi .l { font-size:12px; color:#64748B; font-weight:700; }
+    .stu, .sess { background:#fff; border:1px solid #E2E8F0; border-radius:14px; padding:12px; margin-bottom:10px; }
+    .stu h3, .sess h3 { margin:0 0 6px; font-size:16px; }
+    .meta { font-size:13px; color:#475569; line-height:1.55; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .fld { width:100%; box-sizing:border-box; border:1px solid #CBD5E1; border-radius:10px; padding:10px; font:inherit; margin-bottom:8px; }
+    .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .pill { min-height:40px; border-radius:10px; border:1.5px solid #CBD5E1; background:#fff; font-weight:800; padding:0 10px; }
+    .pill.on[data-s="present"] { background:#059669; color:#fff; border-color:#059669; }
+    .pill.on[data-s="leave"] { background:#F59E0B; color:#fff; border-color:#F59E0B; }
+    .pill.on[data-s="absent"] { background:#DC2626; color:#fff; border-color:#DC2626; }
+    .pill.on[data-s="unmarked"] { background:#E2E8F0; color:#0F172A; border-color:#94A3B8; }
+    .warn { background:#FEF3C7; color:#92400E; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; margin-top:6px; }
+    .over { background:#FEE2E2; color:#991B1B; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:800; margin-top:6px; }
+    .muted { color:#64748B; font-size:13px; }
+    .hist { background:#F8FAFC; border-radius:10px; padding:8px; margin-top:8px; }
+    @media (max-width:560px) { .kpis, .grid2 { grid-template-columns:1fr; } }
+  </style>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+</head>
+<body class="zp-wide coach-dash">
+  <div class="topbar" data-zp-topbar data-title="期班點名" data-zp-back="coach-console.html"></div>
+  <div class="wrap">
+    <div id="guard"></div>
+    <div id="app" hidden>
+      <div class="card" style="margin-bottom:12px"><div class="body">
+        <b id="title" style="font-size:18px">期班</b>
+        <div class="muted" id="sub">載入中…</div>
+        <div class="muted" style="margin-top:6px">出席率只作紀錄，不會限制預約或發證書。付款方式只係你自己記帳。</div>
+      </div></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="card" style="margin-bottom:12px"><div class="body">
+        <b>加入名冊</b>
+        <div class="muted" style="margin:4px 0 8px">可以只填姓名，電話之後再補。</div>
+        <input class="fld" id="newName" maxlength="60" placeholder="學生姓名" />
+        <input class="fld" id="newPhone" maxlength="20" placeholder="電話（可留空）" inputmode="numeric" />
+        <button class="btn btn-primary btn-block" id="addBtn" type="button">加入學生</button>
+        <div class="muted" id="addMsg" style="margin-top:6px"></div>
+      </div></div>
+      <div id="students"></div>
+      <div id="sessions"></div>
+    </div>
+  </div>
+  <script src="assets/api.js?v=21"></script>
+  <script src="assets/hk-time.js?v=1"></script>
+  <script src="assets/roles.js?v=6"></script>
+  <script>ZPRoles.guardPage("coach");</script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const CLASS_ID = new URLSearchParams(location.search).get("class_id") || "";
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    const money = (n) => "HK$" + (Math.round(Number(n || 0) * 100) / 100);
+    const methodLabel = (m) => ({ payme: "PayMe", cash: "現金", other: "其他" }[m] || m || "");
+    let BOARD = null;
+
+    function hk(s) {
+      const d = HkTime.parse(s || "");
+      if (isNaN(d)) return { date: "", time: "", label: s || "" };
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+      const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+      const label = d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+      return { date, time, label };
+    }
+
+    async function load() {
+      const r = await api.get("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term");
+      if (!r.ok) {
+        $("guard").innerHTML = `<div class="card"><div class="body">${esc((r.data && r.data.error) || "讀取失敗")}</div></div>`;
+        return;
+      }
+      BOARD = r.data;
+      $("app").hidden = false;
+      render();
+    }
+
+    function render() {
+      const c = BOARD.class || {};
+      $("title").textContent = c.title || "期班";
+      $("sub").textContent = `每堂 ${money(c.price_per_session)} · 課程堂數 ${c.total_sessions || 1} · 內部班`;
+      const m = BOARD.money || {};
+      $("kpis").innerHTML =
+        `<div class="kpi"><div class="n">${money(m.receivable)}</div><div class="l">應收</div></div>` +
+        `<div class="kpi"><div class="n">${money(m.received)}</div><div class="l">已收</div></div>` +
+        `<div class="kpi"><div class="n">${money(m.outstanding)}</div><div class="l">未收</div></div>`;
+
+      $("students").innerHTML = (BOARD.students || []).map((s) => {
+        const paid = s.purchased_sessions == null ? "未記錄付款" : `已購 ${s.purchased_sessions} 堂`;
+        const remain = s.remaining_sessions == null ? "餘額未定" : `剩餘 ${s.remaining_sessions} 堂`;
+        const over = Number(s.overage_sessions) > 0 ? `<div class="over">已超出已購堂數 ${s.overage_sessions} 堂，未自動加收費用</div>` : "";
+        const zeroBtn = s.balance_zero
+          ? `<button class="btn btn-secondary" type="button" data-hist="${esc(s.id)}">查看出席日期</button>`
+          : "";
+        return `<div class="stu" id="stu-${esc(s.id)}">
+          <h3>${esc(s.name)}</h3>
+          <div class="meta">${esc(s.phone || "未填電話")} · ${paid} · ${remain}${s.amount_received == null ? "" : " · 已收 " + money(s.amount_received)}${s.payment_method ? " · " + esc(methodLabel(s.payment_method)) : ""}</div>
+          ${over}
+          <div class="grid2" style="margin-top:8px">
+            <div><label class="muted">已購堂數</label><input class="fld" data-purchased="${esc(s.id)}" type="number" min="0" max="60" value="${s.purchased_sessions == null ? "" : s.purchased_sessions}" placeholder="未記錄" /></div>
+            <div><label class="muted">已收金額</label><input class="fld" data-amount="${esc(s.id)}" type="number" min="0" step="1" value="${s.amount_received == null ? "" : s.amount_received}" placeholder="未記錄" /></div>
+          </div>
+          <label class="muted">付款方式（只作紀錄）</label>
+          <select class="fld" data-method="${esc(s.id)}">
+            <option value="">未記錄</option>
+            <option value="payme"${s.payment_method === "payme" ? " selected" : ""}>PayMe</option>
+            <option value="cash"${s.payment_method === "cash" ? " selected" : ""}>現金</option>
+            <option value="other"${s.payment_method === "other" ? " selected" : ""}>其他</option>
+          </select>
+          <input class="fld" data-phone="${esc(s.id)}" placeholder="補回電話（可留空）" value="${esc(s.phone || "")}" />
+          <div class="acts">
+            <button class="btn btn-primary" type="button" data-save="${esc(s.id)}">儲存堂數同收款</button>
+            ${zeroBtn}
+          </div>
+          <div class="hist" id="hist-${esc(s.id)}" hidden></div>
+        </div>`;
+      }).join("") || '<div class="muted" style="margin-bottom:12px">未有名冊學生。</div>';
+
+      $("sessions").innerHTML = (BOARD.sessions || []).map((sess) => {
+        const when = hk(sess.start_time);
+        const remain = sess.remaining_seats != null ? Number(sess.remaining_seats) : 0;
+        const canPub = Number(sess.can_publish_leftover) === 1;
+        const listing = Number(sess.platform_listing) === 1;
+        const pub = sess.status === "cancelled" ? ""
+          : canPub
+            ? `<button class="btn btn-primary" type="button" data-publish="${esc(sess.id)}">放上平台收生</button>`
+            : listing
+              ? `<div class="muted">已放上平台 · 剩餘 ${Math.max(0, remain)} 位</div>`
+              : (remain <= 0 ? `<div class="muted">已滿，保持內部</div>` : "");
+        const roster = (BOARD.students || []).map((s) => {
+          const mark = (s.attendance && s.attendance[sess.id]) || { status: "unmarked" };
+          const st = mark.status || "unmarked";
+          return `<div style="border-top:1px solid #E2E8F0;padding:8px 0">
+            <b>${esc(s.name)}</b>
+            <span class="muted"> · ${s.purchased_sessions == null ? "未記錄已購堂數" : "已購 " + s.purchased_sessions + " · 剩餘 " + s.remaining_sessions}</span>
+            ${mark.overage ? '<div class="over">今堂超出已購堂數</div>' : ""}
+            <div class="acts">
+              <button class="pill${st === "present" ? " on" : ""}" data-s="present" data-att="${esc(s.id)}" data-sid="${esc(sess.id)}" type="button">出席</button>
+              <button class="pill${st === "leave" ? " on" : ""}" data-s="leave" data-att="${esc(s.id)}" data-sid="${esc(sess.id)}" type="button">請假</button>
+              <button class="pill${st === "absent" ? " on" : ""}" data-s="absent" data-att="${esc(s.id)}" data-sid="${esc(sess.id)}" type="button">缺席</button>
+              <button class="pill${st === "unmarked" ? " on" : ""}" data-s="unmarked" data-att="${esc(s.id)}" data-sid="${esc(sess.id)}" type="button">未點</button>
+            </div>
+          </div>`;
+        }).join("");
+        return `<div class="sess">
+          <h3>${esc(when.label)}</h3>
+          <div class="meta">出席 ${sess.present || 0} · 請假 ${sess.leave || 0} · 缺席 ${sess.absent || 0} · 剩餘席位 ${Math.max(0, remain)}</div>
+          <div class="grid2" style="margin-top:8px">
+            <div><label class="muted">日期</label><input class="fld" type="date" data-date="${esc(sess.id)}" value="${esc(when.date)}" /></div>
+            <div><label class="muted">時間</label><input class="fld" type="time" data-time="${esc(sess.id)}" value="${esc(when.time)}" /></div>
+          </div>
+          <label class="muted">本堂內容</label>
+          <textarea class="fld" data-content="${esc(sess.id)}" rows="2">${esc(sess.session_content || "")}</textarea>
+          <div class="acts">
+            <button class="btn btn-secondary" type="button" data-save-sess="${esc(sess.id)}">儲存此時段</button>
+            ${pub}
+          </div>
+          ${roster || '<div class="muted">未有學生可點名</div>'}
+        </div>`;
+      }).join("");
+
+      $("students").querySelectorAll("[data-save]").forEach((b) => (b.onclick = () => saveStudent(b.dataset.save)));
+      $("students").querySelectorAll("[data-hist]").forEach((b) => (b.onclick = () => showHistory(b.dataset.hist)));
+      $("sessions").querySelectorAll("[data-att]").forEach((b) => (b.onclick = () => mark(b.dataset.att, b.dataset.sid, b.dataset.s)));
+      $("sessions").querySelectorAll("[data-publish]").forEach((b) => (b.onclick = () => publish(b.dataset.publish)));
+      $("sessions").querySelectorAll("[data-save-sess]").forEach((b) => (b.onclick = () => saveSession(b.dataset.saveSess)));
+    }
+
+    async function saveStudent(id) {
+      const purchasedEl = document.querySelector(`[data-purchased="${id}"]`);
+      const amountEl = document.querySelector(`[data-amount="${id}"]`);
+      const methodEl = document.querySelector(`[data-method="${id}"]`);
+      const phoneEl = document.querySelector(`[data-phone="${id}"]`);
+      const body = {
+        amount_received: amountEl.value === "" ? null : Number(amountEl.value),
+        payment_method: methodEl.value || null,
+        phone: phoneEl.value,
+      };
+      if (purchasedEl.value !== "") body.purchased_sessions = Number(purchasedEl.value);
+      const r = await api.patch("/coach/term/enrollments/" + encodeURIComponent(id), body);
+      if (!r.ok) { alert((r.data && r.data.error) || "儲存失敗"); return; }
+      BOARD = r.data.board || BOARD;
+      render();
+    }
+
+    async function mark(eid, sid, status) {
+      const r = await api.post("/coach/term/enrollments/" + encodeURIComponent(eid) + "/attendance", { schedule_id: sid, status });
+      if (!r.ok) { alert((r.data && r.data.error) || "點名失敗"); return; }
+      BOARD = r.data.board || BOARD;
+      render();
+    }
+
+    async function showHistory(id) {
+      const box = $("hist-" + id);
+      const r = await api.get("/coach/term/enrollments/" + encodeURIComponent(id) + "/history");
+      if (!r.ok) { box.hidden = false; box.textContent = (r.data && r.data.error) || "讀取失敗"; return; }
+      const dates = (r.data && r.data.dates) || [];
+      box.hidden = false;
+      box.innerHTML = dates.length
+        ? "<b>已出席日期</b><br>" + dates.map((d) => esc(d.date) + (d.overage ? "（超出已購堂數）" : "")).join("<br>")
+        : "未有出席紀錄";
+      box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    async function publish(sid) {
+      const r = await api.post("/coach/schedules/" + encodeURIComponent(sid) + "/publish-leftover", {});
+      if (!r.ok) { alert((r.data && r.data.error) || "未能放上平台"); return; }
+      await load();
+    }
+
+    async function saveSession(sid) {
+      const date = (document.querySelector(`[data-date="${sid}"]`) || {}).value;
+      const time = (document.querySelector(`[data-time="${sid}"]`) || {}).value;
+      const content = (document.querySelector(`[data-content="${sid}"]`) || {}).value || "";
+      if (date && time) {
+        const rr = await api.post("/coach/sessions/" + encodeURIComponent(sid) + "/reschedule", { date, start_time: time, scope: "one" });
+        if (!rr.ok && !(rr.data && rr.data.code === "NEED_FORCE")) {
+          alert((rr.data && rr.data.error) || "改期失敗");
+          return;
+        }
+      }
+      const cr = await api.patch("/coach/schedules/" + encodeURIComponent(sid) + "/content", { session_content: content });
+      if (!cr.ok) { alert((cr.data && cr.data.error) || "內容儲存失敗"); return; }
+      await load();
+    }
+
+    $("addBtn").onclick = async () => {
+      $("addMsg").textContent = "";
+      const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/students", {
+        name: $("newName").value.trim(),
+        phone: $("newPhone").value.trim(),
+      });
+      if (!r.ok) { $("addMsg").textContent = (r.data && r.data.error) || "加入失敗"; return; }
+      $("newName").value = "";
+      $("newPhone").value = "";
+      await load();
+    };
+
+    (async () => {
+      if (!api.getUser()) {
+        $("guard").innerHTML = `<div class="card"><div class="body">需要教練登入。<br><br><a class="btn btn-primary" href="login.html?next=${encodeURIComponent("coach-term.html?class_id=" + CLASS_ID)}">教練登入</a></div></div>`;
+        return;
+      }
+      if (!CLASS_ID) {
+        $("guard").innerHTML = `<div class="card"><div class="body">請從教練後台揀一個班。</div></div>`;
+        return;
+      }
+      await load();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+/**
+ * 教練期班點名同課程管理
+ *  GET   /api/coach/classes/:id/term
+ *  POST  /api/coach/classes/:id/term/students
+ *  PATCH /api/coach/term/enrollments/:eid
+ *  POST  /api/coach/term/enrollments/:eid/attendance
+ *  GET   /api/coach/term/enrollments/:eid/history
+ */
+const express = require("express");
+const { getDb } = require("../services/database");
+const { authenticateToken } = require("../middleware/auth");
+const term = require("../services/coach-term");
+
+const router = express.Router();
+
+function send(res, out) {
+  if (out.error && !out.body) {
+    return res.status(out.status || 400).json({ success: false, error: out.error, code: out.code });
+  }
+  return res.status(out.status || 200).json(out.body);
+}
+
+router.get("/classes/:id/term", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.getBoard(db, req.user.id, req.params.id));
+  } catch (e) {
+    console.error("[term board]", e.message);
+    res.status(500).json({ success: false, error: "讀取期班失敗" });
+  }
+});
+
+router.post("/classes/:id/term/students", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.enrollStudent(db, req.user.id, req.params.id, req.body || {}));
+  } catch (e) {
+    console.error("[term enroll]", e.message);
+    res.status(500).json({ success: false, error: "加入名冊失敗" });
+  }
+});
+
+router.patch("/term/enrollments/:eid", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.updateEnrollment(db, req.user.id, req.params.eid, req.body || {}));
+  } catch (e) {
+    console.error("[term update]", e.message);
+    res.status(500).json({ success: false, error: "更新名冊失敗" });
+  }
+});
+
+router.post("/term/enrollments/:eid/attendance", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.markAttendance(db, req.user.id, req.params.eid, req.body || {}));
+  } catch (e) {
+    console.error("[term attendance]", e.message);
+    res.status(500).json({ success: false, error: "點名失敗" });
+  }
+});
+
+router.get("/term/enrollments/:eid/history", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.historyOf(db, req.user.id, req.params.eid));
+  } catch (e) {
+    console.error("[term history]", e.message);
+    res.status(500).json({ success: false, error: "讀取出席紀錄失敗" });
+  }
+});
+
+module.exports = router;
