@@ -75,7 +75,7 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <b id="title" style="font-size:18px">期班</b>
           <div class="muted" id="sub">載入中…</div>
-          <div class="muted" style="margin-top:6px">一頁點名紙。撳日期下嘅「點名」，再撳未點格子就記出席。已記低嘅格子可以再改。撳學生名先開班別資料。</div>
+          <div class="muted" style="margin-top:6px">一頁點名紙。撳空白格子即記已點名。已記低嘅格子可以改做請假、缺席或清除。空白唔當缺席。撳學生名先開班別資料。</div>
         </div></div>
         <div class="rollnote" id="rollNote" hidden></div>
         <div class="kpis" id="kpis"></div>
@@ -104,7 +104,7 @@
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
     const money = (n) => "HK$" + (Math.round(Number(n || 0) * 100) / 100);
     const methodLabel = (m) => ({ payme: "PayMe", cash: "現金", other: "其他" }[m] || m || "");
-    const STATUS_LABEL = { present: "出席", leave: "請假", absent: "缺席", unmarked: "" };
+    const STATUS_LABEL = { present: "已點名", leave: "請假", absent: "缺席", unmarked: "" };
     let BOARD = null;
     let VIEW = "sheet";
     let DETAIL_ID = "";
@@ -170,7 +170,7 @@
       const note = $("rollNote");
       if (ROLL_SID && sessionById(ROLL_SID)) {
         note.hidden = false;
-        note.textContent = "正在點名 " + hk(sessionById(ROLL_SID).start_time).md + "。撳未點格子即記出席。已記低嘅格子可以再改。";
+        note.textContent = "正在點名 " + hk(sessionById(ROLL_SID).start_time).md + "。撳空白格子即記已點名。已記低嘅格子可以改做請假、缺席或清除。";
       } else {
         ROLL_SID = "";
         note.hidden = true;
@@ -230,7 +230,8 @@
       const stu = studentById(eid);
       const current = (stu && stu.attendance && stu.attendance[sid]) || { status: "unmarked" };
       const st = current.status || "unmarked";
-      if (ROLL_SID === sid && st === "unmarked") {
+      ROLL_SID = sid;
+      if (st === "unmarked") {
         mark(eid, sid, "present");
         return;
       }
@@ -250,7 +251,7 @@
       $("picker").innerHTML = `<div class="box">
         <b>${esc(stu ? stu.name : "")}</b>
         <div class="muted">${esc(sess ? whenLabel(sess) : "")} · 而家：${esc(STATUS_LABEL[current.status] || "未點")}</div>
-        <button type="button" data-pick="present">出席</button>
+        ${current.status === "present" ? "" : `<button type="button" data-pick="present">已點名</button>`}
         <button type="button" data-pick="leave">請假</button>
         <button type="button" data-pick="absent">缺席</button>
         <button type="button" data-pick="unmarked">清除</button>

@@ -264,6 +264,12 @@ const server = app.listen(0, async () => {
   ok(importedStudents.length === 20, "名冊有 20 位", importedStudents.length);
   ok(importedStudents.every((s) => s.purchased_sessions == null && s.amount_received == null && !s.payment_method), "匯入後堂數、金額、付款方式留空", importedStudents[0]);
   ok(imported.body.board.money.receivable === 0 && imported.body.board.money.received === 0, "冇從 $380 推算堂數或金額", imported.body.board.money);
+  const latePay = importedStudents.find((s) => s.name === "美娜");
+  const lateSid = db.prepare("SELECT id FROM class_schedules WHERE class_id=?").get(importId).id;
+  await send("POST", "/api/coach/term/enrollments/" + latePay.id + "/attendance", { schedule_id: lateSid, status: "present" });
+  const afterLate = await send("PATCH", "/api/coach/term/enrollments/" + latePay.id, { purchased_sessions: 2 });
+  const lateStu = ((afterLate.body.board && afterLate.body.board.students) || []).find((s) => s.id === latePay.id);
+  ok(lateStu && lateStu.remaining_sessions === 1 && lateStu.used_sessions === 1, "先點名後補已購堂數，已出席會扣一堂", lateStu);
   const again = await send("POST", "/api/coach/classes/" + importId + "/term/import", { text: "  美娜  \nJenny 美華\n新同學" });
   ok((again.body.skipped || []).includes("美娜") && (again.body.skipped || []).includes("Jenny 美華"), "前後空格都當已在名冊", again.body);
   ok((again.body.added || []).includes("新同學"), "新姓名可以再加入", again.body);
@@ -287,8 +293,9 @@ const server = app.listen(0, async () => {
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
   ok(page.includes("position:sticky") && page.includes("overflow-x:auto"), "電話闊度固定姓名欄，日期欄可以橫向捲動");
   ok(page.includes("data-roll=") && page.includes('"點名"') && page.includes("點名中"), "每個日期欄有獨立點名掣");
-  ok(page.includes("ROLL_SID === sid && st === \"unmarked\"") && page.includes("mark(eid, sid, \"present\")"), "點名中撳未點格子即記出席");
-  ok(page.includes("openPicker(eid, sid)") && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子仍開選擇，日期下顯示出席請假缺席未點");
+  ok(page.includes('if (st === "unmarked")') && page.includes('mark(eid, sid, "present")') && page.includes("已點名"), "空白格子一撳即記已點名，唔使先撳點名");
+  ok(page.includes("openPicker(eid, sid)") && page.includes('data-pick="leave"') && page.includes('data-pick="absent"') && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子可改請假缺席，日期下顯示出席請假缺席未點");
+  ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
   ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");

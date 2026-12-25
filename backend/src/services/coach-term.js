@@ -144,6 +144,32 @@ function recountEnrollment(db, enrollmentId) {
   return { used, overage };
 }
 
+function reapplyPresentDeductions(db, enrollmentId) {
+  const enroll = db.prepare("SELECT purchased_sessions FROM coach_term_enrollments WHERE id=?").get(enrollmentId);
+  const presents = db.prepare(
+    `SELECT a.id
+       FROM coach_term_attendance a
+       JOIN class_schedules s ON s.id = a.schedule_id
+      WHERE a.enrollment_id=? AND a.status='present'
+      ORDER BY s.start_time ASC, a.updated_at ASC`,
+  ).all(enrollmentId);
+  db.prepare("UPDATE coach_term_attendance SET deducted=0, overage=0 WHERE enrollment_id=? AND status<>'present'").run(enrollmentId);
+  if (!enroll || enroll.purchased_sessions == null) {
+    db.prepare("UPDATE coach_term_attendance SET deducted=0, overage=0 WHERE enrollment_id=? AND status='present'").run(enrollmentId);
+  } else {
+    let left = Math.max(0, Number(enroll.purchased_sessions) || 0);
+    for (const row of presents) {
+      if (left > 0) {
+        db.prepare("UPDATE coach_term_attendance SET deducted=1, overage=0 WHERE id=?").run(row.id);
+        left -= 1;
+      } else {
+        db.prepare("UPDATE coach_term_attendance SET deducted=0, overage=1 WHERE id=?").run(row.id);
+      }
+    }
+  }
+  return recountEnrollment(db, enrollmentId);
+}
+
 function findLinkedPackage(db, coachId, studentId, classTitle, packageId) {
   try { require("./coach-students").ensureSchema(db); } catch (e) { return null; }
   if (packageId) {
@@ -449,7 +475,7 @@ function updateEnrollment(db, coachId, enrollmentId, body) {
   db.prepare(
     "UPDATE coach_term_enrollments SET purchased_sessions=?, amount_cents=?, payment_method=? WHERE id=?",
   ).run(purchased, amountCents, method, enroll.id);
-  recountEnrollment(db, enroll.id);
+  reapplyPresentDeductions(db, enroll.id);
   return { status: 200, body: { success: true, board: getBoard(db, coachId, enroll.class_id).body } };
 }
 
