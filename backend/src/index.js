@@ -30,6 +30,14 @@ const coachPublicRoutes = require("./routes/coach-public");
 const initDatabase = require("./config/init-db");
 initDatabase();
 
+// 必須早過 badminton-teams.ensureSchema()：舊雙引號 RAISE trigger 會令 ALTER TABLE RENAME 失敗。
+try {
+  const { getDb } = require("./services/database");
+  require("./services/financial-protection").repairLegacyQuotedTriggers(getDb());
+} catch (e) {
+  logger.warn("[PROTECT] legacy trigger repair 失敗: " + e.message);
+}
+
 // Phase 4.2 — 確保核銷／防刷 schema 於啟動時就緒（唔等第一個請求）
 try {
   const { getDb } = require("./services/database");

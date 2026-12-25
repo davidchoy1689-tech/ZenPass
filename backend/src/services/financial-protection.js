@@ -28,12 +28,217 @@ const PROTECTED_TABLES = [
   "credit_transactions",
 ];
 
+function quoteSqliteIdent(name) {
+  return '"' + String(name).replace(/"/g, '""') + '"';
+}
+
+function isIdentChar(ch) {
+  return /[A-Za-z0-9_]/.test(ch);
+}
+
+function skipSqlWhitespace(sql, i) {
+  while (i < sql.length && /\s/.test(sql[i])) i += 1;
+  return i;
+}
+
+function readSqlSingleQuoted(sql, i) {
+  if (sql[i] !== "'") return null;
+  let j = i + 1;
+  while (j < sql.length) {
+    if (sql[j] === "'") {
+      if (sql[j + 1] === "'") {
+        j += 2;
+        continue;
+      }
+      return j + 1;
+    }
+    j += 1;
+  }
+  return null;
+}
+
+function readSqlDoubleQuoted(sql, i) {
+  if (sql[i] !== '"') return null;
+  let j = i + 1;
+  let value = "";
+  while (j < sql.length) {
+    if (sql[j] === '"') {
+      if (sql[j + 1] === '"') {
+        value += '"';
+        j += 2;
+        continue;
+      }
+      return { value, end: j + 1 };
+    }
+    value += sql[j];
+    j += 1;
+  }
+  return null;
+}
+
+function toSqlSingleQuotedLiteral(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+function skipSqlComment(sql, i) {
+  if (sql[i] === "-" && sql[i + 1] === "-") {
+    let j = i + 2;
+    while (j < sql.length && sql[j] !== "\n") j += 1;
+    return j;
+  }
+  if (sql[i] === "/" && sql[i + 1] === "*") {
+    const end = sql.indexOf("*/", i + 2);
+    return end === -1 ? sql.length : end + 2;
+  }
+  return i;
+}
+
+/**
+ * Rewrite RAISE(..., "message") double-quoted string literals to single quotes.
+ * Leaves already single-quoted RAISE messages and non-RAISE SQL unchanged.
+ */
+function rewriteDoubleQuotedRaiseLiterals(sql) {
+  if (!sql || typeof sql !== "string") return sql;
+
+  let out = "";
+  let i = 0;
+  let changed = false;
+
+  while (i < sql.length) {
+    const commentEnd = skipSqlComment(sql, i);
+    if (commentEnd !== i) {
+      out += sql.slice(i, commentEnd);
+      i = commentEnd;
+      continue;
+    }
+
+    if (sql[i] === "'") {
+      const end = readSqlSingleQuoted(sql, i);
+      if (end == null) {
+        out += sql.slice(i);
+        break;
+      }
+      out += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+
+    if (
+      (sql[i] === "R" || sql[i] === "r") &&
+      (i === 0 || !isIdentChar(sql[i - 1])) &&
+      sql.slice(i, i + 5).toUpperCase() === "RAISE" &&
+      (i + 5 === sql.length || !isIdentChar(sql[i + 5]))
+    ) {
+      const rewritten = rewriteRaiseCall(sql, i);
+      if (rewritten) {
+        out += rewritten.text;
+        i = rewritten.end;
+        if (rewritten.changed) changed = true;
+        continue;
+      }
+    }
+
+    if (sql[i] === '"') {
+      const dq = readSqlDoubleQuoted(sql, i);
+      if (dq) {
+        out += sql.slice(i, dq.end);
+        i = dq.end;
+        continue;
+      }
+    }
+
+    out += sql[i];
+    i += 1;
+  }
+
+  return changed ? out : sql;
+}
+
+function rewriteRaiseCall(sql, raiseStart) {
+  let i = skipSqlWhitespace(sql, raiseStart + 5);
+  if (sql[i] !== "(") return null;
+
+  let text = sql.slice(raiseStart, i + 1);
+  i += 1;
+  let changed = false;
+  let depth = 1;
+
+  while (i < sql.length && depth > 0) {
+    const commentEnd = skipSqlComment(sql, i);
+    if (commentEnd !== i) {
+      text += sql.slice(i, commentEnd);
+      i = commentEnd;
+      continue;
+    }
+
+    if (sql[i] === "'") {
+      const end = readSqlSingleQuoted(sql, i);
+      if (end == null) return null;
+      text += sql.slice(i, end);
+      i = end;
+      continue;
+    }
+
+    if (sql[i] === '"') {
+      const dq = readSqlDoubleQuoted(sql, i);
+      if (!dq) return null;
+      text += toSqlSingleQuotedLiteral(dq.value);
+      changed = true;
+      i = dq.end;
+      continue;
+    }
+
+    if (sql[i] === "(") depth += 1;
+    if (sql[i] === ")") depth -= 1;
+    text += sql[i];
+    i += 1;
+  }
+
+  if (depth !== 0) return null;
+  return { text, end: i, changed };
+}
+
+/**
+ * 舊 SQLite 容許 RAISE(ABORT, "...") 雙引號字串。而家 DQS 關閉之後，
+ * schema 重新解析（例如 ALTER TABLE RENAME）會 SQLITE_ERROR。
+ * 只改寫 trigger SQL，唔刪、唔改業務資料。
+ */
+function repairLegacyQuotedTriggers(db) {
+  const conn = db || getDb();
+  const triggers = conn
+    .prepare(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND sql IS NOT NULL",
+    )
+    .all();
+
+  const repaired = [];
+  const rewrite = conn.transaction(() => {
+    for (const trigger of triggers) {
+      const nextSql = rewriteDoubleQuotedRaiseLiterals(trigger.sql);
+      if (nextSql === trigger.sql) continue;
+      conn.exec(`DROP TRIGGER IF EXISTS ${quoteSqliteIdent(trigger.name)}`);
+      conn.exec(nextSql);
+      repaired.push(trigger.name);
+    }
+  });
+  rewrite();
+
+  if (repaired.length) {
+    console.log(
+      `[PROTECT] rewritten ${repaired.length} legacy double-quoted trigger(s): ${repaired.join(", ")}`,
+    );
+  }
+
+  return { repaired, count: repaired.length };
+}
+
 /**
  * 安裝 SQLite trigger — 防止 DELETE 金錢記錄
  */
 function installDeleteTriggers() {
   const db = getDb();
   db.pragma("foreign_keys = ON");
+  repairLegacyQuotedTriggers(db);
 
   let installed = 0;
   for (const table of PROTECTED_TABLES) {
@@ -196,6 +401,8 @@ function verifyBookingIntegrity() {
 
 module.exports = {
   installDeleteTriggers,
+  repairLegacyQuotedTriggers,
+  rewriteDoubleQuotedRaiseLiterals,
   verifyFinancialIntegrity,
   verifyBookingIntegrity,
   PROTECTED_TABLES,

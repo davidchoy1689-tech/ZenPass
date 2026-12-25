@@ -22,6 +22,13 @@ function initDatabase() {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 
+  // 舊 trigger 若用雙引號 RAISE 字串，後續 ALTER TABLE RENAME 會失敗。
+  try {
+    require("../services/financial-protection").repairLegacyQuotedTriggers(db);
+  } catch (e) {
+    console.error("legacy trigger repair 失敗:", e.message);
+  }
+
   // ===== 用戶表 =====
   db.exec(`
     CREATE TABLE IF NOT EXISTS platform_settings (
