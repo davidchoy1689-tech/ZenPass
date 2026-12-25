@@ -125,6 +125,22 @@ const server = app.listen(0, async () => {
   const page = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(page.includes("sessionPast") && page.includes("datehead.past") && page.includes("#94A3B8"), "期班頁會把過去日期顯示成灰色");
   ok(page.includes("Asia/Hong_Kong") && page.includes("HkTime.today"), "過去日期用香港時間");
+  ok(page.includes("openDefaultRoll") && page.includes('VIEW = "roll"') && page.includes("default_session_id"), "打開期班頁會直接入直向點名名單");
+  ok(page.includes('backSheetRoll").onclick = () => { ROLL_SID = ""; VIEW = "sheet"; render(); }'), "返回點名紙仍然打開全期點名紙");
+  ok(page.includes('if (!sess) { VIEW = "sheet"; render(); return; }'), "冇時段時直向名單會退返點名紙，唔會壞頁");
+  const mixed = [
+    { id: "d1", start_time: "2026-12-01T04:00:00.000Z", end_time: "2026-12-01T06:00:00.000Z", status: "available" },
+    { id: "d8", start_time: "2026-12-08T04:00:00.000Z", end_time: "2026-12-08T06:00:00.000Z", status: "available" },
+    { id: "d15", start_time: "2026-12-15T04:00:00.000Z", end_time: "2026-12-15T06:00:00.000Z", status: "available" },
+    { id: "d29", start_time: "2026-12-29T04:00:00.000Z", end_time: "2026-12-29T06:00:00.000Z", status: "available" },
+  ];
+  const nowDec = Date.parse("2026-12-26T00:00:00.000Z");
+  ok(access.defaultTermSession(mixed, nowDec).id === "d29", "預設打開下一堂未完結時段", access.defaultTermSession(mixed, nowDec));
+  ok(access.sessionIsPast(mixed[3], nowDec) === false, "未來預設堂標題維持正常");
+  const allPast = mixed.map((s) => Object.assign({}, s));
+  ok(access.defaultTermSession(allPast, Date.parse("2026-12-30T00:00:00.000Z")).id === "d29", "全部完結後打開最近一堂");
+  ok(access.sessionIsPast(allPast[3], Date.parse("2026-12-30T00:00:00.000Z")) === true, "過去預設堂標題用灰色規則");
+  ok(access.defaultTermSession([], nowDec) == null, "冇時段時冇預設堂");
 
   console.log("🧪 4. 十二月內部班匯入：預覽、寫入本機庫、重跑唔重複、唔公開、唔寫出席");
   ok(importer.recordedTotal() === 5890, "記錄收款合計 5890", importer.recordedTotal());
@@ -154,8 +170,11 @@ const server = app.listen(0, async () => {
   ok(tanny && tanny.purchased_sessions === 2 && tanny.amount_received === 190 && tanny.payment_method === "payme", "Tanny 記 190 PayMe 同 2 堂", tanny);
   const otherDec = await send("GET", "/api/coach/classes/" + classId2 + "/term", null, tokenB);
   ok(otherDec.status === 403, "其他教練仍然睇唔到十二月內部班", otherDec.body);
-  const dates = (board.body.sessions || []).map((s) => ({ date: String(s.start_time).slice(0, 10), past: s.past }));
+  const dates = (board.body.sessions || []).map((s) => ({ date: String(s.start_time).slice(0, 10), past: s.past, id: s.id }));
   ok(dates.length === 4, "十二月班有四堂", dates);
+  const nextOpen = (board.body.sessions || []).find((s) => !s.past);
+  ok(board.body.default_session_id && nextOpen && board.body.default_session_id === nextOpen.id, "十二月班預設打開下一堂未完結時段", { def: board.body.default_session_id, next: nextOpen && nextOpen.id, dates });
+  ok(nextOpen && String(nextOpen.start_time).indexOf("2026-12-29") === 0, "而家十二月班下一堂係 29 Dec", nextOpen);
 
   const src = fs.readFileSync(path.join(__dirname, "../src/index.js"), "utf8");
   ok(!/import-dec-2026-mindbody-term/.test(src), "啟動程式冇自動匯入十二月學生");

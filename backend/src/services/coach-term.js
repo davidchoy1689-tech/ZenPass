@@ -914,6 +914,7 @@ function getBoard(db, actor, classId) {
       },
       money: { receivable, received, outstanding },
       students,
+      default_session_id: (access.defaultTermSession(sessions, nowMs) || {}).id || null,
       sessions: sessions.map((s) => {
         const counts = sessionCounts(db, s.id);
         return {

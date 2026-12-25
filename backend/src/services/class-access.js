@@ -75,6 +75,14 @@ function hktDay(msOrIso) {
  * 只存日期、冇完結時間：香港日曆日早過今日先算過去。
  * 今日未完結維持正常。
  */
+function defaultTermSession(sessions, nowMs) {
+  const list = (sessions || []).filter((s) => s && String(s.status || "") !== "cancelled");
+  if (!list.length) return null;
+  const ordered = list.slice().sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || "")));
+  const next = ordered.find((s) => !sessionIsPast(s, nowMs));
+  return next || ordered[ordered.length - 1];
+}
+
 function sessionIsPast(sess, nowMs) {
   if (!sess) return false;
   const now = Number.isFinite(nowMs) ? nowMs : Date.now();
@@ -102,4 +110,5 @@ module.exports = {
   parseInstant,
   hktDay,
   sessionIsPast,
+  defaultTermSession,
 };

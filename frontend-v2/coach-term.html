@@ -141,6 +141,25 @@
     let undoTimer = null;
     let DETAIL_BACK = "sheet";
     let CAN_EDIT = true;
+    let OPENED_DEFAULT = false;
+
+    function openDefaultRoll() {
+      if (OPENED_DEFAULT) return;
+      OPENED_DEFAULT = true;
+      const sessions = (BOARD && BOARD.sessions) || [];
+      const wanted = BOARD && BOARD.default_session_id;
+      const sess = (wanted && sessions.find((s) => s.id === wanted))
+        || sessions.find((s) => String(s.status || "") !== "cancelled" && !sessionPast(s))
+        || sessions.filter((s) => String(s.status || "") !== "cancelled").slice(-1)[0]
+        || null;
+      if (!sess) {
+        VIEW = "sheet";
+        return;
+      }
+      SESS_ID = sess.id;
+      ROLL_SID = sess.id;
+      VIEW = "roll";
+    }
 
     function hk(s) {
       const d = HkTime.parse(s || "");
@@ -182,6 +201,7 @@
       $("addBtn").disabled = !CAN_EDIT;
       $("importOpen").hidden = !CAN_EDIT;
       document.querySelector(".addrow").hidden = !CAN_EDIT;
+      openDefaultRoll();
       render();
     }
 
@@ -343,7 +363,7 @@
         ${undoLive ? `<div class="rollnote" style="margin-top:10px">全部已點名只填咗空白格子。請假同缺席冇改。</div>` : ""}
         <div class="roster" id="sessionRoster" style="margin-top:12px">${rows}</div>
       </div>`;
-      $("backSheetRoll").onclick = () => { VIEW = "sheet"; render(); };
+      $("backSheetRoll").onclick = () => { ROLL_SID = ""; VIEW = "sheet"; render(); };
       const rollAll = $("rollAll");
       if (rollAll) rollAll.onclick = () => markAllPresent(sess.id);
       const undoBtn = $("rollUndo");
