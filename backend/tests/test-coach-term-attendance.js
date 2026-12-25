@@ -213,6 +213,9 @@ const server = app.listen(0, async () => {
   ok(page.includes("放上平台收生") && page.includes("已購堂數") && page.includes("查看出席日期"), "期班頁有點名、堂數同剩餘席位操作");
   ok(page.includes('id="rollSheet"') && page.includes("data-stu") && page.includes("data-cell") && page.includes("data-open-sess"), "期班頁係一頁點名紙，學生同日期欄可分開打開");
   ok(page.includes("position:sticky") && page.includes("overflow-x:auto"), "電話闊度固定姓名欄，日期欄可以橫向捲動");
+  ok(page.includes("data-roll=") && page.includes('"點名"') && page.includes("點名中"), "每個日期欄有獨立點名掣");
+  ok(page.includes("ROLL_SID === sid && st === \"unmarked\"") && page.includes("mark(eid, sid, \"present\")"), "點名中撳未點格子即記出席");
+  ok(page.includes("openPicker(eid, sid)") && page.includes("出席 ${tally.present}") && page.includes("未點 ${tally.unmarked}"), "已記低格子仍開選擇，日期下顯示出席請假缺席未點");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id="), "教練後台可入期班點名");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");

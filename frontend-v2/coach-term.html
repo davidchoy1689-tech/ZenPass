@@ -22,15 +22,21 @@
     table.roll { border-collapse:separate; border-spacing:0; min-width:100%; }
     .roll th, .roll td { border-bottom:1px solid #E2E8F0; border-right:1px solid #F1F5F9; padding:0; text-align:center; white-space:nowrap; background:#fff; }
     .roll th { background:#F8FAFC; font-size:12px; font-weight:800; color:#334155; }
-    .roll .c-name { position:sticky; left:0; z-index:2; background:#fff; width:92px; min-width:92px; max-width:92px; text-align:left; box-shadow:2px 0 0 #E2E8F0; }
-    .roll thead .c-name { z-index:3; background:#F8FAFC; }
+    .roll .c-name { position:sticky; left:0; z-index:5; background:#fff; width:92px; min-width:92px; max-width:92px; text-align:left; box-shadow:8px 0 0 #fff, 9px 0 0 #E2E8F0; }
+    .roll thead .c-name { z-index:6; background:#F8FAFC; box-shadow:8px 0 0 #F8FAFC, 9px 0 0 #E2E8F0; }
     .roll .c-paid, .roll .c-left { width:52px; min-width:52px; }
     .roll th, .roll td { overflow:hidden; }
     .namebtn { display:block; width:100%; min-height:44px; border:0; background:transparent; text-align:left; padding:8px 8px; font:inherit; font-weight:800; color:#0F172A; cursor:pointer; overflow:hidden; text-overflow:ellipsis; }
     .bal { min-height:44px; display:flex; align-items:center; justify-content:center; font-weight:800; padding:0 6px; }
-    .datehead { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:68px; min-height:52px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; color:#0F172A; padding:6px 4px; }
+    .datehead { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:84px; min-height:48px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; color:#0F172A; padding:6px 4px 2px; }
     .datehead small { font-weight:700; color:#64748B; }
-    .cell { width:100%; min-width:68px; min-height:44px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; }
+    .rollbtn { display:block; width:calc(100% - 8px); margin:2px 4px 4px; min-height:44px; border:1px solid #059669; border-radius:8px; background:#ECFDF5; color:#065F46; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+    .rollbtn.on { background:#059669; color:#fff; }
+    .counts { font-size:11px; font-weight:700; color:#475569; line-height:1.35; padding:0 4px 6px; white-space:normal; }
+    .roll th.on { background:#ECFDF5; }
+    .roll td.on { background:#F0FDF4; }
+    .rollnote { margin:0 0 8px; background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; border-radius:10px; padding:8px 10px; font-size:13px; font-weight:700; }
+    .cell { width:100%; min-width:84px; min-height:44px; border:0; background:transparent; font:inherit; font-weight:800; cursor:pointer; }
     .cell.present { color:#047857; background:#ECFDF5; }
     .cell.leave { color:#B45309; background:#FFFBEB; }
     .cell.absent { color:#B91C1C; background:#FEF2F2; }
@@ -69,8 +75,9 @@
         <div class="card" style="margin-bottom:12px"><div class="body">
           <b id="title" style="font-size:18px">期班</b>
           <div class="muted" id="sub">載入中…</div>
-          <div class="muted" style="margin-top:6px">一頁點名紙。撳學生名先開班別資料。出席率只作紀錄，不會限制預約或發證書。</div>
+          <div class="muted" style="margin-top:6px">一頁點名紙。撳日期下嘅「點名」，再撳未點格子就記出席。已記低嘅格子可以再改。撳學生名先開班別資料。</div>
         </div></div>
+        <div class="rollnote" id="rollNote" hidden></div>
         <div class="kpis" id="kpis"></div>
         <div class="addrow">
           <input class="fld" id="newName" maxlength="60" placeholder="學生姓名" />
@@ -101,6 +108,7 @@
     let DETAIL_ID = "";
     let SESS_ID = "";
     let HIST = null;
+    let ROLL_SID = "";
 
     function hk(s) {
       const d = HkTime.parse(s || "");
@@ -155,13 +163,24 @@
 
       const sessions = BOARD.sessions || [];
       const students = BOARD.students || [];
+      const note = $("rollNote");
+      if (ROLL_SID && sessionById(ROLL_SID)) {
+        note.hidden = false;
+        note.textContent = "正在點名 " + hk(sessionById(ROLL_SID).start_time).md + "。撳未點格子即記出席。已記低嘅格子可以再改。";
+      } else {
+        ROLL_SID = "";
+        note.hidden = true;
+        note.textContent = "";
+      }
       const head = `<tr>
         <th class="c-name">學生</th>
         <th class="c-paid">已購</th>
         <th class="c-left">剩餘</th>
         ${sessions.map((sess) => {
           const when = hk(sess.start_time);
-          return `<th><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button></th>`;
+          const tally = sessionTally(sess, students);
+          const on = ROLL_SID === sess.id ? " on" : "";
+          return `<th class="${on.trim()}"><button class="datehead" type="button" data-open-sess="${esc(sess.id)}">${esc(when.md)}<small>${esc(when.wd)}</small></button><button class="rollbtn${on}" type="button" data-roll="${esc(sess.id)}">${ROLL_SID === sess.id ? "點名中" : "點名"}</button><div class="counts">出席 ${tally.present}<br>請假 ${tally.leave}<br>缺席 ${tally.absent}<br>未點 ${tally.unmarked}</div></th>`;
         }).join("")}
       </tr>`;
       const rows = students.map((s) => {
@@ -171,7 +190,8 @@
           const mark = (s.attendance && s.attendance[sess.id]) || { status: "unmarked" };
           const st = mark.status || "unmarked";
           const label = STATUS_LABEL[st] || "";
-          return `<td><button class="cell ${esc(st)}${mark.overage ? " over" : ""}" type="button" data-cell="${esc(s.id)}" data-sid="${esc(sess.id)}" aria-label="${esc(s.name)} ${esc(whenLabel(sess))} ${label || "未點"}">${esc(label)}</button></td>`;
+          const on = ROLL_SID === sess.id ? " on" : "";
+          return `<td class="${on.trim()}"><button class="cell ${esc(st)}${mark.overage ? " over" : ""}" type="button" data-cell="${esc(s.id)}" data-sid="${esc(sess.id)}" aria-label="${esc(s.name)} ${esc(whenLabel(sess))} ${label || "未點"}">${esc(label)}</button></td>`;
         }).join("");
         return `<tr>
           <td class="c-name"><button class="namebtn" type="button" data-stu="${esc(s.id)}">${esc(s.name)}</button></td>
@@ -183,7 +203,34 @@
       $("sheet").innerHTML = `<table class="roll" id="rollSheet">${head}${rows}</table>`;
       $("sheet").querySelectorAll("[data-stu]").forEach((b) => (b.onclick = () => openDetail(b.dataset.stu)));
       $("sheet").querySelectorAll("[data-open-sess]").forEach((b) => (b.onclick = () => openSession(b.dataset.openSess)));
-      $("sheet").querySelectorAll("[data-cell]").forEach((b) => (b.onclick = () => openPicker(b.dataset.cell, b.dataset.sid)));
+      $("sheet").querySelectorAll("[data-roll]").forEach((b) => (b.onclick = () => selectRoll(b.dataset.roll)));
+      $("sheet").querySelectorAll("[data-cell]").forEach((b) => (b.onclick = () => tapCell(b.dataset.cell, b.dataset.sid)));
+    }
+
+    function sessionTally(sess, students) {
+      const tally = { present: 0, leave: 0, absent: 0, unmarked: 0 };
+      for (const s of students) {
+        const st = (s.attendance && s.attendance[sess.id] && s.attendance[sess.id].status) || "unmarked";
+        if (st === "present" || st === "leave" || st === "absent") tally[st] += 1;
+        else tally.unmarked += 1;
+      }
+      return tally;
+    }
+
+    function selectRoll(sid) {
+      ROLL_SID = ROLL_SID === sid ? "" : sid;
+      renderSheet();
+    }
+
+    function tapCell(eid, sid) {
+      const stu = studentById(eid);
+      const current = (stu && stu.attendance && stu.attendance[sid]) || { status: "unmarked" };
+      const st = current.status || "unmarked";
+      if (ROLL_SID === sid && st === "unmarked") {
+        mark(eid, sid, "present");
+        return;
+      }
+      openPicker(eid, sid);
     }
 
     function whenLabel(sess) {
