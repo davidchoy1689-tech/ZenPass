@@ -45,16 +45,16 @@ resolve_db() {
       if [ -z "$found" ]; then
         found="$candidate"
       elif [ "$found" != "$candidate" ]; then
-        echo "找到多過一個生產資料庫候選，停止。未寫入。"
-        echo "running_or_env=$found"
-        echo "also=$candidate"
+        echo "找到多過一個生產資料庫候選，停止。未寫入。" >&2
+        echo "running_or_env=$found" >&2
+        echo "also=$candidate" >&2
         exit 2
       fi
     fi
   done
 
   if [ -z "$found" ]; then
-    echo "搵唔到生產資料庫。未寫入。"
+    echo "搵唔到生產資料庫。未寫入。" >&2
     exit 2
   fi
   printf '%s\n' "$found"
