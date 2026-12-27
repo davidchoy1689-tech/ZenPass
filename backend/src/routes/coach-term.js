@@ -7,6 +7,7 @@
  *  PATCH /api/coach/term/enrollments/:eid
  *  POST  /api/coach/term/enrollments/:eid/attendance
  *  POST  /api/coach/classes/:id/term/sessions/:sid/all-present
+ *  POST  /api/coach/classes/:id/term/sessions/:sid/confirm
  *  POST  /api/coach/classes/:id/term/bulk-undo
  *  GET   /api/coach/term/enrollments/:eid/history
  */
@@ -19,7 +20,7 @@ const router = express.Router();
 
 function send(res, out) {
   if (out.error && !out.body) {
-    return res.status(out.status || 400).json({ success: false, error: out.error, code: out.code });
+    return res.status(out.status || 400).json({ success: false, error: out.error, code: out.code, unmarked_count: out.unmarked_count });
   }
   return res.status(out.status || 200).json(out.body);
 }
@@ -81,6 +82,16 @@ router.post("/classes/:id/term/sessions/:sid/all-present", authenticateToken, (r
   } catch (e) {
     console.error("[term all present]", e.message);
     res.status(500).json({ success: false, error: "全部已點名失敗，未有改動" });
+  }
+});
+
+router.post("/classes/:id/term/sessions/:sid/confirm", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.confirmSession(db, req.user, req.params.id, req.params.sid, req.body || {}));
+  } catch (e) {
+    console.error("[term confirm]", e.message);
+    res.status(500).json({ success: false, error: "確認失敗，未有改動" });
   }
 });
 

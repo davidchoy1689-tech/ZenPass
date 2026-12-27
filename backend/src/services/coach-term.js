@@ -17,8 +17,37 @@ function cents(v) {
   return Math.round(Number(v || 0) * 100);
 }
 
+function ensureSettlementSchema(db) {
+  if (!db) return;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS coach_term_session_settlements (
+      id TEXT PRIMARY KEY,
+      coach_id TEXT NOT NULL,
+      class_id TEXT NOT NULL,
+      schedule_id TEXT NOT NULL,
+      confirmed_at TEXT NOT NULL,
+      confirmed_by TEXT,
+      present_count INTEGER NOT NULL DEFAULT 0,
+      leave_count INTEGER NOT NULL DEFAULT 0,
+      absent_count INTEGER NOT NULL DEFAULT 0,
+      unmarked_count INTEGER NOT NULL DEFAULT 0,
+      receivable_cents INTEGER NOT NULL DEFAULT 0,
+      received_cents INTEGER NOT NULL DEFAULT 0,
+      outstanding_cents INTEGER NOT NULL DEFAULT 0,
+      fingerprint TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(class_id, schedule_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_term_settle_class ON coach_term_session_settlements(class_id, schedule_id);
+  `);
+}
+
 function ensureSchema(db) {
-  if (!db || READY.has(db)) return;
+  if (!db) return;
+  if (READY.has(db)) {
+    try { ensureSettlementSchema(db); } catch (e) {}
+    return;
+  }
   try { require("./coach-students").ensureSchema(db); } catch (e) {}
   db.exec(`
     CREATE TABLE IF NOT EXISTS coach_term_enrollments (
@@ -64,6 +93,26 @@ function ensureSchema(db) {
       expires_at TEXT NOT NULL,
       created_at TEXT DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS coach_term_session_settlements (
+      id TEXT PRIMARY KEY,
+      coach_id TEXT NOT NULL,
+      class_id TEXT NOT NULL,
+      schedule_id TEXT NOT NULL,
+      confirmed_at TEXT NOT NULL,
+      confirmed_by TEXT,
+      present_count INTEGER NOT NULL DEFAULT 0,
+      leave_count INTEGER NOT NULL DEFAULT 0,
+      absent_count INTEGER NOT NULL DEFAULT 0,
+      unmarked_count INTEGER NOT NULL DEFAULT 0,
+      receivable_cents INTEGER NOT NULL DEFAULT 0,
+      received_cents INTEGER NOT NULL DEFAULT 0,
+      outstanding_cents INTEGER NOT NULL DEFAULT 0,
+      fingerprint TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(class_id, schedule_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_term_settle_class ON coach_term_session_settlements(class_id, schedule_id);
   `);
   addColumn(db, "student_onboarding_invites", "student_no", "TEXT");
   addColumn(db, "student_onboarding_invites", "future_booking_id", "TEXT");
@@ -852,6 +901,194 @@ function sessionCounts(db, scheduleId) {
   return out;
 }
 
+function sessionRosterTally(db, classId, coachId, scheduleId) {
+  const enrolls = db.prepare(
+    "SELECT id FROM coach_term_enrollments WHERE class_id=? AND coach_id=?",
+  ).all(classId, coachId);
+  const tally = { present: 0, leave: 0, absent: 0, unmarked: 0 };
+  for (const enroll of enrolls) {
+    const att = db.prepare(
+      "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
+    ).get(scheduleId, enroll.id);
+    const status = att && att.status;
+    if (status === "present" || status === "leave" || status === "absent") tally[status] += 1;
+    else tally.unmarked += 1;
+  }
+  return tally;
+}
+
+function sessionFingerprint(db, classId, coachId, scheduleId) {
+  const enrolls = db.prepare(
+    "SELECT id, purchased_sessions, amount_cents, payment_method FROM coach_term_enrollments WHERE class_id=? AND coach_id=? ORDER BY id",
+  ).all(classId, coachId);
+  const bits = [];
+  for (const enroll of enrolls) {
+    const att = db.prepare(
+      "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
+    ).get(scheduleId, enroll.id);
+    bits.push([
+      enroll.id,
+      (att && att.status) || "unmarked",
+      enroll.purchased_sessions == null ? "" : String(enroll.purchased_sessions),
+      enroll.amount_cents == null ? "" : String(enroll.amount_cents),
+      enroll.payment_method || "",
+    ].join(":"));
+  }
+  return crypto.createHash("sha256").update(bits.join("|")).digest("hex");
+}
+
+function settlementView(row, fingerprintNow) {
+  if (!row) return null;
+  return {
+    confirmed_at: row.confirmed_at,
+    confirmed_by: row.confirmed_by || null,
+    present: Number(row.present_count) || 0,
+    leave: Number(row.leave_count) || 0,
+    absent: Number(row.absent_count) || 0,
+    unmarked: Number(row.unmarked_count) || 0,
+    receivable: money(row.receivable_cents),
+    received: money(row.received_cents),
+    outstanding: money(row.outstanding_cents),
+    stale: String(row.fingerprint || "") !== String(fingerprintNow || ""),
+  };
+}
+
+function typedPaymentValue(value) {
+  return !(value === undefined || value === null || value === "");
+}
+
+function applyConfirmPayments(db, actor, classId, payments) {
+  if (!Array.isArray(payments) || !payments.length) return null;
+  for (const row of payments) {
+    const enrollmentId = String((row && (row.enrollment_id || row.id)) || "");
+    if (!enrollmentId) continue;
+    const enroll = db.prepare(
+      "SELECT * FROM coach_term_enrollments WHERE id=? AND class_id=?",
+    ).get(enrollmentId, classId);
+    if (!enroll) return { status: 404, error: "名冊學生不存在" };
+    const patch = {};
+    if (typedPaymentValue(row.amount_received)) patch.amount_received = row.amount_received;
+    if (typedPaymentValue(row.purchased_sessions)) patch.purchased_sessions = row.purchased_sessions;
+    if (typedPaymentValue(row.payment_method)) patch.payment_method = row.payment_method;
+    if (!Object.keys(patch).length) continue;
+    const sameAmount = patch.amount_received === undefined
+      || (enroll.amount_cents == null && (patch.amount_received === "" || patch.amount_received == null))
+      || (enroll.amount_cents != null && cents(patch.amount_received) === Number(enroll.amount_cents));
+    const sameSessions = patch.purchased_sessions === undefined
+      || (enroll.purchased_sessions == null && (patch.purchased_sessions === "" || patch.purchased_sessions == null))
+      || (enroll.purchased_sessions != null && Number(patch.purchased_sessions) === Number(enroll.purchased_sessions));
+    const sameMethod = patch.payment_method === undefined
+      || String(patch.payment_method || "") === String(enroll.payment_method || "");
+    if (sameAmount && sameSessions && sameMethod) continue;
+    const out = updateEnrollment(db, actor, enrollmentId, patch);
+    if (out.error || (out.status && out.status >= 400)) return out;
+  }
+  return null;
+}
+
+function confirmSession(db, actor, classId, scheduleId, body) {
+  ensureSchema(db);
+  const owned = ownClass(db, classId, actor, { edit: true });
+  if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
+  const sched = db.prepare("SELECT * FROM class_schedules WHERE id=? AND class_id=?").get(scheduleId, classId);
+  if (!sched) return { status: 404, error: "時段不存在" };
+  if (String(sched.status || "") === "cancelled") return { status: 400, error: "此時段已取消" };
+
+  const tallyBefore = sessionRosterTally(db, classId, coachId, scheduleId);
+  if (tallyBefore.unmarked > 0 && !(body && body.confirm_unmarked)) {
+    return {
+      status: 409,
+      error: "尚有 " + tallyBefore.unmarked + " 位未點名",
+      code: "UNMARKED",
+      body: {
+        success: false,
+        error: "尚有 " + tallyBefore.unmarked + " 位未點名",
+        code: "UNMARKED",
+        unmarked_count: tallyBefore.unmarked,
+      },
+    };
+  }
+
+  const payErr = applyConfirmPayments(db, actor, classId, body && body.payments);
+  if (payErr) return payErr;
+
+  const tally = sessionRosterTally(db, classId, coachId, scheduleId);
+  const board = getBoard(db, actor, classId);
+  if (board.error || !board.body) return board.error ? board : { status: 500, error: "讀取期班失敗" };
+  const classMoneyNow = board.body.money || { receivable: 0, received: 0, outstanding: 0 };
+  const fingerprint = sessionFingerprint(db, classId, coachId, scheduleId);
+  const confirmedAt = new Date().toISOString();
+  const confirmedBy = owned.actor && owned.actor.id ? String(owned.actor.id) : "";
+  const existing = db.prepare(
+    "SELECT id FROM coach_term_session_settlements WHERE class_id=? AND schedule_id=?",
+  ).get(classId, scheduleId);
+  if (existing) {
+    db.prepare(
+      `UPDATE coach_term_session_settlements
+          SET confirmed_at=?, confirmed_by=?, present_count=?, leave_count=?, absent_count=?, unmarked_count=?,
+              receivable_cents=?, received_cents=?, outstanding_cents=?, fingerprint=?, updated_at=datetime('now')
+        WHERE id=?`,
+    ).run(
+      confirmedAt,
+      confirmedBy,
+      tally.present,
+      tally.leave,
+      tally.absent,
+      tally.unmarked,
+      cents(classMoneyNow.receivable),
+      cents(classMoneyNow.received),
+      cents(classMoneyNow.outstanding),
+      fingerprint,
+      existing.id,
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO coach_term_session_settlements
+         (id, coach_id, class_id, schedule_id, confirmed_at, confirmed_by,
+          present_count, leave_count, absent_count, unmarked_count,
+          receivable_cents, received_cents, outstanding_cents, fingerprint)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "tss_" + crypto.randomBytes(8).toString("hex"),
+      coachId,
+      classId,
+      scheduleId,
+      confirmedAt,
+      confirmedBy,
+      tally.present,
+      tally.leave,
+      tally.absent,
+      tally.unmarked,
+      cents(classMoneyNow.receivable),
+      cents(classMoneyNow.received),
+      cents(classMoneyNow.outstanding),
+      fingerprint,
+    );
+  }
+
+  const fresh = getBoard(db, actor, classId);
+  const session = ((fresh.body && fresh.body.sessions) || []).find((s) => s.id === scheduleId);
+  return {
+    status: 200,
+    body: {
+      success: true,
+      settlement: session && session.settlement ? session.settlement : {
+        confirmed_at: confirmedAt,
+        present: tally.present,
+        leave: tally.leave,
+        absent: tally.absent,
+        unmarked: tally.unmarked,
+        receivable: classMoneyNow.receivable,
+        received: classMoneyNow.received,
+        outstanding: classMoneyNow.outstanding,
+        stale: false,
+      },
+      board: fresh.body,
+    },
+  };
+}
+
 function getBoard(db, actor, classId) {
   ensureSchema(db);
   const owned = ownClass(db, classId, actor, { edit: false });
@@ -917,6 +1154,10 @@ function getBoard(db, actor, classId) {
       default_session_id: (access.defaultTermSession(sessions, nowMs) || {}).id || null,
       sessions: sessions.map((s) => {
         const counts = sessionCounts(db, s.id);
+        const fingerprint = sessionFingerprint(db, classId, coachId, s.id);
+        const settled = db.prepare(
+          "SELECT * FROM coach_term_session_settlements WHERE class_id=? AND schedule_id=?",
+        ).get(classId, s.id);
         return {
           id: s.id,
           label: classNo + " · " + hktDate(s.start_time),
@@ -934,6 +1175,7 @@ function getBoard(db, actor, classId) {
           present: counts.present,
           leave: counts.leave,
           absent: counts.absent,
+          settlement: settlementView(settled, fingerprint),
         };
       }),
     },
@@ -973,6 +1215,7 @@ module.exports = {
   markAttendance,
   markSessionAllPresent,
   undoSessionBulkPresent,
+  confirmSession,
   historyOf,
   suggestSessions,
   termCountForClass,
