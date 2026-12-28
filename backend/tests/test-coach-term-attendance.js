@@ -455,7 +455,7 @@ const server = app.listen(0, async () => {
   ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
   ok(page.includes("全部已點名") && page.includes('id="rollAll"') && !page.includes("data-all=") && page.includes("復原") && page.includes("all-present") && page.includes("bulk-undo"), "全部已點名留喺直向名單，並可短時間復原");
   ok(page.includes("roster-who") && page.includes("grid-template-columns:78px 52px 52px") && page.includes("border:2px solid #059669"), "直向名單一行排已點名請假缺席，已點名較闊並有綠框");
-  ok(page.includes("function overageCount") && page.includes("s.purchased_sessions == null") && page.includes("roster-name${overN > 0 ? \" over\" : \"\"}") && page.includes(".roster-name.over"), "直向名單超額學生姓名轉紅，空白已購堂數唔當超額");
+  ok(page.includes("function overageCount") && page.includes("s.purchased_sessions == null") && page.includes("roster-name${overN > 0 ? \" over\" : \"\"}") && page.includes(".roster-name.over") && page.includes(".roster-name.over { color:#2563EB; }") && !page.includes(".roster-name.over { color:#DC2626; }"), "直向名單超額學生姓名轉藍，空白已購堂數唔當超額");
   ok(page.includes("備註：已超出已購堂數 ${overN} 堂，未自動加收。"), "直向名單超額備註寫明超出堂數同未自動加收");
   ok(page.includes("function unpaidAttended") && page.includes("未記錄付款") && page.includes("s.payment_recorded"), "空白已購堂數出席而未記錄付款時另標未記錄付款");
   ok(page.includes("openDefaultRoll") && page.includes('VIEW = "roll"'), "打開期班頁仍然直接入直向點名名單");
