@@ -152,9 +152,17 @@ const server = app.listen(0, async () => {
   const over = await send("POST", "/api/coach/term/enrollments/" + eid + "/attendance", { schedule_id: s4, status: "present" });
   stu = (over.body.board.students || []).find((s) => s.id === eid);
   ok(stu.remaining_sessions === 0 && stu.overage_sessions === 1, "餘額 0 仍記錄出席並標超額，不加收", stu);
+  ok(stu.purchased_sessions === 3 && stu.attendance && stu.attendance[s4] && stu.attendance[s4].status === "present" && stu.attendance[s4].overage === true, "超額仍記已點名，堂數資料足夠顯示超出堂數", stu);
   const hist = await send("GET", "/api/coach/term/enrollments/" + eid + "/history");
   ok(hist.status === 200 && (hist.body.dates || []).length === 4, "出席紀錄列出已出席日期", hist.body.dates);
   ok((hist.body.dates || []).some((d) => d.overage), "超額出席有標示", hist.body.dates);
+
+  const unpaidEid = unpaidStu && unpaidStu.id;
+  const unpaidPresent = await send("POST", "/api/coach/term/enrollments/" + unpaidEid + "/attendance", { schedule_id: s1, status: "present" });
+  const unpaidAfter = ((unpaidPresent.body.board && unpaidPresent.body.board.students) || []).find((s) => s.id === unpaidEid);
+  ok(unpaidPresent.status === 200 && unpaidAfter && unpaidAfter.attendance[s1] && unpaidAfter.attendance[s1].status === "present", "未記錄付款學生仍可記已點名", unpaidAfter);
+  ok(unpaidAfter && unpaidAfter.purchased_sessions == null && unpaidAfter.amount_received == null && unpaidAfter.payment_recorded === false, "空白已購堂數同金額保持空白，唔寫成 0", unpaidAfter);
+  ok(unpaidAfter && unpaidAfter.overage_sessions === 0 && unpaidAfter.remaining_sessions == null && unpaidAfter.used_sessions === 0, "空白已購堂數唔當上限 0，出席唔標超額", unpaidAfter);
 
   const sess1 = (over.body.board.sessions || []).find((s) => s.id === s1);
   ok(sess1 && sess1.present >= 1, "每堂顯示出席人數", sess1);
@@ -330,6 +338,7 @@ const server = app.listen(0, async () => {
   ok(statusOf("請假生") === "leave" && statusOf("缺席生") === "absent" && statusOf("已先點名") === "present", "請假、缺席同已點名唔被覆蓋", bulkStudents);
   ok(byName("空白生").remaining_sessions === 0 && byName("空白生").used_sessions === 1, "全部已點名會扣已購堂數", byName("空白生"));
   ok(byName("未購堂數").remaining_sessions == null && byName("未購堂數").used_sessions === 0, "未記錄已購堂數仍然唔扣堂", byName("未購堂數"));
+  ok(byName("未購堂數").purchased_sessions == null && byName("未購堂數").overage_sessions === 0 && byName("未購堂數").payment_recorded === false, "空白已購堂數出席唔當超額，亦唔當已付款", byName("未購堂數"));
   ok(byName("已先點名").used_sessions === 1 && byName("請假生").used_sessions === 0 && byName("缺席生").used_sessions === 0, "已先點名只扣一次，請假缺席不扣", bulkStudents);
   const undone = await send("POST", "/api/coach/classes/" + bulkId + "/term/bulk-undo", { undo_token: bulk.body.undo_token });
   const undoStudents = (undone.body.board && undone.body.board.students) || [];
@@ -446,6 +455,10 @@ const server = app.listen(0, async () => {
   ok(!page.includes("ROLL_SID === sid && st === \"unmarked\""), "一撳已點名唔再依賴先選點名欄");
   ok(page.includes("全部已點名") && page.includes('id="rollAll"') && !page.includes("data-all=") && page.includes("復原") && page.includes("all-present") && page.includes("bulk-undo"), "全部已點名留喺直向名單，並可短時間復原");
   ok(page.includes("roster-who") && page.includes("grid-template-columns:78px 52px 52px") && page.includes("border:2px solid #059669"), "直向名單一行排已點名請假缺席，已點名較闊並有綠框");
+  ok(page.includes("function overageCount") && page.includes("s.purchased_sessions == null") && page.includes("roster-name${overN > 0 ? \" over\" : \"\"}") && page.includes(".roster-name.over"), "直向名單超額學生姓名轉紅，空白已購堂數唔當超額");
+  ok(page.includes("備註：已超出已購堂數 ${overN} 堂，未自動加收。"), "直向名單超額備註寫明超出堂數同未自動加收");
+  ok(page.includes("function unpaidAttended") && page.includes("未記錄付款") && page.includes("s.payment_recorded"), "空白已購堂數出席而未記錄付款時另標未記錄付款");
+  ok(page.includes("openDefaultRoll") && page.includes('VIEW = "roll"'), "打開期班頁仍然直接入直向點名名單");
   ok(page.includes("匯入名單") && page.includes("預覽名單") && page.includes("確認匯入"), "期班頁可以貼上名單並預覽");
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id=") && consolePage.includes("term_money") && consolePage.includes("class_no"), "教練後台顯示班號同期班應收已收未收");
