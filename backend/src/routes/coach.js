@@ -1058,6 +1058,7 @@ router.get("/sessions", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     ensureSeriesCols(db);
+    try { require("../services/session-completion").safeSync(db); } catch (e) {}
     const HAS_PV = hasTable(db, "partner_venues") && hasCol(db, "partner_venues", "rental_price_per_hour");
     // 🪑 座位數要用 SUM(group_size)：同行票 1 張 booking 佔多位（同後台一致）
     const GS = hasCol(db, "bookings", "group_size") ? "COALESCE(b.group_size,1)" : "1";
@@ -1066,6 +1067,7 @@ router.get("/sessions", authenticateToken, (req, res) => {
       .prepare(
         `SELECT s.id, s.start_time, s.end_time, s.status, s.enrolled_count, s.max_participants,
                 s.series_id, COALESCE(s.timezone,'Asia/Hong_Kong') AS timezone,
+                COALESCE(s.session_state,'scheduled') AS session_state, s.completed_at, c.completed_at AS class_completed_at,
                 c.id as class_id, COALESCE(NULLIF(s.title,''), c.title) AS title, c.title AS class_title, c.venue_name, c.venue_address, c.district,
                 c.price_hkd, c.min_participants, c.duration, c.booking_open, c.category, c.sport_slug,
                 c.partner_venue_id, ${HAS_PV ? "pv.name" : "NULL"} as partner_venue_name, ${HAS_PV ? "pv.rental_price_per_hour" : "NULL"} as rental_price_per_hour, ${HAS_PV ? "pv.phone" : "NULL"} as venue_phone,
@@ -1092,9 +1094,10 @@ router.get("/sessions", authenticateToken, (req, res) => {
       const lp = d ? localPartsOf(d) : { date: null, time: null };
       const de = parseDbTime(r.end_time);
       const le = de ? localPartsOf(de) : { date: null, time: null };
+      const endMs = de ? de.getTime() : t + (Number(r.duration) || 60) * 60000;
       return {
         ...r,
-        end_ms: t + (Number(r.duration) || 60) * 60000,
+        end_ms: endMs,
         start_ms: t,
         booked: Number(r.booked) || 0,
         local_date: lp.date,
@@ -1103,14 +1106,18 @@ router.get("/sessions", authenticateToken, (req, res) => {
         est_net: (_est[String(r.id)] && _est[String(r.id)].est_net) || 0,
         est_gross: (_est[String(r.id)] && _est[String(r.id)].est_gross) || 0,
         paid_seats: (_est[String(r.id)] && _est[String(r.id)].seats) || 0,
+        session_completed: r.status !== "cancelled" && endMs <= nowMs ? 1 : 0,
+        class_completed: r.class_completed_at ? 1 : 0,
       };
     });
     let out =
       filter === "completed"
-        ? norm.filter((r) => r.status !== "cancelled" && r.end_ms < nowMs)
+        ? norm.filter((r) => r.status !== "cancelled" && r.end_ms <= nowMs)
         : filter === "cancelled"
           ? norm.filter((r) => r.status === "cancelled")
-          : norm.filter((r) => r.status !== "cancelled" && r.end_ms >= nowMs);
+          : filter === "all"
+            ? norm.slice()
+            : norm.filter((r) => r.status !== "cancelled" && r.end_ms > nowMs);
     // 「即將開班」要由最近排起（原本 SQL 用 DESC，會顯示最遠嘅先）
     if (filter === "upcoming") out = out.slice().sort((a, b) => a.start_ms - b.start_ms);
     if (filter === "completed") out = out.slice().sort((a, b) => b.start_ms - a.start_ms);
@@ -1685,8 +1692,8 @@ router.post("/sessions/:id/reschedule", authenticateToken, (req, res) => {
     if (!isAdmin && String(sel.actual_coach) !== String(req.user.id)) {
       return res.status(403).json({ success: false, error: "只可以改自己帶領嘅班次" });
     }
-    if (["cancelled", "completed"].includes(String(sel.status))) {
-      return res.status(409).json({ success: false, error: "此班次已取消或已完結，唔可以改期" });
+    if (String(sel.status) === "cancelled") {
+      return res.status(409).json({ success: false, error: "此班次已取消，唔可以改期" });
     }
 
     const toDate = (v) => {
@@ -1706,7 +1713,8 @@ router.post("/sessions/:id/reschedule", authenticateToken, (req, res) => {
 
     const startMs = Date.parse(`${date}T${hhmm}:00+08:00`);
     if (isNaN(startMs)) return res.status(400).json({ success: false, error: "日期／時間無法解讀" });
-    if (startMs <= Date.now()) {
+    const sessionAlreadyEnded = require("../services/class-access").sessionIsPast(sel, Date.now());
+    if (startMs <= Date.now() && !sessionAlreadyEnded) {
       return res.status(400).json({ success: false, error: "唔可以改去過去時間", code: "PAST_DATE" });
     }
     const newAnchorStart = new Date(startMs);
@@ -1738,7 +1746,7 @@ router.post("/sessions/:id/reschedule", authenticateToken, (req, res) => {
     if (!isSeries) {
       // ── 單堂 ──
       const booked = countBooked(id);
-      if (booked > 0 && startMs - Date.now() < 24 * 3600e3 && body.force !== true) {
+      if (booked > 0 && startMs > Date.now() && startMs - Date.now() < 24 * 3600e3 && body.force !== true) {
         return res.status(409).json({
           success: false,
           error: "距離新時間不足 24 小時，仍有已確認學生。請確認通知學生後再試（force=true）。",
@@ -1898,6 +1906,8 @@ router.post("/sessions/:id/reschedule", authenticateToken, (req, res) => {
     } catch (e) {
       console.error("[RESCHEDULE] notify failed:", e.message);
     }
+
+    try { require("../services/session-completion").safeSync(db); } catch (e) {}
 
     const bookedSum = moved.reduce((a, m) => a + m.booked, 0);
     const anchorLocalOut = localPartsOf(newAnchorStart);

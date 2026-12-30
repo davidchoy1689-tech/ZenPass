@@ -461,6 +461,7 @@
     const CD_VIEW = String(CD_QP.get("view") || (location.hash || "").replace("#", "") || "").toLowerCase();
     let CD_MODE = CD_QP.get("mode") === "income" ? "income" : "work";
     let CAL_SESSIONS = [];   // 全部時段（<=300）
+    let LIST_SESSIONS = [];  // 目前列表分類，已結束編輯會用到
     let SEL_DAY = (CD_QP.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(CD_QP.get("date")))
       ? CD_QP.get("date")
       : (window.HkTime ? HkTime.today() : new Date().toISOString().slice(0, 10));
@@ -930,6 +931,7 @@ ${stamp}
       if (!silent) box.innerHTML = '<div class="card"><div class="body muted center">載入中…</div></div>';
       const r = await api.get("/coach/sessions?filter=" + encodeURIComponent(FILTER));
       const arr = (r.data && r.data.sessions) || [];
+      LIST_SESSIONS = arr;
       if (!arr.length) {
         box.innerHTML = `<div class="card"><div class="body center muted" style="padding:22px 12px">呢個分類暫時冇課堂。<br><br><button class="btn btn-primary" id="emptyAdd">➕ 新增時段</button></div></div>`;
         const b = $("emptyAdd"); if (b) b.onclick = quickSheet;
@@ -942,7 +944,8 @@ ${stamp}
         const pct = cap ? Math.min(100, Math.round((booked / cap) * 100)) : 0;
         let badge = '<span class="badge2 b-off">已取消</span>';
         if (x.status !== "cancelled") {
-          if (booked >= cap && cap > 0) badge = '<span class="badge2 b-full">已滿額</span>';
+          if (FILTER === "completed" || Number(x.session_completed) === 1) badge = '<span class="badge2 b-off">已完成</span>';
+          else if (booked >= cap && cap > 0) badge = '<span class="badge2 b-full">已滿額</span>';
           else if (booked >= min) badge = '<span class="badge2 b-on">🟢 已成團</span>';
           else badge = `<span class="badge2 b-recruit">🟡 還差 ${min - booked} 位成團</span>`;
         }
@@ -955,7 +958,7 @@ ${stamp}
           <div class="m">${booked}/${cap || "?"} 位 · 最低成團 ${min} · ${hkd(x.price_hkd)}</div>
           <div class="acts">
             <button class="btn btn-secondary" data-roster="${esc(x.id)}">👥 學員名單</button>
-            ${x.status !== "cancelled" && FILTER === "upcoming" ? `<button class="btn btn-secondary" data-edit="${esc(x.id)}">✏️ 編輯</button>` : ""}
+            ${x.status !== "cancelled" && (FILTER === "upcoming" || FILTER === "completed") ? `<button class="btn btn-secondary" data-edit="${esc(x.id)}">✏️ 編輯</button>` : ""}
             ${x.status !== "cancelled" && FILTER === "upcoming" ? `<button class="btn btn-secondary" data-cancel="${esc(x.id)}">❌ 取消課堂</button>` : ""}
             <a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(x.class_id)}">預覽</a>
           </div>
@@ -1675,15 +1678,18 @@ ${stamp}
      * @param {string} [editId] 傳入時段 id 則為編輯模式
      */
     function quickSheet(iso, editId) {
-      const editing = editId ? (CAL_SESSIONS.find((z) => z.id === editId) || null) : null;
+      const editing = editId ? (CAL_SESSIONS.find((z) => z.id === editId) || LIST_SESSIONS.find((z) => z.id === editId) || null) : null;
       if (editId && !editing) { toast("找不到此時段"); return; }
       if (!MY_CLASSES.length && !editing) {
         openSheet("快速新增課堂時段", `<div class="muted" style="line-height:1.7">你仲未有課程，所以未可以加時段。<br><br>
           <a class="btn btn-primary btn-block" href="coach-console.html">去開新班 →</a></div>`);
         return;
       }
-      const active = MY_CLASSES.filter((c) => c.status === "active" || c.status === "pending");
-      const opts = active.map((c) => `<option value="${esc(c.id)}">${esc(c.title)}（${esc(c.category || "")}）</option>`).join("");
+      const active = MY_CLASSES.filter((c) => c.status === "active" || c.status === "pending" || (editing && c.id === editing.class_id));
+      if (editing && editing.class_id && !active.some((c) => c.id === editing.class_id)) {
+        active.unshift({ id: editing.class_id, title: editing.class_title || editing.title || "課程", category: editing.category || "", status: "active", venue_name: editing.venue_name || "" });
+      }
+      const opts = active.map((c) => `<option value="${esc(c.id)}"${editing && editing.class_id === c.id ? " selected" : ""}>${esc(c.title)}（${esc(c.category || "")}）</option>`).join("");
       const pad = (n) => String(n).padStart(2, "0");
       let def = iso || (() => { const d = new Date(Date.now() + 864e5); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); })();
       let defTime = "12:00";

@@ -1091,6 +1091,7 @@ function confirmSession(db, actor, classId, scheduleId, body) {
 
 function getBoard(db, actor, classId) {
   ensureSchema(db);
+  try { require("./session-completion").safeSync(db); } catch (e) {}
   const owned = ownClass(db, classId, actor, { edit: false });
   if (owned.error) return owned;
   const coachId = owned.ownerCoachId;
@@ -1098,7 +1099,7 @@ function getBoard(db, actor, classId) {
   const classNo = ensureClassNo(db, coachId, classId);
   const nowMs = Date.now();
   try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
-  const cls = owned.row;
+  const cls = db.prepare("SELECT * FROM classes WHERE id=?").get(classId) || owned.row;
   const unit = pricePerSession(cls);
   const sessionsRaw = db.prepare(
     "SELECT * FROM class_schedules WHERE class_id=? ORDER BY start_time ASC",
@@ -1148,6 +1149,8 @@ function getBoard(db, actor, classId) {
         max_participants: Number(cls.max_participants) || 0,
         visibility: owned.published ? "public" : "internal",
         can_edit: !!owned.can_edit,
+        completed: cls.completed_at ? 1 : 0,
+        completed_at: cls.completed_at || null,
       },
       money: { receivable, received, outstanding },
       students,
@@ -1163,9 +1166,11 @@ function getBoard(db, actor, classId) {
           label: classNo + " · " + hktDate(s.start_time),
           held: sessionHeld(s, nowMs),
           past: access.sessionIsPast(s, nowMs),
+          completed: access.sessionIsPast(s, nowMs) ? 1 : 0,
           start_time: s.start_time,
           end_time: s.end_time,
           status: s.status,
+          session_state: access.sessionIsPast(s, nowMs) ? "completed" : (s.session_state || "scheduled"),
           session_content: s.session_content || "",
           remaining_seats: s.remaining_seats,
           can_publish_leftover: s.can_publish_leftover,

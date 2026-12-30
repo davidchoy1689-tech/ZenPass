@@ -749,7 +749,8 @@
       const date = ($("sDate") || {}).value;
       const time = ($("sTime") || {}).value;
       const content = ($("sContent") || {}).value || "";
-      if (date && time) {
+      const current = hk((sessionById(sid) || {}).start_time);
+      if (date && time && (date !== current.date || time !== current.time)) {
         const rr = await api.post("/coach/sessions/" + encodeURIComponent(sid) + "/reschedule", { date, start_time: time, scope: "one" });
         if (!rr.ok && !(rr.data && rr.data.code === "NEED_FORCE")) {
           alert((rr.data && rr.data.error) || "改期失敗");
