@@ -126,6 +126,7 @@ const server = app.listen(0, async () => {
   ok(page.includes("sessionPast") && page.includes("datehead.past") && page.includes("#94A3B8"), "期班頁會把過去日期顯示成灰色");
   ok(page.includes("Asia/Hong_Kong") && page.includes("HkTime.today"), "過去日期用香港時間");
   ok(page.includes("openDefaultRoll") && page.includes('VIEW = "roll"') && page.includes("default_session_id"), "打開期班頁會直接入直向點名名單");
+  ok(page.includes("完成／確認") && page.includes('id="rollConfirm"'), "直向名單底部有完成／確認");
   ok(page.includes('backSheetRoll").onclick = () => { ROLL_SID = ""; VIEW = "sheet"; render(); }'), "返回點名紙仍然打開全期點名紙");
   ok(page.includes('if (!sess) { VIEW = "sheet"; render(); return; }'), "冇時段時直向名單會退返點名紙，唔會壞頁");
   const mixed = [

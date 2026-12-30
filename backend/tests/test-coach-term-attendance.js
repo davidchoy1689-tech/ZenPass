@@ -463,6 +463,7 @@ const server = app.listen(0, async () => {
   const consolePage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-console.html"), "utf8");
   ok(consolePage.includes("coach-term.html?class_id=") && consolePage.includes("term_money") && consolePage.includes("class_no"), "教練後台顯示班號同期班應收已收未收");
   ok(page.includes("student_no") && page.includes("出席率") && page.includes("儲存收款") && page.includes("平台預約"), "期班頁顯示學生編號、出席率、收款同未有預約");
+  ok(page.includes("完成／確認") && page.includes('id="rollConfirm"') && page.includes("openDefaultRoll") && page.includes('VIEW = "roll"'), "直向名單底部有完成／確認，打開仍然直接入直向名單");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");
 
   console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
