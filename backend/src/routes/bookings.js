@@ -613,6 +613,9 @@ router.get("/my", authenticateToken, (req, res) => {
   try {
     const db = getDb();
     db.pragma("foreign_keys = ON");
+    const completion = require("../services/session-completion");
+    completion.safeSync(db);
+    try { require("../services/family-wallet").ensureSchema(db); } catch (e) {}
 
     const { status, page = 1, limit = 20 } = req.query;
     let whereConditions = [
@@ -634,7 +637,7 @@ router.get("/my", authenticateToken, (req, res) => {
 
     const bookings = db
       .prepare(
-        `SELECT b.*, c.title, c.category, c.duration, c.price_hkd, c.venue_name, c.venue_address, c.latitude, c.longitude, c.coach_id, c.partner_venue_id, cs.start_time, cs.end_time, cs.enrolled_count, cs.max_participants, u.name as coach_name, u.coach_slug as coach_slug, su.name as student_name
+        `SELECT b.*, c.title, c.category, c.duration, c.price_hkd, c.venue_name, c.venue_address, c.latitude, c.longitude, c.coach_id, c.partner_venue_id, c.completed_at as class_completed_at, cs.start_time, cs.end_time, cs.enrolled_count, cs.max_participants, cs.session_content, cs.session_state, cs.completed_at as session_completed_at, u.name as coach_name, u.coach_slug as coach_slug, su.name as student_name
          FROM bookings b
          JOIN classes c ON b.class_id = c.id
          JOIN class_schedules cs ON b.schedule_id = cs.id
@@ -665,7 +668,12 @@ router.get("/my", authenticateToken, (req, res) => {
       });
     } catch (e) { console.error("[SHARE]", e.message); }
 
-    res.json({ bookings });
+    const nowMs = Date.now();
+    bookings.forEach((b) => completion.decorateBooking(db, b, nowMs));
+    const pageNum = parseInt(page, 10) || 1;
+    const termCourses = pageNum === 1 ? completion.listStudentTermCourses(db, req.user.id, nowMs) : [];
+
+    res.json({ bookings, term_courses: termCourses });
   } catch (err) {
     console.error("獲取預約錯誤:", err);
     res.status(500).json({ success: false, error: "無法獲取預約記錄" });

@@ -238,12 +238,14 @@
       confirmed: '<span class="badge ok">已確認</span>',
       pending_payment: '<span class="badge warn">待付款</span>',
       attended: '<span class="badge off">已完成</span>',
+      completed: '<span class="badge off">已完成</span>',
       no_show: '<span class="badge off">缺席</span>',
       cancelled: '<span class="badge off">已取消</span>',
     }[s] || `<span class="badge off">${esc(s)}</span>`);
     // 已提交 FPS／PayMe 嘅單：唔再顯示「待付款／繼續付款」，否則客人可能重複轉帳
     const paymentSubmitted = (b) =>
       b.status === "pending_payment" && !!(b.fps_reference || b.payme_reference || b.payment_reported_at);
+    const sessionDone = (b) => Number(b && b.session_completed) === 1 || (b && b.status === "attended");
 
     /* ===== 共用小工具（v2）===== */
     function hkDate(t) {
@@ -359,7 +361,9 @@
       const start = new Date(String(b.start_time || "").replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(String(b.start_time || "")) ? "" : "Z"));
       const started = !isNaN(start.getTime()) && Date.now() >= start.getTime();
       const checked = !!b.checked_in_at;
-      const step2 = checked
+      const step2 = sessionDone(b)
+        ? { cls: "on", label: "已完成", sub: b.attendance_label || "未點名" }
+        : checked
         ? { cls: "on", label: "已簽到", sub: hktTime(b.checked_in_at) + " 入場" }
         : started ? { cls: "now", label: "待確認簽到", sub: "如已到場請聯絡導師" }
         : { cls: "", label: "待學員到達", sub: "當日簽到後更新" };
@@ -386,7 +390,12 @@
       let secondary = "";
       let more = isCancelled ? "" : `<button class="bk2-more" type="button" aria-label="更多操作" onclick="openMore('${esc(b.id)}')">⋯</button>`;
       let note = "";
-      if (b.status === "confirmed") {
+      if (sessionDone(b) && b.status !== "cancelled" && b.status !== "no_show") {
+        primary = b.status === "attended" && !Number(b.reviewed_student)
+          ? `<button class="btn btn-primary" type="button" onclick="openRateCoach('${esc(b.id)}','${esc(b.coach_name || "")}')">⭐ 評教練</button>`
+          : "";
+        secondary = b.source === "term" ? "" : `<a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(b.class_id)}">再預約</a>`;
+      } else if (b.status === "confirmed") {
         primary = `<button class="btn btn-primary" type="button" onclick="openPass('${esc(b.id)}')">🎫 入場 QR</button>`;
         secondary = h >= 24
           ? `<button class="btn btn-secondary" type="button" onclick="openReschedule('${esc(b.id)}')">🔄 改期</button>`
@@ -400,11 +409,6 @@
           const left = holdLeft(b);
           if (left) note = `<div class="bk2-pending">⏳ 席位保留至 ${esc(fmtTime(b.hold_until))}（約 ${esc(left)}）</div>`;
         }
-      } else if (b.status === "attended") {
-        primary = Number(b.reviewed_student)
-          ? `<button class="btn btn-secondary" type="button" disabled>✅ 已評教練</button>`
-          : `<button class="btn btn-primary" type="button" onclick="openRateCoach('${esc(b.id)}','${esc(b.coach_name || "")}')">⭐ 評教練</button>`;
-        secondary = `<a class="btn btn-secondary" href="detail.html?id=${encodeURIComponent(b.class_id)}">再預約</a>`;
       }
       const who = b.student_name && api.getUser() && b.user_id !== api.getUser().id ? "👨‍👩‍👧 " + esc(b.student_name) : "";
       const ref = b.booking_reference ? "編號 " + esc(b.booking_reference) : "";
@@ -416,9 +420,10 @@
             <h3>${esc(b.title || "課程")}</h3>
             <p class="bk2-line"><b>${esc(fmtTime(b.start_time, b.end_time))}</b>${relDay(b.start_time) ? " · " + esc(relDay(b.start_time)) : ""}</p>
             <p class="bk2-line">📍 ${esc(b.venue_name || "場地待定")}${b.venue_address ? " · " + esc(b.venue_address) : ""}</p>
+            ${sessionDone(b) ? `<p class="bk2-line">出席紀錄：${esc(b.attendance_label || "未點名")}${b.session_content ? " · " + esc(b.session_content) : ""}</p>` : ""}
             ${subline ? `<p class="bk2-line">${subline}</p>` : ""}
           </div>
-          <div class="bk2-badge">${submitted ? '<span class="badge warn">待核實</span>' : badge(b.status)}</div>
+          <div class="bk2-badge">${submitted ? '<span class="badge warn">待核實</span>' : (sessionDone(b) && b.status !== "cancelled" && b.status !== "no_show" ? badge("completed") : badge(b.status))}</div>
         </div>
         ${timeline(b)}
         ${(() => { try { const t = b.coach_tags ? (typeof b.coach_tags === "string" ? JSON.parse(b.coach_tags) : b.coach_tags) : []; if (!t || !t.length) return ""; const map = { energetic: "😊 精神好", moves_well: "💪 動作跟到", tight: "⚠️ 筋膜偏緊" }; return `<div class="bk2-line" style="margin-top:8px;font-weight:800">導師評語：${t.map(k => map[k] || k).join("　")}</div>`; } catch (e) { return ""; } })()}
@@ -441,7 +446,7 @@
       const item = (label, onclick, extra) => `<button class="btn btn-secondary" type="button" ${extra || ""} onclick="${onclick}">${label}</button>`;
       const sec = (t) => `<div class="bk2-more-sec">${t}</div>`;
       let html = "";
-      if (b.status === "confirmed") {
+      if (b.status === "confirmed" && !sessionDone(b)) {
         html += sec("管理預約");
         html += h >= 24
           ? item("🔄 更改上課時間（免手續費）", `closeModal(this);openReschedule('${esc(b.id)}')`)
@@ -460,7 +465,7 @@
         html += item("📋 課後問卷", `closeModal(this);openNps('${esc(b.id)}')`);
         if (b.partner_venue_id) html += item("🏟️ 評價場地", `closeModal(this);openRateVenue('${esc(b.id)}','${esc(b.partner_venue_id)}','${esc(b.venue_name || "")}')`);
       }
-      if (b.status === "confirmed" || b.status === "attended") {
+      if ((b.status === "confirmed" && !sessionDone(b)) || b.status === "attended") {
         html += sec("票券與分享");
         html += `<a class="btn btn-secondary" href="${seniorLink(b)}">📲 大字版入場卡</a>`;
         html += `<a class="btn btn-secondary" href="adult-pass.html?id=${encodeURIComponent(b.id)}">🎫 電子票券頁</a>`;
@@ -593,13 +598,13 @@
     function render(reset) {
       if (reset !== false) shown = 20;
       const groups = {
-        upcoming: all.filter(b => b.status === "confirmed" || b.status === "pending_payment"),
-        past: all.filter(b => b.status === "attended"),
+        upcoming: all.filter(b => (b.status === "confirmed" || b.status === "pending_payment") && !sessionDone(b)),
+        past: all.filter(b => b.status !== "cancelled" && b.status !== "no_show" && b.status !== "pending_payment" && sessionDone(b)),
         cancelled: all.filter(b => b.status === "cancelled" || b.status === "no_show"),
       };
       // 分頁顯示數目：避免客人只睇「即將」以為預約消失
       const LABEL = { upcoming: "即將", past: "已完成", cancelled: "已取消" };
-      const pendingReview = (groups.past || []).filter((b) => !Number(b.reviewed_student)).length;
+      const pendingReview = (groups.past || []).filter((b) => b.status === "attended" && !Number(b.reviewed_student)).length;
       document.querySelectorAll(".tabs button[data-tab]").forEach((btn) => {
         const k = btn.dataset.tab;
         const n = (groups[k] || []).length;
@@ -1120,6 +1125,7 @@
         const r = await api.get("/bookings/my?limit=100&page=" + page);
         const list = (r.data && r.data.bookings) || [];
         acc = acc.concat(list);
+        if (page === 1 && r.data && Array.isArray(r.data.term_courses)) acc = acc.concat(r.data.term_courses);
         if (list.length < 100) break;
       }
       all = acc;

@@ -88,11 +88,22 @@ function finalizeSessions() {
   try {
     const { getDb } = require("../services/database");
     const { finalizePastSessions } = require("../services/booking-lifecycle");
-    const stats = finalizePastSessions(getDb());
+    const db = getDb();
+    const stats = finalizePastSessions(db);
     if (stats.completed > 0) {
       console.log(
         `[LIFECYCLE] finalized=${stats.completed} attended=${stats.bookings_completed} holds_released=${stats.holds_released}`,
       );
+    }
+    try {
+      const done = require("../services/session-completion").safeSync(db);
+      if (done.sessions_completed || done.classes_completed || done.sessions_reopened) {
+        console.log(
+          `[COMPLETION] sessions=${done.sessions_completed} classes=${done.classes_completed} reopened=${done.sessions_reopened}`,
+        );
+      }
+    } catch (e2) {
+      console.error("[COMPLETION] sync error:", e2.message);
     }
   } catch (e) {
     console.error("[LIFECYCLE] finalize error:", e.message);
