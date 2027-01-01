@@ -15,7 +15,7 @@
  *   GET    /api/badminton-teams/earnings            場主應收（pending，未過數）
  *
  *  學生
- *   GET    /api/badminton-teams/open                未滿場次
+ *   GET    /api/badminton-teams/open                未滿場次（可選 date / level / venue_id / venue）
  *   GET    /api/badminton-teams/joined              我加入／候補的場次
  *   POST   /api/badminton-teams/:id/join            加入（滿額自動候補）
  *   POST   /api/badminton-teams/:id/leave           截止前退出（全退）

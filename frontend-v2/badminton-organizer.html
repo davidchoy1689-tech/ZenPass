@@ -25,6 +25,11 @@
     .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
     .acts .btn{min-height:40px;padding:0 12px;font-size:12.5px}
     .pill{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px;white-space:nowrap;background:#ecfdf5;color:#047857}
+    .progress{margin-top:8px;padding:8px 10px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:12.5px;line-height:1.55}
+    .progress b{color:#047857}
+    .fld,.lbl{box-sizing:border-box}
+    .fld{width:100%;border:1px solid var(--border);border-radius:11px;padding:11px;font:inherit;font-size:15px;background:var(--surface, var(--card));color:var(--text);margin-bottom:8px}
+    .lbl{font-size:12.5px;font-weight:700;color:var(--text-muted);display:block;margin:0 0 5px 2px}
     .panel{display:none;margin-top:8px;background:#f8fafc;border-radius:10px;padding:10px;font-size:12.5px;line-height:1.6}
     .toast5{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:rgba(15,23,42,.93);color:#fff;padding:11px 18px;border-radius:99px;font-size:13.5px;z-index:9999}
     @media (min-width: 768px) and (max-width: 1023px) { body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; } }
@@ -177,17 +182,29 @@ setTimeout(function () {
         const names = joined.map((p) => p.name + (p.status === "no_show" ? "（缺席）" : p.status === "attended" ? "（已出席）" : "")).join("、");
         const started = new Date(t.start_time) <= new Date();
         const ended = new Date(t.end_time) <= new Date();
-        return `<div class="sess">
+        const deadlinePassed = !!(t.deadline_passed || (t.join_deadline && new Date(t.join_deadline) <= new Date()));
+        const joinedCount = Number(t.joined_count) || joined.length;
+        const minPlayers = Number(t.min_players) || 2;
+        const waitCount = Number(t.waitlist_count != null ? t.waitlist_count : wait.length) || 0;
+        const needed = t.needed_to_form != null ? Number(t.needed_to_form) : Math.max(0, minPlayers - joinedCount);
+        const beforeDeadline = !deadlinePassed && ["open", "full"].includes(t.status);
+        const progress = beforeDeadline
+          ? `<div class="progress">成局進度：已加入 <b>${joinedCount}</b> 人 · ${needed > 0 ? `尚欠 <b>${needed}</b> 人達到最低 ${minPlayers} 人` : `已達最低 ${minPlayers} 人`} · 候補 <b>${waitCount}</b> 人</div>`
+          : "";
+        return `<div class="sess" data-session="${esc(t.id)}">
           <div style="display:flex;justify-content:space-between;gap:10px">
             <div><h3>${esc(t.venue_name || "場地")} · ${esc(t.court)}</h3>
               <div class="meta">${t.outside_venue ? "自行訂場<br>" : ""}${esc(when(t.start_time))} – ${esc(hm(t.end_time))}<br>
                 ${t.joined_count}/${t.capacity} 人（最低 ${t.min_players}）${wait.length ? " · 候補 " + wait.length : ""} · ${Number(t.price_credits).toFixed(2)} Credits<br>
                 截止：${t.join_deadline ? esc(when(t.join_deadline)) : "—"}${names ? "<br>參加者：" + esc(names) : ""}
                 ${t.earnings ? `<br>應收：HK$${Number(t.earnings.net_hkd).toFixed(2)}（${t.earnings.status === "paid" ? "已過數" : "待月結"}）` : ""}
-              </div></div>
+              </div>
+              ${progress}
+            </div>
             <span class="pill">${esc({ open: "招募中", full: "已滿", confirmed: "已成局" }[t.status] || t.status)}</span>
           </div>
           <div class="acts">
+            ${beforeDeadline ? `<button class="btn btn-primary" data-act="share" data-id="${esc(t.id)}">分享場次</button>` : ""}
             ${!ended ? `<button class="btn btn-secondary" data-act="cancel" data-id="${esc(t.id)}">取消</button>` : ""}
             ${!ended ? `<button class="btn btn-secondary" data-act="weather" data-id="${esc(t.id)}">🌪️ 天氣取消</button>` : ""}
             ${joined.length ? `<button class="btn btn-secondary" data-act="attend" data-id="${esc(t.id)}">點名</button>` : ""}
@@ -211,7 +228,30 @@ setTimeout(function () {
 
     function byId(id) { return SESSIONS.find((x) => x.id === id); }
 
+    function sessionShareUrl(id) {
+      const base = location.href.replace(/[^/]*$/, "");
+      return base + "badminton-teams.html?session=" + encodeURIComponent(id);
+    }
+
+    async function shareSession(id) {
+      const t = byId(id);
+      const url = sessionShareUrl(id);
+      const text = t
+        ? `羽毛球組隊：${t.venue_name || "場地"} · ${t.court}，${when(t.start_time)}。已加入 ${Number(t.joined_count) || 0} 人，最低 ${Number(t.min_players) || 2} 人成局。`
+        : "羽毛球組隊場次";
+      if (navigator.share) {
+        try { await navigator.share({ title: "羽毛球組隊", text, url }); return; } catch (e) {}
+      }
+      try {
+        await navigator.clipboard.writeText(text + " " + url);
+        toast("已複製場次連結");
+      } catch (e) {
+        prompt("複製此場次連結：", url);
+      }
+    }
+
     async function doAction(act, id) {
+      if (act === "share") return shareSession(id);
       if (act === "cancel") {
         if (!confirm("取消此局？已加入學生會即時全數退回 Credits。")) return;
         const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/cancel", {});
