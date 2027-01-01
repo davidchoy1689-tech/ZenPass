@@ -69,6 +69,15 @@
     .rs-note{font-size:13px;color:#166534;background:#F0FDF4;border:1px dashed #86EFAC;border-radius:10px;padding:8px 10px;line-height:1.45;margin-bottom:4px}
     .rs-empty{font-size:13px;color:#64748B;padding:14px 4px;text-align:center}
     .btn-block{width:100%;margin-top:10px}
+    .term-leave{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin:0 0 14px}
+    .term-leave h2{margin:0 0 6px;font-size:18px}
+    .term-leave .note{font-size:13px;color:#64748B;line-height:1.5;margin:0 0 10px}
+    .term-sess{border:1px solid #E2E8F0;border-radius:12px;padding:10px;margin-top:8px}
+    .term-sess .ttl{font-weight:800}
+    .term-sess .meta{font-size:13px;color:#64748B;margin-top:2px}
+    .term-sess .btn{min-height:44px;margin-top:8px}
+    .term-rec{background:#F8FAFC;border-radius:10px;padding:10px;margin-top:8px;font-size:13px;line-height:1.55}
+    .makeup-opt{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid #E2E8F0;border-radius:10px;padding:8px;margin-top:6px}
     /* 🧪 示範模式：深綠金通行卡 */
     .demo-bar{background:#FEF3C7;border:1.5px dashed #F59E0B;color:#92400E;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin:0 0 10px;line-height:1.45}
     .pass-wallet-card{background:linear-gradient(135deg,#1A5336 0%,#113824 100%);border-radius:18px;padding:16px;margin:0 0 14px;color:#fff;box-shadow:0 10px 24px rgba(17,56,36,.28);border:1px solid rgba(212,175,55,.45)}
@@ -200,6 +209,7 @@
     <div id="demoBanner" class="demo-bar" hidden>🧪 示範模式：以下通行卡同預約只係本地模擬，唔會影響真實帳戶。</div>
     <div id="passWallet" hidden></div>
     <div id="nextUp" hidden></div>
+    <div id="termLeave" class="term-leave" hidden></div>
     <div class="tabs" style="margin:0 -16px 12px" role="tablist" aria-label="預約狀態">
       <button class="on" data-tab="upcoming" role="tab" aria-selected="true">即將</button>
       <button data-tab="past" role="tab" aria-selected="false">已完成</button>
@@ -1131,6 +1141,96 @@
       all = acc;
       render();
       if (DEMO_PASS) loadDemoWallet(); else loadPassWallet();
+      if (!DEMO_PASS) loadTermLeave();
+    }
+
+    let TERM_LEAVE = null;
+    let TERM_MAKEUP_ID = "";
+    function termHk(iso) {
+      const d = hkDate(iso);
+      if (!d) return String(iso || "");
+      return d.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+    }
+    function entLabel(st) {
+      return ({ unused: "未使用", booked: "已預約", attended: "已出席", expired: "已過期" }[st] || "無補課資格");
+    }
+    async function loadTermLeave() {
+      const box = document.getElementById("termLeave");
+      if (!box) return;
+      const r = await api.get("/student/term-leave");
+      if (!r.ok) { box.hidden = true; return; }
+      TERM_LEAVE = r.data || {};
+      renderTermLeave();
+    }
+    function renderTermLeave() {
+      const box = document.getElementById("termLeave");
+      if (!box) return;
+      const data = TERM_LEAVE || {};
+      if (!data.linked) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const enrollHtml = (data.enrollments || []).map((en) => {
+        const sessions = (en.sessions || []).filter((s) => !s.past).map((s) => {
+          const leaveBtn = s.can_leave
+            ? `<button class="btn btn-secondary" type="button" data-leave-enroll="${esc(en.enrollment_id)}" data-leave-sid="${esc(s.schedule_id)}">請假</button>`
+            : (s.attendance === "leave" ? `<div class="meta">已請假</div>` : "");
+          const timely = s.can_leave ? (s.leave_timely_now ? "現在請假仍可獲補課資格（最少三天前）" : "距離開課不足三天，請假仍會記錄，但不發補課資格") : "";
+          return `<div class="term-sess">
+            <div class="ttl">${esc(termHk(s.start_time))}</div>
+            <div class="meta">${esc(s.attendance === "unmarked" ? "未點名" : s.attendance === "leave" ? "請假" : s.attendance === "present" ? "已出席" : s.attendance === "absent" ? "缺席" : s.attendance)}</div>
+            ${timely ? `<div class="meta">${esc(timely)}</div>` : ""}
+            ${leaveBtn}
+          </div>`;
+        }).join("") || `<div class="meta">未有即將舉行的課堂。</div>`;
+        return `<div style="margin-top:10px"><b>${esc(en.class_no || "")} ${esc(en.class_title)}</b><div class="meta">每堂 HK$${esc(en.price_per_session)}</div>${sessions}</div>`;
+      }).join("") || `<div class="meta">未有已連結的期班。</div>`;
+      const recHtml = (data.records || []).map((r) => {
+        const book = r.entitlement_status === "unused"
+          ? `<button class="btn btn-primary" type="button" data-open-makeup="${esc(r.id)}">預約補課</button>`
+          : "";
+        return `<div class="term-rec">
+          原班 ${esc(r.original_class_title)} · ${esc(r.original_date)} 請假 · 每堂 HK$${esc(r.original_price_hkd)}<br>
+          補課 ${r.makeup_class_title ? esc(r.makeup_class_title) + " · " + esc(r.makeup_date) + " · 每堂 HK$" + esc(r.makeup_price_hkd) : "尚未預約"}<br>
+          資格 ${esc(entLabel(r.entitlement_status))} · ${r.same_group == null ? "未安排" : (r.same_group ? "同組" : "教練例外")}
+          ${r.exception_reason ? "<br>原因：" + esc(r.exception_reason) : ""}
+          ${book}
+          <div id="makeupOpts-${esc(r.id)}"></div>
+        </div>`;
+      }).join("") || `<div class="meta">未有請假紀錄。</div>`;
+      box.innerHTML = `<h2>期班請假同補課</h2>
+        <p class="note">請假最少三天前。每期／月最多一堂補課。補課只可預約同一補課組、每堂價錢相同、而且仍有剩餘席位的其他班。跨組要由教練批准。預約補課不會另扣一堂，也不會收費。</p>
+        ${enrollHtml}
+        <h3 style="margin:14px 0 0;font-size:16px">請假補課紀錄</h3>
+        ${recHtml}`;
+      box.querySelectorAll("[data-leave-enroll]").forEach((b) => (b.onclick = () => submitTermLeave(b.dataset.leaveEnroll, b.dataset.leaveSid)));
+      box.querySelectorAll("[data-open-makeup]").forEach((b) => (b.onclick = () => openStudentMakeup(b.dataset.openMakeup)));
+    }
+    async function submitTermLeave(enrollmentId, scheduleId) {
+      const r = await api.post("/student/term-leave", { enrollment_id: enrollmentId, schedule_id: scheduleId });
+      if (!r.ok) { uiAlert((r.data && r.data.error) || "請假失敗"); return; }
+      uiToast((r.data && r.data.message) || "已記錄請假");
+      await loadTermLeave();
+    }
+    async function openStudentMakeup(leaveId) {
+      TERM_MAKEUP_ID = leaveId;
+      const r = await api.get("/student/term-leave/" + encodeURIComponent(leaveId) + "/options");
+      const holder = document.getElementById("makeupOpts-" + leaveId);
+      if (!holder) return;
+      if (!r.ok) { holder.innerHTML = `<div class="meta">${esc((r.data && r.data.error) || "讀取失敗")}</div>`; return; }
+      const sessions = ((r.data && r.data.sessions) || []).filter((s) => s.student_eligible || (s.same_group && s.same_price));
+      holder.innerHTML = sessions.map((s) => `<div class="makeup-opt">
+        <div><b>${esc(s.class_title)}</b><div class="meta">${esc(s.date)} · 每堂 HK$${esc(s.price_per_session)} · 剩餘 ${Math.max(0, Number(s.remaining_seats) || 0)} 位</div></div>
+        <button class="btn btn-primary" type="button" data-book-sid="${esc(s.schedule_id)}" ${s.full || !s.student_eligible ? "disabled" : ""}>${s.full ? "已滿" : "預約"}</button>
+      </div>`).join("") || `<div class="meta">未有同組可補課堂次。不同價錢或跨組要由教練安排。</div>`;
+      holder.querySelectorAll("[data-book-sid]").forEach((b) => (b.onclick = () => bookStudentMakeup(leaveId, b.dataset.bookSid)));
+    }
+    async function bookStudentMakeup(leaveId, scheduleId) {
+      const r = await api.post("/student/term-leave/" + encodeURIComponent(leaveId) + "/book", { schedule_id: scheduleId });
+      if (!r.ok) { uiAlert((r.data && r.data.error) || "預約補課失敗"); return; }
+      uiToast("已預約補課，沒有另扣堂數，也沒有收費");
+      await loadTermLeave();
     }
 
     // 🧪 示範模式：深綠金通行卡（4 格進度點）

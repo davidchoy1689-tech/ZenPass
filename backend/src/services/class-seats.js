@@ -92,10 +92,11 @@ function seatView(row, split, classBookingOpen) {
   const ownBooked = Math.max(0, Number(split && split.own_booked) || 0);
   const platformBooked = Math.max(0, Number(split && split.platform_booked) || 0);
   const termEnrolled = Math.max(0, Number(split && split.term_enrolled) || 0);
+  const makeupHeld = Math.max(0, Number(split && split.makeup_held) || 0);
   const enrolled = Math.max(0, Number(row.enrolled_count) || 0);
-  const occupied = Math.max(enrolled, ownBooked + platformBooked) + termEnrolled;
-  const platformSeats = Math.max(0, occupied - ownBooked - termEnrolled);
-  const ownSeats = reserved + ownBooked + termEnrolled;
+  const occupied = Math.max(enrolled, ownBooked + platformBooked) + termEnrolled + makeupHeld;
+  const platformSeats = Math.max(0, occupied - ownBooked - termEnrolled - makeupHeld);
+  const ownSeats = reserved + ownBooked + termEnrolled + makeupHeld;
   const remaining = cap - reserved - occupied;
   const listing = Number(row.platform_listing) === 1;
   const classOpen = Number(classBookingOpen) === 1;
@@ -143,6 +144,7 @@ function decorateRows(db, rows) {
     if (!meta) return r;
     const split = Object.assign({ own_booked: 0, platform_booked: 0 }, splits.get(String(r.id)) || {});
     split.term_enrolled = termCountOf(db, meta.class_id);
+    try { split.makeup_held = require("./coach-makeup").makeupHoldCount(db, meta.id); } catch (e) { split.makeup_held = 0; }
     const view = seatView(
       {
         max_participants: meta.max_participants != null ? meta.max_participants : r.max_participants,
@@ -399,7 +401,9 @@ function occupiedSeats(db, scheduleId) {
   }
   let termEnrolled = 0;
   try { termEnrolled = require("./coach-term").termCountForSchedule(db, scheduleId); } catch (e) {}
-  return reserved + booked + termEnrolled;
+  let makeupHeld = 0;
+  try { makeupHeld = require("./coach-makeup").makeupHoldCount(db, scheduleId); } catch (e) {}
+  return reserved + booked + termEnrolled + makeupHeld;
 }
 
 module.exports = {
