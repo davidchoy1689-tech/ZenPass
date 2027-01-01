@@ -53,6 +53,7 @@ try {
   require("./services/checkin-access-token").ensureSchema(getDb());
   require("./services/badminton-teams").ensureSchema(getDb());
   require("./services/coach-term").ensureSchema(getDb());
+  require("./services/term-booking-link").ensureSchema(getDb());
   require("./services/session-completion").ensureSchema(getDb());
 } catch (e) {
   logger.warn("[CHECKIN] schema 初始化失敗: " + e.message);

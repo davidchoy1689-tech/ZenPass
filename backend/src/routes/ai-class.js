@@ -179,6 +179,7 @@ router.post("/create", authenticateToken, requireCoachOrAdmin, (req, res) => {
         d.equipment || null,
         d.district || null,
       );
+      try { require("../services/term-booking-link").markNewClassTermMode(db, id); } catch (e) {}
 
       const insSched = db.prepare(
         `INSERT INTO class_schedules (id, class_id, start_time, end_time, recurring, max_participants, enrolled_count, status, created_at)

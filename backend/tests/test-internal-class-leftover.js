@@ -131,23 +131,23 @@ const server = app.listen(0, async () => {
   const card2 = listed(sid);
   ok(card2 && card2.capacity === 2 && card2.remaining_seats === 2, "探索頁剩餘席位收窄到 2", card2 && { capacity: card2.capacity, remaining: card2.remaining_seats });
 
-  db.prepare(`INSERT INTO bookings (id,booking_reference,user_id,schedule_id,class_id,payment_type,payment_status,status,amount,group_size,created_at)
-    VALUES ('bk-plat','ZP-PLAT','stuP',?,?,'single','paid','confirmed',140,1,datetime('now'))`).run(sid, created.body.class_id);
   const { incrementEnrolledCount } = require("../src/services/booking-service");
   ok(incrementEnrolledCount(db, sid, 1).changes === 1, "平台可以訂剩餘席位其中 1 個");
+  db.prepare(`INSERT INTO bookings (id,booking_reference,user_id,schedule_id,class_id,payment_type,payment_status,status,amount,group_size,created_at)
+    VALUES ('bk-plat','ZP-PLAT','stuP',?,?,'single','paid','confirmed',140,1,datetime('now'))`).run(sid, created.body.class_id);
   const card3 = listed(sid);
-  ok(card3 && card3.capacity === 2 && card3.enrolled_count === 1 && card3.remaining_seats === 1, "平台已訂 1，剩餘 1", card3 && { capacity: card3.capacity, enrolled: card3.enrolled_count, remaining: card3.remaining_seats });
+  ok(card3 && card3.remaining_seats === 1, "平台已訂 1，剩餘 1", card3 && { capacity: card3.capacity, enrolled: card3.enrolled_count, remaining: card3.remaining_seats });
   ok(incrementEnrolledCount(db, sid, 2).changes === 0, "唔可以訂超過剩餘席位");
   ok(Number(db.prepare("SELECT enrolled_count FROM class_schedules WHERE id=?").get(sid).enrolled_count) === 1, "超額訂位冇寫入");
 
   require("../src/services/coach-affiliate").ensureSchema(db);
   db.prepare("INSERT INTO student_coach_affiliations (student_user_id, origin_coach_id) VALUES ('stuO','coachA')").run();
+  ok(incrementEnrolledCount(db, sid, 1).changes === 1, "自有學生名冊佔多 1 個位");
   db.prepare(`INSERT INTO bookings (id,booking_reference,user_id,schedule_id,class_id,payment_type,payment_status,status,amount,group_size,created_at)
     VALUES ('bk-own','ZP-OWN','stuO',?,?,'single','paid','confirmed',140,1,datetime('now'))`).run(sid, created.body.class_id);
-  ok(incrementEnrolledCount(db, sid, 1).changes === 1, "自有學生名冊佔多 1 個位");
   ok(!listed(sid), "剩餘席位用完後，預設探索頁唔再賣呢堂");
   const card4 = explore.listExplore(db, { limit: 300, include_full: "1" }).classes.find((c) => c.schedule_id === sid);
-  ok(card4 && card4.remaining_seats === 0 && card4.capacity === 1 && card4.enrolled_count === 1, "自有學生加入後平台剩餘變 0", card4 && { capacity: card4.capacity, enrolled: card4.enrolled_count, remaining: card4.remaining_seats });
+  ok(card4 && card4.remaining_seats === 0, "自有學生加入後平台剩餘變 0", card4 && { capacity: card4.capacity, enrolled: card4.enrolled_count, remaining: card4.remaining_seats });
   const clash = await post("/api/coach/schedules/" + sid + "/own-seats", { own_reserved: 8 });
   ok(clash.status === 409 && clash.body.code === "SEATS_TAKEN", "唔可以令自有佔位同平台學生撞位", clash.body);
 

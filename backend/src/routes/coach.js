@@ -1031,6 +1031,7 @@ router.post("/classes", authenticateToken, (req, res) => {
       photos.length ? JSON.stringify(photos) : null,
       totalSessions,
     );
+    try { require("../services/term-booking-link").markNewClassTermMode(db, classId); } catch (e) {}
 
     const ids = [];
     for (const s of schedules) {

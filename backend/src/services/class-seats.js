@@ -27,6 +27,7 @@ function ensureSeatSchema(db) {
     db.exec("ALTER TABLE classes ADD COLUMN total_sessions INTEGER DEFAULT 1");
   }
   try { require("./coach-term").ensureSchema(db); } catch (e) {}
+  try { require("./term-booking-link").ensureSchema(db); } catch (e) {}
   READY.add(db);
 }
 
@@ -43,8 +44,16 @@ function loadSplits(db, ids) {
   const map = new Map();
   if (!ids.length) return map;
   try { require("./coach-affiliate").ensureSchema(db); } catch (e) {}
+  try { require("./term-booking-link").ensureSchema(db); } catch (e) {}
   const gs = groupExpr(db);
   const ph = ids.map(() => "?").join(",");
+  const linkedSql = rosterLinkedUserSql("c.id");
+  const seatSql = `CASE
+                    WHEN COALESCE(c.term_operating_mode,0) = 1
+                     AND b.user_id IN (${linkedSql})
+                    THEN MAX(${gs} - 1, 0)
+                    ELSE ${gs}
+                  END`;
   let rows = [];
   try {
     rows = db.prepare(
@@ -52,11 +61,11 @@ function loadSplits(db, ids) {
               SUM(CASE
                     WHEN f.origin_coach_id IS NOT NULL
                      AND f.origin_coach_id = COALESCE(s.coach_override_id, s.coach_id, c.coach_id)
-                    THEN ${gs} ELSE 0 END) AS own_booked,
+                    THEN ${seatSql} ELSE 0 END) AS own_booked,
               SUM(CASE
                     WHEN f.origin_coach_id IS NOT NULL
                      AND f.origin_coach_id = COALESCE(s.coach_override_id, s.coach_id, c.coach_id)
-                    THEN 0 ELSE ${gs} END) AS platform_booked
+                    THEN 0 ELSE ${seatSql} END) AS platform_booked
          FROM bookings b
          JOIN class_schedules s ON s.id = b.schedule_id
          JOIN classes c ON c.id = s.class_id
@@ -86,6 +95,77 @@ function termCountOf(db, classId) {
   try { return require("./coach-term").termCountForClass(db, classId); } catch (e) { return 0; }
 }
 
+function classUsesTermMode(db, classId) {
+  try { return require("./term-booking-link").classUsesTermMode(db, classId); } catch (e) { return false; }
+}
+
+function syncTermBookings(db, classId) {
+  try { require("./term-booking-link").safeSyncClass(db, classId); } catch (e) {}
+}
+
+function rosterLinkedUserSql(classIdExpr) {
+  return `SELECT i.matched_user_id FROM coach_term_enrollments e
+            JOIN student_onboarding_invites i ON i.id = e.student_id
+           WHERE e.class_id = ${classIdExpr} AND i.matched_user_id IS NOT NULL AND i.matched_user_id <> ''
+          UNION
+          SELECT i.claimed_by_user_id FROM coach_term_enrollments e
+            JOIN student_onboarding_invites i ON i.id = e.student_id
+           WHERE e.class_id = ${classIdExpr} AND i.claimed_by_user_id IS NOT NULL AND i.claimed_by_user_id <> ''`;
+}
+
+function bookingSeatRows(db, scheduleId) {
+  const gs = groupExpr(db);
+  try {
+    return db.prepare(
+      `SELECT b.user_id AS user_id, ${gs} AS seats
+         FROM bookings b
+        WHERE b.schedule_id=? AND b.status IN ${BOOKED}`,
+    ).all(scheduleId);
+  } catch (e) {
+    try {
+      return db.prepare(
+        `SELECT user_id, 1 AS seats FROM bookings
+          WHERE schedule_id=? AND status IN ${BOOKED}`,
+      ).all(scheduleId);
+    } catch (e2) {
+      return [];
+    }
+  }
+}
+
+function unlinkedBookingSeats(db, scheduleId, classId) {
+  const linked = (() => {
+    try { return require("./term-booking-link").rosterUserIds(db, classId); } catch (e) { return new Set(); }
+  })();
+  let seats = 0;
+  for (const row of bookingSeatRows(db, scheduleId)) {
+    const n = Math.max(1, Number(row.seats) || 1);
+    if (row.user_id && linked.has(String(row.user_id))) seats += Math.max(0, n - 1);
+    else seats += n;
+  }
+  return seats;
+}
+
+function linkedBookingSeats(db, scheduleId, classId) {
+  const linked = (() => {
+    try { return require("./term-booking-link").rosterUserIds(db, classId); } catch (e) { return new Set(); }
+  })();
+  let seats = 0;
+  for (const row of bookingSeatRows(db, scheduleId)) {
+    const n = Math.max(1, Number(row.seats) || 1);
+    if (row.user_id && linked.has(String(row.user_id))) seats += n;
+  }
+  return seats;
+}
+
+function bookingHoldForSchedule(db, scheduleId, classId, enrolledCount) {
+  if (!classUsesTermMode(db, classId)) return Math.max(0, Number(enrolledCount) || 0);
+  const unlinked = unlinkedBookingSeats(db, scheduleId, classId);
+  const linked = linkedBookingSeats(db, scheduleId, classId);
+  const enrolled = Math.max(0, Number(enrolledCount) || 0);
+  return unlinked + Math.max(0, enrolled - linked);
+}
+
 function seatView(row, split, classBookingOpen) {
   const cap = Number(row.max_participants) || 0;
   const reserved = Math.max(0, Number(row.own_reserved) || 0);
@@ -94,7 +174,13 @@ function seatView(row, split, classBookingOpen) {
   const termEnrolled = Math.max(0, Number(split && split.term_enrolled) || 0);
   const makeupHeld = Math.max(0, Number(split && split.makeup_held) || 0);
   const enrolled = Math.max(0, Number(row.enrolled_count) || 0);
-  const occupied = Math.max(enrolled, ownBooked + platformBooked) + termEnrolled + makeupHeld;
+  const termMode = Number(split && split.term_mode) === 1 || Number(row.term_operating_mode) === 1;
+  const bookingHold = termMode && split && split.booking_hold != null
+    ? Math.max(0, Number(split.booking_hold) || 0)
+    : (ownBooked + platformBooked);
+  const occupied = (termMode
+    ? bookingHold
+    : Math.max(enrolled, ownBooked + platformBooked)) + termEnrolled + makeupHeld;
   const platformSeats = Math.max(0, occupied - ownBooked - termEnrolled - makeupHeld);
   const ownSeats = reserved + ownBooked + termEnrolled + makeupHeld;
   const remaining = cap - reserved - occupied;
@@ -130,7 +216,8 @@ function decorateRows(db, rows) {
     info = db.prepare(
       `SELECT s.id, s.class_id, s.own_reserved, s.platform_listing, s.booking_open AS schedule_booking_open,
               s.session_content, s.enrolled_count, s.max_participants, s.status,
-              c.booking_open AS class_booking_open, c.total_sessions, c.description
+              c.booking_open AS class_booking_open, c.total_sessions, c.description,
+              COALESCE(c.term_operating_mode,0) AS term_operating_mode
          FROM class_schedules s JOIN classes c ON c.id = s.class_id
         WHERE s.id IN (${ph})`,
     ).all(...ids);
@@ -138,12 +225,23 @@ function decorateRows(db, rows) {
     return list;
   }
   const byId = new Map(info.map((r) => [String(r.id), r]));
+  const synced = new Set();
+  for (const meta of info) {
+    if (Number(meta.term_operating_mode) === 1 && !synced.has(meta.class_id)) {
+      syncTermBookings(db, meta.class_id);
+      synced.add(meta.class_id);
+    }
+  }
   const splits = loadSplits(db, ids);
   return list.map((r) => {
     const meta = byId.get(String(r.id));
     if (!meta) return r;
     const split = Object.assign({ own_booked: 0, platform_booked: 0 }, splits.get(String(r.id)) || {});
     split.term_enrolled = termCountOf(db, meta.class_id);
+    split.term_mode = Number(meta.term_operating_mode) === 1 ? 1 : 0;
+    if (split.term_mode) {
+      split.booking_hold = bookingHoldForSchedule(db, meta.id, meta.class_id, meta.enrolled_count);
+    }
     try { split.makeup_held = require("./coach-makeup").makeupHoldCount(db, meta.id); } catch (e) { split.makeup_held = 0; }
     const view = seatView(
       {
@@ -153,6 +251,7 @@ function decorateRows(db, rows) {
         enrolled_count: meta.enrolled_count != null ? meta.enrolled_count : r.enrolled_count,
         status: meta.status || r.status,
         schedule_booking_open: meta.schedule_booking_open,
+        term_operating_mode: meta.term_operating_mode,
       },
       split,
       meta.class_booking_open,
@@ -188,17 +287,23 @@ function loadOwned(db, scheduleId, userId) {
 }
 
 function occupiedOf(db, row) {
+  syncTermBookings(db, row.class_id);
   const split = loadSplits(db, [row.id]).get(String(row.id)) || { own_booked: 0, platform_booked: 0 };
   const enrolled = Number(row.enrolled_count) || 0;
   const cap = Number(row.max_participants) || Number(row.class_max) || 0;
   const termEnrolled = termCountOf(db, row.class_id);
+  const termMode = classUsesTermMode(db, row.class_id);
+  const bookingHold = termMode
+    ? bookingHoldForSchedule(db, row.id, row.class_id, enrolled)
+    : Math.max(enrolled, split.own_booked + split.platform_booked);
   return {
     split,
     cap,
-    occupied: Math.max(enrolled, split.own_booked + split.platform_booked) + termEnrolled,
+    occupied: bookingHold + termEnrolled,
     ownBooked: split.own_booked,
     platformBooked: split.platform_booked,
     termEnrolled,
+    termMode,
   };
 }
 
@@ -320,17 +425,22 @@ function publishLeftover(db, scheduleId, userId) {
 function presentPublic(db, schedule, cls) {
   ensureSeatSchema(db);
   if (!schedule) return schedule;
+  const classId = schedule.class_id || (cls && cls.id);
+  syncTermBookings(db, classId);
   const listing = Number(schedule.platform_listing) === 1;
   const reserved = Math.max(0, Number(schedule.own_reserved) || 0);
   if (!listing && !reserved) return schedule;
   const split = loadSplits(db, [schedule.id]).get(String(schedule.id)) || { own_booked: 0, platform_booked: 0 };
   const cap = Number(schedule.max_participants) || Number(cls && cls.max_participants) || 0;
   const enrolled = Number(schedule.enrolled_count) || 0;
-  const termEnrolled = termCountOf(db, schedule.class_id || (cls && cls.id));
+  const termEnrolled = termCountOf(db, classId);
+  const termMode = classUsesTermMode(db, classId);
   if (!listing) {
     return Object.assign({}, schedule, { max_participants: Math.max(0, cap - reserved - termEnrolled) });
   }
-  const occupied = Math.max(enrolled, split.own_booked + split.platform_booked) + termEnrolled;
+  const occupied = (termMode
+    ? (split.own_booked + split.platform_booked)
+    : Math.max(enrolled, split.own_booked + split.platform_booked)) + termEnrolled;
   return Object.assign({}, schedule, {
     max_participants: Math.max(0, cap - reserved - split.own_booked - termEnrolled),
     enrolled_count: Math.max(0, occupied - split.own_booked - termEnrolled),
@@ -342,13 +452,24 @@ function exploreSeatSql(db) {
   try { require("./coach-affiliate").ensureSchema(db); } catch (e) {}
   const gs = groupExpr(db);
   const coachExpr = "COALESCE(s.coach_override_id, s.coach_id, c.coach_id)";
+  const linkedSql = rosterLinkedUserSql("c.id");
+  const seatSql = `CASE
+                    WHEN COALESCE(c.term_operating_mode,0) = 1
+                     AND b.user_id IN (${linkedSql})
+                    THEN MAX(${gs} - 1, 0)
+                    ELSE ${gs}
+                  END`;
+  try {
+    const modeRows = db.prepare("SELECT id FROM classes WHERE COALESCE(term_operating_mode,0)=1").all();
+    for (const row of modeRows) syncTermBookings(db, row.id);
+  } catch (e) {}
   const ownSql =
-    `(SELECT COALESCE(SUM(${gs}),0) FROM bookings b
+    `(SELECT COALESCE(SUM(${seatSql}),0) FROM bookings b
        LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status = 'active'
       WHERE b.schedule_id = s.id AND b.status IN ${BOOKED}
         AND f.origin_coach_id = ${coachExpr})`;
   const platSql =
-    `(SELECT COALESCE(SUM(${gs}),0) FROM bookings b
+    `(SELECT COALESCE(SUM(${seatSql}),0) FROM bookings b
        LEFT JOIN student_coach_affiliations f ON f.student_user_id = b.user_id AND f.status = 'active'
       WHERE b.schedule_id = s.id AND b.status IN ${BOOKED}
         AND COALESCE(f.origin_coach_id,'') <> ${coachExpr})`;
@@ -375,28 +496,40 @@ function enrollCapSql() {
 function occupiedSeats(db, scheduleId) {
   ensureSeatSchema(db);
   let reserved = 0;
+  let classId = "";
   try {
-    const row = db.prepare("SELECT COALESCE(own_reserved,0) AS n FROM class_schedules WHERE id=?").get(scheduleId);
+    const row = db.prepare("SELECT class_id, COALESCE(own_reserved,0) AS n FROM class_schedules WHERE id=?").get(scheduleId);
     reserved = row ? Number(row.n) || 0 : 0;
+    classId = row ? row.class_id : "";
   } catch (e) {}
+  if (classId) syncTermBookings(db, classId);
   let booked = 0;
-  try {
-    booked = Number(
-      db.prepare(
-        `SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c
-           FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
-      ).get(scheduleId).c,
-    ) || 0;
-  } catch (e) {
+  if (classId && classUsesTermMode(db, classId)) {
+    let enrolledCount = 0;
+    try {
+      const er = db.prepare("SELECT COALESCE(enrolled_count,0) AS n FROM class_schedules WHERE id=?").get(scheduleId);
+      enrolledCount = er ? Number(er.n) || 0 : 0;
+    } catch (e) {}
+    booked = bookingHoldForSchedule(db, scheduleId, classId, enrolledCount);
+  } else {
     try {
       booked = Number(
         db.prepare(
-          `SELECT COUNT(*) AS c FROM bookings
-            WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+          `SELECT COALESCE(SUM(COALESCE(group_size,1)),0) AS c
+             FROM bookings WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
         ).get(scheduleId).c,
       ) || 0;
-    } catch (e2) {
-      booked = 0;
+    } catch (e) {
+      try {
+        booked = Number(
+          db.prepare(
+            `SELECT COUNT(*) AS c FROM bookings
+              WHERE schedule_id=? AND status IN ('confirmed','attended','pending_payment','no_show')`,
+          ).get(scheduleId).c,
+        ) || 0;
+      } catch (e2) {
+        booked = 0;
+      }
     }
   }
   let termEnrolled = 0;

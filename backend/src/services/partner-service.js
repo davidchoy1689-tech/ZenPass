@@ -806,6 +806,7 @@ function createCourse(userId, body) {
   ).run(classId, cid, title, description || "", category, difficulty || "beginner",
     duration, max_participants || 15, finalPrice, computedCredits,
     venue.name, venue.address || "", target_audience || null, image_url || null, venue.id, venue.id, district || null);
+  try { require("./term-booking-link").markNewClassTermMode(db, classId); } catch (e) {}
 
   const scheduleIds = [];
   for (const s of schedules) {
@@ -1024,6 +1025,7 @@ function duplicateCourse(userId, courseId, opts) {
     src.venue_name || venue.name, src.venue_address || "",
     src.target_audience || null, src.image_url || null, venue.id, venue.id, src.district || null,
   );
+  try { require("./term-booking-link").markNewClassTermMode(db, newId); } catch (e) {}
 
   const scheduleIds = [];
   for (const s of plannedSlots) {

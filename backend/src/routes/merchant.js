@@ -210,6 +210,7 @@ router.post("/merchant/schedules/push-capacity", authenticateToken, (req, res) =
       String(b.target_audience_enum || "general_fitness"),
       String(b.target_audience_label || "大眾體適能"),
     );
+    try { require("../services/term-booking-link").markNewClassTermMode(db, classId); } catch (e) {}
     db.prepare(
       `INSERT INTO class_schedules
          (id,class_id,coach_id,created_by_coach_id,start_time,end_time,max_participants,enrolled_count,status,booking_open,district,studio_id,is_dropin_enabled,created_at)

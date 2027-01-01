@@ -350,6 +350,7 @@
         const overN = overageCount(s);
         const over = overN > 0 ? `<div class="roster-over">備註：已超出已購堂數 ${overN} 堂，未自動加收。</div>` : "";
         const unpaid = unpaidAttended(s) ? `<div class="roster-unpaid">未記錄付款</div>` : "";
+        const platPaid = s.platform_paid ? `<div class="roster-bal">平台已收款${s.platform_amount == null ? "" : " " + money(s.platform_amount)}</div>` : "";
         const leaveRec = ((BOARD.leave_makeups || []).find((r) => r.original_enrollment_id === s.id && r.original_schedule_id === sess.id));
         const makeupAct = (st === "leave" && leaveRec && leaveRec.entitlement_status === "unused" && CAN_EDIT)
           ? `<button class="btn btn-secondary" type="button" data-arrange-makeup="${esc(leaveRec.id)}" style="margin-top:6px;min-height:40px">安排補課</button>`
@@ -361,6 +362,7 @@
             <div class="roster-name${overN > 0 ? " over" : ""}"><span class="roster-no">${esc(s.student_no || "")}</span>${esc(s.name)}</div>
             ${over}
             ${unpaid}
+            ${platPaid}
             <div class="roster-bal">已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
             <div class="roster-bal">已收 ${esc(got)} · 未收 ${esc(owe)}</div>
             <div class="roster-bal">${esc(rateLabel(s))}</div>
@@ -503,7 +505,7 @@
 
     function unpaidAttended(s) {
       if (!s || s.purchased_sessions != null) return false;
-      if (s.payment_recorded || s.amount_received != null) return false;
+      if (s.platform_paid || s.payment_recorded || s.amount_received != null) return false;
       return studentAttended(s);
     }
 
