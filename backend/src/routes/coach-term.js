@@ -8,6 +8,7 @@
  *  POST  /api/coach/term/enrollments/:eid/attendance
  *  POST  /api/coach/classes/:id/term/sessions/:sid/all-present
  *  POST  /api/coach/classes/:id/term/sessions/:sid/confirm
+ *  GET   /api/coach/classes/:id/term/unmarked-review
  *  POST  /api/coach/classes/:id/term/bulk-undo
  *  GET   /api/coach/term/enrollments/:eid/history
  */
@@ -93,6 +94,16 @@ router.post("/classes/:id/term/sessions/:sid/confirm", authenticateToken, (req, 
   } catch (e) {
     console.error("[term confirm]", e.message);
     res.status(500).json({ success: false, error: "確認失敗，未有改動" });
+  }
+});
+
+router.get("/classes/:id/term/unmarked-review", authenticateToken, (req, res) => {
+  try {
+    const db = getDb();
+    send(res, term.unmarkedReview(db, req.user, req.params.id, { schedule_id: req.query.schedule_id }));
+  } catch (e) {
+    console.error("[term unmarked review]", e.message);
+    res.status(500).json({ success: false, error: "讀取未點名覆檢失敗" });
   }
 });
 

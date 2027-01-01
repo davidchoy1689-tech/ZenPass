@@ -88,6 +88,11 @@
     .makeup-tag { display:inline-block; background:#DBEAFE; color:#1E3A8A; border-radius:999px; padding:2px 8px; font-size:12px; font-weight:900; margin-right:6px; }
     .group-class { display:flex; justify-content:space-between; gap:8px; align-items:center; border:1px solid #E2E8F0; border-radius:10px; padding:8px 10px; margin-top:6px; }
     .rec-card { background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; margin-top:8px; line-height:1.55; font-size:13px; }
+    .review-past { margin-top:16px; }
+    .review-past h3 { margin:0 0 8px; font-size:16px; }
+    .review-sess { display:flex; justify-content:space-between; gap:8px; align-items:center; border:1px solid #E2E8F0; border-radius:10px; padding:8px 10px; margin-top:6px; background:#F8FAFC; }
+    .review-sess.on { border-color:#059669; background:#ECFDF5; }
+    .review-empty { margin-top:12px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:12px; font-weight:700; color:#334155; }
     @media (max-width:560px) {
       .wrap { max-width:100%; }
       .addrow { grid-template-columns:1fr 1fr; }
@@ -129,6 +134,7 @@
       <div id="detailView" hidden></div>
       <div id="sessionView" hidden></div>
       <div id="rollView" hidden></div>
+      <div id="reviewView" hidden></div>
       <div id="importView" hidden></div>
       <div id="groupView" hidden></div>
       <div id="recordView" hidden></div>
@@ -159,6 +165,7 @@
     let CAN_EDIT = true;
     let OPENED_DEFAULT = false;
     let PAY_DRAFT = {};
+    let REVIEW_SID = "";
 
     function openDefaultRoll() {
       if (OPENED_DEFAULT) return;
@@ -234,6 +241,7 @@
       $("detailView").hidden = VIEW !== "detail";
       $("sessionView").hidden = VIEW !== "session";
       $("rollView").hidden = VIEW !== "roll";
+      $("reviewView").hidden = VIEW !== "review";
       $("importView").hidden = VIEW !== "import";
       $("groupView").hidden = VIEW !== "group";
       $("recordView").hidden = VIEW !== "records";
@@ -242,6 +250,7 @@
       else if (VIEW === "detail") renderDetail();
       else if (VIEW === "import") renderImport();
       else if (VIEW === "roll") renderRoll();
+      else if (VIEW === "review") renderReview();
       else if (VIEW === "group") renderGroups();
       else if (VIEW === "records") renderRecords();
       else if (VIEW === "coachMakeup") renderCoachMakeup();
@@ -407,6 +416,7 @@
         <div class="acts">
           ${CAN_EDIT ? `<button class="btn btn-primary" type="button" id="rollAll">全部已點名</button>` : ""}
           ${undoLive ? `<button class="btn btn-secondary" type="button" id="rollUndo">復原</button>` : ""}
+          <button class="btn btn-secondary" type="button" id="openReview">覆檢未點名</button>
           <button class="btn btn-secondary" type="button" id="openGroups">補課組別</button>
           <button class="btn btn-secondary" type="button" id="openRecords">請假補課紀錄</button>
         </div>
@@ -430,6 +440,8 @@
       $("rollView").querySelectorAll("[data-makeup-present]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupPresent, "present")));
       $("rollView").querySelectorAll("[data-makeup-leave]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupLeave, "leave")));
       $("rollView").querySelectorAll("[data-makeup-absent]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupAbsent, "absent")));
+      const openReview = $("openReview");
+      if (openReview) openReview.onclick = () => openUnmarkedReview(sess.id);
       const openGroups = $("openGroups");
       if (openGroups) openGroups.onclick = () => { VIEW = "group"; render(); };
       const openRecords = $("openRecords");
@@ -439,6 +451,109 @@
       bindPayDraft();
       const confirmBtn = $("rollConfirm");
       if (confirmBtn) confirmBtn.onclick = () => confirmRoll(sess.id);
+    }
+
+    function unmarkedStudents(sess) {
+      return (BOARD.students || []).filter((s) => {
+        const st = (s.attendance && s.attendance[sess.id] && s.attendance[sess.id].status) || "unmarked";
+        return st === "unmarked";
+      });
+    }
+
+    function unmarkedMakeupVisitors(sess) {
+      return ((sess && sess.makeup_visitors) || []).filter((v) => (v.attendance || "unmarked") === "unmarked");
+    }
+
+    function pastUnmarkedSessions() {
+      return ((BOARD && BOARD.sessions) || []).filter((sess) => {
+        if (String(sess.status || "") === "cancelled") return false;
+        if (!sessionPast(sess)) return false;
+        return unmarkedStudents(sess).length > 0;
+      });
+    }
+
+    function openUnmarkedReview(sid) {
+      REVIEW_SID = sid;
+      SESS_ID = sid;
+      ROLL_SID = sid;
+      VIEW = "review";
+      render();
+    }
+
+    function renderReview() {
+      const sess = sessionById(REVIEW_SID || SESS_ID || ROLL_SID);
+      if (!sess) { VIEW = "roll"; render(); return; }
+      const unmarked = unmarkedStudents(sess);
+      const visitors = unmarkedMakeupVisitors(sess);
+      const pastSessions = pastUnmarkedSessions();
+      const rows = unmarked.map((s) => {
+        const paid = s.purchased_sessions == null ? "—" : String(s.purchased_sessions);
+        const left = s.remaining_sessions == null ? "—" : String(s.remaining_sessions);
+        return `<div class="roster-row">
+          <div class="roster-who">
+            <div class="roster-name"><span class="roster-no">${esc(s.student_no || "")}</span>${esc(s.name)}</div>
+            <div class="roster-bal">未點名 · 已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
+          </div>
+          <div class="roster-acts">
+            <button class="present" type="button" data-review-present="${esc(s.id)}" aria-label="${esc(s.name)} 已點名"${CAN_EDIT ? "" : " disabled"}>已點名</button>
+            <button class="leave" type="button" data-review-leave="${esc(s.id)}"${CAN_EDIT ? "" : " disabled"}>請假</button>
+            <button class="absent" type="button" data-review-absent="${esc(s.id)}"${CAN_EDIT ? "" : " disabled"}>缺席</button>
+          </div>
+        </div>`;
+      }).join("");
+      const visitorRows = visitors.map((v) => {
+        const origin = (v.original_class_no ? v.original_class_no + " " : "") + (v.original_class_title || "原班");
+        return `<div class="makeup-row">
+          <div class="roster-name"><span class="makeup-tag">補課</span>${esc(v.student_no || "")} ${esc(v.name)}</div>
+          <div class="roster-bal">未點名 · 補課 · 原班 ${esc(origin)} · 原日期 ${esc(v.original_date || "")}</div>
+          <div class="roster-acts" style="margin-top:8px;max-width:220px">
+            <button class="present" type="button" data-review-makeup-present="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>已點名</button>
+            <button class="leave" type="button" data-review-makeup-leave="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>請假</button>
+            <button class="absent" type="button" data-review-makeup-absent="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>缺席</button>
+          </div>
+        </div>`;
+      }).join("");
+      const pastRows = pastSessions.map((past) => {
+        const count = unmarkedStudents(past).length;
+        const on = past.id === sess.id ? " on" : "";
+        return `<div class="review-sess${on}">
+          <div>
+            <b class="past-date">${esc(whenLabel(past))}</b>
+            <div class="muted">尚有 ${count} 位未點名</div>
+          </div>
+          <button class="btn btn-secondary" type="button" data-review-sess="${esc(past.id)}">${past.id === sess.id ? "覆檢中" : "覆檢此堂"}</button>
+        </div>`;
+      }).join("") || `<div class="muted">過去時段未有未點名學生。</div>`;
+      const empty = (!unmarked.length && !visitors.length)
+        ? `<div class="review-empty">此堂未有未點名學生。空白保持未點名，唔當缺席。</div>`
+        : "";
+      $("reviewView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backRollReview">← 返回點名</button>
+        <h2 class="${sessionPast(sess) ? "past-date" : ""}" style="margin-top:12px">覆檢未點名 · ${esc((BOARD.class && BOARD.class.class_no) || "")} · ${esc(whenLabel(sess))}</h2>
+        <div class="muted">只列出此堂仍未點名的學生。教練覆檢前，未點名保持未點名，唔會自動當缺席。</div>
+        <div class="muted" style="margin-top:6px">記已點名仍按現有規則扣一堂。請假同缺席不扣堂，亦不會改 Credits 或錢包。</div>
+        ${empty}
+        <div class="roster" id="reviewRoster" style="margin-top:12px">${rows}</div>
+        ${visitors.length ? `<div class="makeup-block" id="reviewMakeup"><h3>補課學生</h3>${visitorRows}</div>` : ""}
+        <div class="review-past" id="reviewPastSessions">
+          <h3>過去時段仍有未點名</h3>
+          <div class="muted">學生忘記點名時，可以返回過去時段覆檢。</div>
+          ${pastRows}
+        </div>
+      </div>`;
+      $("backRollReview").onclick = () => {
+        SESS_ID = sess.id;
+        ROLL_SID = sess.id;
+        VIEW = "roll";
+        render();
+      };
+      $("reviewView").querySelectorAll("[data-review-present]").forEach((b) => (b.onclick = () => mark(b.dataset.reviewPresent, sess.id, "present")));
+      $("reviewView").querySelectorAll("[data-review-leave]").forEach((b) => (b.onclick = () => mark(b.dataset.reviewLeave, sess.id, "leave")));
+      $("reviewView").querySelectorAll("[data-review-absent]").forEach((b) => (b.onclick = () => mark(b.dataset.reviewAbsent, sess.id, "absent")));
+      $("reviewView").querySelectorAll("[data-review-makeup-present]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.reviewMakeupPresent, "present")));
+      $("reviewView").querySelectorAll("[data-review-makeup-leave]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.reviewMakeupLeave, "leave")));
+      $("reviewView").querySelectorAll("[data-review-makeup-absent]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.reviewMakeupAbsent, "absent")));
+      $("reviewView").querySelectorAll("[data-review-sess]").forEach((b) => (b.onclick = () => openUnmarkedReview(b.dataset.reviewSess)));
     }
 
     function payDraftValue(s, field) {
@@ -545,10 +660,12 @@
         $("picker").innerHTML = `<div class="box">
           <b>尚有 ${esc(count)} 位未點名</b>
           <div class="muted" style="margin-top:6px">空白唔當缺席。可以返回繼續點名，或者仍然確認。</div>
+          <button type="button" data-unmarked-review>覆檢未點名</button>
           <button type="button" data-unmarked-back>返回點名</button>
           <button type="button" data-unmarked-go>仍然確認</button>
         </div>`;
         $("picker").onclick = (e) => { if (e.target.id === "picker") { closePicker(); resolve(false); } };
+        $("picker").querySelector("[data-unmarked-review]").onclick = () => { closePicker(); resolve("review"); };
         $("picker").querySelector("[data-unmarked-back]").onclick = () => { closePicker(); resolve(false); };
         $("picker").querySelector("[data-unmarked-go]").onclick = () => { closePicker(); resolve(true); };
       });
@@ -561,6 +678,10 @@
       let confirmUnmarked = false;
       if (tally.unmarked > 0) {
         const go = await askUnmarked(tally.unmarked);
+        if (go === "review") {
+          openUnmarkedReview(sid);
+          return;
+        }
         if (!go) return;
         confirmUnmarked = true;
       }
@@ -757,7 +878,7 @@
     function armUndo(token, sid, seconds) {
       UNDO = token ? { token, sid, until: Date.now() + Math.max(5, Number(seconds) || 30) * 1000 } : null;
       if (undoTimer) clearTimeout(undoTimer);
-      if (UNDO) undoTimer = setTimeout(() => { UNDO = null; if (VIEW === "sheet" || VIEW === "roll") render(); }, Math.max(5, Number(seconds) || 30) * 1000);
+      if (UNDO) undoTimer = setTimeout(() => { UNDO = null; if (VIEW === "sheet" || VIEW === "roll" || VIEW === "review") render(); }, Math.max(5, Number(seconds) || 30) * 1000);
     }
 
     async function markAllPresent(sid) {
@@ -894,6 +1015,7 @@
         SESS_ID = sid;
         ROLL_SID = sid;
         VIEW = keep === "sheet" ? "roll" : keep;
+        if (VIEW === "review") REVIEW_SID = sid;
         render();
       }
     }
