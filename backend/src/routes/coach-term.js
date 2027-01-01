@@ -15,6 +15,7 @@ const express = require("express");
 const { getDb } = require("../services/database");
 const { authenticateToken } = require("../middleware/auth");
 const term = require("../services/coach-term");
+const makeup = require("../services/coach-makeup");
 
 const router = express.Router();
 
@@ -122,6 +123,87 @@ router.get("/term/enrollments/:eid/history", authenticateToken, (req, res) => {
   } catch (e) {
     console.error("[term history]", e.message);
     res.status(500).json({ success: false, error: "讀取出席紀錄失敗" });
+  }
+});
+
+router.get("/makeup-groups", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.listGroups(getDb(), req.user));
+  } catch (e) {
+    console.error("[makeup groups]", e.message);
+    res.status(500).json({ success: false, error: "讀取補課組別失敗" });
+  }
+});
+
+router.post("/makeup-groups", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.createGroup(getDb(), req.user, req.body || {}));
+  } catch (e) {
+    console.error("[makeup group create]", e.message);
+    res.status(500).json({ success: false, error: "建立補課組別失敗" });
+  }
+});
+
+router.post("/makeup-groups/:id/classes", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.bindClass(getDb(), req.user, req.params.id, (req.body || {}).class_id));
+  } catch (e) {
+    console.error("[makeup bind]", e.message);
+    res.status(500).json({ success: false, error: "綁定班別失敗" });
+  }
+});
+
+router.delete("/makeup-groups/:id/classes/:classId", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.unbindClass(getDb(), req.user, req.params.id, req.params.classId));
+  } catch (e) {
+    console.error("[makeup unbind]", e.message);
+    res.status(500).json({ success: false, error: "解除綁定失敗" });
+  }
+});
+
+router.get("/classes/:id/term/leave-makeups", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.coachRecords(getDb(), req.user, req.params.id));
+  } catch (e) {
+    console.error("[leave makeups]", e.message);
+    res.status(500).json({ success: false, error: "讀取請假補課紀錄失敗" });
+  }
+});
+
+router.post("/term/enrollments/:eid/leave", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.submitLeave(getDb(), req.user, Object.assign({}, req.body || {}, { enrollment_id: req.params.eid }), { asCoach: true }));
+  } catch (e) {
+    console.error("[coach leave]", e.message);
+    res.status(500).json({ success: false, error: "記錄請假失敗" });
+  }
+});
+
+router.get("/term/leave-makeups/:id/options", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.makeupOptions(getDb(), req.user, req.params.id, { asCoach: true }));
+  } catch (e) {
+    console.error("[coach makeup options]", e.message);
+    res.status(500).json({ success: false, error: "讀取補課堂次失敗" });
+  }
+});
+
+router.post("/term/leave-makeups/:id/book", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.coachBookMakeup(getDb(), req.user, req.params.id, req.body || {}));
+  } catch (e) {
+    console.error("[coach makeup book]", e.message);
+    res.status(500).json({ success: false, error: "安排補課失敗" });
+  }
+});
+
+router.post("/term/leave-makeups/:id/attendance", authenticateToken, (req, res) => {
+  try {
+    send(res, makeup.markVisitorAttendance(getDb(), req.user, req.params.id, req.body || {}));
+  } catch (e) {
+    console.error("[makeup visitor attendance]", e.message);
+    res.status(500).json({ success: false, error: "補課點名失敗" });
   }
 });
 

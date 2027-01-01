@@ -46,6 +46,7 @@ function ensureSchema(db) {
   if (!db) return;
   if (READY.has(db)) {
     try { ensureSettlementSchema(db); } catch (e) {}
+    try { require("./coach-makeup").ensureSchema(db); } catch (e) {}
     return;
   }
   try { require("./coach-students").ensureSchema(db); } catch (e) {}
@@ -119,6 +120,7 @@ function ensureSchema(db) {
   addColumn(db, "classes", "class_no", "TEXT");
   try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_invite_coach_student_no ON student_onboarding_invites(coach_id, student_no) WHERE student_no IS NOT NULL AND student_no <> ''"); } catch (e) {}
   try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_coach_class_no ON classes(coach_id, class_no) WHERE class_no IS NOT NULL AND class_no <> ''"); } catch (e) {}
+  try { require("./coach-makeup").ensureSchema(db); } catch (e) {}
   READY.add(db);
 }
 
@@ -735,6 +737,7 @@ function markAttendance(db, actor, enrollmentId, { schedule_id, status }, opts =
     recountEnrollment(db, enroll.id);
   });
   tx();
+  try { require("./coach-makeup").onAttendanceChanged(db, enroll, sched, next, prevStatus); } catch (e) {}
   return { status: 200, body: { success: true, board: getBoard(db, actor, enroll.class_id).body } };
 }
 
@@ -1176,8 +1179,17 @@ function getBoard(db, actor, classId) {
           leave: counts.leave,
           absent: counts.absent,
           settlement: settlementView(settled, fingerprint),
+          makeup_visitors: (() => {
+            try { return require("./coach-makeup").visitorsForSchedule(db, classId, s.id); } catch (e) { return []; }
+          })(),
         };
       }),
+      leave_makeups: (() => {
+        try {
+          const rec = require("./coach-makeup").coachRecords(db, actor, classId);
+          return (rec.body && rec.body.records) || [];
+        } catch (e) { return []; }
+      })(),
     },
   };
 }
@@ -1227,4 +1239,6 @@ module.exports = {
   ensureCoachNumbers,
   sessionIsPast: access.sessionIsPast,
   ownClass,
+  ownEnrollment,
+  recountEnrollment,
 };

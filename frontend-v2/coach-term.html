@@ -82,6 +82,12 @@
     .roll-confirm .btn { width:100%; min-height:48px; }
     .roll-confirm .ok { margin:0 0 8px; background:#ECFDF5; color:#065F46; border:1px solid #A7F3D0; border-radius:10px; padding:8px 10px; font-size:14px; font-weight:800; }
     .roll-confirm .stale { margin:0 0 8px; color:#B45309; font-size:13px; font-weight:700; }
+    .makeup-block { margin-top:16px; }
+    .makeup-block h3 { margin:0 0 8px; font-size:16px; }
+    .makeup-row { background:#F8FAFC; border:1px solid #CBD5E1; border-radius:12px; padding:10px; margin-bottom:8px; }
+    .makeup-tag { display:inline-block; background:#DBEAFE; color:#1E3A8A; border-radius:999px; padding:2px 8px; font-size:12px; font-weight:900; margin-right:6px; }
+    .group-class { display:flex; justify-content:space-between; gap:8px; align-items:center; border:1px solid #E2E8F0; border-radius:10px; padding:8px 10px; margin-top:6px; }
+    .rec-card { background:#fff; border:1px solid #E2E8F0; border-radius:12px; padding:10px; margin-top:8px; line-height:1.55; font-size:13px; }
     @media (max-width:560px) {
       .wrap { max-width:100%; }
       .addrow { grid-template-columns:1fr 1fr; }
@@ -124,6 +130,9 @@
       <div id="sessionView" hidden></div>
       <div id="rollView" hidden></div>
       <div id="importView" hidden></div>
+      <div id="groupView" hidden></div>
+      <div id="recordView" hidden></div>
+      <div id="coachMakeupView" hidden></div>
     </div>
   </div>
   <div id="picker" hidden></div>
@@ -226,10 +235,16 @@
       $("sessionView").hidden = VIEW !== "session";
       $("rollView").hidden = VIEW !== "roll";
       $("importView").hidden = VIEW !== "import";
+      $("groupView").hidden = VIEW !== "group";
+      $("recordView").hidden = VIEW !== "records";
+      $("coachMakeupView").hidden = VIEW !== "coachMakeup";
       if (VIEW === "sheet") renderSheet();
       else if (VIEW === "detail") renderDetail();
       else if (VIEW === "import") renderImport();
       else if (VIEW === "roll") renderRoll();
+      else if (VIEW === "group") renderGroups();
+      else if (VIEW === "records") renderRecords();
+      else if (VIEW === "coachMakeup") renderCoachMakeup();
       else renderSession();
     }
 
@@ -335,6 +350,12 @@
         const overN = overageCount(s);
         const over = overN > 0 ? `<div class="roster-over">備註：已超出已購堂數 ${overN} 堂，未自動加收。</div>` : "";
         const unpaid = unpaidAttended(s) ? `<div class="roster-unpaid">未記錄付款</div>` : "";
+        const leaveRec = ((BOARD.leave_makeups || []).find((r) => r.original_enrollment_id === s.id && r.original_schedule_id === sess.id));
+        const makeupAct = (st === "leave" && leaveRec && leaveRec.entitlement_status === "unused" && CAN_EDIT)
+          ? `<button class="btn btn-secondary" type="button" data-arrange-makeup="${esc(leaveRec.id)}" style="margin-top:6px;min-height:40px">安排補課</button>`
+          : (st === "leave" && CAN_EDIT && !leaveRec
+            ? `<button class="btn btn-secondary" type="button" data-coach-leave="${esc(s.id)}" style="margin-top:6px;min-height:40px">記錄請假並處理補課</button>`
+            : "");
         return `<div class="roster-row">
           <div class="roster-who">
             <div class="roster-name${overN > 0 ? " over" : ""}"><span class="roster-no">${esc(s.student_no || "")}</span>${esc(s.name)}</div>
@@ -343,6 +364,7 @@
             <div class="roster-bal">已購 ${esc(paid)} · 剩餘 ${esc(left)}</div>
             <div class="roster-bal">已收 ${esc(got)} · 未收 ${esc(owe)}</div>
             <div class="roster-bal">${esc(rateLabel(s))}</div>
+            ${makeupAct}
           </div>
           <div class="roster-acts">
             <button class="present${st === "present" ? " on" : ""}" type="button" data-roll-present="${esc(s.id)}" aria-label="${esc(s.name)} 已點名"${CAN_EDIT ? "" : " disabled"}>已點名</button>
@@ -362,6 +384,19 @@
           </div>
         </div>`;
       }).join("") || `<div class="muted">未有名冊學生。</div>`;
+      const visitors = (sess.makeup_visitors || []).map((v) => {
+        const st = v.attendance || "unmarked";
+        const origin = (v.original_class_no ? v.original_class_no + " " : "") + (v.original_class_title || "原班");
+        return `<div class="makeup-row">
+          <div class="roster-name"><span class="makeup-tag">補課</span>${esc(v.student_no || "")} ${esc(v.name)}</div>
+          <div class="roster-bal">補課 · 原班 ${esc(origin)} · 原日期 ${esc(v.original_date || "")}</div>
+          <div class="roster-acts" style="margin-top:8px;max-width:220px">
+            <button class="present${st === "present" ? " on" : ""}" type="button" data-makeup-present="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>已點名</button>
+            <button class="leave${st === "leave" ? " on" : ""}" type="button" data-makeup-leave="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>請假</button>
+            <button class="absent${st === "absent" ? " on" : ""}" type="button" data-makeup-absent="${esc(v.id)}"${CAN_EDIT ? "" : " disabled"}>缺席</button>
+          </div>
+        </div>`;
+      }).join("");
       $("rollView").innerHTML = `<div class="panel">
         <button class="btn btn-secondary" type="button" id="backSheetRoll">← 返回點名紙</button>
         <h2 class="${sessionPast(sess) ? "past-date" : ""}" style="margin-top:12px">${esc((BOARD.class && BOARD.class.class_no) || "")} · ${esc(whenLabel(sess))} 點名</h2>
@@ -370,9 +405,15 @@
         <div class="acts">
           ${CAN_EDIT ? `<button class="btn btn-primary" type="button" id="rollAll">全部已點名</button>` : ""}
           ${undoLive ? `<button class="btn btn-secondary" type="button" id="rollUndo">復原</button>` : ""}
+          <button class="btn btn-secondary" type="button" id="openGroups">補課組別</button>
+          <button class="btn btn-secondary" type="button" id="openRecords">請假補課紀錄</button>
         </div>
         ${undoLive ? `<div class="rollnote" style="margin-top:10px">全部已點名只填咗空白格子。請假同缺席冇改。</div>` : ""}
         <div class="roster" id="sessionRoster" style="margin-top:12px">${rows}</div>
+        <div class="makeup-block" id="makeupVisitors">
+          <h3>補課學生</h3>
+          ${visitors || `<div class="muted">此堂未有補課學生。</div>`}
+        </div>
         ${confirmBar(sess)}
       </div>`;
       $("backSheetRoll").onclick = () => { ROLL_SID = ""; VIEW = "sheet"; render(); };
@@ -384,6 +425,15 @@
       $("rollView").querySelectorAll("[data-roll-leave]").forEach((b) => (b.onclick = () => mark(b.dataset.rollLeave, sess.id, "leave")));
       $("rollView").querySelectorAll("[data-roll-absent]").forEach((b) => (b.onclick = () => mark(b.dataset.rollAbsent, sess.id, "absent")));
       $("rollView").querySelectorAll("[data-pay-save]").forEach((b) => (b.onclick = () => saveRosterPay(b.dataset.paySave)));
+      $("rollView").querySelectorAll("[data-makeup-present]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupPresent, "present")));
+      $("rollView").querySelectorAll("[data-makeup-leave]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupLeave, "leave")));
+      $("rollView").querySelectorAll("[data-makeup-absent]").forEach((b) => (b.onclick = () => markMakeup(b.dataset.makeupAbsent, "absent")));
+      const openGroups = $("openGroups");
+      if (openGroups) openGroups.onclick = () => { VIEW = "group"; render(); };
+      const openRecords = $("openRecords");
+      if (openRecords) openRecords.onclick = () => { VIEW = "records"; render(); };
+      $("rollView").querySelectorAll("[data-arrange-makeup]").forEach((b) => (b.onclick = () => openCoachMakeup(b.dataset.arrangeMakeup)));
+      $("rollView").querySelectorAll("[data-coach-leave]").forEach((b) => (b.onclick = () => coachRecordLeave(b.dataset.coachLeave, sess.id)));
       bindPayDraft();
       const confirmBtn = $("rollConfirm");
       if (confirmBtn) confirmBtn.onclick = () => confirmRoll(sess.id);
@@ -812,6 +862,150 @@
       await load();
       if (rejected.length) alert((r.data && r.data.message) || ("未加入：" + rejected.join("、")));
       else if (r.data && r.data.message) alert(r.data.message);
+    }
+
+    let GROUPS = null;
+    let MAKEUP_LEAVE_ID = "";
+    let MAKEUP_OPTIONS = [];
+
+    async function markMakeup(id, status) {
+      if (!CAN_EDIT) return;
+      const r = await api.post("/coach/term/leave-makeups/" + encodeURIComponent(id) + "/attendance", { status });
+      if (!r.ok) { alert((r.data && r.data.error) || "補課點名失敗"); return; }
+      BOARD = (r.data && r.data.board) || BOARD;
+      render();
+    }
+
+    async function coachRecordLeave(eid, sid) {
+      const r = await api.post("/coach/term/enrollments/" + encodeURIComponent(eid) + "/leave", { schedule_id: sid });
+      if (!r.ok) { alert((r.data && r.data.error) || "記錄請假失敗"); return; }
+      await loadKeepRoll();
+      if (r.data && r.data.record && r.data.record.entitlement_status === "unused") openCoachMakeup(r.data.record.id);
+    }
+
+    async function loadKeepRoll() {
+      const keep = VIEW;
+      const sid = SESS_ID || ROLL_SID;
+      await load();
+      if (sid) {
+        SESS_ID = sid;
+        ROLL_SID = sid;
+        VIEW = keep === "sheet" ? "roll" : keep;
+        render();
+      }
+    }
+
+    async function openCoachMakeup(leaveId) {
+      MAKEUP_LEAVE_ID = leaveId;
+      const r = await api.get("/coach/term/leave-makeups/" + encodeURIComponent(leaveId) + "/options");
+      if (!r.ok) { alert((r.data && r.data.error) || "讀取補課堂次失敗"); return; }
+      MAKEUP_OPTIONS = (r.data && r.data.sessions) || [];
+      VIEW = "coachMakeup";
+      render();
+    }
+
+    function renderCoachMakeup() {
+      const rec = ((BOARD && BOARD.leave_makeups) || []).find((x) => x.id === MAKEUP_LEAVE_ID) || {};
+      const rows = MAKEUP_OPTIONS.map((s) => {
+        const need = !s.student_eligible;
+        return `<div class="group-class">
+          <div>
+            <b>${esc(s.class_no || "")} ${esc(s.class_title)}</b>
+            <div class="muted">${esc(s.date)} · 每堂 ${money(s.price_per_session)} · 剩餘 ${Math.max(0, Number(s.remaining_seats) || 0)} 位${s.same_group ? " · 同組" : " · 跨組"}${s.same_price ? "" : " · 不同價錢"}</div>
+          </div>
+          <button class="btn btn-primary" type="button" data-book-makeup="${esc(s.schedule_id)}" data-need-reason="${need ? "1" : "0"}" ${s.full ? "disabled" : ""}>${s.full ? "已滿" : "安排"}</button>
+        </div>`;
+      }).join("") || `<div class="muted">未有可安排的補課堂次。</div>`;
+      $("coachMakeupView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backRollMakeup">← 返回點名</button>
+        <h2 style="margin-top:12px">安排補課</h2>
+        <div class="muted">${esc(rec.student_name || "")} · 原班 ${esc(rec.original_class_title || "")} · ${esc(rec.original_date || "")} 請假</div>
+        <div class="muted" style="margin-top:6px">同組而每堂價錢相同、又有剩餘席位，可以直接安排。跨組或不同價錢要填原因。系統不會自動收費或退款。</div>
+        <label class="lbl">跨組或不同價錢原因</label>
+        <input class="fld" id="exceptionReason" maxlength="200" placeholder="教練批准原因" />
+        <div style="margin-top:10px">${rows}</div>
+      </div>`;
+      $("backRollMakeup").onclick = () => { VIEW = "roll"; render(); };
+      $("coachMakeupView").querySelectorAll("[data-book-makeup]").forEach((b) => (b.onclick = async () => {
+        const reason = ($("exceptionReason") && $("exceptionReason").value.trim()) || "";
+        if (b.dataset.needReason === "1" && !reason) { alert("跨組或不同價錢補課必須記錄原因"); return; }
+        const r = await api.post("/coach/term/leave-makeups/" + encodeURIComponent(MAKEUP_LEAVE_ID) + "/book", {
+          schedule_id: b.dataset.bookMakeup,
+          exception_reason: reason,
+        });
+        if (!r.ok) { alert((r.data && r.data.error) || "安排補課失敗"); return; }
+        await loadKeepRoll();
+        VIEW = "roll";
+        render();
+      }));
+    }
+
+    async function renderGroups() {
+      const r = await api.get("/coach/makeup-groups");
+      GROUPS = r.ok ? r.data : { groups: [], classes: [] };
+      const groups = (GROUPS.groups || []).map((g) => {
+        const bound = (g.classes || []).map((c) => `<div class="group-class"><div><b>${esc(c.class_no || "")} ${esc(c.title)}</b><div class="muted">每堂 ${money(c.price_per_session)}</div></div>${CAN_EDIT ? `<button class="btn btn-secondary" type="button" data-unbind="${esc(g.id)}" data-class="${esc(c.id)}">解除</button>` : ""}</div>`).join("") || `<div class="muted">未綁定班別。價錢相同也不會自動入組，要由教練綁定。</div>`;
+        const unbound = (GROUPS.classes || []).filter((c) => c.group_id !== g.id);
+        const opts = unbound.map((c) => `<option value="${esc(c.id)}">${esc(c.class_no || "")} ${esc(c.title)} · ${money(c.price_per_session)}</option>`).join("");
+        return `<div class="panel" style="margin-top:10px">
+          <h2>${esc(g.name)}</h2>
+          ${bound}
+          ${CAN_EDIT ? `<div class="addrow" style="margin-top:8px"><select class="fld" data-bind-select="${esc(g.id)}">${opts || "<option value=''>沒有可綁定班別</option>"}</select><button class="btn btn-primary" type="button" data-bind="${esc(g.id)}">綁定此班</button></div>` : ""}
+        </div>`;
+      }).join("") || `<div class="muted">未有補課組別。</div>`;
+      $("groupView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backRollGroup">← 返回點名</button>
+        <h2 style="margin-top:12px">補課組別</h2>
+        <div class="muted">由教練綁定同一教練的班。例如 A 班同 B 班都係每堂 HK$95，可以綁在一起。C 班每堂 HK$100 不會自動加入。</div>
+        ${CAN_EDIT ? `<div class="addrow" style="margin-top:10px"><input class="fld" id="groupName" maxlength="60" placeholder="組別名稱，例如 伸展 A/B" /><button class="btn btn-primary" type="button" id="createGroup">建立組別</button></div>` : ""}
+      </div>${groups}`;
+      $("backRollGroup").onclick = () => { VIEW = "roll"; render(); };
+      const createBtn = $("createGroup");
+      if (createBtn) createBtn.onclick = async () => {
+        const name = ($("groupName") && $("groupName").value.trim()) || "";
+        const out = await api.post("/coach/makeup-groups", { name });
+        if (!out.ok) { alert((out.data && out.data.error) || "建立失敗"); return; }
+        renderGroups();
+      };
+      $("groupView").querySelectorAll("[data-bind]").forEach((b) => (b.onclick = async () => {
+        const sel = $("groupView").querySelector(`[data-bind-select="${b.dataset.bind}"]`);
+        const classId = sel && sel.value;
+        if (!classId) return;
+        const out = await api.post("/coach/makeup-groups/" + encodeURIComponent(b.dataset.bind) + "/classes", { class_id: classId });
+        if (!out.ok) { alert((out.data && out.data.error) || "綁定失敗"); return; }
+        renderGroups();
+      }));
+      $("groupView").querySelectorAll("[data-unbind]").forEach((b) => (b.onclick = async () => {
+        const out = await api.del("/coach/makeup-groups/" + encodeURIComponent(b.dataset.unbind) + "/classes/" + encodeURIComponent(b.dataset.class));
+        if (!out.ok) { alert((out.data && out.data.error) || "解除失敗"); return; }
+        renderGroups();
+      }));
+    }
+
+    function statusLabelEnt(st) {
+      return ({ unused: "未使用", booked: "已預約", attended: "已出席", expired: "已過期" }[st] || (st ? st : "無補課資格"));
+    }
+
+    function renderRecords() {
+      const recs = (BOARD && BOARD.leave_makeups) || [];
+      const rows = recs.map((r) => `<div class="rec-card">
+        <b>${esc(r.student_name)}</b> · 請假<br>
+        原班 ${esc(r.original_class_no || "")} ${esc(r.original_class_title)} · ${esc(r.original_date)} · 每堂 ${money(r.original_price_hkd)}<br>
+        補課 ${r.makeup_class_title ? esc((r.makeup_class_no || "") + " " + r.makeup_class_title) + " · " + esc(r.makeup_date) + " · 每堂 " + money(r.makeup_price_hkd) : "尚未預約"}<br>
+        資格 ${esc(statusLabelEnt(r.entitlement_status))} · ${r.same_group == null ? "未安排" : (r.same_group ? "同組" : "教練例外")}
+        ${r.exception_reason ? "<br>原因：" + esc(r.exception_reason) : ""}
+        ${r.price_decision === "higher_coach_decision_no_auto_charge" ? "<br>轉去較高價錢，只記教練決定，沒有自動收費。" : ""}
+        ${r.price_decision === "lower_no_auto_refund" ? "<br>轉去較低價錢，沒有自動退款。" : ""}
+        ${r.entitlement_status === "unused" && CAN_EDIT ? `<div class="acts"><button class="btn btn-primary" type="button" data-arrange-makeup="${esc(r.id)}">安排補課</button></div>` : ""}
+      </div>`).join("") || `<div class="muted">未有請假或補課紀錄。</div>`;
+      $("recordView").innerHTML = `<div class="panel">
+        <button class="btn btn-secondary" type="button" id="backRollRec">← 返回點名</button>
+        <h2 style="margin-top:12px">請假補課紀錄</h2>
+        <div class="muted">學生同教練睇同一份紀錄。之後教練修改，學生頁會一齊更新。</div>
+        ${rows}
+      </div>`;
+      $("backRollRec").onclick = () => { VIEW = "roll"; render(); };
+      $("recordView").querySelectorAll("[data-arrange-makeup]").forEach((b) => (b.onclick = () => openCoachMakeup(b.dataset.arrangeMakeup)));
     }
 
     $("importOpen").onclick = () => { VIEW = "import"; render(); };
