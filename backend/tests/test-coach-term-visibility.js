@@ -173,9 +173,12 @@ const server = app.listen(0, async () => {
   ok(otherDec.status === 403, "其他教練仍然睇唔到十二月內部班", otherDec.body);
   const dates = (board.body.sessions || []).map((s) => ({ date: String(s.start_time).slice(0, 10), past: s.past, id: s.id }));
   ok(dates.length === 4, "十二月班有四堂", dates);
-  const nextOpen = (board.body.sessions || []).find((s) => !s.past);
-  ok(board.body.default_session_id && nextOpen && board.body.default_session_id === nextOpen.id, "十二月班預設打開下一堂未完結時段", { def: board.body.default_session_id, next: nextOpen && nextOpen.id, dates });
-  ok(nextOpen && String(nextOpen.start_time).indexOf("2026-12-29") === 0, "而家十二月班下一堂係 29 Dec", nextOpen);
+  const decSessions = board.body.sessions || [];
+  const nextOpen = decSessions.find((s) => !s.past);
+  const latestDec = decSessions.slice().sort((a, b) => String(a.start_time || "").localeCompare(String(b.start_time || ""))).pop();
+  const expectedDefault = nextOpen || latestDec;
+  ok(board.body.default_session_id && expectedDefault && board.body.default_session_id === expectedDefault.id, nextOpen ? "十二月班預設打開下一堂未完結時段" : "十二月班全部完結後預設打開最近一堂", { def: board.body.default_session_id, expected: expectedDefault && expectedDefault.id, dates });
+  ok(expectedDefault && String(expectedDefault.start_time).indexOf("2026-12-29") === 0, nextOpen ? "而家十二月班下一堂係 29 Dec" : "十二月班全部完結後最近一堂係 29 Dec", expectedDefault);
 
   const src = fs.readFileSync(path.join(__dirname, "../src/index.js"), "utf8");
   ok(!/import-dec-2026-mindbody-term/.test(src), "啟動程式冇自動匯入十二月學生");
