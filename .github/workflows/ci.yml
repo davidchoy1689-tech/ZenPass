@@ -169,32 +169,23 @@ jobs:
     needs: [test, code-quality]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
-      # 只改前端／文件（HTML/CSS/JS/文案）→ 靜態部署，唔重啟 pm2
+      # 用生產而家的版本對新 main，唔好只睇今次 merge。
+      # 只改前端／文件，而且生產之後冇未啟用後端 → 靜態部署，唔重啟 pm2
       # 涉及 backend／依賴／migration／deploy 腳本 → 完整部署（npm ci + pm2 restart）
+      # 生產版本無法確定 → 完整部署
       - name: Classify change scope
         id: scope
-        run: |
-          BASE="${{ github.event.before }}"
-          if [ "${{ github.event_name }}" != "push" ] || [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            BASE="HEAD~1"
-          fi
-          echo "Comparing $BASE..HEAD"
-          CHANGED=$(git diff --name-only "$BASE" HEAD || true)
-          echo "$CHANGED"
-          # 測試檔唔影響 runtime → 唔計入「需要重啟」
-          RUNTIME=$(echo "$CHANGED" | grep -vE '^backend/tests/' || true)
-          if echo "$RUNTIME" | grep -qE '^(backend/|migrations/|deploy/|scripts/|package\.json|package-lock\.json)'; then
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "🛠 需要完整部署（後端有改動）"
-          else
-            echo "mode=static" >> "$GITHUB_OUTPUT"
-            echo "📄 靜態部署（唔重啟後端）"
-          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash deploy/classify-change-scope.sh
 
       - name: Setup SSH key
         env:
