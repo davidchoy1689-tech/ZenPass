@@ -32,7 +32,7 @@
 ## API
 
 ```
-GET    /api/badminton-teams/open
+GET    /api/badminton-teams/open?date=YYYY-MM-DD&level=&venue_id=&venue=
 GET    /api/badminton-teams/suggestions   （sessions + partners）
 GET    /api/badminton-teams/joined
 GET    /api/badminton-teams/mine
@@ -69,8 +69,8 @@ POST   /api/badminton-teams/admin/earnings/:id/mark-paid (finance.payout.process
 
 ## 前端
 
-- `frontend-v2/badminton-teams.html`：學員睇場次、加入／候補、退出、轉位、睇賽果、設定程度。
-- `frontend-v2/badminton-organizer.html`：訂場人專用；由自己租場開局、點名、賽果、配對、天氣取消、應收。
+- `frontend-v2/badminton-teams.html`：學員睇場次、加入／候補、退出、轉位、睇賽果、設定程度。招募中場次可按日期、程度、場地（包括場外場地名稱）篩選。
+- `frontend-v2/badminton-organizer.html`：訂場人專用；由自己租場開局、點名、賽果、配對、天氣取消、應收。截止前顯示已加入人數、尚欠成局人數同候補人數，並可分享場次連結。
 - `frontend-v2/badminton-leaderboard.html`：排名榜、個人成績、積分變化。
 - `frontend-v2/venue-dashboard.html`：場地負責人版管理（同一組功能）。
 - `my.html` 加入口；`venue-rentals.html` 可填球場。
@@ -93,3 +93,4 @@ node tests/test-venue-rental-integrity.js
 - 轉位需要對方已有 ZenPass 帳戶及足夠 Credits（未做邀請付款連結）。
 - 管理員「場主應收」暫只有 API，未加入 admin-ops 分頁。
 - 未做 WhatsApp 範本批核；通知走現有 `notification-service`（未配置就只站內通知）。
+- 截止前提醒：招募窗口夠長先發截止前 24 小時／2 小時提醒；窗口短過 2 小時（最短可到開場前 5 分鐘）只發一次中段進度提醒。同一場次同一類提醒只發一次，紀錄在 `badminton_team_reminders`。提醒唔改退款、出席或 Credits。

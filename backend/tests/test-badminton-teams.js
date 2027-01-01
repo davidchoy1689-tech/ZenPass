@@ -183,6 +183,10 @@ function hkMonth(iso) {
   const d = new Date(iso);
   return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 7);
 }
+function hkDate(iso) {
+  const d = new Date(iso);
+  return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
 
 const app = express();
 app.use(express.json());
@@ -283,6 +287,63 @@ const server = app.listen(0, async () => {
     ok(partnerBlocked.status === 409 && partnerBlocked.body.code === "VENUE_CLASS_CONFLICT", "合作場地同時段仍然檢查檔期", partnerBlocked.body);
     const classHit = findVenueConflict(db, "venue1", clashSlot.start_time, clashSlot.end_time);
     ok(classHit && classHit.type === "class" && classHit.ref !== outsideDuringClass.body.session.id, "檔期衝突仍然係課堂，唔係場外組隊", classHit);
+
+    console.log("🧪 招募中場次篩選");
+    const openAll = await get("/api/badminton-teams/open");
+    ok(openAll.status === 200 && openAll.body.sessions.length >= 4, "冇篩選時仍返回招募中場次", openAll.body.sessions.length);
+    ok(
+      openAll.body.sessions.some((s) => s.id === sid) &&
+        openAll.body.sessions.some((s) => s.venue_name === "維多利亞公園體育館"),
+      "冇篩選時合作場地同場外場地都列出",
+      openAll.body.sessions.map((s) => s.venue_name),
+    );
+    const openDate = await get("/api/badminton-teams/open?date=" + hkDate(slot.start_time));
+    ok(
+      openDate.status === 200 &&
+        openDate.body.sessions.length >= 1 &&
+        openDate.body.sessions.every((s) => hkDate(s.start_time) === hkDate(slot.start_time)),
+      "可以按日期篩選",
+      openDate.body.sessions.map((s) => s.start_time),
+    );
+    ok(!openDate.body.sessions.some((s) => s.id === outside.body.session.id), "日期篩選唔會列出其他日子的場外場次");
+    const openLevelHit = await get("/api/badminton-teams/open?level=" + encodeURIComponent("初級"));
+    const openLevelMiss = await get("/api/badminton-teams/open?level=" + encodeURIComponent("中級"));
+    ok(openLevelHit.body.sessions.some((s) => s.id === sid), "程度篩選包含範圍內場次", openLevelHit.body.sessions.map((s) => s.skill_level));
+    ok(!openLevelMiss.body.sessions.some((s) => s.id === sid), "程度篩選排除範圍外場次", openLevelMiss.body.sessions.map((s) => s.id));
+    const openVenueId = await get("/api/badminton-teams/open?venue_id=venue1");
+    ok(
+      openVenueId.body.sessions.length >= 1 && openVenueId.body.sessions.every((s) => s.venue_id === "venue1"),
+      "venue_id 篩選仍然只返回該合作場地",
+      openVenueId.body.sessions.map((s) => s.venue_id),
+    );
+    const openOutside = await get("/api/badminton-teams/open?venue=" + encodeURIComponent("維多利亞公園體育館"));
+    ok(
+      openOutside.status === 200 &&
+        openOutside.body.sessions.length >= 1 &&
+        openOutside.body.sessions.every((s) => s.venue_name === "維多利亞公園體育館") &&
+        openOutside.body.sessions.some((s) => s.id === outside.body.session.id),
+      "可以按場外場地名稱篩選",
+      openOutside.body.sessions,
+    );
+    const openPartnerName = await get("/api/badminton-teams/open?venue=" + encodeURIComponent("青衣羽毛球中心"));
+    ok(
+      openPartnerName.body.sessions.length >= 1 && openPartnerName.body.sessions.every((s) => s.venue_name === "青衣羽毛球中心"),
+      "可以按合作場地名稱篩選",
+      openPartnerName.body.sessions.map((s) => s.venue_name),
+    );
+    const openCombo = await get(
+      "/api/badminton-teams/open?date=" +
+        hkDate(outSlot.start_time) +
+        "&level=" +
+        encodeURIComponent("初級") +
+        "&venue=" +
+        encodeURIComponent("維多利亞公園體育館"),
+    );
+    ok(
+      openCombo.body.sessions.length === 1 && openCombo.body.sessions[0].id === outside.body.session.id,
+      "日期、程度、場地可以一齊篩選",
+      openCombo.body.sessions,
+    );
 
     {
       const Database = require("better-sqlite3");
@@ -743,6 +804,101 @@ const server = app.listen(0, async () => {
       const joinCount = db.prepare("SELECT COUNT(*) c FROM badminton_team_joins WHERE session_id='demo-sess-1'").get().c;
       ok(Number(joinCount) === 0, "示範場次唔會寫入參加紀錄", joinCount);
     }
+
+    console.log("🧪 成局進度提醒");
+    const remindSlot = atHour(50);
+    const remindRes = await post("/api/badminton-teams", {
+      ...remindSlot, court: "1號場", skill_level: "不限", capacity: 4, min_players: 3, price_credits: 9.5,
+      deadline_minutes_before: 60,
+    }, T.owner);
+    ok(remindRes.status === 201, "進度提醒測試場次已開立", remindRes.body);
+    const rid = remindRes.body.session.id;
+    await post("/api/badminton-teams/" + rid + "/join", {}, T.stu1);
+    await post("/api/badminton-teams/" + rid + "/join", {}, T.stu2);
+    db.prepare(
+      "INSERT INTO badminton_team_joins (id, session_id, user_id, credits_charged, status) VALUES ('wait-remind', ?, 'stu6', 0, 'waitlist')",
+    ).run(rid);
+    const mineProgress = await get("/api/badminton-teams/mine", T.owner);
+    const mineRow = (mineProgress.body.sessions || []).find((s) => s.id === rid);
+    ok(
+      mineRow && mineRow.joined_count === 2 && mineRow.needed_to_form === 1 && mineRow.waitlist_count === 1,
+      "場主列表顯示已加入、尚欠成局人數同候補",
+      mineRow,
+    );
+    const creditsBeforeRemind = {
+      stu1: creditsOf("stu1"),
+      stu2: creditsOf("stu2"),
+      owner: creditsOf("owner1"),
+    };
+    const joinStatusBefore = db.prepare("SELECT user_id, status FROM badminton_team_joins WHERE session_id=? ORDER BY user_id").all(rid);
+    const remindDeadline = teams.parseTime(db.prepare("SELECT join_deadline, created_at FROM badminton_team_sessions WHERE id=?").get(rid).join_deadline);
+    db.prepare("UPDATE badminton_team_sessions SET created_at=? WHERE id=?").run(
+      teams.toSqlUtc(new Date(remindDeadline.getTime() - 48 * 3600000)),
+      rid,
+    );
+    const tooEarly = teams.sendProgressReminders(db, new Date(remindDeadline.getTime() - 30 * 3600000));
+    ok(tooEarly.sent === 0, "未到提醒時間唔會發送", tooEarly);
+    const t24 = teams.sendProgressReminders(db, new Date(remindDeadline.getTime() - 23 * 3600000));
+    ok(t24.sent >= 1 && db.prepare("SELECT 1 FROM badminton_team_reminders WHERE session_id=? AND kind='t24h'").get(rid), "窗口夠長時會發截止前 24 小時進度提醒", t24);
+    const hostNote = db.prepare("SELECT title, message FROM notifications WHERE user_id='owner1' AND type='badminton_team' AND title='🏸 成局進度' AND data LIKE ? ORDER BY created_at DESC LIMIT 1").get("%" + rid + "%");
+    const playerNote = db.prepare("SELECT title, message FROM notifications WHERE user_id='stu1' AND type='badminton_team' AND title='🏸 成局進度' AND data LIKE ? ORDER BY created_at DESC LIMIT 1").get("%" + rid + "%");
+    const waitNote = db.prepare("SELECT COUNT(*) AS c FROM notifications WHERE user_id='stu6' AND type='badminton_team' AND title='🏸 成局進度' AND data LIKE ?").get("%" + rid + "%");
+    ok(hostNote && hostNote.message.includes("已加入 2 人") && hostNote.message.includes("尚欠 1 人") && hostNote.message.includes("候補 1 人"), "場主收到成局進度", hostNote);
+    ok(playerNote && playerNote.message.includes("已加入 2 人") && playerNote.message.includes("尚欠 1 人") && playerNote.message.includes("候補 1 人"), "已加入球員收到成局進度", playerNote);
+    ok(Number(waitNote.c) === 0, "候補球員唔會收到成局進度提醒", waitNote);
+    const t24again = teams.sendProgressReminders(db, new Date(remindDeadline.getTime() - 22 * 3600000));
+    const hostCount24 = db.prepare("SELECT COUNT(*) AS c FROM notifications WHERE user_id='owner1' AND type='badminton_team' AND title='🏸 成局進度' AND data LIKE ?").get("%" + rid + "%");
+    ok(Number(hostCount24.c) === 1 && db.prepare("SELECT COUNT(*) AS c FROM badminton_team_reminders WHERE session_id=? AND kind='t24h'").get(rid).c === 1, "同一類提醒唔會重複發送", { t24again, hostCount24 });
+    const t2 = teams.sendProgressReminders(db, new Date(remindDeadline.getTime() - 90 * 60000));
+    ok(t2.sent === 1, "窗口夠長時會發截止前 2 小時進度提醒", t2);
+    const recorded = db.prepare("SELECT kind FROM badminton_team_reminders WHERE session_id=? ORDER BY kind").all(rid).map((r) => r.kind);
+    ok(recorded.includes("t24h") && recorded.includes("t2h"), "已記錄提醒發送", recorded);
+
+    const shortSlot = atHour(0.3);
+    const shortRes = await post("/api/badminton-teams", {
+      ...shortSlot, court: "2號場", skill_level: "不限", capacity: 4, min_players: 3, price_credits: 8,
+      join_deadline: new Date(Date.now() + 5 * 60000).toISOString(),
+    }, T.owner);
+    ok(shortRes.status === 201, "最短截止窗口場次可以開立", shortRes.body);
+    const shortId = shortRes.body.session.id;
+    await post("/api/badminton-teams/" + shortId + "/join", {}, T.stu3);
+    const shortDeadline = teams.parseTime(db.prepare("SELECT join_deadline FROM badminton_team_sessions WHERE id=?").get(shortId).join_deadline);
+    db.prepare("UPDATE badminton_team_sessions SET created_at=? WHERE id=?").run(
+      teams.toSqlUtc(new Date(shortDeadline.getTime() - 5 * 60000)),
+      shortId,
+    );
+    const shortEarly = teams.sendProgressReminders(db, new Date(shortDeadline.getTime() - 4 * 60000));
+    ok(!db.prepare("SELECT 1 FROM badminton_team_reminders WHERE session_id=? AND kind='t24h'").get(shortId), "短窗口唔會發 24 小時提醒");
+    ok(!db.prepare("SELECT 1 FROM badminton_team_reminders WHERE session_id=? AND kind='t2h'").get(shortId), "短窗口唔會發 2 小時提醒");
+    const shortDue = teams.sendProgressReminders(db, new Date(shortDeadline.getTime() - 2 * 60000));
+    ok(shortDue.sent >= 1 && db.prepare("SELECT 1 FROM badminton_team_reminders WHERE session_id=? AND kind='short'").get(shortId), "短窗口會發一次進度提醒", { shortEarly, shortDue });
+    const shortAgain = teams.sendProgressReminders(db, new Date(shortDeadline.getTime() - 1 * 60000));
+    ok(shortAgain.sent === 0, "短窗口提醒唔會重複", shortAgain);
+
+    db.exec("ALTER TABLE notifications RENAME TO notifications_bak_remind");
+    const failSlot = atHour(8);
+    const failRes = await post("/api/badminton-teams", {
+      ...failSlot, court: "3號場", skill_level: "不限", capacity: 4, min_players: 2, price_credits: 8,
+      deadline_minutes_before: 60,
+    }, T.owner);
+    const failId = failRes.body.session.id;
+    const failDeadline = teams.parseTime(db.prepare("SELECT join_deadline FROM badminton_team_sessions WHERE id=?").get(failId).join_deadline);
+    db.prepare("UPDATE badminton_team_sessions SET created_at=? WHERE id=?").run(
+      teams.toSqlUtc(new Date(failDeadline.getTime() - 3 * 3600000)),
+      failId,
+    );
+    let notifyFail = null;
+    try {
+      notifyFail = teams.sendProgressReminders(db, new Date(failDeadline.getTime() - 90 * 60000));
+    } catch (e) {
+      notifyFail = e;
+    }
+    db.exec("ALTER TABLE notifications_bak_remind RENAME TO notifications");
+    ok(notifyFail && notifyFail.sent === 1, "通知失敗都唔會令提醒流程中斷", notifyFail);
+    ok(db.prepare("SELECT status FROM badminton_team_sessions WHERE id=?").get(failId).status === "open", "通知失敗唔會取消場次");
+    ok(creditsOf("stu1") === creditsBeforeRemind.stu1 && creditsOf("stu2") === creditsBeforeRemind.stu2 && creditsOf("owner1") === creditsBeforeRemind.owner, "進度提醒唔會扣或退 Credits");
+    const joinStatusAfter = db.prepare("SELECT user_id, status FROM badminton_team_joins WHERE session_id=? ORDER BY user_id").all(rid);
+    ok(JSON.stringify(joinStatusAfter) === JSON.stringify(joinStatusBefore), "進度提醒唔會改出席或候補狀態", joinStatusAfter);
 
     const openNow = await get("/api/badminton-teams/open");
     ok(openNow.status === 200 && Array.isArray(openNow.body.sessions), "GET /open 正常返回", openNow.body);

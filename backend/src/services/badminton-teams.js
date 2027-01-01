@@ -412,6 +412,14 @@ function ensureSchema(db) {
       created_at TEXT DEFAULT (datetime('now')),
       paid_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS badminton_team_reminders (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(session_id, kind)
+    );
+    CREATE INDEX IF NOT EXISTS idx_bmt_reminders_session ON badminton_team_reminders(session_id, kind);
   `);
   // 舊表補欄（同名表可能由 v1 建立）；遷移後再補一次，避免重建漏欄
   ensureSessionColumns(db);
@@ -838,6 +846,8 @@ function shapeSession(row, extra) {
     min_players: minPlayers,
     joined_count: joined,
     waitlist_count: waitlisted,
+    needed_to_form: Math.max(0, minPlayers - joined),
+    formation_ready: joined >= minPlayers,
     spots_left: Math.max(0, capacity - joined),
     price_credits: price,
     price_hkd: creditsToHkd(price),
@@ -1059,8 +1069,8 @@ function createSession(db, userId, body, now = new Date()) {
     db.prepare(
       `INSERT INTO badminton_team_sessions
          (id, venue_id, outside_venue_name, venue_source, rental_id, payee_user_id, court, skill_level, skill_min, skill_max,
-          capacity, min_players, price_credits, join_deadline, start_time, end_time, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+          capacity, min_players, price_credits, join_deadline, start_time, end_time, status, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
     ).run(
       id,
       venue ? venue.id : null,
@@ -1079,6 +1089,7 @@ function createSession(db, userId, body, now = new Date()) {
       toSqlUtc(start),
       toSqlUtc(end),
       userId,
+      toSqlUtc(now),
     );
     return id;
   });
@@ -1121,6 +1132,14 @@ function listOpen(db, userId, query, now = new Date()) {
   if (venueId) {
     extra += " AND s.venue_id = ?";
     params.push(venueId);
+  }
+  const venueName = query && String(query.venue || query.venue_name || "").replace(/\s+/g, " ").trim();
+  if (venueName) {
+    extra += ` AND (
+      lower(trim(COALESCE(NULLIF(v.name, ''), ''))) = lower(?)
+      OR lower(trim(COALESCE(s.outside_venue_name, ''))) = lower(?)
+    )`;
+    params.push(venueName, venueName);
   }
   const level = query && String(query.level || query.skill_level || "").trim();
   const rows = db
@@ -1720,9 +1739,128 @@ function recordEarnings(db, session) {
   }
 }
 
+const REMINDER_T24_MS = 24 * 3600 * 1000;
+const REMINDER_T2_MS = 2 * 3600 * 1000;
+
+function formationSnapshot(db, session) {
+  const joined = joinedCount(db, session.id);
+  const waitlist = waitlistRows(db, session.id).length;
+  const minPlayers = Number(session.min_players) || 2;
+  return {
+    joined,
+    waitlist,
+    minPlayers,
+    needed: Math.max(0, minPlayers - joined),
+  };
+}
+
+function recruitingWindowMs(session, now) {
+  const deadline = parseTime(session && session.join_deadline);
+  if (!deadline) return 0;
+  const created = parseTime(session && session.created_at);
+  if (created) return Math.max(0, deadline.getTime() - created.getTime());
+  return Math.max(0, deadline.getTime() - now.getTime());
+}
+
+/** 截止窗口最短可以係開場前 5 分鐘：只發出趕得切嘅提醒。 */
+function reminderKindsDue(session, now = new Date()) {
+  if (!session || !["open", "full"].includes(session.status)) return [];
+  if (Number(session.is_demo) === 1) return [];
+  const deadline = parseTime(session.join_deadline);
+  if (!deadline || now.getTime() >= deadline.getTime()) return [];
+  const start = parseTime(session.start_time);
+  if (start && now.getTime() >= start.getTime()) return [];
+  const windowMs = recruitingWindowMs(session, now);
+  const remaining = deadline.getTime() - now.getTime();
+  const kinds = [];
+  if (windowMs >= REMINDER_T24_MS && remaining <= REMINDER_T24_MS) kinds.push("t24h");
+  if (windowMs >= REMINDER_T2_MS && remaining <= REMINDER_T2_MS) kinds.push("t2h");
+  if (windowMs > 0 && windowMs < REMINDER_T2_MS) {
+    const trigger = Math.max(60 * 1000, Math.floor(windowMs / 2));
+    if (remaining <= trigger) kinds.push("short");
+  }
+  return kinds;
+}
+
+function progressNoticeText(snap, role) {
+  const needText = snap.needed > 0
+    ? `尚欠 ${snap.needed} 人達到最低 ${snap.minPlayers} 人`
+    : `已達最低 ${snap.minPlayers} 人`;
+  const base = `已加入 ${snap.joined} 人，${needText}，候補 ${snap.waitlist} 人。`;
+  if (role === "host") return `${base}可分享場次連結邀請球友。截止前退出仍會全數退回 Credits。`;
+  return `${base}截止前退出可全數退回 Credits。`;
+}
+
+function claimReminder(db, sessionId, kind) {
+  try {
+    const info = db
+      .prepare(
+        `INSERT OR IGNORE INTO badminton_team_reminders (id, session_id, kind, sent_at)
+         VALUES (?, ?, ?, datetime('now'))`,
+      )
+      .run(uuidv4(), sessionId, kind);
+    return Number(info.changes) > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * 截止前提醒場主同已加入球員：已加入人數、尚欠成局人數、候補人數。
+ * 唔改報名／退款／出席，亦唔扣 Credits。通知失敗唔影響場次。
+ */
+function sendProgressReminders(db, now = new Date()) {
+  ensureSchema(db);
+  const nowSql = toSqlUtc(now);
+  let rows = [];
+  try {
+    rows = db
+      .prepare(
+        `SELECT * FROM badminton_team_sessions
+          WHERE status IN ('open','full')
+            AND datetime(join_deadline) > datetime(?)
+            AND datetime(start_time) > datetime(?)`,
+      )
+      .all(nowSql, nowSql);
+  } catch (e) {
+    return { sent: 0 };
+  }
+  let sent = 0;
+  for (const session of rows) {
+    const due = reminderKindsDue(session, now);
+    if (!due.length) continue;
+    const claimed = due.filter((kind) => claimReminder(db, session.id, kind));
+    if (!claimed.length) continue;
+    const snap = formationSnapshot(db, session);
+    const meta = {
+      session_id: session.id,
+      reminder: claimed[claimed.length - 1],
+      joined_count: snap.joined,
+      needed_to_form: snap.needed,
+      waitlist_count: snap.waitlist,
+      min_players: snap.minPlayers,
+    };
+    const hostId = session.created_by;
+    try {
+      notifyUser(db, hostId, "🏸 成局進度", progressNoticeText(snap, "host"), meta);
+    } catch (e) {}
+    for (const uid of userIdsJoined(db, session.id)) {
+      if (!uid || uid === hostId) continue;
+      try {
+        notifyUser(db, uid, "🏸 成局進度", progressNoticeText(snap, "player"), meta);
+      } catch (e) {}
+    }
+    sent += 1;
+  }
+  return { sent };
+}
+
 /** 截止／開場處理：夠最低人數 → 成局；唔夠 → 退款；已滿而夠數 → 確認。 */
 function processDue(db, now = new Date()) {
   ensureSchema(db);
+  try {
+    sendProgressReminders(db, now);
+  } catch (e) {}
   const nowSql = toSqlUtc(now);
   const due = db
     .prepare(
@@ -2473,6 +2611,8 @@ module.exports = {
   settleUnfilled,
   processDue,
   processSession,
+  sendProgressReminders,
+  reminderKindsDue,
   recordEarnings,
   getEarningsForSession,
   earningsForUser,
