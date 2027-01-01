@@ -3,6 +3,8 @@
  *
  *  場主
  *   POST   /api/badminton-teams                     開局（合作場地負責人、已租用該場地的訂場人，或填場外場地名稱）
+ *   GET    /api/badminton-teams/:id/repeat-draft    再開一局：預填下一週資料
+ *   POST   /api/badminton-teams/:id/repeat          再開一局（沿用開局檢查）
  *   GET    /api/badminton-teams/mine                我開的場次
  *   POST   /api/badminton-teams/:id/cancel          取消（全退）
  *   POST   /api/badminton-teams/:id/weather-cancel  8 號風球／黑雨取消（全退）
@@ -18,6 +20,9 @@
  *   GET    /api/badminton-teams/open                未滿場次（可選 date / level / venue_id / venue）
  *   GET    /api/badminton-teams/joined              我加入／候補的場次
  *   POST   /api/badminton-teams/:id/join            加入（滿額自動候補）
+ *   POST   /api/badminton-teams/:id/request-join    程度不符時申請加入（申請時不扣 Credits）
+ *   POST   /api/badminton-teams/:id/join-requests/:requestId/approve  場主批准（此時才扣 Credits）
+ *   POST   /api/badminton-teams/:id/join-requests/:requestId/reject   場主拒絕（不扣 Credits）
  *   POST   /api/badminton-teams/:id/leave           截止前退出（全退）
  *   POST   /api/badminton-teams/:id/transfer        轉位畀另一位用戶
  *   GET    /api/badminton-teams/suggestions         按積分／程度建議場次，並附積分相近的拍檔
@@ -137,9 +142,54 @@ router.post("/", authenticateToken, (req, res) => {
   }
 });
 
+router.get("/:id/repeat-draft", authenticateToken, (req, res) => {
+  try {
+    const draft = teams.repeatDraft(getDb(), req.user.id, req.params.id);
+    res.json({ success: true, ...draft });
+  } catch (err) {
+    return sendErr(res, err);
+  }
+});
+
+router.post("/:id/repeat", authenticateToken, (req, res) => {
+  try {
+    const result = teams.repeatSession(getDb(), req.user.id, req.params.id, req.body || {});
+    res.status(201).json({ success: true, ...result });
+  } catch (err) {
+    return sendErr(res, err);
+  }
+});
+
 router.post("/:id/join", authenticateToken, (req, res) => {
   try {
     const result = teams.joinSession(getDb(), req.user.id, req.params.id);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    return sendErr(res, err);
+  }
+});
+
+router.post("/:id/request-join", authenticateToken, (req, res) => {
+  try {
+    const result = teams.requestJoin(getDb(), req.user.id, req.params.id);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    return sendErr(res, err);
+  }
+});
+
+router.post("/:id/join-requests/:requestId/approve", authenticateToken, (req, res) => {
+  try {
+    const result = teams.approveJoinRequest(getDb(), req.user.id, req.params.id, req.params.requestId);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    return sendErr(res, err);
+  }
+});
+
+router.post("/:id/join-requests/:requestId/reject", authenticateToken, (req, res) => {
+  try {
+    const result = teams.rejectJoinRequest(getDb(), req.user.id, req.params.id, req.params.requestId, req.body || {});
     res.json({ success: true, ...result });
   } catch (err) {
     return sendErr(res, err);

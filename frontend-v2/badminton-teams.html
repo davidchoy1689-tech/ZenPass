@@ -240,6 +240,7 @@ setTimeout(function () {
       const full = Number(s.joined_count) >= Number(s.capacity);
       const pill = s.my_status === "waitlist" ? '<span class="pill p-wait">候補中</span>'
         : s.my_status === "joined" ? '<span class="pill p-open">已加入</span>'
+        : s.my_request_status === "pending" ? '<span class="pill p-wait">申請中</span>'
         : full ? '<span class="pill p-full">已滿 · 可候補</span>'
         : '<span class="pill p-open">招募中</span>';
       return `<div class="sess" data-session="${esc(s.id)}">
@@ -270,6 +271,13 @@ setTimeout(function () {
           s.can_transfer ? `<button class="btn btn-primary" data-transfer="${esc(s.id)}">轉位給朋友</button>` : "",
           `<button class="btn btn-secondary" data-matches="${esc(s.id)}">查看賽果</button>`,
         ].join("");
+      }
+      if (s.my_request_status === "pending") {
+        return `<span class="pill p-wait">已申請，等待場主審批</span>
+          <button class="btn btn-secondary" data-leave="${esc(s.id)}">撤回申請</button>`;
+      }
+      if (s.skill_match === false && (s.can_join || s.can_waitlist || s.can_request_join)) {
+        return `<button class="btn btn-primary" data-request="${esc(s.id)}">申請加入</button>`;
       }
       if (s.can_join) return `<button class="btn btn-primary" data-join="${esc(s.id)}">用 Credits 加入</button>`;
       if (s.can_waitlist) return `<button class="btn btn-primary" data-wait="${esc(s.id)}">排候補</button>`;
@@ -329,19 +337,21 @@ setTimeout(function () {
     function renderMine(joins) {
       const box = $("mineList");
       if (!ME) { box.innerHTML = '<div class="muted">登入後可以查看你加入的場次。</div>'; return; }
-      const rows = (joins || []).filter((j) => ["joined", "waitlist", "attended", "no_show", "refunded", "transferred", "promoted"].includes(j.join_status));
+      const rows = (joins || []).filter((j) => ["joined", "waitlist", "attended", "no_show", "refunded", "transferred", "promoted", "requested", "request_rejected"].includes(j.join_status));
       if (!rows.length) { box.innerHTML = '<div class="muted">你尚未加入場次。</div>'; return; }
       box.innerHTML = rows.slice(0, 30).map((j) => {
         const s = j.session || {};
         const statusText = {
           joined: "已加入", waitlist: "候補中", attended: "已出席", no_show: "缺席",
           refunded: "已退款", transferred: "已轉位", promoted: "已補上",
+          requested: "申請中", request_rejected: "申請未獲批准",
         }[j.join_status] || j.join_status;
-        const pillCls = j.join_status === "waitlist" ? "p-wait" : (["refunded", "transferred", "no_show"].includes(j.join_status) ? "p-off" : "p-open");
+        const pillCls = j.join_status === "waitlist" || j.join_status === "requested" ? "p-wait" : (["refunded", "transferred", "no_show", "request_rejected"].includes(j.join_status) ? "p-off" : "p-open");
         return `<div class="rowline"><span><b>${esc(s.venue_name || "場地")} · ${esc(s.court)}</b>
           <span class="s">${esc(when(s.start_time))} · ${esc(s.skill_level)} · ${Number(j.credits_charged).toFixed(2)} Credits · ${esc(statusText)}${j.note && j.note === "insufficient_credits" ? " · Credits 不足" : ""}${["joined", "waitlist"].includes(j.join_status) && !s.deadline_passed ? `<br>已加入 ${Number(s.joined_count) || 0} 人 · ${Math.max(0, (Number(s.min_players) || 2) - (Number(s.joined_count) || 0)) > 0 ? "尚欠 " + Math.max(0, (Number(s.min_players) || 2) - (Number(s.joined_count) || 0)) + " 人成局" : "已達最低成局人數"} · 候補 ${Number(s.waitlist_count) || 0} 人` : ""}</span></span>
           <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
             <span class="pill ${pillCls}">${esc(statusText)}</span>
+            ${j.join_status === "requested" ? `<button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:12px" data-leave="${esc(s.id)}">撤回申請</button>` : ""}
             ${j.can_leave ? `<button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:12px" data-leave="${esc(s.id)}">${j.join_status === "waitlist" ? "退出候補" : "退出"}</button>` : ""}
             ${j.can_transfer ? `<button class="btn btn-primary" style="min-height:36px;padding:0 10px;font-size:12px" data-transfer="${esc(s.id)}">轉位</button>` : ""}
             <button class="btn btn-secondary" style="min-height:36px;padding:0 10px;font-size:12px" data-matches="${esc(s.id)}">賽果</button>
@@ -353,6 +363,9 @@ setTimeout(function () {
     function bind(root) {
       root.querySelectorAll("[data-join]").forEach((el) => {
         el.onclick = (e) => { e.preventDefault(); join(el.getAttribute("data-join"), false); };
+      });
+      root.querySelectorAll("[data-request]").forEach((el) => {
+        el.onclick = (e) => { e.preventDefault(); requestJoin(el.getAttribute("data-request")); };
       });
       root.querySelectorAll("[data-wait]").forEach((el) => {
         el.onclick = (e) => { e.preventDefault(); join(el.getAttribute("data-wait"), true); };
@@ -414,8 +427,18 @@ setTimeout(function () {
       await refresh();
     }
 
+    async function requestJoin(id) {
+      if (!ME) { needLogin(); return; }
+      if (!confirm("你的程度不在此場次範圍內。向場主申請加入？申請時不會扣除 Credits，場主批准後才會按場次價錢扣款。")) return;
+      const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/request-join", {});
+      if (r.status === 401) { needLogin(); return; }
+      if (!r.ok) { alert((r.data && r.data.error) || "申請失敗"); return; }
+      toast(r.data && r.data.message ? r.data.message : "已提交申請");
+      await refresh();
+    }
+
     async function leave(id) {
-      if (!confirm("退出此場次？截止前會即時全額退回 Credits。")) return;
+      if (!confirm("退出此場次或撤回申請？已加入的場次在截止前會即時全額退回 Credits。")) return;
       const r = await api.post("/badminton-teams/" + encodeURIComponent(id) + "/leave", {});
       if (!r.ok) { alert((r.data && r.data.error) || "退出失敗"); return; }
       if (r.data && r.data.balance != null) ME.credits = r.data.balance;

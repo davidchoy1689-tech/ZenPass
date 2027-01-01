@@ -420,6 +420,22 @@ function ensureSchema(db) {
       UNIQUE(session_id, kind)
     );
     CREATE INDEX IF NOT EXISTS idx_bmt_reminders_session ON badminton_team_reminders(session_id, kind);
+    CREATE TABLE IF NOT EXISTS badminton_team_join_requests (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending','approved','rejected','cancelled')),
+      created_at TEXT DEFAULT (datetime('now')),
+      decided_at TEXT,
+      decided_by TEXT,
+      note TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_bmt_req_session ON badminton_team_join_requests(session_id, status);
+    CREATE INDEX IF NOT EXISTS idx_bmt_req_user ON badminton_team_join_requests(user_id, status);
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_bmt_req_pending
+      ON badminton_team_join_requests(session_id, user_id)
+      WHERE status = 'pending';
   `);
   // 舊表補欄（同名表可能由 v1 建立）；遷移後再補一次，避免重建漏欄
   ensureSessionColumns(db);
@@ -860,14 +876,95 @@ function shapeSession(row, extra) {
     weather_cancelled: !!row.weather_cancelled,
     joined: myStatus === "joined" || myStatus === "attended" || myStatus === "no_show",
     my_status: myStatus,
+    my_request_status: (extra && extra.my_request_status) || null,
+    skill_match: extra && extra.skill_match != null ? !!extra.skill_match : true,
+    rental_id: row.rental_id || null,
+    created_by: row.created_by || null,
     can_join: open && joined < capacity && myStatus == null,
     can_waitlist: open && joined >= capacity && myStatus == null,
+    can_request_join:
+      open &&
+      myStatus == null &&
+      extra &&
+      extra.skill_match === false &&
+      extra.my_request_status !== "pending",
     can_leave: open && myStatus === "joined",
     can_transfer: !started && ["open", "full", "confirmed"].includes(row.status) && myStatus === "joined",
     can_cancel_waitlist: open && myStatus === "waitlist",
     is_demo: Number(row.is_demo) === 1,
     created_at: row.created_at,
   };
+}
+
+function userBadmintonLevel(db, userId) {
+  if (!userId) return null;
+  try {
+    return (db.prepare("SELECT badminton_level FROM users WHERE id = ?").get(userId) || {}).badminton_level || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function pendingJoinRequest(db, sessionId, userId) {
+  if (!userId || !tableExists(db, "badminton_team_join_requests")) return null;
+  return (
+    db
+      .prepare(
+        `SELECT * FROM badminton_team_join_requests
+          WHERE session_id = ? AND user_id = ? AND status = 'pending'
+          LIMIT 1`,
+      )
+      .get(sessionId, userId) || null
+  );
+}
+
+function listJoinRequests(db, sessionId, status) {
+  if (!tableExists(db, "badminton_team_join_requests")) return [];
+  const params = [sessionId];
+  let where = "WHERE r.session_id = ?";
+  if (status) {
+    where += " AND r.status = ?";
+    params.push(status);
+  }
+  return db
+    .prepare(
+      `SELECT r.*, u.name, u.badminton_level
+         FROM badminton_team_join_requests r
+         LEFT JOIN users u ON u.id = r.user_id
+         ${where}
+        ORDER BY datetime(r.created_at) ASC, r.rowid ASC`,
+    )
+    .all(...params)
+    .map((r) => ({
+      id: r.id,
+      session_id: r.session_id,
+      user_id: r.user_id,
+      name: r.name || "學員",
+      level: r.badminton_level || null,
+      status: r.status,
+      created_at: r.created_at,
+      decided_at: r.decided_at || null,
+      note: r.note || null,
+    }));
+}
+
+function closePendingJoinRequests(db, sessionId, note) {
+  if (!tableExists(db, "badminton_team_join_requests")) return 0;
+  const result = db
+    .prepare(
+      `UPDATE badminton_team_join_requests
+          SET status = 'cancelled', decided_at = datetime('now'), note = ?
+        WHERE session_id = ? AND status = 'pending'`,
+    )
+    .run(note || "session_closed", sessionId);
+  return Number(result.changes) || 0;
+}
+
+function isSessionHost(db, userId, session) {
+  if (!session || !userId) return false;
+  if (session.created_by === userId) return true;
+  const venue = venueForUser(db, userId);
+  return !!(venue && session.venue_id && session.venue_id === venue.id);
 }
 
 function sessionSelectSql(where) {
@@ -896,8 +993,16 @@ function loadSessionRow(db, sessionId, userId, opts) {
       .get(sessionId, userId);
     myStatus = j ? j.status : null;
   }
-  const shaped = shapeSession(row, { my_status: myStatus, now: opts && opts.now });
+  const myLevel = userBadmintonLevel(db, userId);
+  const pending = pendingJoinRequest(db, sessionId, userId);
+  const shaped = shapeSession(row, {
+    my_status: myStatus,
+    my_request_status: pending ? "pending" : null,
+    skill_match: skillOverlaps(row, myLevel),
+    now: opts && opts.now,
+  });
   if (opts && opts.participants) shaped.participants = participantsOf(db, sessionId);
+  if (opts && opts.join_requests) shaped.join_requests = listJoinRequests(db, sessionId, "pending");
   return shaped;
 }
 
@@ -1113,6 +1218,7 @@ function listMine(db, userId, now = new Date()) {
     const shaped = shapeSession(row, { now });
     shaped.participants = participantsOf(db, row.id);
     shaped.earnings = getEarningsForSession(db, row.id);
+    shaped.join_requests = listJoinRequests(db, row.id, "pending");
     return shaped;
   });
 }
@@ -1173,8 +1279,15 @@ function listOpen(db, userId, query, now = new Date()) {
           .get(row.id, userId);
         myStatus = j ? j.status : null;
       }
-      const shaped = shapeSession(row, { my_status: myStatus, now });
-      shaped.skill_match = skillOverlaps(shaped, myLevel);
+      const pending = pendingJoinRequest(db, row.id, userId);
+      const skillMatch = skillOverlaps(row, myLevel);
+      const shaped = shapeSession(row, {
+        my_status: myStatus,
+        my_request_status: pending ? "pending" : null,
+        skill_match: skillMatch,
+        now,
+      });
+      shaped.skill_match = skillMatch;
       return shaped;
     });
 }
@@ -1197,7 +1310,7 @@ function listJoined(db, userId, now = new Date()) {
         ORDER BY datetime(s.start_time) DESC LIMIT 80`,
     )
     .all(userId);
-  return rows.map((row) => {
+  const joins = rows.map((row) => {
     const session = shapeSession(row, { my_status: row.join_status, now });
     return {
       join_id: row.join_id,
@@ -1211,6 +1324,41 @@ function listJoined(db, userId, now = new Date()) {
       session,
     };
   });
+  if (!tableExists(db, "badminton_team_join_requests")) return joins;
+  const requests = db
+    .prepare(
+      `SELECT r.id AS request_id, r.status AS request_status, r.created_at, r.note,
+              s.*, COALESCE(NULLIF(v.name, ''), s.outside_venue_name) AS venue_name, v.district AS venue_district,
+              (SELECT COUNT(*) FROM badminton_team_joins jj
+                WHERE jj.session_id = s.id AND jj.status IN ('joined','attended','no_show')) AS joined_count,
+              (SELECT COUNT(*) FROM badminton_team_joins jj
+                WHERE jj.session_id = s.id AND jj.status = 'waitlist') AS waitlist_count
+         FROM badminton_team_join_requests r
+         JOIN badminton_team_sessions s ON s.id = r.session_id
+         LEFT JOIN partner_venues v ON v.id = s.venue_id
+        WHERE r.user_id = ? AND r.status IN ('pending','rejected')
+        ORDER BY datetime(s.start_time) DESC LIMIT 40`,
+    )
+    .all(userId);
+  const requestRows = requests.map((row) => {
+    const session = shapeSession(row, {
+      my_request_status: row.request_status === "pending" ? "pending" : null,
+      skill_match: false,
+      now,
+    });
+    return {
+      join_id: row.request_id,
+      join_status: row.request_status === "pending" ? "requested" : "request_rejected",
+      credits_charged: 0,
+      joined_at: row.created_at,
+      refunded_at: null,
+      note: row.note || null,
+      can_leave: false,
+      can_transfer: false,
+      session,
+    };
+  });
+  return joins.concat(requestRows);
 }
 
 function balanceOf(db, userId) {
@@ -1412,7 +1560,18 @@ function leaveSession(db, userId, sessionId, now = new Date()) {
           AND status IN ('joined','waitlist') LIMIT 1`,
       )
       .get(sessionId, userId);
-    if (!join) throw teamError("NOT_JOINED", 400, "你未有加入此場次");
+    if (!join) {
+      const pending = pendingJoinRequest(db, sessionId, userId);
+      if (pending) {
+        db.prepare(
+          `UPDATE badminton_team_join_requests
+              SET status = 'cancelled', decided_at = datetime('now'), note = 'withdrawn'
+            WHERE id = ? AND status = 'pending'`,
+        ).run(pending.id);
+        return { left: true, request: true, credits_refunded: 0, balance: balanceOf(db, userId) };
+      }
+      throw teamError("NOT_JOINED", 400, "你未有加入此場次");
+    }
     const start = parseTime(session.start_time);
     if (!["open", "full", "confirmed"].includes(session.status) || (start && start.getTime() <= now.getTime())) {
       throw teamError("SESSION_CLOSED", 409, "此場次已開始或已取消");
@@ -1439,7 +1598,7 @@ function leaveSession(db, userId, sessionId, now = new Date()) {
     };
   });
   const outcome = tx.immediate();
-  if (outcome.left && !outcome.waitlist) {
+  if (outcome.left && !outcome.waitlist && !outcome.request) {
     notifyUser(
       db,
       userId,
@@ -1452,9 +1611,11 @@ function leaveSession(db, userId, sessionId, now = new Date()) {
     balance: outcome.balance,
     credits_refunded: outcome.credits_refunded || null,
     promoted: outcome.promoted || 0,
-    message: outcome.waitlist
-      ? "已退出候補"
-      : `已退出，${Number(outcome.credits_refunded || 0).toFixed(2)} Credits 已退回`,
+    message: outcome.request
+      ? "已撤回加入申請，未有扣除 Credits"
+      : outcome.waitlist
+        ? "已退出候補"
+        : `已退出，${Number(outcome.credits_refunded || 0).toFixed(2)} Credits 已退回`,
     session: loadSessionRow(db, sessionId, userId, { now }),
   };
 }
@@ -1561,6 +1722,7 @@ function cancelSession(db, userId, sessionId, body, now = new Date()) {
     if (end && end.getTime() <= now.getTime()) throw teamError("SESSION_ENDED", 400, "場次已結束，不能取消");
     const affected = activeUserIds(db, sessionId);
     const n = refundAllJoined(db, fresh, "cancel");
+    closePendingJoinRequests(db, sessionId, "cancel");
     db.prepare(
       `UPDATE badminton_team_sessions
           SET status='cancelled', cancel_reason=?, cancelled_by=?, cancelled_at=datetime('now'),
@@ -1620,6 +1782,7 @@ async function weatherCancel(db, userId, sessionId, body, now = new Date()) {
     if (["cancelled", "unfilled"].includes(fresh.status)) return { already: true };
     const affected = activeUserIds(db, sessionId);
     const n = refundAllJoined(db, fresh, "weather");
+    closePendingJoinRequests(db, sessionId, "weather");
     db.prepare(
       `UPDATE badminton_team_sessions
           SET status='cancelled', cancel_reason=?, weather_cancelled=1, cancelled_by=?,
@@ -1914,10 +2077,12 @@ function processSession(db, sessionId) {
           WHERE id=? AND status IN ('open','full')`,
       ).run(fresh.id);
       recordEarnings(db, fresh);
+      closePendingJoinRequests(db, fresh.id, "deadline");
       return { confirmed: true, count, minPlayers, affected: activeUserIds(db, fresh.id) };
     }
     const affected = activeUserIds(db, fresh.id);
     const n = refundAllJoined(db, fresh, "unfilled");
+    closePendingJoinRequests(db, fresh.id, "unfilled");
     db.prepare(
       `UPDATE badminton_team_sessions
           SET status='unfilled', deadline_processed_at=datetime('now'),
@@ -2593,16 +2758,379 @@ function markEarningsPaid(db, earningId, actorId) {
   return { earnings: db.prepare("SELECT * FROM badminton_team_earnings WHERE id = ?").get(earningId) };
 }
 
+function hkWallClock(d) {
+  const hk = new Date(d.getTime() + 8 * 3600 * 1000);
+  const iso = hk.toISOString();
+  return { date: iso.slice(0, 10), hm: iso.slice(11, 16) };
+}
+
+function deadlineMinutesBefore(session) {
+  const start = parseTime(session.start_time);
+  const deadline = parseTime(session.join_deadline);
+  if (!start || !deadline) return DEFAULT_DEADLINE_MINUTES;
+  const mins = Math.round((start.getTime() - deadline.getTime()) / 60000);
+  if (!Number.isFinite(mins) || mins < 5) return DEFAULT_DEADLINE_MINUTES;
+  return Math.min(1440, mins);
+}
+
+/**
+ * 下一週同一星期幾、同一時間。
+ * 如果 +7 日已經開始，或截止時間已經過咗，就繼續加 7 日，直到可以開局。
+ */
+function nextWeeklySlot(session, now = new Date()) {
+  const start = parseTime(session && session.start_time);
+  const end = parseTime(session && session.end_time);
+  if (!start || !end || end.getTime() <= start.getTime()) {
+    throw teamError("INVALID_TIME", 400, "原場次時間資料不足，未能計算下一週時段");
+  }
+  const duration = end.getTime() - start.getTime();
+  const leadMs = deadlineMinutesBefore(session) * 60000;
+  let nextStart = new Date(start.getTime() + 7 * 86400000);
+  let guard = 0;
+  while (guard < 60) {
+    const nextDeadline = new Date(nextStart.getTime() - leadMs);
+    if (nextStart.getTime() > now.getTime() && nextDeadline.getTime() > now.getTime()) break;
+    nextStart = new Date(nextStart.getTime() + 7 * 86400000);
+    guard += 1;
+  }
+  if (guard >= 60) throw teamError("INVALID_TIME", 400, "未能找到可開立的下一週時段");
+  return {
+    start: nextStart,
+    end: new Date(nextStart.getTime() + duration),
+    deadline: new Date(nextStart.getTime() - leadMs),
+    weeks_ahead: Math.round((nextStart.getTime() - start.getTime()) / (7 * 86400000)),
+  };
+}
+
+function coveringRentalForRepeat(db, userId, session, start, end) {
+  if (!session || session.venue_source === "outside" || !session.venue_id) return null;
+  const own = venueForUser(db, userId);
+  if (own && own.id === session.venue_id) return null;
+  return findBookingRental(db, userId, session.venue_id, start, end);
+}
+
+function repeatDraft(db, userId, sessionId, now = new Date()) {
+  ensureSchema(db);
+  const session = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
+  if (!session) throw teamError("NOT_FOUND", 404, "找不到此羽毛球場次");
+  if (!isSessionHost(db, userId, session)) throw teamError("FORBIDDEN", 403, "只有場主可以再開一局");
+  if (Number(session.is_demo) === 1) throw teamError("DEMO_SESSION", 409, "示範場次不能再開一局");
+  const slot = nextWeeklySlot(session, now);
+  const startHk = hkWallClock(slot.start);
+  const endHk = hkWallClock(slot.end);
+  const outside = session.venue_source === "outside" || (!session.venue_id && !!session.outside_venue_name);
+  const rental = coveringRentalForRepeat(db, userId, session, slot.start, slot.end);
+  const needsRental = !outside && !!session.rental_id && !(venueForUser(db, userId) && venueForUser(db, userId).id === session.venue_id);
+  const payload = {
+    start_time: slot.start.toISOString(),
+    end_time: slot.end.toISOString(),
+    join_deadline: slot.deadline.toISOString(),
+    date: startHk.date,
+    start: startHk.hm,
+    end: endHk.hm,
+    court: session.court,
+    skill_min: session.skill_min || SKILL_LEVELS[0],
+    skill_max: session.skill_max || SKILL_LEVELS[SKILL_LEVELS.length - 1],
+    skill_level: session.skill_level,
+    capacity: Number(session.capacity),
+    min_players: Number(session.min_players) || 2,
+    price_credits: roundCredits(session.price_credits),
+    deadline_minutes_before: deadlineMinutesBefore(session),
+  };
+  if (outside) {
+    payload.venue_name = session.outside_venue_name;
+    payload.outside_venue = true;
+  } else {
+    payload.venue_id = session.venue_id;
+  }
+  return {
+    source_session_id: session.id,
+    weeks_ahead: slot.weeks_ahead,
+    needs_rental: needsRental,
+    rental_covers_next: needsRental ? !!rental : true,
+    rental_id: rental ? rental.id : session.rental_id || null,
+    covering_rental_id: rental ? rental.id : null,
+    venue_name: outside ? session.outside_venue_name : null,
+    outside_venue: outside,
+    payload,
+    message: needsRental && !rental
+      ? "下一週此時段尚未有覆蓋的 ZenPass 租場，請先預約場地後再開局"
+      : "已準備下一週同一時段的開局資料",
+  };
+}
+
+function repeatSession(db, userId, sessionId, body, now = new Date()) {
+  const draft = repeatDraft(db, userId, sessionId, now);
+  if (draft.needs_rental && !draft.rental_covers_next) {
+    throw teamError("NO_VENUE_OR_RENTAL", 403, draft.message);
+  }
+  const overrides = body || {};
+  const payload = { ...draft.payload };
+  if (overrides.start_time) payload.start_time = overrides.start_time;
+  if (overrides.end_time) payload.end_time = overrides.end_time;
+  if (overrides.date) payload.date = overrides.date;
+  if (overrides.start) payload.start = overrides.start;
+  if (overrides.end) payload.end = overrides.end;
+  const session = createSession(db, userId, payload, now);
+  return {
+    session,
+    draft,
+    message: "已再開一局",
+  };
+}
+
+function assertJoinWindow(session, now) {
+  if (!session) throw teamError("NOT_FOUND", 404, "找不到此羽毛球場次");
+  if (Number(session.is_demo) === 1) {
+    throw teamError("DEMO_SESSION", 409, "示範場次：唔會收費，亦唔可以加入");
+  }
+  const start = parseTime(session.start_time);
+  const deadline = parseTime(session.join_deadline);
+  if (!["open", "full"].includes(session.status) || (start && start.getTime() <= now.getTime())) {
+    throw teamError("SESSION_CLOSED", 409, "此場次已截止報名或已開始");
+  }
+  if (deadline && now.getTime() >= deadline.getTime()) {
+    throw teamError("DEADLINE_PASSED", 409, "已過報名截止時間，不能再加入");
+  }
+}
+
+function existingActiveJoin(db, sessionId, userId) {
+  return db
+    .prepare(
+      `SELECT id, status FROM badminton_team_joins WHERE session_id = ? AND user_id = ?
+        AND status IN ('joined','waitlist','attended','no_show')`,
+    )
+    .get(sessionId, userId);
+}
+
+function requestJoin(db, userId, sessionId, now = new Date()) {
+  ensureSchema(db);
+  if (!userId) throw teamError("AUTH", 401, "需要登入認證");
+  const user = db.prepare("SELECT id, badminton_level, name FROM users WHERE id = ?").get(userId);
+  if (!user) throw teamError("AUTH", 401, "用戶不存在");
+
+  const tx = db.transaction(() => {
+    const session = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
+    assertJoinWindow(session, now);
+    if (skillOverlaps(session, user.badminton_level)) {
+      throw teamError("SKILL_MATCH", 409, "你的程度符合此場次範圍，請直接用 Credits 加入");
+    }
+    if (!user.badminton_level) {
+      throw teamError("LEVEL_REQUIRED", 400, "請先設定個人程度，才可以申請加入程度不符的場次");
+    }
+    const existing = existingActiveJoin(db, sessionId, userId);
+    if (existing) {
+      throw teamError(
+        "ALREADY_JOINED",
+        409,
+        existing.status === "waitlist" ? "你已喺此場次候補名單" : "你已加入此場次",
+      );
+    }
+    const pending = pendingJoinRequest(db, sessionId, userId);
+    if (pending) throw teamError("ALREADY_REQUESTED", 409, "你已提交加入申請，請等待場主審批");
+    const id = uuidv4();
+    db.prepare(
+      `INSERT INTO badminton_team_join_requests (id, session_id, user_id, status)
+       VALUES (?, ?, ?, 'pending')`,
+    ).run(id, sessionId, userId);
+    return { request_id: id, session, player_name: user.name || "學員", level: user.badminton_level };
+  });
+  const outcome = tx.immediate();
+  notifyUser(
+    db,
+    outcome.session.created_by,
+    "🏸 程度不符的加入申請",
+    `${outcome.player_name}（${outcome.level}）申請加入 ${outcome.session.court}，請審批。申請時未扣 Credits。`,
+    { session_id: sessionId, request_id: outcome.request_id },
+  );
+  return {
+    request_id: outcome.request_id,
+    credits_charged: 0,
+    balance: balanceOf(db, userId),
+    message: "已提交加入申請，場主批准後才會扣除 Credits",
+    session: loadSessionRow(db, sessionId, userId, { now }),
+  };
+}
+
+function loadJoinRequest(db, sessionId, requestId) {
+  return db
+    .prepare("SELECT * FROM badminton_team_join_requests WHERE id = ? AND session_id = ?")
+    .get(requestId, sessionId);
+}
+
+function approveJoinRequest(db, hostId, sessionId, requestId, now = new Date()) {
+  ensureSchema(db);
+  const session = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
+  if (!session) throw teamError("NOT_FOUND", 404, "找不到此羽毛球場次");
+  if (!isSessionHost(db, hostId, session)) throw teamError("FORBIDDEN", 403, "只有場主可以審批加入申請");
+
+  let playerId = null;
+  const tx = db.transaction(() => {
+    const fresh = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
+    assertJoinWindow(fresh, now);
+    const req = loadJoinRequest(db, sessionId, requestId);
+    if (!req) throw teamError("NOT_FOUND", 404, "找不到此加入申請");
+    if (req.status !== "pending") throw teamError("ALREADY_PROCESSED", 409, "此申請已處理");
+    playerId = req.user_id;
+    const existing = existingActiveJoin(db, sessionId, req.user_id);
+    if (existing) {
+      db.prepare(
+        `UPDATE badminton_team_join_requests
+            SET status = 'approved', decided_at = datetime('now'), decided_by = ?, note = 'already_in'
+          WHERE id = ? AND status = 'pending'`,
+      ).run(hostId, req.id);
+      return { already: true, waitlisted: existing.status === "waitlist", credits_charged: 0 };
+    }
+    const count = joinedCount(db, sessionId);
+    if (count >= Number(fresh.capacity)) {
+      const waitId = uuidv4();
+      db.prepare(
+        "INSERT INTO badminton_team_joins (id, session_id, user_id, credits_charged, status, note) VALUES (?, ?, ?, 0, 'waitlist', 'approved_request')",
+      ).run(waitId, sessionId, req.user_id);
+      db.prepare(
+        `UPDATE badminton_team_join_requests
+            SET status = 'approved', decided_at = datetime('now'), decided_by = ?, note = 'waitlist'
+          WHERE id = ? AND status = 'pending'`,
+      ).run(hostId, req.id);
+      const pos = waitlistRows(db, sessionId).findIndex((r) => r.id === waitId) + 1;
+      return { waitlisted: true, position: pos, credits_charged: 0, join_id: waitId };
+    }
+    let charged;
+    try {
+      charged = chargeJoin(db, fresh, req.user_id);
+    } catch (e) {
+      if (e.code === "INSUFFICIENT_CREDITS") {
+        throw teamError(
+          "INSUFFICIENT_CREDITS",
+          400,
+          `申請人 Credits 不足，未能加入（現有 ${roundCredits(e.current)}，需要 ${roundCredits(e.required)}）。未有扣款，亦未加入名單。`,
+          { current: roundCredits(e.current), required: roundCredits(e.required) },
+        );
+      }
+      throw e;
+    }
+    db.prepare(
+      `UPDATE badminton_team_join_requests
+          SET status = 'approved', decided_at = datetime('now'), decided_by = ?, note = 'joined'
+        WHERE id = ? AND status = 'pending'`,
+    ).run(hostId, req.id);
+    const after = count + 1;
+    if (after >= Number(fresh.capacity)) {
+      db.prepare("UPDATE badminton_team_sessions SET status = 'full', updated_at = datetime('now') WHERE id = ?").run(sessionId);
+    } else {
+      db.prepare("UPDATE badminton_team_sessions SET updated_at = datetime('now') WHERE id = ?").run(sessionId);
+    }
+    return { join_id: charged.join_id, credits_charged: charged.price, waitlisted: false };
+  });
+
+  let outcome;
+  try {
+    outcome = tx.immediate();
+  } catch (e) {
+    if (e.code === "INSUFFICIENT_CREDITS" && playerId) {
+      notifyUser(
+        db,
+        playerId,
+        "🏸 加入申請未能完成",
+        e.message,
+        { session_id: sessionId, request_id: requestId },
+      );
+      notifyUser(
+        db,
+        hostId,
+        "🏸 未能批准加入申請",
+        e.message,
+        { session_id: sessionId, request_id: requestId },
+      );
+    }
+    throw e;
+  }
+
+  if (outcome.waitlisted) {
+    notifyUser(
+      db,
+      playerId,
+      "🏸 申請已批准並加入候補",
+      `場次已滿，你排候補第 ${outcome.position} 位；有人退出會自動補上並扣 Credits。`,
+      { session_id: sessionId },
+    );
+    return {
+      waitlisted: true,
+      position: outcome.position,
+      credits_charged: 0,
+      message: `已批准，申請人加入候補（第 ${outcome.position} 位），尚未扣 Credits`,
+      session: loadSessionRow(db, sessionId, hostId, { participants: true, join_requests: true, now }),
+    };
+  }
+  if (!outcome.already) {
+    notifyUser(
+      db,
+      playerId,
+      "🏸 加入申請已批准",
+      `場主已批准你加入，已扣 ${Number(outcome.credits_charged).toFixed(2)} Credits；截止前可退出全退。`,
+      { session_id: sessionId },
+    );
+  }
+  return {
+    join_id: outcome.join_id || null,
+    credits_charged: outcome.credits_charged || 0,
+    balance: playerId ? balanceOf(db, playerId) : null,
+    message: outcome.already
+      ? "申請人已在此場次"
+      : `已批准加入，扣除 ${outcome.credits_charged} Credits`,
+    session: loadSessionRow(db, sessionId, hostId, { participants: true, join_requests: true, now }),
+  };
+}
+
+function rejectJoinRequest(db, hostId, sessionId, requestId, body, now = new Date()) {
+  ensureSchema(db);
+  const session = db.prepare("SELECT * FROM badminton_team_sessions WHERE id = ?").get(sessionId);
+  if (!session) throw teamError("NOT_FOUND", 404, "找不到此羽毛球場次");
+  if (!isSessionHost(db, hostId, session)) throw teamError("FORBIDDEN", 403, "只有場主可以審批加入申請");
+  const note = String((body && (body.reason || body.note)) || "rejected").slice(0, 80);
+  const tx = db.transaction(() => {
+    const req = loadJoinRequest(db, sessionId, requestId);
+    if (!req) throw teamError("NOT_FOUND", 404, "找不到此加入申請");
+    if (req.status !== "pending") throw teamError("ALREADY_PROCESSED", 409, "此申請已處理");
+    db.prepare(
+      `UPDATE badminton_team_join_requests
+          SET status = 'rejected', decided_at = datetime('now'), decided_by = ?, note = ?
+        WHERE id = ? AND status = 'pending'`,
+    ).run(hostId, note, req.id);
+    return req;
+  });
+  const req = tx.immediate();
+  notifyUser(
+    db,
+    req.user_id,
+    "🏸 加入申請未獲批准",
+    "場主未批准你加入此場次，未有扣除 Credits。",
+    { session_id: sessionId, request_id: requestId },
+  );
+  return {
+    rejected: true,
+    credits_charged: 0,
+    message: "已拒絕加入申請，未有扣除 Credits",
+    session: loadSessionRow(db, sessionId, hostId, { participants: true, join_requests: true, now }),
+  };
+}
+
 module.exports = {
   SKILL_LEVELS,
   LEGACY_SKILL_MAP,
   ACTIVE,
   ensureSchema,
   createSession,
+  repeatDraft,
+  repeatSession,
+  nextWeeklySlot,
   listMine,
   listOpen,
   listJoined,
   joinSession,
+  requestJoin,
+  approveJoinRequest,
+  rejectJoinRequest,
   leaveSession,
   transferSeat,
   cancelSession,
