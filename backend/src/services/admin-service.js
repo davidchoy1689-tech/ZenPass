@@ -83,6 +83,7 @@ function approvePayment(bookingId, adminId, req) {
 
   db.prepare("UPDATE bookings SET status = 'confirmed', payment_status = 'paid' WHERE id = ?")
     .run(bookingId);
+  try { require("./term-booking-link").safeLinkBooking(db, bookingId); } catch (e) {}
 
   // Auto coach earnings
   try {

@@ -514,6 +514,12 @@ function unbindClass(db, actor, groupId, classId) {
 function studentBoard(db, actor) {
   ensureSchema(db);
   expireStale(db);
+  try {
+    const link = require("./term-booking-link");
+    link.ensureSchema(db);
+    const modeRows = db.prepare("SELECT id FROM classes WHERE COALESCE(term_operating_mode,0)=1").all();
+    for (const row of modeRows) link.safeSyncClass(db, row.id);
+  } catch (e) {}
   const ids = linkedRosterIds(db, actor);
   if (!ids.length) {
     return { status: 200, body: { success: true, linked: false, enrollments: [], records: [] } };

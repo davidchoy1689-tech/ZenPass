@@ -673,6 +673,7 @@ router.post("/", authenticateToken, requireCoach, (req, res) => {
       image_url || null,
       equipment || null,
     );
+    try { require("../services/term-booking-link").markNewClassTermMode(db, id); } catch (e) {}
 
     // ⛓️ 區塊鏈：記錄課程建立
     try {

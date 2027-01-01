@@ -226,6 +226,7 @@ router.post("/schedules/create", authenticateToken, (req, res) => {
         district || null,
         totalSessions || 1,
       );
+      try { require("../services/term-booking-link").markNewClassTermMode(db, classId); } catch (e) {}
     } else {
       const credits = hkdToCredits(priceCents / 100);
       // 唔改 booking_open：已公開嘅班維持公開，內部班維持內部。

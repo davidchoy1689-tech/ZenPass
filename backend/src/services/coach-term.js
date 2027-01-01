@@ -118,6 +118,11 @@ function ensureSchema(db) {
   addColumn(db, "student_onboarding_invites", "student_no", "TEXT");
   addColumn(db, "student_onboarding_invites", "future_booking_id", "TEXT");
   addColumn(db, "classes", "class_no", "TEXT");
+  addColumn(db, "classes", "term_operating_mode", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "coach_term_enrollments", "source", "TEXT");
+  addColumn(db, "coach_term_enrollments", "platform_booking_id", "TEXT");
+  addColumn(db, "coach_term_enrollments", "platform_paid", "INTEGER NOT NULL DEFAULT 0");
+  addColumn(db, "coach_term_enrollments", "platform_amount_cents", "INTEGER");
   try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_invite_coach_student_no ON student_onboarding_invites(coach_id, student_no) WHERE student_no IS NOT NULL AND student_no <> ''"); } catch (e) {}
   try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_classes_coach_class_no ON classes(coach_id, class_no) WHERE class_no IS NOT NULL AND class_no <> ''"); } catch (e) {}
   try { require("./coach-makeup").ensureSchema(db); } catch (e) {}
@@ -296,10 +301,14 @@ function enrollmentView(db, enroll, student) {
     remaining_sessions: remaining,
     overage_sessions: Math.max(0, Number(enroll.overage_sessions || 0)),
     amount_received: amount,
-    payment_recorded: enroll.amount_cents != null || purchased != null,
+    payment_recorded: enroll.amount_cents != null || purchased != null || Number(enroll.platform_paid) === 1,
     payment_method: enroll.payment_method || null,
     package_id: enroll.package_id || null,
     balance_zero: remaining === 0,
+    source: enroll.source || "coach",
+    platform_booking_id: enroll.platform_booking_id || null,
+    platform_paid: Number(enroll.platform_paid) === 1,
+    platform_amount: enroll.platform_amount_cents == null ? null : money(enroll.platform_amount_cents),
   };
 }
 
@@ -1084,6 +1093,7 @@ function confirmSession(db, actor, classId, scheduleId, body) {
 function getBoard(db, actor, classId) {
   ensureSchema(db);
   try { require("./session-completion").safeSync(db); } catch (e) {}
+  try { require("./term-booking-link").safeSyncClass(db, classId); } catch (e) {}
   const owned = ownClass(db, classId, actor, { edit: false });
   if (owned.error) return owned;
   const coachId = owned.ownerCoachId;
@@ -1143,6 +1153,7 @@ function getBoard(db, actor, classId) {
         can_edit: !!owned.can_edit,
         completed: cls.completed_at ? 1 : 0,
         completed_at: cls.completed_at || null,
+        term_operating_mode: Number(cls.term_operating_mode) === 1 ? 1 : 0,
       },
       money: { receivable, received, outstanding },
       students,

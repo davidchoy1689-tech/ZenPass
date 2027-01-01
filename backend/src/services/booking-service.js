@@ -321,6 +321,30 @@ function incrementEnrolledCount(db, scheduleId, seats = 1) {
   const n = Math.max(1, Number(seats) || 1);
   try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
   try { require("./coach-term").ensureSchema(db); } catch (e) {}
+  try { require("./term-booking-link").ensureSchema(db); } catch (e) {}
+  let classId = "";
+  let termMode = false;
+  try {
+    const row = db.prepare(
+      `SELECT s.class_id, COALESCE(c.term_operating_mode,0) AS term_operating_mode
+         FROM class_schedules s JOIN classes c ON c.id = s.class_id WHERE s.id=?`,
+    ).get(scheduleId);
+    classId = row ? row.class_id : "";
+    termMode = !!(row && Number(row.term_operating_mode) === 1);
+  } catch (e) {}
+  if (termMode && classId) {
+    try { require("./term-booking-link").safeSyncClass(db, classId); } catch (e) {}
+    const sched = db.prepare(
+      "SELECT enrolled_count, max_participants, COALESCE(own_reserved,0) AS own_reserved FROM class_schedules WHERE id=?",
+    ).get(scheduleId);
+    if (!sched) return { changes: 0 };
+    const occupied = require("./class-seats").occupiedSeats(db, scheduleId);
+    const cap = Number(sched.max_participants) || 0;
+    if (occupied + n > cap) return { changes: 0 };
+    return db.prepare(
+      "UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ?",
+    ).run(n, scheduleId);
+  }
   return db
     .prepare(
       `UPDATE class_schedules SET enrolled_count = enrolled_count + ? WHERE id = ? AND enrolled_count + ? <= max_participants - COALESCE(own_reserved,0) - COALESCE((SELECT COUNT(*) FROM coach_term_enrollments e WHERE e.class_id = class_schedules.class_id),0)`,
@@ -1379,6 +1403,10 @@ function createBooking(req, options = {}) {
     throw e;
   }
 
+  if (bookingStatus === "confirmed") {
+    try { require("./term-booking-link").safeLinkBooking(db, bookingId); } catch (e) {}
+  }
+
   // 10. Read related info
   let classInfo, coachInfo, scheduleTimes;
   try {
@@ -1553,6 +1581,7 @@ function completePayment(req) {
   db.prepare(
     `UPDATE bookings SET ${updateFields.join(", ")} WHERE id = ?`,
   ).run(...updateParams);
+  try { require("./term-booking-link").safeLinkBooking(db, req.params.id); } catch (e) {}
 
   // Record transaction
   const refField =
@@ -1943,6 +1972,8 @@ function _processLateCancel(db, booking, hoursUntilClass, reason, req) {
     });
   } catch (e) {}
 
+  try { require("./term-booking-link").safeReleaseBooking(db, booking.id); } catch (e) {}
+
   return {
     status: 200,
     body: {
@@ -2018,6 +2049,7 @@ function _processPassCancel(db, booking, reason, req) {
       });
     } catch (e) {}
 
+    try { require("./term-booking-link").safeReleaseBooking(db, booking.id); } catch (e) {}
     return {
       status: 200,
       body: {
@@ -2227,6 +2259,8 @@ function _processNormalCancel(db, booking, reason, req, feeRate) {
       },
     });
   } catch (e) {}
+
+  try { require("./term-booking-link").safeReleaseBooking(db, booking.id); } catch (e) {}
 
   return {
     status: 200,

@@ -400,6 +400,9 @@ async function completeStripePayment(req, res, bookingIds, paymentIntentId, paid
         `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_method = 'stripe', stripe_payment_intent_id = ?
          WHERE id = ? AND user_id = ? AND status = 'pending_payment'`,
       ).run(paymentIntentId, id, req.user.id);
+      if (upd.changes) {
+        try { require("../services/term-booking-link").safeLinkBooking(db, id); } catch (e) {}
+      }
 
       // 已經用另一個 payment intent 付過 → 呢筆係重複付款，退返，唔入賬
       if (!upd.changes) {
@@ -686,6 +689,7 @@ router.post("/stripe/webhook", async (req, res) => {
               `UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_method = 'stripe', stripe_payment_intent_id = ?
                WHERE id = ? AND status = 'pending_payment'`,
             ).run(paymentIntentId, id);
+            try { require("../services/term-booking-link").safeLinkBooking(db, id); } catch (e) {}
 
             if (booking.schedule_id) {
               try {
