@@ -294,7 +294,8 @@ const server = app.listen(0, async () => {
   });
   const fullImportId = fullImport.body.data.id;
   const fullRes = await send("POST", "/api/coach/classes/" + fullImportId + "/term/import", { text: "甲\n乙\n丙" });
-  ok((fullRes.body.added || []).length === 2 && (fullRes.body.rejected || []).includes("丙"), "滿額時話明未加入邊個", fullRes.body);
+  ok((fullRes.body.added || []).length === 3 && (fullRes.body.rejected || []).length === 0, "匯入名單可以超過班別名額", fullRes.body);
+  ok(Number(db.prepare("SELECT max_participants FROM classes WHERE id=?").get(fullImportId).max_participants) === 2, "匯入超額冇改班別名額");
 
   console.log("🧪 10. 全部已點名只填空白格子，復原只還原今次批量");
   const bulkClass = await send("POST", "/api/coach/classes", {
@@ -465,6 +466,93 @@ const server = app.listen(0, async () => {
   ok(page.includes("student_no") && page.includes("出席率") && page.includes("儲存收款") && page.includes("平台預約"), "期班頁顯示學生編號、出席率、收款同未有預約");
   ok(page.includes("完成／確認") && page.includes('id="rollConfirm"') && page.includes("openDefaultRoll") && page.includes('VIEW = "roll"'), "直向名單底部有完成／確認，打開仍然直接入直向名單");
   ok(!/min_attendance_rate|maybeIssueGraduation/.test(page), "期班頁冇用出席率限制預約或發證書");
+
+  console.log("🧪 12. 教練手動加入可以超過班別名額，平台預約同剩餘席位限制不變");
+  const overClass = await send("POST", "/api/coach/classes", {
+    title: "身心伸展班 十二月份A班 超額",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 2,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(280), end_time: fmt(281) }],
+  });
+  ok(overClass.status === 201, "建立超額測試班", overClass.body);
+  const overId = overClass.body.data.id;
+  const overSid = db.prepare("SELECT id FROM class_schedules WHERE class_id=?").get(overId).id;
+  await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "超額甲" });
+  await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "超額乙" });
+  const overAdd = await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "超額丙", phone: "92345678" });
+  ok(overAdd.status === 201 && overAdd.body.student_id, "名冊已滿仍可手動加入學生", overAdd.body);
+  const overPhone = db.prepare("SELECT student_name, phone FROM student_onboarding_invites WHERE id=?").get(overAdd.body.student_id);
+  ok(overPhone && overPhone.student_name === "超額丙" && overPhone.phone === "92345678", "超額加入仍保存姓名同電話", overPhone);
+  const overBlank = await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "   " });
+  ok(overBlank.status === 400 && overBlank.body.error === "請填寫學生姓名", "空白姓名仍然拒絕", overBlank.body);
+  const overBadPhone = await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "壞電話", phone: "123" });
+  ok(overBadPhone.status === 400 && overBadPhone.body.error === "電話格式不正確", "無效香港電話仍然拒絕", overBadPhone.body);
+  const overNoPhone = await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "超額丁", phone: "" });
+  ok(overNoPhone.status === 201, "電話可以空白並繼續超額加入", overNoPhone.body);
+  const overOther = await send("POST", "/api/coach/classes/" + overId + "/term/students", { name: "偷加超額" }, tokenB);
+  ok(overOther.status === 403, "其他教練仍然唔可以超額加入", overOther.body);
+  const overBoard = await send("GET", "/api/coach/classes/" + overId + "/term");
+  ok((overBoard.body.students || []).length === 4, "超額後名冊有 4 位", (overBoard.body.students || []).length);
+  ok(Number(overBoard.body.class.max_participants) === 2, "超額加入冇改班別名額", overBoard.body.class);
+  ok(Number(db.prepare("SELECT max_participants FROM classes WHERE id=?").get(overId).max_participants) === 2, "資料庫班別名額維持 2");
+  const overSess = (overBoard.body.sessions || [])[0];
+  ok(overSess && Number(overSess.remaining_seats) <= 0 && Number(overSess.can_publish_leftover) === 0, "超額後剩餘席位仍然唔可以放出", overSess);
+  const overPub = await send("POST", "/api/coach/schedules/" + overSid + "/publish-leftover", {});
+  ok(overPub.status === 409 && overPub.body.code === "FULL", "超額後仍然拒絕放上平台收生", overPub.body);
+  ok(!listed(overSid), "超額內部班保持內部");
+
+  const overImportClass = await send("POST", "/api/coach/classes", {
+    title: "匯入超額測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 2,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(300), end_time: fmt(301) }],
+  });
+  const overImportId = overImportClass.body.data.id;
+  await send("POST", "/api/coach/classes/" + overImportId + "/term/students", { name: "已在名冊甲" });
+  await send("POST", "/api/coach/classes/" + overImportId + "/term/students", { name: "已在名冊乙" });
+  const overImport = await send("POST", "/api/coach/classes/" + overImportId + "/term/import", { text: "已在名冊甲\n匯入超額丙\n匯入超額丁" });
+  ok(overImport.status === 200 && (overImport.body.added || []).includes("匯入超額丙") && (overImport.body.added || []).includes("匯入超額丁"), "滿額後匯入仍可加入新姓名", overImport.body);
+  ok((overImport.body.skipped || []).includes("已在名冊甲") && (overImport.body.rejected || []).length === 0, "滿額匯入只略過重複，唔因名額拒絕", overImport.body);
+  ok(((overImport.body.board && overImport.body.board.students) || []).length === 4, "匯入超額後名冊有 4 位", overImport.body.board && overImport.body.board.students);
+  ok(Number(db.prepare("SELECT max_participants FROM classes WHERE id=?").get(overImportId).max_participants) === 2, "匯入超額冇改班別名額");
+
+  const seatClass = await send("POST", "/api/coach/classes", {
+    title: "剩餘席位超額測試班",
+    category: "身心伸展",
+    duration: 60,
+    max_participants: 2,
+    price_hkd: 95,
+    total_sessions: 1,
+    venue: { name: "觀塘室內運動場", address: "觀塘" },
+    schedules: [{ start_time: fmt(320), end_time: fmt(321) }],
+  });
+  const seatId = seatClass.body.data.id;
+  const seatSid = db.prepare("SELECT id FROM class_schedules WHERE class_id=?").get(seatId).id;
+  await send("POST", "/api/coach/classes/" + seatId + "/term/students", { name: "佔位甲" });
+  const seatPub = await send("POST", "/api/coach/schedules/" + seatSid + "/publish-leftover", {});
+  ok(seatPub.status === 200 && seatPub.body.released_seats === 1, "未滿時只放出剩餘 1 位", seatPub.body);
+  const seatCard = listed(seatSid);
+  ok(seatCard && seatCard.capacity === 1 && seatCard.remaining_seats === 1, "探索頁只見剩餘 1 位", seatCard && { capacity: seatCard.capacity, remaining: seatCard.remaining_seats });
+  const { incrementEnrolledCount } = require("../src/services/booking-service");
+  ok(incrementEnrolledCount(db, seatSid, 1).changes === 1, "平台可以訂剩餘 1 位");
+  ok(incrementEnrolledCount(db, seatSid, 1).changes === 0, "平台唔可以訂超過剩餘席位");
+  const seatOver = await send("POST", "/api/coach/classes/" + seatId + "/term/students", { name: "佔位乙" });
+  const seatOver2 = await send("POST", "/api/coach/classes/" + seatId + "/term/students", { name: "佔位丙" });
+  ok(seatOver.status === 201 && seatOver2.status === 201, "已放出席位後教練仍可超額加入名冊", { seatOver: seatOver.body, seatOver2: seatOver2.body });
+  ok(incrementEnrolledCount(db, seatSid, 1).changes === 0, "名冊超額後平台仍然唔可以再訂");
+  const seatBoard = await send("GET", "/api/coach/classes/" + seatId + "/term");
+  const seatSess = (seatBoard.body.sessions || [])[0];
+  ok(seatSess && Number(seatSess.remaining_seats) <= 0, "名冊超額後剩餘席位唔會變成可再賣", seatSess);
+  ok(Number(db.prepare("SELECT max_participants FROM classes WHERE id=?").get(seatId).max_participants) === 2, "放出席位同超額加入都冇改班別名額");
+  ok(Number(db.prepare("SELECT enrolled_count FROM class_schedules WHERE id=?").get(seatSid).enrolled_count) === 1, "平台已訂人數維持 1");
 
   console.log(`\n${bad === 0 ? "✅ 全部通過" : "❌ 有失敗"} — ${pass} passed, ${bad} failed`);
   server.close(() => process.exit(bad === 0 ? 0 : 1));

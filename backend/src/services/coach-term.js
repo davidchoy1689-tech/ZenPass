@@ -562,18 +562,7 @@ function enrollStudent(db, actor, classId, body) {
   ).get(classId, studentId);
   if (existing) return { status: 200, body: { success: true, enrollment: existing, reused: true } };
 
-  const cap = Number(owned.row.max_participants) || 0;
-  let occupied = termCountForClass(db, classId);
-  try {
-    const sessions = db.prepare("SELECT id FROM class_schedules WHERE class_id=? AND COALESCE(status,'') <> 'cancelled'").all(classId);
-    const seats = require("./class-seats");
-    seats.ensureSeatSchema(db);
-    for (const s of sessions) occupied = Math.max(occupied, seats.occupiedSeats(db, s.id));
-  } catch (e) {}
-  if (cap > 0 && occupied >= cap) {
-    return { status: 409, error: "名冊人數已達班別名額", code: "CLASS_FULL" };
-  }
-
+  // 教練手動加入同匯入名冊可以超過班別名額。平台預約同剩餘席位仍然用 max_participants。
   const id = "ten_" + crypto.randomBytes(8).toString("hex");
   const pkg = findLinkedPackage(db, coachId, studentId, owned.row.title, null);
   db.prepare(
