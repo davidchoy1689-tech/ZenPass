@@ -1090,6 +1090,85 @@ function confirmSession(db, actor, classId, scheduleId, body) {
   };
 }
 
+function unmarkedStudentsForSession(db, classId, coachId, scheduleId) {
+  const enrolls = db.prepare(
+    `SELECT e.id, e.student_id, i.student_name, i.student_no
+       FROM coach_term_enrollments e
+       LEFT JOIN student_onboarding_invites i ON i.id = e.student_id
+      WHERE e.class_id=? AND e.coach_id=?
+      ORDER BY e.created_at ASC`,
+  ).all(classId, coachId);
+  const unmarked = [];
+  for (const enroll of enrolls) {
+    const att = db.prepare(
+      "SELECT status FROM coach_term_attendance WHERE schedule_id=? AND enrollment_id=?",
+    ).get(scheduleId, enroll.id);
+    const status = (att && att.status) || "unmarked";
+    if (status !== "unmarked") continue;
+    unmarked.push({
+      enrollment_id: enroll.id,
+      student_id: enroll.student_id,
+      name: (enroll.student_name) || "",
+      student_no: enroll.student_no || "",
+      status: "unmarked",
+    });
+  }
+  return unmarked;
+}
+
+function unmarkedReview(db, actor, classId, opts = {}) {
+  ensureSchema(db);
+  const owned = ownClass(db, classId, actor, { edit: false });
+  if (owned.error) return owned;
+  const coachId = owned.ownerCoachId;
+  const nowMs = Date.now();
+  const sessionsRaw = db.prepare(
+    "SELECT * FROM class_schedules WHERE class_id=? ORDER BY start_time ASC",
+  ).all(classId);
+  const sessions = [];
+  for (const sess of sessionsRaw) {
+    if (String(sess.status || "") === "cancelled") continue;
+    const students = unmarkedStudentsForSession(db, classId, coachId, sess.id);
+    if (!students.length) continue;
+    sessions.push({
+      id: sess.id,
+      start_time: sess.start_time,
+      end_time: sess.end_time,
+      past: access.sessionIsPast(sess, nowMs),
+      unmarked_count: students.length,
+      students,
+    });
+  }
+  const wanted = String((opts && (opts.schedule_id || opts.scheduleId)) || "");
+  let current = null;
+  if (wanted) {
+    const sched = sessionsRaw.find((s) => s.id === wanted);
+    if (!sched) return { status: 404, error: "時段不存在" };
+    const found = sessions.find((s) => s.id === wanted);
+    current = found || {
+      id: sched.id,
+      start_time: sched.start_time,
+      end_time: sched.end_time,
+      past: access.sessionIsPast(sched, nowMs),
+      unmarked_count: 0,
+      students: [],
+    };
+  }
+  return {
+    status: 200,
+    body: {
+      success: true,
+      class_id: classId,
+      schedule_id: wanted || null,
+      unmarked_count: current ? current.unmarked_count : sessions.reduce((n, s) => n + s.unmarked_count, 0),
+      students: current ? current.students : [],
+      session: current,
+      sessions,
+      past_sessions: sessions.filter((s) => s.past),
+    },
+  };
+}
+
 function getBoard(db, actor, classId) {
   ensureSchema(db);
   try { require("./session-completion").safeSync(db); } catch (e) {}
@@ -1233,6 +1312,7 @@ module.exports = {
   markSessionAllPresent,
   undoSessionBulkPresent,
   confirmSession,
+  unmarkedReview,
   historyOf,
   suggestSessions,
   termCountForClass,
