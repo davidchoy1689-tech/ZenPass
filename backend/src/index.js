@@ -53,6 +53,7 @@ try {
   require("./services/checkin-access-token").ensureSchema(getDb());
   require("./services/badminton-teams").ensureSchema(getDb());
   require("./services/coach-term").ensureSchema(getDb());
+  require("./services/session-completion").ensureSchema(getDb());
 } catch (e) {
   logger.warn("[CHECKIN] schema 初始化失敗: " + e.message);
 }
@@ -886,6 +887,23 @@ setTimeout(checkAndUpdateLoyaltyTiers, 15000);
 // ===== Credit 到期預警通知（每小時檢查，28-31 號發送）=====
 const { startCreditScheduler } = require("./services/credit-scheduler");
 startCreditScheduler();
+
+// 完結時間已過的課堂：自動記錄已完成（不改出席／堂數／付款）
+function syncPastClassCompletions() {
+  try {
+    const { getDb } = require("./services/database");
+    const stats = require("./services/session-completion").safeSync(getDb());
+    if (stats.sessions_completed || stats.sessions_reopened || stats.classes_completed || stats.classes_reopened) {
+      console.log(
+        `[COMPLETION] sessions=${stats.sessions_completed} reopened=${stats.sessions_reopened} classes=${stats.classes_completed} class_reopened=${stats.classes_reopened}`,
+      );
+    }
+  } catch (e) {
+    console.error("[COMPLETION] sync error:", e.message);
+  }
+}
+setInterval(syncPastClassCompletions, 5 * 60 * 1000);
+setTimeout(syncPastClassCompletions, 8000);
 
 // ===== Membership EEGC
 function checkExpiringMemberships() {

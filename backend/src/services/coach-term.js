@@ -564,18 +564,7 @@ function enrollStudent(db, actor, classId, body) {
   ).get(classId, studentId);
   if (existing) return { status: 200, body: { success: true, enrollment: existing, reused: true } };
 
-  const cap = Number(owned.row.max_participants) || 0;
-  let occupied = termCountForClass(db, classId);
-  try {
-    const sessions = db.prepare("SELECT id FROM class_schedules WHERE class_id=? AND COALESCE(status,'') <> 'cancelled'").all(classId);
-    const seats = require("./class-seats");
-    seats.ensureSeatSchema(db);
-    for (const s of sessions) occupied = Math.max(occupied, seats.occupiedSeats(db, s.id));
-  } catch (e) {}
-  if (cap > 0 && occupied >= cap) {
-    return { status: 409, error: "名冊人數已達班別名額", code: "CLASS_FULL" };
-  }
-
+  // 教練手動加入同匯入名冊可以超過班別名額。平台預約同剩餘席位仍然用 max_participants。
   const id = "ten_" + crypto.randomBytes(8).toString("hex");
   const pkg = findLinkedPackage(db, coachId, studentId, owned.row.title, null);
   db.prepare(
@@ -1094,6 +1083,7 @@ function confirmSession(db, actor, classId, scheduleId, body) {
 
 function getBoard(db, actor, classId) {
   ensureSchema(db);
+  try { require("./session-completion").safeSync(db); } catch (e) {}
   const owned = ownClass(db, classId, actor, { edit: false });
   if (owned.error) return owned;
   const coachId = owned.ownerCoachId;
@@ -1101,7 +1091,7 @@ function getBoard(db, actor, classId) {
   const classNo = ensureClassNo(db, coachId, classId);
   const nowMs = Date.now();
   try { require("./class-seats").ensureSeatSchema(db); } catch (e) {}
-  const cls = owned.row;
+  const cls = db.prepare("SELECT * FROM classes WHERE id=?").get(classId) || owned.row;
   const unit = pricePerSession(cls);
   const sessionsRaw = db.prepare(
     "SELECT * FROM class_schedules WHERE class_id=? ORDER BY start_time ASC",
@@ -1151,6 +1141,8 @@ function getBoard(db, actor, classId) {
         max_participants: Number(cls.max_participants) || 0,
         visibility: owned.published ? "public" : "internal",
         can_edit: !!owned.can_edit,
+        completed: cls.completed_at ? 1 : 0,
+        completed_at: cls.completed_at || null,
       },
       money: { receivable, received, outstanding },
       students,
@@ -1166,9 +1158,11 @@ function getBoard(db, actor, classId) {
           label: classNo + " · " + hktDate(s.start_time),
           held: sessionHeld(s, nowMs),
           past: access.sessionIsPast(s, nowMs),
+          completed: access.sessionIsPast(s, nowMs) ? 1 : 0,
           start_time: s.start_time,
           end_time: s.end_time,
           status: s.status,
+          session_state: access.sessionIsPast(s, nowMs) ? "completed" : (s.session_state || "scheduled"),
           session_content: s.session_content || "",
           remaining_seats: s.remaining_seats,
           can_publish_leftover: s.can_publish_leftover,
