@@ -63,7 +63,15 @@
     .alert-actions a{display:inline-flex;align-items:center;justify-content:center;background:#065f46;color:#fff;text-decoration:none}
     .alert-actions button{border:1px solid var(--border);background:#fff;color:var(--text)}
     @media (max-width: 1023px) {
-      body.zp-wide .wrap { padding-bottom: calc(var(--nav-h) + 56px + env(safe-area-inset-bottom, 0px)); }
+      body.zp-wide .wrap { padding-bottom: calc(var(--nav-h) + 72px + env(safe-area-inset-bottom, 0px)); }
+      #favSave, #favVenue, .fav-item, .alert-banner { scroll-margin-bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (max-width: 767px) {
+      .hero { padding: 12px; margin-bottom: 8px; }
+      .alert-banner { padding: 10px; margin-bottom: 8px; }
+      .alert-banner h3 { font-size: 14px; }
+      .alert-actions { margin-top: 8px; }
+      #favIntro { display: none; }
     }
     @media (min-width: 768px) {
       .filters{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
@@ -317,7 +325,7 @@
     }
 
     function loginHref() {
-      return "login.html?next=" + encodeURIComponent("lcsd-availability.html" + location.search);
+      return "login.html?next=" + encodeURIComponent("lcsd-availability.html");
     }
 
     function renderFavorites() {
