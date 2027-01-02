@@ -96,6 +96,7 @@
           '<div class="zp-footer-title">探索</div>' +
           '<ul>' +
             '<li><a class="zp-link" href="/explore.html">探索課程</a></li>' +
+            '<li><a class="zp-link" href="/lcsd-availability.html">康文署空場</a></li>' +
             '<li><a class="zp-link" href="/explore-map.html">18 區運動地圖</a></li>' +
             '<li><a class="zp-link" href="/sport.html">運動項目</a></li>' +
             '<li><a class="zp-link" href="/coaches.html">星級教練</a></li>' +

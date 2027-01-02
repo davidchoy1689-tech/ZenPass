@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#064E3B" media="(prefers-color-scheme: dark)" />
+  <title>康文署空場 · ZenPass 禪流</title>
+  <meta name="description" content="查閱康文署 SmartPLAY 公開空場：羽毛球、籃球、排球、網球同草地足球。資料來自康文署及 DATA.GOV.HK，訂場請到 SmartPLAY。" />
+  <link rel="canonical" href="https://zenpass.hk/lcsd-availability.html" />
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
+  <link rel="stylesheet" href="assets/polish.css?v=5" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    .hero{background:linear-gradient(135deg,#047857,#065f46);color:#fff;border-radius:20px;padding:16px;margin:6px 0 12px}
+    .hero h2{margin:0;font-size:18px}
+    .hero p{margin:6px 0 0;font-size:12.5px;opacity:.95;line-height:1.6}
+    .filters{display:grid;grid-template-columns:1fr;gap:8px}
+    .filters label{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin:0 0 4px}
+    .filters select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--border);border-radius:10px;padding:0 10px;font-size:14px;background:var(--card);color:var(--text)}
+    .view-toggle{display:flex;gap:8px;margin:12px 0}
+    .view-toggle button{flex:1;min-height:44px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);font:inherit;font-weight:800;cursor:pointer}
+    .view-toggle button.on{background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-color:transparent}
+    .status{font-size:12.5px;color:var(--text-muted);line-height:1.6;margin:8px 0}
+    .status b{color:var(--text)}
+    .sess{border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--card)}
+    .sess .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .sess h3{margin:0;font-size:15px;line-height:1.35}
+    .meta{font-size:12.5px;color:var(--text-muted);line-height:1.6;margin-top:4px}
+    .courts{flex:0 0 auto;text-align:right}
+    .courts b{display:block;font-size:18px;color:var(--brand-600)}
+    .courts span{font-size:11px;color:var(--text-muted);font-weight:700}
+    .book{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;padding:0 14px;border-radius:12px;background:#065f46;color:#fff;text-decoration:none;font-weight:800;font-size:13px}
+    .matrix-wrap{overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:14px;background:#fff}
+    table.matrix{border-collapse:separate;border-spacing:0;min-width:100%}
+    .matrix th,.matrix td{border-bottom:1px solid #E2E8F0;border-right:1px solid #F1F5F9;padding:8px 6px;text-align:center;white-space:nowrap;font-size:12px}
+    .matrix th{background:#F8FAFC;font-weight:800;color:#334155;position:sticky;top:0;z-index:2}
+    .matrix .venue{position:sticky;left:0;z-index:3;background:#fff;text-align:left;min-width:132px;max-width:180px;font-weight:800;box-shadow:8px 0 0 #fff,9px 0 0 #E2E8F0}
+    .matrix thead .venue{background:#F8FAFC;z-index:4;box-shadow:8px 0 0 #F8FAFC,9px 0 0 #E2E8F0}
+    .matrix td.hot{background:#ECFDF5;color:#047857;font-weight:800}
+    .matrix td.zero{color:#94A3B8}
+    .note{font-size:12.5px;line-height:1.65;color:var(--text-muted)}
+    .note a{color:var(--brand-700);font-weight:800}
+    .empty{padding:18px 8px;text-align:center;color:var(--text-muted)}
+    @media (min-width: 768px) {
+      .filters{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; }
+    }
+    @media (min-width: 1024px) {
+      body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 1120px; }
+    }
+  </style>
+</head>
+<body class="zp-wide">
+  <noscript><div style="background:#fee2e2;color:#991b1b;padding:12px 14px;font-weight:800;font-size:14px;text-align:center">此頁需要 JavaScript。請用 Safari 或 Chrome 開啟，並允許 JavaScript。</div></noscript>
+  <div class="topbar" data-zp-topbar data-title="康文署空場" data-zp-back="index.html"></div>
+  <div class="wrap">
+    <div class="hero">
+      <h2>康文署可訂空場</h2>
+      <p>顯示康文署 SmartPLAY 公開空場，資料來自官方開放數據，每 5 分鐘更新。ZenPass 只供查閱，不會代訂場，亦不會扣 Credits。</p>
+    </div>
+
+    <div class="card" style="margin-bottom:12px"><div class="body">
+      <div class="filters">
+        <div>
+          <label for="sport">1. 運動</label>
+          <select id="sport">
+            <option value="badminton">羽毛球</option>
+            <option value="basketball">籃球</option>
+            <option value="volleyball">排球</option>
+            <option value="tennis">網球</option>
+            <option value="turf-soccer-pitch">草地足球</option>
+          </select>
+        </div>
+        <div>
+          <label for="district">2. 地區</label>
+          <select id="district"><option value="">全港</option></select>
+        </div>
+        <div>
+          <label for="date">3. 日期</label>
+          <select id="date"></select>
+        </div>
+        <div>
+          <label for="time">4. 時間</label>
+          <select id="time"><option value="">全日</option></select>
+        </div>
+      </div>
+    </div></div>
+
+    <div class="view-toggle" role="tablist" aria-label="顯示方式">
+      <button type="button" id="viewList" class="on" role="tab" aria-selected="true">空場列表</button>
+      <button type="button" id="viewMatrix" role="tab" aria-selected="false">每小時剩餘場數</button>
+    </div>
+
+    <div class="status" id="status">正在讀取空場資料…</div>
+    <div class="card" style="margin:0 0 12px"><div class="body note" id="attrib">
+      資料來源：康樂及文化事務署（康文署 / LCSD），經 <a href="https://data.gov.hk/" target="_blank" rel="noopener">DATA.GOV.HK</a> 開放數據發布。
+      訂場請到 <a id="smartplay" href="https://www.smartplay.lcsd.gov.hk/" target="_blank" rel="noopener">SmartPLAY</a>。
+      ZenPass 不會代訂康文署場地，亦不會因此扣 Credits 或改錢包。
+    </div></div>
+    <div id="listView"></div>
+    <div id="matrixView" hidden></div>
+  </div>
+  <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
+  <script src="assets/footer.js?v=11" defer></script>
+  <script src="assets/senior-mode.js?v=4" defer></script>
+  <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=2" defer></script>
+  <script src="assets/analytics.js?v=3" defer></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    const SPORTS = ["badminton", "basketball", "volleyball", "tennis", "turf-soccer-pitch"];
+    const state = { sport: "badminton", district: "", date: "", time: "", view: "list" };
+
+    function readUrl() {
+      const q = new URLSearchParams(location.search);
+      const sport = q.get("sport") || "badminton";
+      state.sport = SPORTS.includes(sport) ? sport : "badminton";
+      state.district = q.get("district") || "";
+      state.date = q.get("date") || "";
+      state.time = q.get("time") || "";
+      state.view = q.get("view") === "matrix" ? "matrix" : "list";
+    }
+
+    function writeUrl() {
+      const q = new URLSearchParams();
+      q.set("sport", state.sport || "badminton");
+      if (state.district) q.set("district", state.district);
+      if (state.date) q.set("date", state.date);
+      if (state.time) q.set("time", state.time);
+      if (state.view === "matrix") q.set("view", "matrix");
+      const next = location.pathname + "?" + q.toString();
+      history.replaceState(null, "", next);
+    }
+
+    function fillSelect(el, values, current, allLabel) {
+      const opts = [];
+      if (allLabel != null) opts.push(`<option value="">${esc(allLabel)}</option>`);
+      values.forEach((v) => {
+        const value = typeof v === "string" ? v : v.id;
+        const label = typeof v === "string" ? v : v.label_tc;
+        opts.push(`<option value="${esc(value)}">${esc(label)}</option>`);
+      });
+      el.innerHTML = opts.join("");
+      el.value = current || "";
+      if (el.value !== (current || "") && el.options.length) el.selectedIndex = 0;
+    }
+
+    function fmtUpdated(iso) {
+      if (!iso) return "尚未成功更新";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso;
+      return new Intl.DateTimeFormat("zh-HK", {
+        timeZone: "Asia/Hong_Kong",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).format(d);
+    }
+
+    function renderList(data) {
+      const rows = data.sessions || [];
+      if (!rows.length) {
+        $("listView").innerHTML = `<div class="card"><div class="body empty">這個篩選暫時沒有仍可訂的空場。</div></div>`;
+        return;
+      }
+      $("listView").innerHTML = rows.map((s) => `
+        <article class="sess">
+          <div class="top">
+            <div>
+              <h3>${esc(s.venue_tc)}</h3>
+              <div class="meta">${esc(s.district_tc)}${s.location_tc ? " · " + esc(s.location_tc) : ""}<br>${esc(s.date)} ${esc(s.start)}–${esc(s.end)}</div>
+            </div>
+            <div class="courts"><b>${esc(s.courts)}</b><span>剩餘場數</span></div>
+          </div>
+          <a class="book" href="${esc(data.smartplay_url || "https://www.smartplay.lcsd.gov.hk/")}" target="_blank" rel="noopener">到 SmartPLAY 訂場</a>
+        </article>
+      `).join("");
+    }
+
+    function renderMatrix(data) {
+      const matrix = data.matrix || { hours: [], venues: [] };
+      if (!matrix.venues.length) {
+        $("matrixView").innerHTML = `<div class="card"><div class="body empty">這個日期暫時沒有場地資料。</div></div>`;
+        return;
+      }
+      const head = `<tr><th class="venue">場地</th>${matrix.hours.map((h) => `<th>${esc(h)}:00</th>`).join("")}</tr>`;
+      const body = matrix.venues.map((row) => {
+        const cells = matrix.hours.map((h) => {
+          const n = Number(row.cells[h] || 0);
+          return `<td class="${n > 0 ? "hot" : "zero"}">${n}</td>`;
+        }).join("");
+        return `<tr><th class="venue">${esc(row.venue_tc)}<div class="meta">${esc(row.district_tc)}</div></th>${cells}</tr>`;
+      }).join("");
+      $("matrixView").innerHTML = `<div class="matrix-wrap"><table class="matrix"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+    }
+
+    function applyView() {
+      const matrix = state.view === "matrix";
+      $("viewList").classList.toggle("on", !matrix);
+      $("viewMatrix").classList.toggle("on", matrix);
+      $("viewList").setAttribute("aria-selected", matrix ? "false" : "true");
+      $("viewMatrix").setAttribute("aria-selected", matrix ? "true" : "false");
+      $("listView").hidden = matrix;
+      $("matrixView").hidden = !matrix;
+    }
+
+    async function load() {
+      writeUrl();
+      applyView();
+      $("status").textContent = "正在讀取空場資料…";
+      const q = new URLSearchParams();
+      q.set("sport", state.sport);
+      if (state.district) q.set("district", state.district);
+      if (state.date) q.set("date", state.date);
+      if (state.time) q.set("time", state.time);
+      try {
+        const res = await fetch("/api/public/lcsd/availability?" + q.toString());
+        const data = await res.json();
+        if (!data || data.success === false) throw new Error(data && data.error || "讀取失敗");
+        fillSelect($("district"), data.filters.districts || [], state.district, "全港");
+        fillSelect($("date"), data.filters.dates || [], data.date, null);
+        fillSelect($("time"), data.filters.times || [], state.time, "全日");
+        state.date = $("date").value;
+        state.district = $("district").value;
+        state.time = $("time").value;
+        writeUrl();
+        const stale = data.stale ? "（來源暫時未能更新，仍顯示上次成功資料）" : "";
+        $("status").innerHTML = `最後更新：<b>${esc(fmtUpdated(data.last_updated))}</b> HKT · 只列出仍有空場的時段${esc(stale)}`;
+        if (data.source && data.source.data_gov_hk) {
+          $("attrib").innerHTML = `資料來源：康樂及文化事務署（康文署 / LCSD），經 <a href="${esc(data.source.data_gov_hk)}" target="_blank" rel="noopener">DATA.GOV.HK</a> 開放數據發布。訂場請到 <a id="smartplay" href="${esc(data.smartplay_url)}" target="_blank" rel="noopener">SmartPLAY</a>。ZenPass 不會代訂康文署場地，亦不會因此扣 Credits 或改錢包。`;
+        }
+        renderList(data);
+        renderMatrix(data);
+      } catch (e) {
+        $("status").textContent = "暫時未能讀取空場資料，請稍後再試。";
+        $("listView").innerHTML = `<div class="card"><div class="body empty">請稍後再試，或直接到 SmartPLAY 查閱。</div></div>`;
+        $("matrixView").innerHTML = "";
+      }
+    }
+
+    function bind() {
+      $("sport").onchange = () => { state.sport = $("sport").value; state.district = ""; state.time = ""; load(); };
+      $("district").onchange = () => { state.district = $("district").value; load(); };
+      $("date").onchange = () => { state.date = $("date").value; load(); };
+      $("time").onchange = () => { state.time = $("time").value; load(); };
+      $("viewList").onclick = () => { state.view = "list"; writeUrl(); applyView(); };
+      $("viewMatrix").onclick = () => { state.view = "matrix"; writeUrl(); applyView(); };
+    }
+
+    readUrl();
+    $("sport").value = state.sport;
+    bind();
+    applyView();
+    load();
+  </script>
+</body>
+</html>
