@@ -39,7 +39,8 @@
       if (token) {
         const r = await api.get("/auth/verify-email?token=" + encodeURIComponent(token));
         if (r.ok) {
-          box.innerHTML = `<div class="card"><div class="body center"><div style="font-size:44px">✅</div><p>${esc((r.data && r.data.message) || "電郵已驗證成功")}</p><a class="btn btn-primary" href="my.html" style="margin-top:8px">開始預約</a></div></div>`;
+          const claimed = Number((r.data && r.data.roster_claimed) || 0) > 0;
+          box.innerHTML = `<div class="card"><div class="body center"><div style="font-size:44px">✅</div><p>${esc((r.data && r.data.message) || "電郵已驗證成功")}</p>${claimed ? "<p>已連結教練名冊。出席、堂數同收據仍在原本紀錄。</p>" : "<p>如教練名冊有相同姓名同電郵，系統會自動連結；否則請等教練發出確認電郵。</p>"}<a class="btn btn-primary" href="profile.html" style="margin-top:8px">繼續完善個人資料</a><a class="btn btn-secondary" href="my.html" style="margin-top:8px">返回我的</a></div></div>`;
         } else {
           box.innerHTML = `<div class="card"><div class="body center"><div style="font-size:44px">⚠️</div><p>${esc((r.data && r.data.error) || "驗證連結已過期或無效")}</p>${resendHtml()}</div></div>`;
           bindResend();

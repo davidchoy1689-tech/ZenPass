@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" media="(prefers-color-scheme: light)" />
+  <meta name="robots" content="noindex" />
+  <title>確認連結名冊 · ZenPass 禪流</title>
+  <link rel="stylesheet" href="assets/v2.css?v=44" />
+  <link rel="stylesheet" href="assets/polish.css?v=5" />
+  <link rel="stylesheet" href="assets/ui-v3.css?v=7" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/nav.css?v=1" />
+  <style>
+    @media (min-width: 768px) and (max-width: 1023px) {
+      body.zp-wide .wrap, body.zp-wide .topbar { max-width: 860px; }
+    }
+    @media (min-width: 1024px) {
+      body.zp-wide .wrap, body.zp-wide .topbar { max-width: 720px; }
+    }
+  </style>
+</head>
+<body class="zp-wide">
+  <div class="topbar" data-zp-topbar data-title="確認連結名冊" data-zp-back="my.html"></div>
+  <div class="wrap" style="padding-top:24px">
+    <div id="box"><div class="card"><div class="body center muted">載入中…</div></div></div>
+  </div>
+  <script src="assets/api.js?v=21"></script>
+  <script>
+    const token = new URLSearchParams(location.search).get("token") || "";
+    const box = document.getElementById("box");
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+
+    function card(html) {
+      box.innerHTML = `<div class="card"><div class="body">${html}</div></div>`;
+    }
+
+    async function load() {
+      if (!token) {
+        card(`<p>缺少認領連結。請用教練發出的驗證電郵打開此頁。</p><a class="btn btn-primary" href="my.html">返回我的</a>`);
+        return;
+      }
+      const preview = await api.get("/student/roster-claim/preview?token=" + encodeURIComponent(token));
+      if (!preview.ok) {
+        card(`<div style="font-size:44px;text-align:center">⚠️</div><p>${esc((preview.data && preview.data.error) || "認領邀請無效")}</p>`);
+        return;
+      }
+      const d = preview.data || {};
+      if (!api.isLoggedIn()) {
+        card(`
+          <h2 style="margin:0 0 8px">確認連結教練名冊</h2>
+          <p>${esc(d.coach_name || "教練")} 請你確認名冊「${esc(d.student_name || "")}」。</p>
+          <p class="muted">請先用 ${esc(d.email || "名冊電郵")} 登入，並完成電郵驗證，然後再確認。確認前不會連結，也不會發出迎新體驗卡。</p>
+          <a class="btn btn-primary btn-block" href="login.html?next=${encodeURIComponent("claim-roster.html?token=" + token)}">登入後確認</a>
+        `);
+        return;
+      }
+      const me = await api.get("/auth/me");
+      const user = (me.data && (me.data.user || me.data)) || {};
+      if (!user.email_verified) {
+        card(`
+          <h2 style="margin:0 0 8px">請先驗證電郵</h2>
+          <p>名冊認領要先完成電郵驗證。驗證後再返回此頁確認連結。</p>
+          <a class="btn btn-primary btn-block" href="my.html">去驗證電郵</a>
+        `);
+        return;
+      }
+      if (d.already_linked) {
+        card(`
+          <div style="font-size:44px;text-align:center">✅</div>
+          <p>此名冊已經連結。你可以繼續完善個人資料。</p>
+          <a class="btn btn-primary btn-block" href="profile.html">完善個人資料</a>
+        `);
+        return;
+      }
+      card(`
+        <h2 style="margin:0 0 8px">確認連結教練名冊</h2>
+        <p><b>${esc(d.coach_name || "教練")}</b> 邀請你確認：</p>
+        <p>名冊姓名：<b>${esc(d.student_name || "")}</b><br>名冊電郵：${esc(d.email || "")}</p>
+        <p class="muted">確認後會保留原本出席、已購堂數同收據，不會另開第二個學生紀錄，也不會發出迎新體驗卡或改動學費。</p>
+        <button class="btn btn-primary btn-block" id="confirmBtn" type="button">確認連結此名冊</button>
+        <a class="btn btn-secondary btn-block" href="my.html" style="margin-top:8px">暫時不要</a>
+      `);
+      document.getElementById("confirmBtn").onclick = async () => {
+        const btn = document.getElementById("confirmBtn");
+        btn.disabled = true;
+        const r = await api.post("/student/roster-claim/confirm", { token });
+        btn.disabled = false;
+        if (!r.ok) {
+          alert((r.data && r.data.error) || "確認失敗");
+          return;
+        }
+        card(`
+          <div style="font-size:44px;text-align:center">✅</div>
+          <p>已連結教練名冊。出席、堂數同收據仍在原本紀錄。</p>
+          <p class="muted">下一步可以繼續完善個人資料。積分仍在你的帳號。</p>
+          <a class="btn btn-primary btn-block" href="profile.html">繼續完善個人資料</a>
+        `);
+      };
+    }
+    load();
+  </script>
+  <script src="assets/footer.js?v=11" defer></script>
+  <script src="assets/senior-mode.js?v=4" defer></script>
+  <script src="assets/zp-back.js?v=2" defer></script>
+  <script src="assets/nav.js?v=2" defer></script>
+  <script src="assets/analytics.js?v=3" defer></script>
+</body>
+</html>

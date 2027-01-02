@@ -325,12 +325,7 @@ router.post("/register", (req, res) => {
       null,
     );
 
-    // 👥 教練私域相認：註冊電話若在教練名冊 → 即時標記「已上平台」並綁定原教練（5% 分佣）
-    try {
-      require("../services/coach-students").matchOnRegister(db, { id, phone: normPhone });
-    } catch (e) {
-      console.error("[REGISTER] coach student match:", e.message);
-    }
+    // 名冊認領要等電郵驗證完成，未驗證電話唔會連結教練名冊。
 
     // ⚡ 訪客帳號偵測（2026-10-23）：同一電話已有「免註冊」預約帳號 → 通知 admin 合併
     try {
@@ -508,6 +503,12 @@ router.post("/login", (req, res) => {
 
     clearLoginFailures(attemptKey);
     const token = generateToken(user);
+
+    if (Number(user.email_verified) === 1) {
+      try { require("../services/roster-claim").tryAutoClaim(db, user.id); } catch (e) {
+        console.error("[LOGIN] roster claim:", e.message);
+      }
+    }
 
     const { password_hash, ...userData } = user;
 
@@ -690,12 +691,20 @@ router.get("/verify-email", (req, res) => {
     // 🎁 驗證後只綁定推薦碼，唔會即時入 Credits
     const rr = require("../services/referral-service").autoRedeemPending(user.id);
 
+    let rosterClaim = { claimed: 0 };
+    try {
+      rosterClaim = require("../services/roster-claim").tryAutoClaim(db, user.id);
+    } catch (e) {
+      console.error("[VERIFY] roster claim:", e.message);
+    }
+
     res.json({
       message: rr.redeemed
         ? "✅ 電郵已驗證。推薦碼已記錄，朋友第一次出席後，推薦人會得到 10 Credits。"
         : "✅ 電郵已驗證成功",
       referral_redeemed: !!rr.redeemed,
       referral_credits: 0,
+      roster_claimed: Number(rosterClaim.claimed || 0),
     });
   } catch (err) {
     res.status(500).json({ success: false, error: "驗證失敗" });
@@ -718,7 +727,9 @@ router.post("/verify-code", authenticateToken, verifyCodeLimiter, (req, res) => 
       .get(req.user.id);
     if (!user) return res.status(404).json({ success: false, error: "用戶不存在" });
     if (user.email_verified) {
-      return res.json({ success: true, message: "電郵已驗證" });
+      let rosterClaim = { claimed: 0 };
+      try { rosterClaim = require("../services/roster-claim").tryAutoClaim(db, req.user.id); } catch (e) {}
+      return res.json({ success: true, message: "電郵已驗證", roster_claimed: Number(rosterClaim.claimed || 0) });
     }
     if (!user.verification_code || user.verification_code !== code) {
       return res.status(400).json({ success: false, error: "驗證碼不正確" });
@@ -739,6 +750,13 @@ router.post("/verify-code", authenticateToken, verifyCodeLimiter, (req, res) => 
     // 🎁 驗證後只綁定推薦碼，唔會即時入 Credits
     const rr2 = require("../services/referral-service").autoRedeemPending(req.user.id);
 
+    let rosterClaim = { claimed: 0 };
+    try {
+      rosterClaim = require("../services/roster-claim").tryAutoClaim(db, req.user.id);
+    } catch (e) {
+      console.error("[VERIFY-CODE] roster claim:", e.message);
+    }
+
     res.json({
       success: true,
       message: rr2.redeemed
@@ -746,6 +764,7 @@ router.post("/verify-code", authenticateToken, verifyCodeLimiter, (req, res) => 
         : "✅ 電郵驗證成功",
       referral_redeemed: !!rr2.redeemed,
       referral_credits: 0,
+      roster_claimed: Number(rosterClaim.claimed || 0),
     });
   } catch (err) {
     console.error("verify-code error:", err.message);

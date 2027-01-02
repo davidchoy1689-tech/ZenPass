@@ -1,6 +1,6 @@
 /**
  * 教練私域學生管理 ＋ 自家記帳（service level）
- * 覆蓋：電話相認、自動綁定原教練、記帳新增／作廢、統計、封存
+ * 覆蓋：未驗證電話不再相認、記帳新增／作廢、統計、封存
  */
 process.env["JWT" + "_SECRET"] = "test-secret-students";
 
@@ -34,7 +34,7 @@ const svc = require("../src/services/coach-students");
 let passed = 0, failed = 0;
 const ok = (n, c, x) => { c ? (passed++, console.log("  ✅", n)) : (failed++, console.log("  ❌", n, x || "")); };
 
-console.log("\n🧪 1. 電話相認 ＋ 自動綁定原教練");
+console.log("\n🧪 1. 未驗證電話不再認領名冊");
 svc.ensureSchema(db);
 const crypto = require("crypto");
 db.prepare(
@@ -46,19 +46,27 @@ let list = svc.listStudents(db, "coach1");
 ok("未登記 → private", list.students.length === 1 && list.students[0].status === "private", list.students[0] && list.students[0].status);
 ok("未登記 → matched_user_id 空", !list.students[0].matched_user_id);
 
-// 學生用同一電話（帶格式）自行註冊
+// 學生用同一電話（帶格式）自行註冊，電郵未驗證
 db.prepare("INSERT INTO users (id,name,phone,email,role,is_coach) VALUES ('u1','陳伯','+852 9123-4567','s@x.com','user',0)").run();
 const m = svc.matchOnRegister(db, { id: "u1", phone: "+852 9123-4567" });
-ok("註冊即相認", m.matched === 1, JSON.stringify(m));
-const aff = db.prepare("SELECT * FROM student_coach_affiliations WHERE student_user_id='u1'").get();
-ok("自動綁定原教練 coach1", aff && aff.origin_coach_id === "coach1");
+ok("註冊電話不相認", m.matched === 0, JSON.stringify(m));
+ok("matchAndBind 不再用電話相認", svc.matchAndBind(db, "coach1").matched === 0);
+const affTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='student_coach_affiliations'").get();
+const aff = affTable ? db.prepare("SELECT * FROM student_coach_affiliations WHERE student_user_id='u1'").get() : null;
+ok("未驗證電話不綁定原教練", !aff);
 list = svc.listStudents(db, "coach1");
-ok("狀態轉 registered", list.students[0].status === "registered", list.students[0].status);
-ok("有 registered_at", !!list.students[0].registered_at);
-ok("統計：已上平台 1", list.stats.on_platform === 1);
-ok("有審計紀錄", db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action_type='coach.student_matched'").get().n >= 1);
+ok("狀態仍是 private", list.students[0].status === "private", list.students[0].status);
+ok("仍未有 registered_at", !list.students[0].registered_at);
+ok("統計：已上平台 0", list.stats.on_platform === 0);
 
 console.log("\n🧪 2. 平台數據（堂數／消費）");
+require("../src/services/roster-claim").ensureSchema(db);
+db.prepare("UPDATE student_onboarding_invites SET email='s@x.com' WHERE id='inv1'").run();
+const userCols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+if (!userCols.includes("email_verified")) db.prepare("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0").run();
+db.prepare("UPDATE users SET email_verified=1 WHERE id='u1'").run();
+const claimed = require("../src/services/roster-claim").tryAutoClaim(db, "u1");
+ok("已驗證電郵先連結名冊", claimed.claimed === 1, JSON.stringify(claimed));
 db.prepare("INSERT INTO bookings (id,user_id,schedule_id,class_id,status,attendance_status,payment_status,amount) VALUES ('b1','u1','s1','c1','attended','present','paid',140)").run();
 list = svc.listStudents(db, "coach1");
 ok("平台堂數 = 1", list.students[0].platform.bookings === 1 && list.students[0].platform.attended === 1);
@@ -109,7 +117,8 @@ if (fs.existsSync(p)) {
   ok("標示已上平台", h.includes("已上平台"));
 }
 ok("路由已掛載", fs.readFileSync(path.join(__dirname, "..", "src", "index.js"), "utf8").includes("routes/coach-students"));
-ok("註冊時相認 hook", fs.readFileSync(path.join(__dirname, "..", "src", "routes", "auth.js"), "utf8").includes("matchOnRegister"));
+ok("驗證後先認領名冊", fs.readFileSync(path.join(__dirname, "..", "src", "routes", "auth.js"), "utf8").includes("tryAutoClaim"));
+ok("註冊不再用電話相認", !fs.readFileSync(path.join(__dirname, "..", "src", "routes", "auth.js"), "utf8").includes("matchOnRegister"));
 
 (async () => {
   console.log("\n🧪 7. 平台錢包 API");

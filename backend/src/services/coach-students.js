@@ -32,6 +32,7 @@ function ensureSchema(db) {
     ["registered_at", "TEXT"],
     ["archived_at", "TEXT"],
     ["tags", "TEXT"],
+    ["email", "TEXT"],
   ];
   for (const [n, t] of add) {
     if (!cols.includes(n)) db.prepare(`ALTER TABLE student_onboarding_invites ADD COLUMN ${n} ${t}`).run();
@@ -118,91 +119,25 @@ function auditSafe(payload) {
 }
 
 /**
- * 逐個 invite 用電話對平台用戶做相認（idempotent）。
- * 相認成功 → 寫 matched_user_id / registered_at，並綁定原教練（第一位教練永久保留）。
+ * 舊電話相認已停用。未驗證電話唔可以認領名冊。
+ * 保留函數以免舊呼叫點壞掉；真正連結改由已驗證電郵處理。
  */
 function matchAndBind(db, coachId) {
   ensureSchema(db);
-  let bindCoach;
-  try { bindCoach = require("./coach-affiliate").bindStudent; } catch (e) { bindCoach = null; }
-
-  const pending = db
-    .prepare(
-      `SELECT id, phone FROM student_onboarding_invites
-        WHERE coach_id=? AND matched_user_id IS NULL AND archived_at IS NULL AND status <> 'claimed'`,
-    )
-    .all(coachId);
-
-  let matched = 0;
-  const users = db.prepare("SELECT id, name, phone, lead_source, created_at FROM users WHERE phone IS NOT NULL").all();
-  const byPhone = new Map();
-  for (const u of users) {
-    const p = normPhone(u.phone);
-    if (p.length !== 8) continue;
-    const prev = byPhone.get(p);
-    // 優先非訪客帳號；同類取最早建立
-    if (!prev) byPhone.set(p, u);
-    else if (prev.lead_source === "guest_checkout" && u.lead_source !== "guest_checkout") byPhone.set(p, u);
-  }
-  for (const inv of pending) {
-    const phone = normPhone(inv.phone);
-    if (phone.length !== 8) continue;
-    const user = byPhone.get(phone);
-    if (!user) continue;
-    const r = db
-      .prepare(
-        "UPDATE student_onboarding_invites SET matched_user_id=?, registered_at=datetime('now') WHERE id=? AND matched_user_id IS NULL",
-      )
-      .run(user.id, inv.id);
-    if (!r.changes) continue;
-    matched++;
-    if (bindCoach) {
-      try { bindCoach(db, user.id, coachId); } catch (e) { console.error("[COACH-STUDENTS] bind:", e.message); }
-    }
-    auditSafe({
-      actionType: "coach.student_matched",
-      entityType: "user",
-      entityId: user.id,
-      userId: coachId,
-      newValues: { invite_id: inv.id, phone, matched_by: "phone" },
-      description: "電話相認：線下學生已登記平台",
-    });
-  }
-  return { matched };
+  try { require("./roster-claim").ensureSchema(db); } catch (e) {}
+  return { matched: 0, coach_id: coachId || null, phone_matching: false };
 }
 
-/** 註冊時即時相認（由 auth.register 呼叫；失敗不影響註冊） */
+/** 註冊時不再用電話認領名冊。電郵未驗證前不會連結。 */
 function matchOnRegister(db, user) {
   try {
     ensureSchema(db);
-    const phone = normPhone(user && user.phone);
-    if (phone.length !== 8 || !user.id) return { matched: 0 };
-    let bindCoach;
-    try { bindCoach = require("./coach-affiliate").bindStudent; } catch (e) { bindCoach = null; }
-    let n = 0;
-    const candidates = db
-      .prepare("SELECT id, coach_id, phone FROM student_onboarding_invites WHERE matched_user_id IS NULL")
-      .all()
-      .filter((r) => normPhone(r.phone) === phone);
-    for (const row of candidates) {
-      const up = db
-        .prepare("UPDATE student_onboarding_invites SET matched_user_id=?, registered_at=datetime('now') WHERE id=? AND matched_user_id IS NULL")
-        .run(user.id, row.id);
-      if (!up.changes) continue;
-      n++;
-      if (bindCoach) {
-        try { bindCoach(db, user.id, row.coach_id); } catch (e) {}
-      }
-      auditSafe({
-        actionType: "coach.student_matched",
-        entityType: "user",
-        entityId: user.id,
-        userId: row.coach_id,
-        newValues: { invite_id: row.id, phone, matched_by: "phone" },
-        description: "電話相認（註冊時）：線下學生已登記平台",
-      });
+    try { require("./roster-claim").ensureSchema(db); } catch (e) {}
+    if (user && user.id && Number(user.email_verified) === 1) {
+      const claimed = require("./roster-claim").tryAutoClaim(db, user.id);
+      return { matched: Number(claimed.claimed || 0) };
     }
-    return { matched: n };
+    return { matched: 0 };
   } catch (e) {
     console.error("[COACH-STUDENTS] matchOnRegister:", e.message);
     return { matched: 0, error: e.message };
@@ -312,6 +247,7 @@ function listStudents(db, coachId, { q } = {}) {
       id: inv.id,
       name: inv.student_name,
       phone: inv.phone,
+      email: inv.email || "",
       notes: inv.notes || "",
       tags: inv.tags || "",
       status: st,
@@ -327,7 +263,7 @@ function listStudents(db, coachId, { q } = {}) {
     };
   });
   const filtered = keyword
-    ? list.filter((s) => (s.name + " " + s.phone + " " + s.notes).toLowerCase().includes(keyword))
+    ? list.filter((s) => (s.name + " " + s.phone + " " + (s.email || "") + " " + s.notes).toLowerCase().includes(keyword))
     : list;
   const stats = {
     total: list.length,

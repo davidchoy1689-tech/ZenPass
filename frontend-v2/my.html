@@ -520,6 +520,28 @@
         }
       }
 
+      try {
+        const claimState = await api.get("/student/roster-claim");
+        const cs = (claimState.data || {});
+        const pending = cs.pending_confirmations || [];
+        const linked = cs.linked || [];
+        const vbClaim = document.getElementById("verifyBanner");
+        if (vbClaim && pending.length) {
+          const p = pending[0];
+          vbClaim.insertAdjacentHTML("beforeend", `<div class="banner" id="rosterClaimPending" style="margin:10px 0">
+            <div>教練請你確認連結名冊「${String(p.student_name || "").replace(/[&<>"']/g, "")}」</div>
+            <div class="muted" style="font-size:13px;margin-top:4px">確認前不會連結，也不會發出迎新體驗卡。</div>
+            <a class="btn btn-primary" href="claim-roster.html?token=${encodeURIComponent(p.token)}" style="margin-top:8px;display:inline-flex;min-height:44px;align-items:center">確認連結名冊</a>
+          </div>`);
+        } else if (vbClaim && linked.length) {
+          vbClaim.insertAdjacentHTML("beforeend", `<div class="banner" id="rosterClaimLinked" style="margin:10px 0">
+            <div>已連結教練名冊「${String(linked[0].student_name || "").replace(/[&<>"']/g, "")}」</div>
+            <div class="muted" style="font-size:13px;margin-top:4px">出席、堂數同收據仍在原本紀錄。可繼續完善個人資料。</div>
+            <a class="btn btn-secondary" href="profile.html" style="margin-top:8px;display:inline-flex;min-height:44px;align-items:center">完善個人資料</a>
+          </div>`);
+        }
+      } catch (e) {}
+
       // 未驗證電郵提示（只限學員／機構角色）
       if (NEED_EMAIL && !d.email_verified) {
         const vb = document.getElementById("verifyBanner");

@@ -101,11 +101,8 @@ function ensureRosterStudent(db, coachId, user, booking) {
   const safePhone = /^[4-9]\d{7}$/.test(phone) ? phone : "";
 
   if (existing) {
-    if (!existing.matched_user_id && user) {
-      db.prepare(
-        "UPDATE student_onboarding_invites SET matched_user_id=?, registered_at=COALESCE(registered_at, datetime('now')) WHERE id=? AND matched_user_id IS NULL",
-      ).run(user.id, existing.id);
-    }
+    // Phone alone must not claim an imported roster row. Linking happens only
+    // after verified email (or an already linked account).
     if (safePhone && !svc.normPhone(existing.phone)) {
       try {
         db.prepare("UPDATE student_onboarding_invites SET phone=? WHERE id=?").run(safePhone, existing.id);
