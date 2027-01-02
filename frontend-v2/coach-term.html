@@ -16,7 +16,7 @@
     .kpi .l { font-size:12px; color:#64748B; font-weight:700; }
     .muted { color:#64748B; font-size:13px; }
     .fld { width:100%; box-sizing:border-box; border:1px solid #CBD5E1; border-radius:10px; padding:10px; font:inherit; }
-    .addrow { display:grid; grid-template-columns:1.2fr 1fr auto; gap:8px; align-items:center; margin-bottom:12px; }
+    .addrow { display:grid; grid-template-columns:1.1fr 0.9fr 1.2fr auto; gap:8px; align-items:center; margin-bottom:12px; }
     .addrow .btn { min-height:44px; padding:0 14px; white-space:nowrap; }
     .sheet-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border:1px solid #CBD5E1; border-radius:12px; }
     table.roll { border-collapse:separate; border-spacing:0; min-width:100%; }
@@ -96,6 +96,7 @@
     @media (max-width:560px) {
       .wrap { max-width:100%; }
       .addrow { grid-template-columns:1fr 1fr; }
+      .addrow #newEmail { grid-column:1 / -1; }
       .addrow .btn { grid-column:1 / -1; }
       .kpis { grid-template-columns:repeat(3,1fr); }
       .grid2 { grid-template-columns:1fr; }
@@ -125,6 +126,7 @@
         <div class="addrow">
           <input class="fld" id="newName" maxlength="60" placeholder="學生姓名" />
           <input class="fld" id="newPhone" maxlength="20" placeholder="電話（可留空）" inputmode="numeric" />
+          <input class="fld" id="newEmail" maxlength="120" placeholder="電郵（可留空，認領用）" type="email" autocomplete="off" />
           <button class="btn btn-primary" id="addBtn" type="button">加入學生</button>
         </div>
         <div class="muted" id="addMsg" style="margin:-4px 0 8px"></div>
@@ -788,8 +790,12 @@
         </select>
         <label class="lbl">電話</label>
         <input class="fld" id="dPhone" placeholder="補回電話（可留空）" value="${esc(s.phone || "")}" />
+        <label class="lbl">電郵（認領用，可留空）</label>
+        <input class="fld" id="dEmail" type="email" placeholder="學生電郵（可留空）" value="${esc(s.email || "")}" />
+        <div class="muted" id="dClaimState">${s.claimed ? "已連結平台帳號" : (s.email ? "未連結。學生驗證電郵後，姓名與電郵完全相符且只有一筆未認領紀錄，就會自動連結。否則可發送驗證電郵，等學生確認。" : "未填電郵，未能自動認領。")}</div>
         <div class="acts">
           <button class="btn btn-primary" type="button" id="dSave">儲存堂數同收款</button>
+          ${!s.claimed && s.email ? `<button class="btn btn-secondary" type="button" id="dClaimMail">發送認領驗證電郵</button>` : ""}
           ${zeroBtn}
         </div>
         <div class="hist" id="histBox">
@@ -799,8 +805,10 @@
       </div>`;
       $("backSheet").onclick = () => { VIEW = DETAIL_BACK || "sheet"; render(); };
       $("dSave").onclick = () => saveStudent(s.id);
+      const claimMail = $("dClaimMail");
+      if (claimMail) claimMail.onclick = () => sendClaimMail(s.id);
       if (!CAN_EDIT) {
-        ["dPurchased", "dAmount", "dMethod", "dPhone", "dSave"].forEach((id) => { const el = $(id); if (el) el.disabled = true; });
+        ["dPurchased", "dAmount", "dMethod", "dPhone", "dEmail", "dSave", "dClaimMail"].forEach((id) => { const el = $(id); if (el) el.disabled = true; });
       }
       const jump = $("histJump");
       if (jump) jump.onclick = () => $("histBox").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -855,16 +863,24 @@
       const amountEl = $("dAmount");
       const methodEl = $("dMethod");
       const phoneEl = $("dPhone");
+      const emailEl = $("dEmail");
       const body = {
         amount_received: amountEl.value === "" ? null : Number(amountEl.value),
         payment_method: methodEl.value || null,
         phone: phoneEl.value,
+        email: emailEl ? emailEl.value : "",
       };
       if (purchasedEl.value !== "") body.purchased_sessions = Number(purchasedEl.value);
       const r = await api.patch("/coach/term/enrollments/" + encodeURIComponent(id), body);
       if (!r.ok) { alert((r.data && r.data.error) || "儲存失敗"); return; }
       BOARD = r.data.board || BOARD;
       render();
+    }
+
+    async function sendClaimMail(enrollmentId) {
+      const r = await api.post("/coach/term/enrollments/" + encodeURIComponent(enrollmentId) + "/claim-verification", {});
+      if (!r.ok) { alert((r.data && r.data.error) || "發送失敗"); return; }
+      alert((r.data && r.data.message) || "已發出驗證電郵，學生確認後才會連結名冊");
     }
 
     async function mark(eid, sid, status) {
@@ -1140,10 +1156,12 @@
       const r = await api.post("/coach/classes/" + encodeURIComponent(CLASS_ID) + "/term/students", {
         name: $("newName").value.trim(),
         phone: $("newPhone").value.trim(),
+        email: $("newEmail").value.trim(),
       });
       if (!r.ok) { $("addMsg").textContent = (r.data && r.data.error) || "加入失敗"; return; }
       $("newName").value = "";
       $("newPhone").value = "";
+      $("newEmail").value = "";
       await load();
     };
 

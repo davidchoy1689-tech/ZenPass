@@ -53,6 +53,7 @@ try {
   require("./services/checkin-access-token").ensureSchema(getDb());
   require("./services/badminton-teams").ensureSchema(getDb());
   require("./services/coach-term").ensureSchema(getDb());
+  require("./services/roster-claim").ensureSchema(getDb());
   require("./services/term-booking-link").ensureSchema(getDb());
   require("./services/session-completion").ensureSchema(getDb());
 } catch (e) {
@@ -490,6 +491,7 @@ app.use("/api/platform", require("./routes/platform"));
 app.use("/api/student", require("./routes/student-bookings"));
 app.use("/api", require("./routes/student-import"));
 app.use("/api", require("./routes/coach-students"));
+app.use("/api", require("./routes/roster-claim"));
 app.use("/api", require("./routes/referral-rewards"));
 app.use("/api/admin", require("./routes/admin-crm"));
 app.use("/api/admin", require("./routes/admin-roles"));

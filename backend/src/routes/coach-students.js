@@ -1,7 +1,7 @@
 /**
  * routes/coach-students.js — 教練「我的學生」＋記帳本
  *
- *  GET    /api/coach/students                 名冊（自動電話相認）
+ *  GET    /api/coach/students                 名冊
  *  POST   /api/coach/students                 新增線下學生
  *  PATCH  /api/coach/students/:id             編輯（姓名／電話／備註／標籤）
  *  POST   /api/coach/students/:id/archive     封存（保留紀錄，唔 DELETE）
@@ -151,6 +151,11 @@ router.post("/coach/students", (req, res) => {
     const phone = svc.normPhone((req.body || {}).phone);
     const notes = String((req.body || {}).notes || "").trim().slice(0, 200);
     const tags = String((req.body || {}).tags || "").trim().slice(0, 120);
+    const claim = require("../services/roster-claim");
+    claim.ensureSchema(db);
+    const parsedEmail = claim.parseOptionalEmail((req.body || {}).email);
+    if (parsedEmail.error) return res.status(400).json({ success: false, error: parsedEmail.error, code: parsedEmail.code });
+    const email = parsedEmail.skip ? "" : parsedEmail.email;
     if (!name) return res.status(400).json({ success: false, error: "請填寫學生姓名", code: "NAME_REQUIRED" });
     if (!PHONE_RE.test(phone)) return res.status(400).json({ success: false, error: "請填寫 8 位香港電話（相認用）", code: "PHONE_INVALID" });
 
@@ -162,9 +167,9 @@ router.post("/coach/students", (req, res) => {
     const id = crypto.randomUUID();
     const token = crypto.randomBytes(32).toString("hex");
     db.prepare(
-      `INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, notes, tags, initial_pass_quota, token, status)
-       VALUES (?,?,?,?,?,?,?,?, 'pending')`,
-    ).run(id, req.user.id, name.slice(0, 60), phone, notes, tags, 1, token);
+      `INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, email, notes, tags, initial_pass_quota, token, status)
+       VALUES (?,?,?,?,?,?,?,?,?, 'pending')`,
+    ).run(id, req.user.id, name.slice(0, 60), phone, email, notes, tags, 1, token);
     try {
       const { audit } = require("../services/audit");
       audit({
@@ -176,8 +181,9 @@ router.post("/coach/students", (req, res) => {
         description: "教練新增線下學生",
       });
     } catch (e) {}
-    // 若學生其實已登記平台 → 即刻相認
-    svc.matchAndBind(db, req.user.id);
+    if (email) {
+      try { claim.tryAutoClaimForCoachEmail(db, req.user.id, id); } catch (e) {}
+    }
     ok(res, { id, token, invite_url: "/welcome.html?token=" + token });
   } catch (e) {
     console.error("[COACH-STUDENTS] create:", e.message);
@@ -198,6 +204,14 @@ router.patch("/coach/students/:id", (req, res) => {
     if (!name) return res.status(400).json({ success: false, error: "姓名不可空白" });
     const notes = b.notes != null ? String(b.notes).trim().slice(0, 200) : inv.notes;
     const tags = b.tags != null ? String(b.tags).trim().slice(0, 120) : inv.tags;
+    const claim = require("../services/roster-claim");
+    claim.ensureSchema(db);
+    let email = inv.email || "";
+    if (b.email != null) {
+      const parsedEmail = claim.parseOptionalEmail(b.email);
+      if (parsedEmail.error) return res.status(400).json({ success: false, error: parsedEmail.error, code: parsedEmail.code });
+      email = parsedEmail.email;
+    }
     let phone = inv.phone;
     if (b.phone != null) {
       const p = svc.normPhone(b.phone);
@@ -211,14 +225,17 @@ router.patch("/coach/students/:id", (req, res) => {
       if (dup) return res.status(409).json({ success: false, error: "此電話已在名冊", code: "DUPLICATE" });
       phone = p;
     }
-    db.prepare("UPDATE student_onboarding_invites SET student_name=?, phone=?, notes=?, tags=? WHERE id=?").run(
+    db.prepare("UPDATE student_onboarding_invites SET student_name=?, phone=?, email=?, notes=?, tags=? WHERE id=?").run(
       name,
       phone,
+      email || "",
       notes || "",
       tags || "",
       inv.id,
     );
-    svc.matchAndBind(db, req.user.id);
+    if (email) {
+      try { claim.tryAutoClaimForCoachEmail(db, req.user.id, inv.id); } catch (e) {}
+    }
     ok(res, { id: inv.id });
   } catch (e) {
     console.error("[COACH-STUDENTS] update:", e.message);

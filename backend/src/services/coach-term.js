@@ -50,6 +50,7 @@ function ensureSchema(db) {
     return;
   }
   try { require("./coach-students").ensureSchema(db); } catch (e) {}
+  try { require("./roster-claim").ensureSchema(db); } catch (e) {}
   db.exec(`
     CREATE TABLE IF NOT EXISTS coach_term_enrollments (
       id TEXT PRIMARY KEY,
@@ -296,6 +297,9 @@ function enrollmentView(db, enroll, student) {
     student_id: enroll.student_id,
     name: student ? student.student_name : "",
     phone: student ? student.phone || "" : "",
+    email: student ? student.email || "" : "",
+    matched_user_id: student ? student.matched_user_id || null : null,
+    claimed: !!(student && (student.matched_user_id || student.claimed_by_user_id)),
     purchased_sessions: purchased,
     used_sessions: used,
     remaining_sessions: remaining,
@@ -430,30 +434,40 @@ function syncPackageUndo(db, coachId, enroll, date) {
   );
 }
 
-function addNameOnlyStudent(db, coachId, { name, phone, notes }) {
+function addNameOnlyStudent(db, coachId, { name, phone, notes, email }) {
   try { require("./coach-students").ensureSchema(db); } catch (e) {}
+  try { require("./roster-claim").ensureSchema(db); } catch (e) {}
   const studentName = String(name || "").trim();
   if (!studentName) return { error: "NAME_REQUIRED" };
   const svc = require("./coach-students");
   const rawPhone = String(phone || "").trim();
   const norm = rawPhone ? svc.normPhone(rawPhone) : "";
   if (rawPhone && !/^[4-9]\d{7}$/.test(norm)) return { error: "PHONE_INVALID" };
+  const parsedEmail = require("./roster-claim").parseOptionalEmail(email);
+  if (parsedEmail.error) return { error: parsedEmail.error, code: parsedEmail.code };
+  const emailVal = parsedEmail.skip ? "" : parsedEmail.email;
   if (norm) {
     const dup = db.prepare(
       "SELECT id FROM student_onboarding_invites WHERE coach_id=? AND phone=? AND archived_at IS NULL",
     ).get(coachId, norm);
     if (dup) {
       ensureStudentNo(db, coachId, dup.id);
+      if (emailVal) {
+        try { db.prepare("UPDATE student_onboarding_invites SET email=? WHERE id=?").run(emailVal, dup.id); } catch (e) {}
+      }
       return { student_id: dup.id, reused: true };
     }
   }
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(32).toString("hex");
   db.prepare(
-    `INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, notes, initial_pass_quota, token, status)
-     VALUES (?,?,?,?,?,?,?, 'pending')`,
-  ).run(id, coachId, studentName.slice(0, 60), norm, String(notes || "").slice(0, 200), 1, token);
+    `INSERT INTO student_onboarding_invites (id, coach_id, student_name, phone, email, notes, initial_pass_quota, token, status)
+     VALUES (?,?,?,?,?,?,?,?, 'pending')`,
+  ).run(id, coachId, studentName.slice(0, 60), norm, emailVal, String(notes || "").slice(0, 200), 1, token);
   ensureStudentNo(db, coachId, id);
+  if (emailVal) {
+    try { require("./roster-claim").tryAutoClaimForCoachEmail(db, coachId, id); } catch (e) {}
+  }
   return { student_id: id, reused: false };
 }
 
@@ -566,6 +580,7 @@ function enrollStudent(db, actor, classId, body) {
     const created = addNameOnlyStudent(db, coachId, body || {});
     if (created.error === "NAME_REQUIRED") return { status: 400, error: "請填寫學生姓名", code: created.error };
     if (created.error === "PHONE_INVALID") return { status: 400, error: "電話格式不正確", code: created.error };
+    if (created.error === "電郵格式不正確") return { status: 400, error: created.error, code: created.code };
     studentId = created.student_id;
   }
   const existing = db.prepare(
@@ -591,11 +606,13 @@ function updateEnrollment(db, actor, enrollmentId, body) {
   const coachId = owned.ownerCoachId;
   const b = body || {};
 
-  if (b.phone != null || b.name != null) {
+  if (b.phone != null || b.name != null || b.email != null) {
+    try { require("./roster-claim").ensureSchema(db); } catch (e) {}
     const inv = db.prepare("SELECT * FROM student_onboarding_invites WHERE id=? AND coach_id=?").get(enroll.student_id, coachId);
     if (!inv) return { status: 404, error: "學生不存在" };
     let name = inv.student_name;
     let phone = inv.phone || "";
+    let email = inv.email || "";
     if (b.name != null) {
       name = String(b.name).trim().slice(0, 60);
       if (!name) return { status: 400, error: "姓名不可空白" };
@@ -614,7 +631,15 @@ function updateEnrollment(db, actor, enrollmentId, body) {
         phone = p;
       }
     }
-    db.prepare("UPDATE student_onboarding_invites SET student_name=?, phone=? WHERE id=?").run(name, phone, inv.id);
+    if (b.email != null) {
+      const parsed = require("./roster-claim").parseOptionalEmail(b.email);
+      if (parsed.error) return { status: 400, error: parsed.error, code: parsed.code };
+      email = parsed.email;
+    }
+    db.prepare("UPDATE student_onboarding_invites SET student_name=?, phone=?, email=? WHERE id=?").run(name, phone, email, inv.id);
+    if (email) {
+      try { require("./roster-claim").tryAutoClaimForCoachEmail(db, coachId, inv.id); } catch (e) {}
+    }
   }
 
   let purchased = enroll.purchased_sessions;
@@ -866,7 +891,7 @@ function historyOf(db, actor, enrollmentId) {
       WHERE a.enrollment_id=? AND a.status='present'
       ORDER BY s.start_time ASC`,
   ).all(enrollmentId);
-  const student = db.prepare("SELECT student_name, phone, student_no, future_booking_id FROM student_onboarding_invites WHERE id=?").get(found.row.student_id);
+  const student = db.prepare("SELECT student_name, phone, email, student_no, future_booking_id, matched_user_id, claimed_by_user_id FROM student_onboarding_invites WHERE id=?").get(found.row.student_id);
   return {
     status: 200,
     body: {
@@ -874,6 +899,7 @@ function historyOf(db, actor, enrollmentId) {
       student: {
         name: student ? student.student_name : "",
         phone: student ? student.phone || "" : "",
+        email: student ? student.email || "" : "",
         student_no: student ? student.student_no || "" : "",
         future_booking_id: student && student.future_booking_id ? student.future_booking_id : null,
       },
@@ -1195,7 +1221,7 @@ function getBoard(db, actor, classId) {
   let receivable = 0;
   let received = 0;
   for (const e of enrolls) {
-    const stu = db.prepare("SELECT student_name, phone, student_no, future_booking_id FROM student_onboarding_invites WHERE id=?").get(e.student_id);
+    const stu = db.prepare("SELECT student_name, phone, email, student_no, future_booking_id, matched_user_id, claimed_by_user_id FROM student_onboarding_invites WHERE id=?").get(e.student_id);
     const view = enrollmentView(db, e, stu);
     view.student_no = (stu && stu.student_no) || ensureStudentNo(db, coachId, e.student_id);
     view.future_booking_id = stu && stu.future_booking_id ? stu.future_booking_id : null;

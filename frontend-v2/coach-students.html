@@ -227,7 +227,7 @@
           ${chip(s.status)}
           ${s.notes ? `<span class="ph" style="margin-left:auto">📝</span>` : ""}
         </div>
-        <div class="ph">📱 ${esc(s.phone)}${s.notes ? " · " + esc(s.notes) : ""}</div>
+        <div class="ph">📱 ${esc(s.phone)}${s.email ? " · " + esc(s.email) : ""}${s.notes ? " · " + esc(s.notes) : ""}</div>
         <div class="grid">
           <div class="cell"><div class="k">記帳收入</div><div class="v">${money(s.ledger.income)}</div></div>
           <div class="cell"><div class="k">平台堂數</div><div class="v">${s.platform.attended}/${s.platform.bookings}</div></div>
@@ -253,7 +253,7 @@
     const sum = (lr.ok && lr.data && lr.data.summary) || s.ledger;
     $("sheet").innerHTML = `
       <h3>${esc(s.name)} ${chip(s.status)}</h3>
-      <div class="sub">📱 ${esc(s.phone)}　${s.matched_name ? "平台名稱：" + esc(s.matched_name) : ""}</div>
+      <div class="sub">📱 ${esc(s.phone)}${s.email ? "　✉️ " + esc(s.email) : ""}　${s.matched_name ? "平台名稱：" + esc(s.matched_name) : (s.email ? "未連結，可發送認領驗證電郵" : "未填電郵")}</div>
       <div class="grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
         <div class="cell card" style="padding:9px"><div class="k" style="font-size:10.5px;color:var(--mut)">收入</div><div style="font-weight:800">${money(sum.income)}</div></div>
         <div class="cell card" style="padding:9px"><div class="k" style="font-size:10.5px;color:var(--mut)">退款</div><div style="font-weight:800">${money(sum.refund)}</div></div>
@@ -285,6 +285,7 @@
       <div id="pkgBox" style="margin-top:8px"></div>
 
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        ${(!s.matched_user_id && s.email) ? `<button class="btn pri" id="claimMailBtn" type="button" style="flex:1">發送認領驗證電郵</button>` : ""}
         ${(s.status === "private" || s.status === "expired") ? `<button class="btn pri" id="invBtn" type="button" style="flex:1">📤 分享到平台（送 1 堂）</button>` : ""}
         <button class="btn" id="editBtn" type="button" style="flex:1">✏️ 編輯資料</button>
         <button class="btn" id="archBtn" type="button">封存</button>
@@ -340,6 +341,12 @@
       window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
     };
 
+    const claimMailBtn = $("claimMailBtn");
+    if (claimMailBtn) claimMailBtn.onclick = async () => {
+      const r = await api.post("/coach/students/" + encodeURIComponent(id) + "/claim-verification", {});
+      if (!r.ok) return toast((r.data && r.data.error) || "發送失敗");
+      toast((r.data && r.data.message) || "已發出驗證電郵，學生確認後才會連結");
+    };
     $("editBtn").onclick = () => openEdit(s);
     $("archBtn").onclick = async () => {
       if (!(await zpConfirm("封存後唔會再顯示，但記帳紀錄會保留。", "確認封存"))) return;
@@ -353,10 +360,11 @@
   function openEdit(s) {
     $("sheet").innerHTML = `
       <h3>✏️ 編輯學生</h3>
-      <div class="sub">電話係相認鍵；學生已上平台後唔可以改。</div>
+      <div class="sub">電郵用於認領。學生已上平台後電話唔可以改。</div>
       <form class="form" id="editForm">
         <div class="full"><label>姓名</label><input name="name" value="${esc(s.name)}" required /></div>
         <div class="full"><label>電話（8 位）</label><input name="phone" value="${esc(s.phone)}" inputmode="numeric" ${s.matched_user_id ? "disabled" : ""} /></div>
+        <div class="full"><label>電郵（認領用）</label><input name="email" type="email" value="${esc(s.email || "")}" maxlength="120" /></div>
         <div class="full"><label>備註（健康／偏好）</label><input name="notes" value="${esc(s.notes)}" maxlength="200" /></div>
         <div class="full"><label>標籤</label><input name="tags" value="${esc(s.tags || "")}" maxlength="120" placeholder="例如 膝痛、週三班" /></div>
         <div class="full"><button class="btn pri" type="submit" style="width:100%;padding:12px">儲存</button></div>
@@ -366,7 +374,7 @@
     $("editForm").onsubmit = async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
-      const body = { name: f.get("name"), notes: f.get("notes"), tags: f.get("tags") };
+      const body = { name: f.get("name"), notes: f.get("notes"), tags: f.get("tags"), email: f.get("email") };
       if (!s.matched_user_id) body.phone = f.get("phone");
       const r = await api.patch("/coach/students/" + encodeURIComponent(s.id), body);
       if (!r.ok) return toast((r.data && r.data.error) || "更新失敗");
@@ -503,10 +511,11 @@
   function openAdd() {
     $("sheet").innerHTML = `
       <h3>＋ 新增學生</h3>
-      <div class="sub">學生未必有平台帳號；先用電話建檔，日後佢登記就會自動相認。</div>
+      <div class="sub">學生未必有平台帳號。可填電郵，等學生驗證電郵後再認領名冊。電話不會自動認領。</div>
       <form class="form" id="newForm">
         <div class="full"><label>姓名</label><input name="name" required maxlength="60" /></div>
-        <div class="full"><label>電話（8 位，相認用）</label><input name="phone" inputmode="numeric" required placeholder="91234567" /></div>
+        <div class="full"><label>電話（8 位）</label><input name="phone" inputmode="numeric" required placeholder="91234567" /></div>
+        <div class="full"><label>電郵（可留空，認領用）</label><input name="email" type="email" maxlength="120" placeholder="student@example.com" /></div>
         <div class="full"><label>備註</label><input name="notes" maxlength="200" placeholder="例如 膝痛、想上週三班" /></div>
         <div class="full"><button class="btn pri" type="submit" style="width:100%;padding:12px">建立</button></div>
         <div class="full"><button class="btn" type="button" id="cancelNew" style="width:100%">取消</button></div>
@@ -520,7 +529,7 @@
       BUSY = true;
       const sub = ev.target.querySelector('button[type="submit"]'); if (sub) sub.disabled = true;
       const f = new FormData(ev.target);
-      const r = await api.post("/coach/students", { name: f.get("name"), phone: f.get("phone"), notes: f.get("notes") });
+      const r = await api.post("/coach/students", { name: f.get("name"), phone: f.get("phone"), email: f.get("email"), notes: f.get("notes") });
       BUSY = false;
       if (sub) sub.disabled = false;
       if (!r.ok) return toast((r.data && r.data.error) || "新增失敗");
