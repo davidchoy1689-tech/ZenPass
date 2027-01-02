@@ -27,6 +27,9 @@
     .pill{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px;white-space:nowrap;background:#ecfdf5;color:#047857}
     .progress{margin-top:8px;padding:8px 10px;border-radius:10px;background:#ecfdf5;color:#065f46;font-size:12.5px;line-height:1.55}
     .progress b{color:#047857}
+    .reqs{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;color:#9a3412;font-size:12.5px;line-height:1.55}
+    .req{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+    .req .acts{margin-top:0}
     .fld,.lbl{box-sizing:border-box}
     .fld{width:100%;border:1px solid var(--border);border-radius:11px;padding:11px;font:inherit;font-size:15px;background:var(--surface, var(--card));color:var(--text);margin-bottom:8px}
     .lbl{font-size:12.5px;font-weight:700;color:var(--text-muted);display:block;margin:0 0 5px 2px}
@@ -191,6 +194,16 @@ setTimeout(function () {
         const progress = beforeDeadline
           ? `<div class="progress">成局進度：已加入 <b>${joinedCount}</b> 人 · ${needed > 0 ? `尚欠 <b>${needed}</b> 人達到最低 ${minPlayers} 人` : `已達最低 ${minPlayers} 人`} · 候補 <b>${waitCount}</b> 人</div>`
           : "";
+        const requests = (t.join_requests || []).filter((r) => r.status === "pending");
+        const requestHtml = requests.length
+          ? `<div class="reqs"><b>程度不符的加入申請</b>${requests.map((r) => `<div class="req">
+              <span>${esc(r.name || "學員")}${r.level ? " · " + esc(r.level) : ""} · 申請時未扣 Credits</span>
+              <span class="acts">
+                <button class="btn btn-primary" type="button" data-approve="${esc(t.id)}" data-req="${esc(r.id)}">批准</button>
+                <button class="btn btn-secondary" type="button" data-reject="${esc(t.id)}" data-req="${esc(r.id)}">拒絕</button>
+              </span>
+            </div>`).join("")}</div>`
+          : "";
         return `<div class="sess" data-session="${esc(t.id)}">
           <div style="display:flex;justify-content:space-between;gap:10px">
             <div><h3>${esc(t.venue_name || "場地")} · ${esc(t.court)}</h3>
@@ -200,10 +213,12 @@ setTimeout(function () {
                 ${t.earnings ? `<br>應收：HK$${Number(t.earnings.net_hkd).toFixed(2)}（${t.earnings.status === "paid" ? "已過數" : "待月結"}）` : ""}
               </div>
               ${progress}
+              ${requestHtml}
             </div>
             <span class="pill">${esc({ open: "招募中", full: "已滿", confirmed: "已成局" }[t.status] || t.status)}</span>
           </div>
           <div class="acts">
+            <button class="btn btn-primary" data-act="repeat" data-id="${esc(t.id)}">再開一局</button>
             ${beforeDeadline ? `<button class="btn btn-primary" data-act="share" data-id="${esc(t.id)}">分享場次</button>` : ""}
             ${!ended ? `<button class="btn btn-secondary" data-act="cancel" data-id="${esc(t.id)}">取消</button>` : ""}
             ${!ended ? `<button class="btn btn-secondary" data-act="weather" data-id="${esc(t.id)}">🌪️ 天氣取消</button>` : ""}
@@ -217,6 +232,12 @@ setTimeout(function () {
       }).join("");
       box.querySelectorAll("[data-act]").forEach((btn) => {
         btn.onclick = () => doAction(btn.getAttribute("data-act"), btn.getAttribute("data-id"));
+      });
+      box.querySelectorAll("[data-approve]").forEach((btn) => {
+        btn.onclick = () => decideRequest(btn.getAttribute("data-approve"), btn.getAttribute("data-req"), true);
+      });
+      box.querySelectorAll("[data-reject]").forEach((btn) => {
+        btn.onclick = () => decideRequest(btn.getAttribute("data-reject"), btn.getAttribute("data-req"), false);
       });
     }
 
@@ -250,7 +271,73 @@ setTimeout(function () {
       }
     }
 
+    async function decideRequest(sessionId, requestId, approve) {
+      if (!sessionId || !requestId) return;
+      if (approve) {
+        if (!confirm("批准此加入申請？批准後才會按場次價錢扣除申請人的 Credits。")) return;
+      } else if (!confirm("拒絕此加入申請？不會扣除 Credits。")) return;
+      const path = "/badminton-teams/" + encodeURIComponent(sessionId) + "/join-requests/" + encodeURIComponent(requestId) + (approve ? "/approve" : "/reject");
+      const r = await api.post(path, {});
+      if (!r.ok) return alert((r.data && r.data.error) || (approve ? "批准失敗" : "拒絕失敗"));
+      toast(r.data.message || (approve ? "已批准" : "已拒絕"));
+      return loadSessions();
+    }
+
+    async function applyRepeatDraft(id) {
+      const r = await api.get("/badminton-teams/" + encodeURIComponent(id) + "/repeat-draft");
+      if (!r.ok) return alert((r.data && r.data.error) || "未能準備下一週場次");
+      const draft = r.data || {};
+      const p = draft.payload || {};
+      if (draft.outside_venue || p.outside_venue) {
+        $("tmMode").value = "outside";
+        $("tmMode").dispatchEvent(new Event("change"));
+        $("tmOutsideName").value = p.venue_name || draft.venue_name || "";
+        $("tmCourtSel").style.display = "none";
+        $("tmCourtText").style.display = "";
+        $("tmCourtText").value = p.court || "";
+        $("tmVenue").value = "";
+      } else {
+        $("tmMode").value = "rental";
+        $("tmMode").dispatchEvent(new Event("change"));
+        $("tmVenue").value = p.venue_id || "";
+        const covering = RENTALS.find((x) => String(x.id) === String(draft.covering_rental_id || ""))
+          || RENTALS.find((x) => String(x.venue_id) === String(p.venue_id) && new Date(x.start_time) <= new Date(p.start_time) && new Date(x.end_time) >= new Date(p.end_time));
+        if (covering) await pickRental(covering);
+        else if (p.venue_id) {
+          const courts = await api.get("/badminton-teams/courts?venue_id=" + encodeURIComponent(p.venue_id));
+          const sel = $("tmCourtSel"), txt = $("tmCourtText");
+          if (courts.ok && courts.data && courts.data.venue && (courts.data.venue.courts || []).length) {
+            sel.innerHTML = courts.data.venue.courts.map((c) => `<option>${esc(c)}</option>`).join("");
+            sel.style.display = ""; txt.style.display = "none";
+          } else {
+            sel.style.display = "none"; txt.style.display = "";
+          }
+        }
+        if (p.court) {
+          if ($("tmCourtSel").style.display !== "none") $("tmCourtSel").value = p.court;
+          $("tmCourtText").value = p.court;
+        }
+      }
+      $("tmDate").value = p.date || "";
+      $("tmStart").value = p.start || "";
+      $("tmEnd").value = p.end || "";
+      if (p.skill_min) $("tmSkillMin").value = p.skill_min;
+      if (p.skill_max) $("tmSkillMax").value = p.skill_max;
+      $("tmMin").value = p.min_players;
+      $("tmCap").value = p.capacity;
+      $("tmDeadlineMin").value = p.deadline_minutes_before;
+      $("tmPrice").value = p.price_credits;
+      $("pickHint").textContent = draft.needs_rental && !draft.rental_covers_next
+        ? draft.message
+        : `已預填下一週同一時段（${p.date || ""} ${p.start || ""}–${p.end || ""}）。確認資料後按「開立組隊場次」。`;
+      if (draft.needs_rental && !draft.rental_covers_next) alert(draft.message);
+      else toast("已預填下一週場次，確認後即可開局");
+      const form = $("tmDate").closest(".card");
+      if (form) window.scrollTo({ top: form.offsetTop - 20, behavior: "smooth" });
+    }
+
     async function doAction(act, id) {
+      if (act === "repeat") return applyRepeatDraft(id);
       if (act === "share") return shareSession(id);
       if (act === "cancel") {
         if (!confirm("取消此局？已加入學生會即時全數退回 Credits。")) return;

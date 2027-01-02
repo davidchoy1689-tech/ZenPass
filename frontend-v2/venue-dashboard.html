@@ -551,6 +551,10 @@ ${stamp}
               const started = new Date(t.start_time) <= new Date();
               const ended = new Date(t.end_time) <= new Date();
               const canCancel = !ended && t.status !== "cancelled" && t.status !== "unfilled";
+              const requests = (t.join_requests || []).filter((r) => r.status === "pending");
+              const requestHtml = requests.length
+                ? `<div style="width:100%;font-size:12.5px;line-height:1.55;background:#fff7ed;border-radius:10px;padding:8px 10px"><b>程度不符的加入申請</b>${requests.map((r) => `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px"><span>${esc(r.name || "學員")}${r.level ? " · " + esc(r.level) : ""} · 申請時未扣 Credits</span><span style="display:flex;gap:6px"><button class="btn btn-primary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-approve="${esc(t.id)}" data-req="${esc(r.id)}">批准</button><button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-reject="${esc(t.id)}" data-req="${esc(r.id)}">拒絕</button></span></div>`).join("")}</div>`
+                : "";
               return `<div class="row" style="align-items:flex-start;flex-direction:column;gap:8px" data-team-card="${esc(t.id)}">
                 <div style="display:flex;justify-content:space-between;gap:10px;width:100%">
                   <span><b>${esc(t.court)} · ${esc(t.skill_level)}</b>
@@ -561,7 +565,9 @@ ${stamp}
                     </span></span>
                   <span class="pill p-on">${esc(teamStatusLabel(t.status))}</span>
                 </div>
+                ${requestHtml}
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn btn-primary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-repeat="${esc(t.id)}">再開一局</button>
                   ${canCancel ? `<button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-cancel="${esc(t.id)}">取消</button>` : ""}
                   ${canCancel ? `<button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-weather="${esc(t.id)}">🌪️ 天氣取消</button>` : ""}
                   ${joined.length ? `<button class="btn btn-secondary" type="button" style="min-height:36px;padding:0 10px;font-size:12px" data-team-attend="${esc(t.id)}">點名</button>` : ""}
@@ -574,6 +580,15 @@ ${stamp}
               </div>`;
             }).join("")
           : '<div class="muted" style="font-size:12.5px">未有進行中的組隊場次。</div>';
+        box.querySelectorAll("[data-team-repeat]").forEach((btn) => {
+          btn.onclick = () => repeatTeam(btn.getAttribute("data-team-repeat"));
+        });
+        box.querySelectorAll("[data-team-approve]").forEach((btn) => {
+          btn.onclick = () => decideTeamRequest(btn.getAttribute("data-team-approve"), btn.getAttribute("data-req"), true);
+        });
+        box.querySelectorAll("[data-team-reject]").forEach((btn) => {
+          btn.onclick = () => decideTeamRequest(btn.getAttribute("data-team-reject"), btn.getAttribute("data-req"), false);
+        });
         box.querySelectorAll("[data-team-cancel]").forEach((btn) => {
           btn.onclick = () => cancelTeam(btn.getAttribute("data-team-cancel"));
         });
@@ -632,6 +647,37 @@ ${stamp}
       if ($("tmCourtText")) $("tmCourtText").value = "";
       await loadTeams();
       await loadCal();
+    }
+    async function repeatTeam(id) {
+      const r = await api.get("/badminton-teams/" + encodeURIComponent(id) + "/repeat-draft");
+      if (!r.ok) { alert((r.data && r.data.error) || "未能準備下一週場次"); return; }
+      const p = (r.data && r.data.payload) || {};
+      if ($("tmDate") && p.date) $("tmDate").value = p.date;
+      if ($("tmStart") && p.start) $("tmStart").value = p.start;
+      if ($("tmEnd") && p.end) $("tmEnd").value = p.end;
+      if (p.court) {
+        if ($("tmCourtSel") && $("tmCourtSel").style.display !== "none") $("tmCourtSel").value = p.court;
+        if ($("tmCourtText")) $("tmCourtText").value = p.court;
+      }
+      if ($("tmSkillMin") && p.skill_min) $("tmSkillMin").value = p.skill_min;
+      if ($("tmSkillMax") && p.skill_max) $("tmSkillMax").value = p.skill_max;
+      if ($("tmMin") && p.min_players != null) $("tmMin").value = p.min_players;
+      if ($("tmCap") && p.capacity != null) $("tmCap").value = p.capacity;
+      if ($("tmDeadlineMin") && p.deadline_minutes_before != null) $("tmDeadlineMin").value = p.deadline_minutes_before;
+      if ($("tmPrice") && p.price_credits != null) $("tmPrice").value = p.price_credits;
+      toast("已預填下一週同一時段，確認後即可開局");
+      if ($("tmDate")) $("tmDate").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    async function decideTeamRequest(sessionId, requestId, approve) {
+      if (!sessionId || !requestId) return;
+      if (approve) {
+        if (!confirm("批准此加入申請？批准後才會按場次價錢扣除申請人的 Credits。")) return;
+      } else if (!confirm("拒絕此加入申請？不會扣除 Credits。")) return;
+      const path = "/badminton-teams/" + encodeURIComponent(sessionId) + "/join-requests/" + encodeURIComponent(requestId) + (approve ? "/approve" : "/reject");
+      const r = await api.post(path, {});
+      if (!r.ok) { alert((r.data && r.data.error) || (approve ? "批准失敗" : "拒絕失敗")); return; }
+      toast(r.data && r.data.message ? r.data.message : (approve ? "已批准" : "已拒絕"));
+      await loadTeams();
     }
     async function cancelTeam(id) {
       if (!id) return;
