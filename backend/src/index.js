@@ -391,6 +391,7 @@ app.use("/api", require("./routes/phase21-prod"));
 app.use("/api", require("./routes/roster-offline"));
 app.use("/api/public/explore", require("./routes/explore-map"));
 app.use("/api/public/explore", require("./routes/public-explore"));
+app.use("/api/public/lcsd", require("./routes/lcsd-availability"));
 // 🔁 對外相容 alias：GET /api/schedules → 同 /api/classes 同一套邏輯（外部自動化／B2B 串接慣用 RESTful 命名）
 app.use("/api/schedules", require("./routes/classes"));
 app.use("/api/bookings", require("./routes/bookings"));
