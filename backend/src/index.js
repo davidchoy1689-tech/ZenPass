@@ -56,6 +56,7 @@ try {
   require("./services/roster-claim").ensureSchema(getDb());
   require("./services/term-booking-link").ensureSchema(getDb());
   require("./services/session-completion").ensureSchema(getDb());
+  require("./services/lcsd-favorites").ensureSchema(getDb());
 } catch (e) {
   logger.warn("[CHECKIN] schema 初始化失敗: " + e.message);
 }
@@ -392,6 +393,7 @@ app.use("/api", require("./routes/roster-offline"));
 app.use("/api/public/explore", require("./routes/explore-map"));
 app.use("/api/public/explore", require("./routes/public-explore"));
 app.use("/api/public/lcsd", require("./routes/lcsd-availability"));
+app.use("/api/lcsd", require("./routes/lcsd-favorites"));
 // 🔁 對外相容 alias：GET /api/schedules → 同 /api/classes 同一套邏輯（外部自動化／B2B 串接慣用 RESTful 命名）
 app.use("/api/schedules", require("./routes/classes"));
 app.use("/api/bookings", require("./routes/bookings"));

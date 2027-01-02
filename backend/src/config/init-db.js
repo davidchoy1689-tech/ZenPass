@@ -883,6 +883,41 @@ CREATE TABLE IF NOT EXISTS users (
     );
   } catch (e) {/* unused /*/}
 
+  // ===== 康文署收藏場地同空場提示 =====
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS lcsd_favorite_venues (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      sport TEXT NOT NULL,
+      venue_tc TEXT NOT NULL,
+      venue_en TEXT,
+      district_tc TEXT NOT NULL DEFAULT '',
+      district_en TEXT,
+      date TEXT NOT NULL DEFAULT '',
+      time TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(user_id, sport, venue_tc, district_tc, date, time)
+    );
+    CREATE INDEX IF NOT EXISTS idx_lcsd_fav_user ON lcsd_favorite_venues(user_id);
+    CREATE TABLE IF NOT EXISTS lcsd_availability_alerts (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      favorite_id TEXT,
+      sport TEXT NOT NULL,
+      venue_tc TEXT NOT NULL,
+      district_tc TEXT,
+      sessions_json TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      lcsd_url TEXT NOT NULL,
+      smartplay_url TEXT NOT NULL,
+      push_sent INTEGER NOT NULL DEFAULT 0,
+      seen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_lcsd_alert_user_seen ON lcsd_availability_alerts(user_id, seen);
+  `);
+
   // ===== 課程內容表 (course_contents) =====
   db.exec(`
     CREATE TABLE IF NOT EXISTS course_contents (

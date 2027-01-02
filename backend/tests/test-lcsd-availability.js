@@ -8,6 +8,7 @@ const express = require("express");
 
 const cacheDir = path.join(os.tmpdir(), "zenpass-lcsd-" + Date.now());
 fs.mkdirSync(cacheDir, { recursive: true });
+process.env.DB_PATH = path.join(cacheDir, "test.db");
 
 let pass = 0, bad = 0;
 const ok = (c, m, x) => { c ? (pass++, console.log("  ✅ " + m)) : (bad++, console.log("  ❌ " + m, x == null ? "" : JSON.stringify(x))); };
@@ -182,7 +183,8 @@ lcsd.resetForTests({
   ok(page.includes("SmartPLAY") && page.includes("DATA.GOV.HK") && page.includes("康文署"), "頁面有 SmartPLAY 連結同資料來源");
   ok(page.includes('value="badminton"') && page.includes("1. 運動") && page.includes("2. 地區") && page.includes("3. 日期") && page.includes("4. 時間"), "篩選次序是運動、地區、日期、時間");
   ok(page.includes("history.replaceState") && page.includes("view"), "篩選可經網址分享");
-  ok(!/api\.(post|put)|\/api\/bookings|wallet/i.test(page), "頁面沒有訂場或扣款請求");
+  ok(!/\/api\/bookings|wallet|credits\/spend|\/api\/public\/lcsd\/book/i.test(page), "頁面沒有訂場或扣款請求");
+  ok(page.includes("收藏場地") && page.includes("請先登入"), "未登入會提示登入先可以收藏");
   const termPage = fs.readFileSync(path.join(__dirname, "../../frontend-v2/coach-term.html"), "utf8");
   ok(termPage.includes("openDefaultRoll") && termPage.includes('VIEW = "roll"') && termPage.includes('id="rollView"'), "期班點名仍然直接打開直向一堂名單");
   lcsd.stopBackgroundRefresh();
