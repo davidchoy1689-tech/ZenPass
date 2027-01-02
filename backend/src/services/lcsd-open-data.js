@@ -257,11 +257,22 @@ async function refreshDataset(dataset, { force = false } = {}) {
   state.inflight = (async () => {
     state.lastAttemptAt = nowFn();
     try {
+      const previousRecords = Array.isArray(state.records) ? state.records.slice() : [];
+      const hadPrevious = Boolean(state.fetchedAt);
       const records = await downloadDataset(dataset);
       state.records = records;
       state.fetchedAt = nowFn();
       state.lastError = null;
       saveDisk(dataset, state);
+      try {
+        const favorites = require("./lcsd-favorites");
+        await favorites.onSuccessfulRefresh(dataset, previousRecords, records, {
+          hadPrevious,
+          nowMs: nowFn(),
+        });
+      } catch (notifyErr) {
+        // 提示失敗都要保留已成功更新的官方快取
+      }
     } catch (e) {
       state.lastError = e && e.message ? e.message : "LCSD open data fetch failed";
       saveDisk(dataset, state);
@@ -426,6 +437,24 @@ function publicSession(session) {
   };
 }
 
+function listVenues(records) {
+  const venues = new Map();
+  for (const session of records || []) {
+    const key = `${session.district_tc}|${session.venue_tc}`;
+    if (!venues.has(key)) {
+      venues.set(key, {
+        venue_tc: session.venue_tc,
+        venue_en: session.venue_en,
+        district_tc: session.district_tc,
+        district_en: session.district_en,
+      });
+    }
+  }
+  return [...venues.values()].sort(
+    (a, b) => a.district_tc.localeCompare(b.district_tc, "zh-HK") || a.venue_tc.localeCompare(b.venue_tc, "zh-HK"),
+  );
+}
+
 async function queryAvailability(query = {}) {
   const sport = DATASETS[query.sport] ? query.sport : "badminton";
   requested.add(sport);
@@ -475,6 +504,7 @@ async function queryAvailability(query = {}) {
     smartplay_url: SMARTPLAY_URL,
     attribution: "資料來源：康樂及文化事務署（康文署 / LCSD），經 DATA.GOV.HK 開放數據發布。ZenPass 只顯示公開空場資料，訂場請到 SmartPLAY。",
     filters: { districts, dates, times },
+    venues: listVenues(snap.records),
     sessions: sessions.map(publicSession),
     session_count: sessions.length,
     matrix,
@@ -549,4 +579,5 @@ module.exports = {
   getInternalsForTests,
   filterSessions,
   buildMatrix,
+  listVenues,
 };

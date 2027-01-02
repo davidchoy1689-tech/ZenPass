@@ -347,6 +347,13 @@ function runMigrations() {
   // 2026-12-12：羽毛球組隊 — 場地實際球場名單（JSON 陣列）＋租場可指定場號
   addColumnIfMissing(db, "partner_venues", "courts", "TEXT");
   addColumnIfMissing(db, "venue_rentals", "court", "TEXT");
+
+  // 2027-01-02：康文署收藏場地空場提示（只提示，不訂場、不扣 Credits）
+  try {
+    require("./lcsd-favorites").ensureSchema(db);
+  } catch (e) {
+    console.warn("[migrate] lcsd favorites schema skipped:", e.message);
+  }
 }
 
 module.exports = { runMigrations };

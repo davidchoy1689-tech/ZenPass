@@ -44,8 +44,38 @@
     .note{font-size:12.5px;line-height:1.65;color:var(--text-muted)}
     .note a{color:var(--brand-700);font-weight:800}
     .empty{padding:18px 8px;text-align:center;color:var(--text-muted)}
+    .fav-grid{display:grid;grid-template-columns:1fr;gap:8px}
+    .fav-grid label{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin:0 0 4px}
+    .fav-grid select{width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--border);border-radius:10px;padding:0 10px;font-size:14px;background:var(--card);color:var(--text)}
+    .fav-opts{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+    .fav-opts label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;min-height:44px}
+    .fav-actions{display:flex;flex-wrap:wrap;gap:8px}
+    .fav-actions button,.fav-item button,.alert-actions a,.alert-actions button{min-height:44px;border-radius:12px;padding:0 14px;font:inherit;font-weight:800;cursor:pointer}
+    .fav-actions .save{border:0;background:linear-gradient(135deg,#10b981,#059669);color:#fff}
+    .fav-actions .login{display:inline-flex;align-items:center;justify-content:center;background:#065f46;color:#fff;text-decoration:none}
+    .fav-item{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:10px;margin-top:8px}
+    .fav-item button{border:1px solid var(--border);background:var(--card);color:var(--text)}
+    .fav-msg{font-size:12.5px;line-height:1.6;color:var(--text-muted);margin-top:8px}
+    .alert-banner{border:1px solid #6ee7b7;background:#ecfdf5;border-radius:14px;padding:12px;margin:0 0 12px}
+    .alert-banner h3{margin:0 0 6px;font-size:15px}
+    .alert-banner p{margin:0;font-size:13px;line-height:1.6}
+    .alert-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .alert-actions a{display:inline-flex;align-items:center;justify-content:center;background:#065f46;color:#fff;text-decoration:none}
+    .alert-actions button{border:1px solid var(--border);background:#fff;color:var(--text)}
+    @media (max-width: 1023px) {
+      body.zp-wide .wrap { padding-bottom: calc(var(--nav-h) + 72px + env(safe-area-inset-bottom, 0px)); }
+      #favSave, #favVenue, .fav-item, .alert-banner { scroll-margin-bottom: calc(var(--nav-h) + 20px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media (max-width: 767px) {
+      .hero { padding: 12px; margin-bottom: 8px; }
+      .alert-banner { padding: 10px; margin-bottom: 8px; }
+      .alert-banner h3 { font-size: 14px; }
+      .alert-actions { margin-top: 8px; }
+      #favIntro { display: none; }
+    }
     @media (min-width: 768px) {
       .filters{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+      .fav-grid{grid-template-columns:1.4fr 1fr auto;align-items:end}
       body.zp-wide .wrap, body.zp-wide .topbar, body.zp-wide .bottomnav { max-width: 860px; }
     }
     @media (min-width: 1024px) {
@@ -61,6 +91,40 @@
       <h2>康文署可訂空場</h2>
       <p>顯示康文署 SmartPLAY 公開空場，資料來自官方開放數據，每 5 分鐘更新。ZenPass 只供查閱，不會代訂場，亦不會扣 Credits。</p>
     </div>
+
+    <div id="favAlert" class="alert-banner" hidden></div>
+
+    <div class="card" style="margin-bottom:12px"><div class="body">
+      <h3 style="margin:0 0 8px;font-size:15px">收藏場地空場提示</h3>
+      <p class="note" id="favIntro">登入後可以收藏康文署場地同運動。場地由未有空場轉為有空場時，會用瀏覽器通知提示你。ZenPass 不會代訂場，亦不會扣 Credits。</p>
+      <div id="favGuest">
+        <p class="fav-msg">收藏同推送通知綁定帳戶，請先登入。</p>
+        <div class="fav-actions">
+          <a class="login" id="favLogin" href="login.html?next=lcsd-availability.html">登入後收藏場地</a>
+        </div>
+      </div>
+      <div id="favMember" hidden>
+        <div class="fav-grid">
+          <div>
+            <label for="favVenue">收藏場地</label>
+            <select id="favVenue"></select>
+          </div>
+          <div>
+            <label for="favSportLabel">運動</label>
+            <select id="favSportLabel" disabled></select>
+          </div>
+          <div class="fav-actions">
+            <button type="button" class="save" id="favSave">收藏這個場地</button>
+          </div>
+        </div>
+        <div class="fav-opts">
+          <label><input type="checkbox" id="favLimitDate" /> 只限目前日期</label>
+          <label><input type="checkbox" id="favLimitTime" /> 只限目前時間</label>
+        </div>
+        <div class="fav-msg" id="favMsg">可選擇是否限制日期或時間。未允許通知時，仍會保留收藏，並在你下次打開此頁時顯示空場變化。</div>
+        <div id="favList"></div>
+      </div>
+    </div></div>
 
     <div class="card" style="margin-bottom:12px"><div class="body">
       <div class="filters">
@@ -104,6 +168,7 @@
     <div id="matrixView" hidden></div>
   </div>
   <nav class="bottomnav" data-zp-bottomnav data-role="student"></nav>
+  <script src="assets/api.js?v=21"></script>
   <script src="assets/footer.js?v=11" defer></script>
   <script src="assets/senior-mode.js?v=4" defer></script>
   <script src="assets/zp-back.js?v=2" defer></script>
@@ -113,7 +178,7 @@
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
     const SPORTS = ["badminton", "basketball", "volleyball", "tennis", "turf-soccer-pitch"];
-    const state = { sport: "badminton", district: "", date: "", time: "", view: "list" };
+    const state = { sport: "badminton", district: "", date: "", time: "", view: "list", venues: [], user: null, favorites: [] };
 
     function readUrl() {
       const q = new URLSearchParams(location.search);
@@ -232,13 +297,183 @@
         if (data.source && data.source.data_gov_hk) {
           $("attrib").innerHTML = `資料來源：康樂及文化事務署（康文署 / LCSD），經 <a href="${esc(data.source.data_gov_hk)}" target="_blank" rel="noopener">DATA.GOV.HK</a> 開放數據發布。訂場請到 <a id="smartplay" href="${esc(data.smartplay_url)}" target="_blank" rel="noopener">SmartPLAY</a>。ZenPass 不會代訂康文署場地，亦不會因此扣 Credits 或改錢包。`;
         }
+        state.venues = data.venues || [];
+        fillVenueSelect();
         renderList(data);
         renderMatrix(data);
+        await refreshFavorites();
       } catch (e) {
         $("status").textContent = "暫時未能讀取空場資料，請稍後再試。";
         $("listView").innerHTML = `<div class="card"><div class="body empty">請稍後再試，或直接到 SmartPLAY 查閱。</div></div>`;
         $("matrixView").innerHTML = "";
       }
+    }
+
+    function sportLabel(id) {
+      return ({ badminton: "羽毛球", basketball: "籃球", volleyball: "排球", tennis: "網球", "turf-soccer-pitch": "草地足球" })[id] || id;
+    }
+
+    function fillVenueSelect() {
+      const venues = (state.venues || []).filter((v) => !state.district || v.district_tc === state.district);
+      const current = $("favVenue").value;
+      $("favVenue").innerHTML = venues.map((v) => {
+        const value = `${v.district_tc}||${v.venue_tc}`;
+        return `<option value="${esc(value)}">${esc(v.district_tc)} · ${esc(v.venue_tc)}</option>`;
+      }).join("") || `<option value="">暫時未有場地名單</option>`;
+      if ([...$("favVenue").options].some((o) => o.value === current)) $("favVenue").value = current;
+      $("favSportLabel").innerHTML = `<option>${esc(sportLabel(state.sport))}</option>`;
+    }
+
+    function loginHref() {
+      return "login.html?next=" + encodeURIComponent("lcsd-availability.html");
+    }
+
+    function renderFavorites() {
+      const loggedIn = Boolean(state.user);
+      $("favGuest").hidden = loggedIn;
+      $("favMember").hidden = !loggedIn;
+      $("favLogin").href = loginHref();
+      if (!loggedIn) return;
+      const rows = state.favorites || [];
+      if (!rows.length) {
+        $("favList").innerHTML = `<div class="fav-msg">尚未收藏場地。</div>`;
+        return;
+      }
+      $("favList").innerHTML = rows.map((f) => {
+        const limits = [f.date || "任何日期", f.time || "任何時間"].join(" · ");
+        return `<div class="fav-item">
+          <div>
+            <b>${esc(f.venue_tc)}</b>
+            <div class="meta">${esc(f.sport_label_tc || sportLabel(f.sport))} · ${esc(f.district_tc || "全港")}<br>${esc(limits)}</div>
+          </div>
+          <button type="button" data-fav-del="${esc(f.id)}">取消收藏</button>
+        </div>`;
+      }).join("");
+      $("favList").querySelectorAll("[data-fav-del]").forEach((btn) => {
+        btn.onclick = async () => {
+          const r = await api.del("/lcsd/favorites/" + encodeURIComponent(btn.getAttribute("data-fav-del")));
+          $("favMsg").textContent = r.ok ? "已取消收藏。" : ((r.data && r.data.error) || "未能取消收藏");
+          await refreshFavorites();
+        };
+      });
+    }
+
+    function renderAlerts(alerts) {
+      const box = $("favAlert");
+      if (!alerts || !alerts.length) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+      }
+      const first = alerts[0];
+      const sessions = alerts.flatMap((a) => a.sessions || []);
+      const lines = sessions.slice(0, 6).map((s) => `${esc(s.venue_tc)} ${esc(s.date)} ${esc(s.start)}–${esc(s.end)} 剩餘 ${esc(s.courts)} 場`).join("<br>");
+      box.hidden = false;
+      box.innerHTML = `<h3>${esc(first.title || "收藏場地有空場")}</h3>
+        <p>${esc(first.body || "")}</p>
+        <p style="margin-top:8px">${lines}</p>
+        <div class="alert-actions">
+          <a href="${esc(first.lcsd_url || "lcsd-availability.html")}">查看康文署空場</a>
+          <a href="${esc(first.smartplay_url || "https://www.smartplay.lcsd.gov.hk/")}" target="_blank" rel="noopener">到 SmartPLAY</a>
+          <button type="button" id="favAlertSeen">知道了</button>
+        </div>`;
+      $("favAlertSeen").onclick = async () => {
+        await api.post("/lcsd/alerts/seen", { ids: alerts.map((a) => a.id) });
+        box.hidden = true;
+      };
+    }
+
+    async function refreshFavorites() {
+      try {
+        state.user = await api.session();
+      } catch (e) {
+        state.user = null;
+      }
+      if (!state.user) {
+        state.favorites = [];
+        renderFavorites();
+        renderAlerts([]);
+        return;
+      }
+      const fav = await api.get("/lcsd/favorites");
+      state.favorites = (fav.ok && fav.data && fav.data.favorites) || [];
+      renderFavorites();
+      const alerts = await api.get("/lcsd/alerts");
+      renderAlerts((alerts.ok && alerts.data && alerts.data.alerts) || []);
+    }
+
+    function b64ToU8(base64) {
+      const pad = "=".repeat((4 - (base64.length % 4)) % 4);
+      const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+    }
+
+    async function tryEnablePush() {
+      if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+        return "此瀏覽器不支援通知，收藏已保留，空場變化會在此頁顯示。";
+      }
+      if (Notification.permission === "denied") {
+        return "未允許通知，收藏已保留，空場變化會在此頁顯示。";
+      }
+      const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if (perm !== "granted") {
+        return "未允許通知，收藏已保留，空場變化會在此頁顯示。";
+      }
+      try {
+        const keyRes = await api.get("/push/vapid-public-key");
+        const key = keyRes && keyRes.data && keyRes.data.key;
+        if (!key) return "推送服務未啟用，收藏已保留，空場變化會在此頁顯示。";
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: b64ToU8(key),
+          });
+        }
+        const saved = await api.post("/notifications/push-subscribe", { subscription: sub.toJSON() });
+        if (!saved.ok) return "未能完成通知訂閱，收藏已保留，空場變化會在此頁顯示。";
+        return "已收藏，並會在空場出現時通知你。";
+      } catch (e) {
+        return "未能開啟通知，收藏已保留，空場變化會在此頁顯示。";
+      }
+    }
+
+    async function saveFavorite() {
+      if (!state.user) {
+        location.href = loginHref();
+        return;
+      }
+      const raw = $("favVenue").value || "";
+      const parts = raw.split("||");
+      const district = parts[0] || "";
+      const venue = parts.slice(1).join("||");
+      const venueRow = (state.venues || []).find((v) => v.venue_tc === venue && v.district_tc === district) || {};
+      if (!venue) {
+        $("favMsg").textContent = "請先選擇場地。";
+        return;
+      }
+      const body = {
+        sport: state.sport,
+        venue_tc: venue,
+        venue_en: venueRow.venue_en || "",
+        district_tc: district,
+        district_en: venueRow.district_en || "",
+        date: $("favLimitDate").checked ? state.date : "",
+        time: $("favLimitTime").checked ? state.time : "",
+      };
+      const r = await api.post("/lcsd/favorites", body);
+      if (!r.ok) {
+        if (r.status === 401) {
+          location.href = loginHref();
+          return;
+        }
+        $("favMsg").textContent = (r.data && r.data.error) || "未能儲存收藏";
+        return;
+      }
+      $("favMsg").textContent = await tryEnablePush();
+      await refreshFavorites();
     }
 
     function bind() {
@@ -248,6 +483,7 @@
       $("time").onchange = () => { state.time = $("time").value; load(); };
       $("viewList").onclick = () => { state.view = "list"; writeUrl(); applyView(); };
       $("viewMatrix").onclick = () => { state.view = "matrix"; writeUrl(); applyView(); };
+      $("favSave").onclick = () => { saveFavorite(); };
     }
 
     readUrl();
